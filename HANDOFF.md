@@ -1,3 +1,11 @@
+# HANDOFF — 2026-12-16 (OTC fork: servidor só em gru + torneios)
+
+**State: branch `otc-torneio` do fork robotechftc-dotcom/OTCSim.** `build`, `server:check`, `uiaudit`, `docaudit`, `bundleaudit`, `test:mm` e `test:otc` (smoke puro + PGlite) passam. `npm test`: ver a mensagem do commit (uma checagem de `fieldDims.gen.ts` já falhava no upstream, sem relação com este trabalho).
+
+- **O quê:** `fly.otc.toml` + `./scripts/fly-deploy.sh --otc` (uma máquina em `gru`; `DEPLOY_REGIONS`/`MATCHMAKER_REGION` por env em `server/regions.ts`), e torneios OTC (`/torneio`). Guia: `docs/otc.md`.
+- **Servidor:** migração 0900 (numerada longe do upstream), `server/otc.ts`, gancho em `server/index.ts` (`createRoom` → `otcOnMatchEnd`), `MatchOutcome.otcBonusRp` em `server/room.ts`. Segredo novo: `OTC_ADMIN_KEY`.
+- **Não testado ao vivo:** uma partida real numa sala terminando e chamando o gancho (o gancho e o resto foram testados com PGlite e a página com um servidor simulado). Fazer uma 2v2 de verdade antes do primeiro evento.
+
 # HANDOFF — 2026-11-01 (Records on main: duo pairs once, shared tie ranks, duo awards, both drivers' settings)
 
 **State: on `main`; server change with migration 0064, so production needs the Fly deploy as well as Vercel.** `npm test` (2975) ALL PASS, `dbtest` (914), `build`, `server:check`, `uiaudit`, `uiindex`, `docaudit` pass.

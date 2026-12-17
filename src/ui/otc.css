@@ -1,0 +1,161 @@
+/* ---- OTC tournament pages (src/ui/Tournament.tsx) — fork-only ---------------------------
+   Everything else on those pages is the shared page/panel/table/button anatomy from
+   shell.css; only what has no equivalent lives here. Tokens only (docs/ui-standard.md). */
+
+.otc-format {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--ds-s-3);
+}
+
+.otc-myteam {
+  min-width: 220px;
+}
+
+.otc-table td {
+  vertical-align: middle;
+}
+
+.otc-teams {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-1);
+}
+
+.otc-team {
+  white-space: nowrap;
+}
+
+.otc-team.mine {
+  color: var(--ds-accent);
+  font-weight: 700;
+}
+
+.otc-mid {
+  font-family: var(--ds-font-mono);
+  font-weight: 700;
+}
+
+.otc-stage {
+  display: block;
+  font-size: var(--ds-t-sm);
+  color: var(--ds-mut);
+}
+
+.otc-score {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-s-2);
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.otc-score .won {
+  font-weight: 800;
+  color: var(--ds-ink);
+}
+
+.otc-dim {
+  color: var(--ds-mut);
+  font-size: var(--ds-t-sm);
+}
+
+.otc-code {
+  font-family: var(--ds-font-mono);
+  letter-spacing: var(--ds-track-caps);
+}
+
+.otc-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ds-s-2);
+}
+
+.otc-actions .otc-red {
+  background: var(--ds-red-chip);
+  color: var(--ds-red-chip-ink);
+  border-color: transparent;
+}
+
+.otc-actions .otc-blue {
+  background: var(--ds-blue-chip);
+  color: var(--ds-blue-chip-ink);
+  border-color: transparent;
+}
+
+.otc-mine-row td {
+  background: var(--ds-accent-soft);
+}
+
+.otc-note {
+  padding: var(--ds-s-3) var(--ds-s-4);
+  margin: 0;
+  border-top: 1px solid var(--ds-line);
+}
+
+.otc-podium {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-3);
+}
+
+.otc-podium-line {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s-3);
+  font-size: var(--ds-t-lg);
+  font-weight: 700;
+}
+
+.otc-teamlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--ds-line-soft);
+}
+
+.otc-teamlist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-s-3);
+  padding: var(--ds-s-2) 0;
+  border-bottom: 1px solid var(--ds-line-soft);
+}
+
+.otc-alliance-row {
+  display: grid;
+  grid-template-columns: 48px 1fr 1fr;
+  align-items: center;
+  gap: var(--ds-s-3);
+}
+
+.otc-review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ds-s-3);
+  padding: var(--ds-s-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-round);
+}
+
+.otc-flag {
+  display: block;
+}
+
+.otc-manual {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  align-items: end;
+  gap: var(--ds-s-3);
+}
+
+.otc-score-in {
+  width: 100%;
+}

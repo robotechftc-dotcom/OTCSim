@@ -12,6 +12,7 @@ import { sanitizeReplay } from '../src/net/sanitize';
 import { moderateName, scrubName } from './moderation';
 import { LAN_UPLOADS } from './lanUploads';
 import { dbEnabled } from './db/pool';
+import { handleOtcApi } from './otc';
 import {
   acceptFriendRequest,
   actForSeason,
@@ -674,6 +675,9 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     if (url.pathname.startsWith('/api/a/') || url.pathname.startsWith('/api/analytics')) {
       return await handleAnalytics(req, res, url, json);
     }
+
+    // ---- OTC tournaments (fork-only; server/otc.ts) ---------------------------------------
+    if (await handleOtcApi(req, url, json, (r) => readBody(r, 64 * 1024))) return true;
 
     /* ---- A CLOSED SITE REFUSES EVERY WRITE (0051, scope `site`) -------------------------
        One door in front of every POST below — profile edits, friends, practice and LAN

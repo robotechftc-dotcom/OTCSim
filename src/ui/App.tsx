@@ -44,6 +44,8 @@ import { EMAIL_VERIFIED_EVENT } from './VerifyCodeForm';
 import { GameView } from './GameView';
 import { Lobby } from './Lobby';
 import { WatchLive } from './WatchLive';
+import { Tournament } from './Tournament';
+import type { Alliance } from '../types';
 import { LobbyClient } from '../net/lobbyClient';
 import { AppShell, type ShellNav } from './AppShell';
 import { HomeMenu } from './HomeMenu';
@@ -145,6 +147,8 @@ type Screen =
   | 'accountreset'
   | 'accountverify'
   | 'admin'
+  /** OTC fork: `/torneio` and `/torneio/<id>` (Tournament.tsx); `sub` carries the id */
+  | 'torneio'
   /** a game's own alpha-only dev route (`GameModule.devRoutes`) */
   | 'dev';
 
@@ -255,6 +259,8 @@ function screenSuffix(screen: Screen, a: RouteArgs): string {
       return '/account/verify';
     case 'admin':
       return '/admin';
+    case 'torneio':
+      return a.sub ? `/torneio/${encodeURIComponent(a.sub)}` : '/torneio';
     case 'dev':
       return a.dev ?? '';
   }
@@ -302,6 +308,8 @@ function parseScreen(rest: string): { screen: Screen } & RouteArgs {
   if (rest.startsWith('/record')) return at('record');
   if (rest.startsWith('/ranked')) return at('matchmaking');
   if (rest.startsWith('/watch')) return at('watch');
+  const torneio = rest.match(/^\/torneio(?:\/([^/]+))?/);
+  if (torneio) return at('torneio', { sub: torneio[1] ? decodeURIComponent(torneio[1]) : null });
   // Unresolvable where LAN is held back, so `/lan` falls through to home rather than
   // rendering an empty screen under a "LAN play" title (`src/seo.ts` still carries that
   // entry, correctly — it comes back the moment the flag does).
@@ -387,6 +395,7 @@ function navFor(screen: Screen): ShellNav {
     case 'matchmaking':
     case 'watch':
     case 'lan':
+    case 'torneio':
       return 'play';
     case 'configure':
       return 'configure';
@@ -1727,6 +1736,25 @@ export function App() {
   // ranked, custom room). Even though the server snaps an illegal pose legal at
   // spawn, the player configured it for a DIFFERENT chassis, so we refuse to start
   // anywhere and send them to fix it rather than relocating their robot silently.
+  /**
+   * OTC fork: join a tournament match's room — BIOBUZZ, on the alliance the schedule gives
+   * this team. Same one-shot `pendingAutoJoin` an accepted invite uses; `selectGame` and the
+   * alliance write go through `settingsRef` first so `guardStart` measures the right season.
+   */
+  const playTournamentMatch = (code: string, side: Alliance): void => {
+    selectGame('biobuzz');
+    const cur = settingsRef.current;
+    if (cur.alliance !== side) {
+      const next = { ...cur, alliance: side };
+      settingsRef.current = next;
+      update(next);
+    }
+    guardStart(() => {
+      setPendingAutoJoin({ room: code, config: { kind: 'versus', game: 'biobuzz' } });
+      navigate('lobby');
+    });
+  };
+
   const guardStart = (go: () => void): void => {
     /**
      * start-pose legality, per game: DECODE's G304 setup rules / CR's G04 Lab Area.
@@ -2232,6 +2260,7 @@ export function App() {
           onRanked={() => guardStart(() => navigate('matchmaking'))}
           onCustomRoom={() => guardStart(() => navigate('lobby'))}
           onWatch={() => navigate('watch')}
+          onTournament={() => navigate('torneio', { sub: null })}
           onLan={() => navigate('lan')}
           compete={!inActivity}
           /* THE FIRST-RUN OFFER. Absent once the device flag is set, and absent for a game with
@@ -2399,6 +2428,15 @@ export function App() {
         />
       )}
       {screen === 'watch' && <WatchLive onWatch={spectateRoom} onBack={() => navigate('modes')} />}
+      {screen === 'torneio' && (
+        <Tournament
+          id={route.sub}
+          onOpen={(id) => navigate('torneio', { sub: id })}
+          onBack={() => navigate('modes')}
+          onPlay={playTournamentMatch}
+          onWatch={(code) => spectateRoom(code)}
+        />
+      )}
       {screen === 'download' && <Download />}
       {screen === 'contributors' && <Contributors onOpenProfile={openProfile} />}
       {/* legal pages are public and must stay reachable without an account —

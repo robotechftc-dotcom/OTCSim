@@ -24,6 +24,7 @@ export function ModeSelect({
   onRanked,
   onCustomRoom,
   onWatch,
+  onTournament,
   compete = true,
   onTutorial,
   game,
@@ -44,6 +45,8 @@ export function ModeSelect({
   onRanked: () => void;
   onCustomRoom: () => void;
   onWatch: () => void;
+  /** OTC fork: the tournament pages (absent ⇒ no tile) */
+  onTournament?: () => void;
   /** host or join a game on this network (docs/lan-selfhost.md) */
   onLan: () => void;
   /**
@@ -209,6 +212,13 @@ export function ModeSelect({
       <section className="ds-tileset">
         <p className="ds-tileset-label">Custom · online</p>
         <div className="ds-tiles">
+          {onTournament && (
+            <button className="ds-tile primary" onClick={onTournament} disabled={!multiplayer}>
+              <span>
+                <span className="t">Torneio OTC</span>
+              </span>
+            </button>
+          )}
           <button className="ds-tile" onClick={onCustomRoom} disabled={!multiplayer}>
             <span>
               <span className="t">Custom room</span>

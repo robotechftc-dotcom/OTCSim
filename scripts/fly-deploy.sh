@@ -23,9 +23,11 @@ set -euo pipefail
 
 ALPHA=0
 ROUTER=0
+OTC=0
 ARGS=()
 for arg in "$@"; do
   case "$arg" in
+    --otc) OTC=1 ;;
     --alpha) ALPHA=1 ;;
     --router) ROUTER=1 ;;
     *) ARGS+=("$arg") ;;
@@ -49,6 +51,20 @@ if [ "$ROUTER" -eq 1 ]; then
   (cd router && fly deploy --remote-only --ha=false -c "$RCONFIG" -a "$RAPP" "$@")
   echo "==> done. verify: curl -sI https://$RAPP.fly.dev/health  (x-region: iad)"
   echo "    machines:     fly machine list -a $RAPP  (one, iad)"
+  exit 0
+fi
+
+# OTC: one app, one region (gru), one machine. Same shape as the alpha preview below.
+if [ "$OTC" -eq 1 ]; then
+  APP="${FLY_OTC_APP:-$(sed -n "s/^app = '\(.*\)'/\1/p" fly.otc.toml)}"
+  echo "==> OTC deploy ($APP, região gru)"
+  if ! fly status -a "$APP" >/dev/null 2>&1; then
+    echo "==> criando o app $APP"
+    fly apps create "$APP" --org "${FLY_ORG:-personal}"
+  fi
+  fly deploy --remote-only --ha=false -c fly.otc.toml -a "$APP" "$@"
+  echo "==> pronto. confira: fly machine list -a $APP   (UMA máquina, em gru)"
+  echo "    health:  curl -sI https://$APP.fly.dev/health   (x-region: gru)"
   exit 0
 fi
 

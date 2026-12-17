@@ -22,6 +22,7 @@ import { initPhysics } from '../src/sim/physicsEngine';
 import { initPhysics3d } from '../src/games/biobuzz/sim3d/engine';
 import { migrate } from './db/migrate';
 import { persistMatch, persistDodges, persistBehaviour } from './persist';
+import { otcOnMatchEnd } from './otc';
 import { routeTarget } from './routing';
 import { SERVER_CHANNEL, isAlphaServer } from './channel';
 import { LAN_MODE, enforceLanPolicy } from './lanMode';
@@ -3348,7 +3349,11 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         code,
         () => rooms.delete(code),
         cfg,
-        persistMatch,
+        // OTC fork: a room whose code is a tournament match also files its score there
+        (o) => {
+          void otcOnMatchEnd(code, o);
+          return persistMatch(o);
+        },
         (uid) => userRoom.set(uid, code),
         (uid) => {
           if (userRoom.get(uid) === code) userRoom.delete(uid);

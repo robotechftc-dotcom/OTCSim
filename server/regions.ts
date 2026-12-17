@@ -33,8 +33,19 @@
 // memory was hiding: their real distances to syd/nrt and to each other (315-395ms) are above
 // `RTT_UNKNOWN`, so the host picker could not tell a far real pair from a missing row, and
 // `npm run test:mm` fails on exactly that. Adding them needs `RTT_UNKNOWN` re-thought first.
-export const DEPLOY_REGIONS = ['iad', 'ord', 'sjc', 'lhr', 'syd', 'nrt'] as const;
-export type Region = (typeof DEPLOY_REGIONS)[number];
+const DSIM_REGIONS = ['iad', 'ord', 'sjc', 'lhr', 'syd', 'nrt'] as const;
+/**
+ * OTC (fork): a single-region deploy names its one region in `DEPLOY_REGIONS` (comma list),
+ * e.g. `DEPLOY_REGIONS=gru` in fly.otc.toml. With every player landing in `gru`, the host
+ * picker must be able to CHOOSE `gru`; with the DSIM list it would stage the match in `iad`,
+ * a region with no machine. Unset ⇒ the upstream DSIM fleet, unchanged.
+ */
+export const DEPLOY_REGIONS: readonly string[] = (() => {
+  const raw = (process.env.DEPLOY_REGIONS ?? '').trim();
+  const list = raw ? raw.split(',').map((s) => s.trim()).filter((s) => /^[a-z]{3}$/.test(s)) : [];
+  return list.length ? list : DSIM_REGIONS;
+})();
+export type Region = string;
 
 /** the always-on machine that holds the global ranked queue (fly-replay target for
  * `?mm=1` connections). Override per-deploy with MATCHMAKER_REGION. */

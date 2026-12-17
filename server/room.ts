@@ -58,6 +58,14 @@ import type { DodgeKind, DodgeVerdict } from '../src/dodge';
 import { absenceOf, chargedForParticipation, EARLY_ABSENT_TICKS, judgeParticipation } from '../src/standing';
 import { roomPersists } from './channel';
 import { eloMode } from './eloMode';
+import { bbScoreWorld } from '../src/games/biobuzz/score';
+
+/** OTC fork: how many BONUS RPs (SWARM, POLLINATOR 1, POLLINATOR 2) each alliance earned */
+function otcBonusRpOf(w: World): Record<Alliance, number> {
+  const rp = bbScoreWorld(w).rp;
+  const n = (a: Alliance): number => +rp[a].swarm + +rp[a].pollinator1 + +rp[a].pollinator2;
+  return { red: n('red'), blue: n('blue') };
+}
 /* TYPE-ONLY, and it has to stay that way: `./ranked` imports `./db/repo`, which imports `pg`.
    A value import here would drag a Postgres driver into the browser bundle — see
    `server/eloMode.ts` and `docs/lan-webrtc.md` §5. */
@@ -402,6 +410,9 @@ export interface MatchOutcome {
   result: ReplayResult;
   replay: Replay;
   participants: MatchParticipant[];
+  /** OTC fork: BIOBUZZ bonus ranking points per alliance (SWARM + POLLINATOR 1 + 2), read off
+   *  the settled world, for the tournament ranking (server/otc.ts). Absent for other games. */
+  otcBonusRp?: Record<Alliance, number>;
 }
 
 /**
@@ -3115,6 +3126,7 @@ export class Room {
         result,
         replay,
         participants,
+        otcBonusRp: this.game === 'biobuzz' ? otcBonusRpOf(w) : undefined,
       });
       // resolves once persisted (async DB write): versus → per-driver ELO deltas;
       // record → the run's leaderboard standing. Broadcast so the results screen

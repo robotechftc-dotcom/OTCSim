@@ -21,8 +21,8 @@ export type ResolvedTheme = 'light' | 'dark';
 
 /** keep in sync with `--ds-bg` in shell.css (light `:root` / dark `[data-theme]`) */
 export const THEME_BG: Record<ResolvedTheme, string> = {
-  light: '#f9faf7',
-  dark: '#20262c',
+  light: '#f4f5f8',
+  dark: '#181a22',
 };
 
 const isPref = (v: unknown): v is ThemePref => v === 'system' || v === 'light' || v === 'dark';

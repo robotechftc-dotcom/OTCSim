@@ -21,40 +21,42 @@
    dark block on purpose. */
 :root {
   /* ---- surfaces (Level 0 floor → Level 1 cards) ---- */
-  --ds-bg: #f9faf7;
-  --ds-bar: #f3f4f1;
+  /* Robotech identity, light side: branco and grafite, the escudo blue as the one action
+     colour. Brand-based, not the logo transcribed: the palette sets the family, the
+     existing contrast measurements still decide each value (npm run contrast). */
+  --ds-bg: #f4f5f8;
+  --ds-bar: #ffffff;
   --ds-panel: #ffffff;
-  --ds-tile: #edeeec;
+  --ds-tile: #eceef3;
 
-  /* ---- ink: deep charcoal-grey, never pure black (DESIGN.md "Neutrals") ---- */
-  --ds-ink: #191c1b;
-  --ds-ink-dim: #404945;
-  /* DESIGN.md's `outline` #707975 lands at ~3.9:1 on the floor — below AA for
-     body text. Darkened to clear 4.5:1; the pastel outline lives on --ds-line. */
-  --ds-mut: #5c645f;
+  /* ---- ink: Grafite #12131A family, never pure black ---- */
+  --ds-ink: #12131a;
+  --ds-ink-dim: #2a2d3a;
+  /* Darkened to clear 4.5:1 on the floor; the soft outline lives on --ds-line. */
+  --ds-mut: #545a6d;
 
-  --ds-line: #c0c9c4;
-  --ds-line-soft: #d9dad8;
+  --ds-line: #c6c9d4;
+  --ds-line-soft: #e2e4ea;
   /* INTERACTIVE boundaries only (WCAG 1.4.11 wants 3:1). `.ds-input` is a --ds-tile
      fill on a --ds-panel card = 1.16:1, so its 1px border IS the whole control.
      Card strokes stay on --ds-line — the pastel look depends on it staying soft.
      3.06:1 on --ds-panel; only ~2.6 on --ds-tile, so an input recessed into a tile
      well needs darker (#7d8883). Measure before assuming. */
-  --ds-line-strong: #8b9691;
+  --ds-line-strong: #7d8397;
 
-  /* ---- primary: soft mint ---- */
-  --ds-accent: #366758;
+  /* ---- primary: azul escudo (#003296 in the team's palette) ---- */
+  --ds-accent: #003296;
   --ds-accent-ink: #ffffff;
   /* the darker hue under a "thick" keycap button + the block-shadow it presses into */
-  --ds-accent-edge: #24463b;
-  --ds-accent-soft: #b5ead7;
-  --ds-accent-soft-ink: #1c4f41;
+  --ds-accent-edge: #00205e;
+  --ds-accent-soft: #dbe5ff;
+  --ds-accent-soft-ink: #002a7a;
   /* The MUTED sibling of --ds-accent-soft-ink, for sub-labels on a SELECTED row.
      --ds-mut is tuned against --ds-panel and lands at 3.78:1 once the row turns
      mint, so secondary text needs an ink grounded on --ds-accent-soft like the
      primary one. Replaces a `color-mix(--ds-accent-soft-ink 78%, transparent)`
      that cleared AA on dark (4.7:1) but not on light (4.2:1). */
-  --ds-accent-soft-mut: #2f6455;
+  --ds-accent-soft-mut: #284c8f;
 
   /* STAFF (the admin ◆ badge). A saturated cyan, off every other job: not alliance blue
      (it sat on the blue alliance half and vanished), not the owner's accent, not the
@@ -63,7 +65,7 @@
   --ds-staff: #0e6f8e;
   --ds-staff-ink: #ffffff;
 
-  --ds-you: rgba(54, 103, 88, 0.1);
+  --ds-you: rgba(0, 50, 150, 0.1);
 
   /* ---- shape: "soft-blocky" molded plastic ---- */
   /* SPACING — a 4px grid. See docs/ui-standard.md §2. Before these existed every
@@ -274,6 +276,13 @@
   /* Jakarta = the friendly workhorse; Grotesk = labels + technical data (scores,
      timers, keycaps). Both are VARIABLE cuts, so `font-weight: 750` is real. */
   --ds-font-ui: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* the brand's display face (the home wordmark only). Condensed, so it reads as a
+     badge, not as body type; body and headings stay on --ds-font-ui. */
+  --ds-font-display: 'Anton', 'Arial Narrow', Impact, sans-serif;
+
+  /* the two brand hues used as SOLID marks only (the app-bar stripe), never as text */
+  --ds-brand-red: #be0000;
+  --ds-brand-blue: #003296;
   --ds-font-mono: 'Space Grotesk Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
@@ -309,33 +318,37 @@
      1.34, so the sun stays in the top-left and the shadow RULES don't change.
      Bonus: #20262c is lighter than the field #14161a, so the canvas reads as a
      recessed well in the app surface. */
-  --ds-bg: #20262c;
-  --ds-bar: #252b32;
-  --ds-panel: #272e35;
-  --ds-tile: #1a2026; /* recessed is DARKER than its panel in both modes */
+  /* Robotech identity, dark side: Preto pista / Grafite / Aço for the surfaces, Névoa for
+     secondary text, and the Elétrico blue lifted to #8DB0FF (the team's "palavras" tint)
+     so it clears AA as TEXT on the panel, not only as a fill. */
+  --ds-bg: #181a22;
+  --ds-bar: #1d1f29;
+  --ds-panel: #22252f;
+  --ds-tile: #0d0e13; /* recessed is DARKER than its panel in both modes */
 
-  --ds-ink: #e8eae7;
-  --ds-ink-dim: #b6bcb8;
-  /* #8d9691 was the obvious mirror but lands at 4.52 on --ds-panel — a rounding
-     error from failing, the same trap as light mode's #707975. */
-  --ds-mut: #949e98;
+  --ds-ink: #f2f3f7;
+  --ds-ink-dim: #c4c8d6;
+  --ds-mut: #a0a6b8;
 
-  --ds-line: #404a52;
-  --ds-line-soft: #04070a; /* the block shadow; see the surfaces note above */
+  --ds-line: #3a3f4d;
+  --ds-line-soft: #05060a; /* the block shadow; see the surfaces note above */
   /* Interactive borders. The plan proposed #6b7680 (3.29 vs --ds-bg), but an input's
      border is measured against the CARD BEHIND IT, not the floor — and #6b7680 is only
      2.96 on --ds-panel, failing 1.4.11 by 0.04. Light mode tunes to panel too (3.06). */
-  --ds-line-strong: #727d86; /* 3.27 on --ds-panel · 3.63 on --ds-bg */
+  --ds-line-strong: #6e7486; /* tuned against --ds-panel, as in light mode */
 
   /* THE INKS INVERT WITH THE FILL. White on the light mint #5fb597 is 2.46:1 —
      the single most dangerous swap in this theme. */
-  --ds-accent: #5fb597;
-  --ds-accent-ink: #0f1214;
-  --ds-accent-edge: #3f7f69; /* keycap edge stays darker than its fill in both modes */
-  --ds-accent-soft: #22463c; /* a mint-tinted dark, not a pale blob */
-  --ds-accent-soft-ink: #8fdcc2;
-  --ds-accent-soft-mut: #7cc0a8; /* muted sibling; see the light block */
-  --ds-you: rgba(95, 181, 151, 0.14);
+  --ds-accent: #8db0ff;
+  --ds-accent-ink: #0b0d14;
+  --ds-accent-edge: #3d74ff; /* keycap edge stays darker than its fill in both modes */
+  --ds-accent-soft: #1b2c55; /* a blue-tinted dark, not a pale blob */
+  --ds-accent-soft-ink: #bfd2ff;
+  --ds-accent-soft-mut: #9db8f0; /* muted sibling; see the light block */
+  --ds-you: rgba(141, 176, 255, 0.14);
+  /* on the dark bar the light-side blue disappears, so the stripe takes the brighter pair */
+  --ds-brand-red: #ff2330;
+  --ds-brand-blue: #3d74ff;
 
   /* Semantics that must stay READABLE invert. --ds-warn's dark value is essentially
      the pre-redesign --amber: it only became burnt amber to survive the light floor. */
@@ -415,6 +428,25 @@
    and `min-height` holds the bar to it — border-box, so it exactly matches what the bar already
    measured. That also kills a real shift on load: the bar was 57px until the webfont swapped and
    then grew to 63, dragging the whole page down with it. */
+/* the team's signature under the app bar: a red half and a blue half, two solid bars,
+   not a gradient. Drawn with pseudo-elements so the 1px hairline below stays the border. */
+.ds-bar::before,
+.ds-bar::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 50%;
+  height: var(--ds-s-1);
+  pointer-events: none;
+}
+.ds-bar::before {
+  background: var(--ds-brand-red);
+}
+.ds-bar::after {
+  left: 50%;
+  background: var(--ds-brand-blue);
+}
 .ds-bar {
   display: flex;
   align-items: center;
@@ -1198,8 +1230,11 @@
   padding: 24px 0 8px;
 }
 .ds-home-title {
+  font-family: var(--ds-font-display);
   font-size: clamp(44px, 7vw, 64px);
-  font-weight: 800;
+  /* Anton ships one weight; 800 would make the browser fake a bold on top of it */
+  font-weight: 400;
+  text-transform: uppercase;
   letter-spacing: var(--ds-track-tight);
   /* the one display size in the app (the home wordmark), deliberately off the type scale;
      its line-height is still the single-line 1 */

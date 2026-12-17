@@ -19,6 +19,8 @@ import { appBuild, probePrimary } from './net/env';
 // Variable cuts, because shell.css asks for weights off the 100 grid (750).
 import '@fontsource-variable/plus-jakarta-sans';
 import '@fontsource-variable/space-grotesk';
+// the brand's display face, for the home wordmark only (--ds-font-display). One weight.
+import '@fontsource/anton';
 import './ui/styles.css';
 import './ui/shell.css';
 // the tutorial step card (roadmap item 6). Its own file, LAST: `styles.css`/`shell.css` are one

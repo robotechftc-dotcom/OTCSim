@@ -32,7 +32,7 @@ function showSplash() {
     skipTaskbar: true,
     alwaysOnTop: true,
     show: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#20262c' : '#f9faf7',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#181a22' : '#f4f5f8',
     // no preload, no node: this page is static markup and must stay that way
     webPreferences: { contextIsolation: true, nodeIntegration: false },
   });
@@ -74,7 +74,7 @@ function createWindow() {
     // electron-builder generates from build/icon.png; no runtime path needed.
     // tracks --ds-bg in src/ui/shell.css (and THEME_BG in src/theme.ts) — otherwise
     // the window flashes the wrong ground before the renderer first paints.
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#20262c' : '#f9faf7',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#181a22' : '#f4f5f8',
     title: 'DSIM',
   });
 

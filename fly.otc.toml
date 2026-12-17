@@ -18,8 +18,9 @@ primary_region = 'gru'
   # a frota inteira é uma região: o matchmaker e todo host de partida ficam em gru
   DEPLOY_REGIONS = 'gru'
   MATCHMAKER_REGION = 'gru'
-  # salas em threads de trabalho, uma por vCPU além da primeira (docs/scaling-multicore.md)
-  SIM_WORKERS = 'auto'
+  # 0 = rooms in-process: the referee's START/ABORT reach a tournament room directly
+  # (server/otc.ts). One shared-cpu-4x core holds several 2v2 rooms of a regional.
+  SIM_WORKERS = '0'
 
 [http_service]
   internal_port = 8080

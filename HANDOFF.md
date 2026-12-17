@@ -1,3 +1,14 @@
+# HANDOFF — 2026-12-17 (OTC Fase 1: contas, inscrição, salas por conta, árbitro, ranking 2026-27)
+
+**State: branch `otc-torneio`.** `build`, `server:check`, `uiaudit`, `docaudit`, `contrast`, `bundleaudit`, `test:mm`, `test:otc` (smoke + PGlite + sala real) passam. `npm test`: só a checagem de `fieldDims.gen.ts`, que já falhava no upstream.
+
+- **Papéis:** Robotech = `ADMIN_USER_IDS`; operadoras e árbitros por torneio (`@usuário`); uma conta por equipe (`otc_team_accounts`, 0901). Guia: `docs/otc.md`.
+- **Sala de torneio:** `otcAdmission` (server/otc.ts) no join; `Room.otc` força a aliança, recusa bot, START de jogador, rematch e volta ao lobby; o árbitro usa `otcStart`/`otcReset` via `setOtcRoomAccess` (precisa `SIM_WORKERS=0`, já no fly.otc.toml). ⚠️ O join minúsculo os códigos: compare sempre sem caixa.
+- **Resultado:** o fim da partida vai para `review`; só conta depois que o árbitro confirma (com ausências e cartões). No-show = time do horário sem conta presente.
+- **Removido da Fase 0:** senha de organizador (`OTC_ADMIN_KEY`) e códigos de sala visíveis como forma de entrar.
+- **Fase 2 (próximo):** seleção de alianças ao vivo com proteção contra queda; dupla eliminação pelas tabelas 13-3 a 13-6; número de alianças pela tabela 13-2.
+- **Não testado ao vivo** com 4 pessoas: precisa do deploy (Neon + Fly + Vercel).
+
 # HANDOFF — 2026-12-16 (OTC fork: servidor só em gru + torneios)
 
 **State: branch `otc-torneio` do fork robotechftc-dotcom/OTCSim.** `build`, `server:check`, `uiaudit`, `docaudit`, `bundleaudit`, `test:mm` e `test:otc` (smoke puro + PGlite) passam. `npm test`: ver a mensagem do commit (uma checagem de `fieldDims.gen.ts` já falhava no upstream, sem relação com este trabalho).

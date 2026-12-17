@@ -1,37 +1,40 @@
 /**
  * OTC tournaments — the client's calls to `/api/otc…` (server/otc.ts). Fork-only.
- *
- * The organizer key lives in sessionStorage only: it is typed once per browser tab and is
- * never written to localStorage, the account or the URL.
+ * Every call carries the signed-in account's token when there is one: the server decides what
+ * this account may see and do (Robotech admin, operator, referee, team).
  */
 import { gameServerHttpUrl } from './env';
-import { OTC_ADMIN_SESSION_KEY, OTC_MY_TEAM_KEY } from '../storageKeys';
+import { getAuthToken } from '../lib/authClient';
+import { OTC_MY_TEAM_KEY } from '../storageKeys';
 import type { OtcSummary, OtcView } from './otcTournament';
 
-
-export function savedAdminKey(): string {
-  try {
-    return sessionStorage.getItem(OTC_ADMIN_SESSION_KEY) ?? '';
-  } catch {
-    return '';
-  }
+/** a tournament room as the referee sees it (mirrors `OtcRoomState` in server/otc.ts) */
+export interface OtcRoomState {
+  phase: 'lobby' | 'playing' | 'done';
+  players: { userId: string; name: string; alliance: 'red' | 'blue'; connected: boolean }[];
+  timeLeft?: number;
 }
 
-export function setSavedAdminKey(k: string): void {
-  try {
-    if (k) sessionStorage.setItem(OTC_ADMIN_SESSION_KEY, k);
-    else sessionStorage.removeItem(OTC_ADMIN_SESSION_KEY);
-  } catch {
-    /* storage unavailable: the key just is not remembered */
-  }
+export interface OtcAccountTeam {
+  number: number;
+  name: string;
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+export interface OtcListMe {
+  signedIn: boolean;
+  admin: boolean;
+  team: OtcAccountTeam | null;
+}
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const base = gameServerHttpUrl();
   if (!base) throw new Error('Este site não tem servidor do jogo configurado.');
+  const token = await getAuthToken().catch(() => null);
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
+  if (token) headers.authorization = `Bearer ${token}`;
   let res: Response;
   try {
-    res = await fetch(base + path, init);
+    res = await fetch(base + path, { ...init, headers });
   } catch {
     throw new Error('Não consegui falar com o servidor. Tente de novo em alguns segundos.');
   }
@@ -40,17 +43,20 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const fetchTournaments = (): Promise<{ enabled: boolean; admin: boolean; tournaments: OtcSummary[] }> =>
-  call('/api/otc');
+export const fetchTournaments = (): Promise<{ tournaments: OtcSummary[]; me: OtcListMe }> => call('/api/otc');
 
 export const fetchTournament = (id: string): Promise<OtcView> => call(`/api/otc/${encodeURIComponent(id)}`);
 
-/** an organizer operation; resolves to the updated tournament (or `{ ok }` for check/delete) */
-export function otcAdmin<T = OtcView>(op: string, args: Record<string, unknown> = {}, key = savedAdminKey()): Promise<T> {
-  return call<T>('/api/otc/admin', {
+/** referee: who is in each open match's room */
+export const fetchLive = (id: string): Promise<Record<string, OtcRoomState>> =>
+  call(`/api/otc/${encodeURIComponent(id)}/live`);
+
+/** any operation; resolves to the updated tournament view for tournament operations */
+export function otcAct<T = OtcView>(op: string, args: Record<string, unknown> = {}): Promise<T> {
+  return call<T>('/api/otc/act', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ...args, op, key }),
+    body: JSON.stringify({ ...args, op }),
   });
 }
 

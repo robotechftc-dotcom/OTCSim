@@ -2,67 +2,80 @@
 
 Este repositório é um fork do [DSIM](https://github.com/genius0412/dsim), de Dohun Kim,
 licenciado sob a PolyForm Noncommercial 1.0.0 (veja `LICENSE` e `NOTICE`). O jogo é o do DSIM,
-sem mudanças. O fork acrescenta duas coisas:
+sem mudanças. O fork acrescenta:
 
 1. **Servidor só no Brasil** — `fly.otc.toml`, uma máquina em `gru` (São Paulo).
-2. **Torneios** — a página `/torneio` (menu Play → "Torneio OTC").
+2. **Torneios OTC** — a página `/torneio` (menu Play → "Torneio OTC"), com contas e papéis.
+
+## Contas e papéis
+
+Tudo usa as contas do DSIM (Neon Auth). Cada conta tem um `@usuário`.
+
+| papel | quem | pode |
+|---|---|---|
+| Robotech (admin) | a conta em `ADMIN_USER_IDS` | criar/apagar torneios, nomear as operadoras de cada um, adicionar equipe direto (Nacional), e tudo abaixo |
+| operadora | nomeada por torneio | abrir/fechar inscrições, aprovar/recusar equipes, formato, sorteio, nomear árbitros, alianças |
+| árbitro | a operadora + contas que ela nomear | iniciar, encerrar, conferir/confirmar placar, cartões, ausências, repetir partida |
+| equipe | uma conta por equipe | dizer qual equipe é (número + nome), se inscrever, entrar nas próprias partidas |
+
+## Como um regional funciona
+
+1. **Robotech** cria o torneio e nomeia a operadora.
+2. **Operadora** abre as inscrições. Cada equipe, logada, preenche "Minha equipe" e clica em
+   "Inscrever". A operadora aprova ou recusa (com motivo); recusada, a equipe corrige e manda de
+   novo. Cada equipe só disputa **um regional por temporada**.
+3. **Operadora** sorteia as classificatórias (2v2, surrogates para completar a rodada). As
+   inscrições fecham.
+4. **Partidas:** a equipe clica em "Entrar na partida" e cai na sala certa, na aliança certa.
+   Só as 4 equipes daquela partida entram como pilotos; qualquer um pode assistir. **Sem bot**, e
+   **só o árbitro inicia**.
+5. **Árbitro** vê quem está na sala e aperta **Iniciar** — quem não estiver é **ausente
+   (no-show)**. Pode **Encerrar** no meio (nada é registrado). Quando a partida acaba, ele
+   **confere o placar** (vem do simulador; pode corrigir), marca **ausências e cartões** e
+   **confirma**. Ou manda **repetir a partida** na mesma sala.
+6. **Ranking** (manual 2026-27, tabela 13-1): RS (média de RP), média de pontos sem faltas,
+   média de TIPS, média de AUTO, sorteio. RP: vitória 3, empate 1, + SWARM, POLLINATOR 1 e 2.
+   - **Ausente:** 0 RP, 0 pontos, 0 nos desempates, e a partida conta na média.
+   - **Surrogate:** não conta.
+   - **Cartões (10.6.1):** amarelo fica guardado; o segundo vira vermelho; vermelho
+     desqualifica (classificatória: só a equipe, com 0 na partida; eliminatória: a aliança
+     inteira perde). Amarelos zeram no fim das classificatórias.
+7. **Seleção de alianças e eliminatórias:** por enquanto a operadora registra as alianças e as
+   eliminatórias são simples. **Fase 2:** seleção ao vivo (com proteção contra queda) e dupla
+   eliminação nas chaves do manual (2, 4, 6 e 8 alianças, conforme o número de equipes).
 
 ## Subir o servidor (Fly, região gru)
 
 ```bash
-# uma vez: crie o banco no Neon e guarde a URL do pooler
-fly secrets set -a otcsim DATABASE_URL='postgres://…' OTC_ADMIN_KEY='uma-senha-longa'
+fly auth login
+fly secrets set -a otcsim DATABASE_URL='postgres://…' NEON_AUTH_URL='https://…' ADMIN_USER_IDS='<id da conta da Robotech>'
 ./scripts/fly-deploy.sh --otc        # NUNCA um `fly deploy` sem o script
 fly machine list -a otcsim           # deve haver UMA máquina, em gru
 ```
 
 Troque `otcsim` pelo nome do app de vocês em `fly.otc.toml` (ou `FLY_OTC_APP=…`).
-`DEPLOY_REGIONS=gru` faz o matchmaker e todas as partidas ficarem em São Paulo; sem essa
-variável o servidor volta à frota do DSIM.
+`fly.otc.toml` define `DEPLOY_REGIONS=gru` (todas as partidas em São Paulo) e `SIM_WORKERS=0`
+(as salas ficam no processo principal, que é por onde o árbitro as controla).
 
 ## Site (Vercel)
 
-Variáveis de build: `VITE_GAME_SERVER_URL=wss://<app>.fly.dev` (e as de auth do Neon, se usarem
-contas). O resto é o deploy zero-config do DSIM.
-
-## Como um torneio funciona
-
-| fase | quem | o quê |
-|---|---|---|
-| Inscrições | organizador | cria o torneio, cadastra as equipes (número + nome), escolhe partidas por equipe, 2 ou 4 alianças e melhor de 1 ou 3 |
-| Classificatórias | sistema | sorteia partidas 2v2 (2 equipes por aliança); cada partida tem um **código de sala** próprio; completa a última rodada com *surrogates* |
-| | equipes | na página do torneio, "Jogar → Vermelho/Azul" entra na sala certa, em BIOBUZZ |
-| | sistema | quando a partida termina, o placar entra sozinho. Se a sala não tinha 2 + 2 robôs, ou teve bot, fica **em revisão** |
-| Seleção | organizador | confirma as alianças (vem preenchido pelo ranking) |
-| Eliminatórias | sistema | 4 alianças: SF1 = A1×A4, SF2 = A2×A3, depois a final; 2 alianças: só a final. Empate não conta, outra partida é aberta |
-| Fim | — | a página mostra a aliança **campeã** e a **finalista** |
-
-Ranking (manual BIOBUZZ, tabelas 10-2/10-3): vitória 3 RP, empate 1, mais SWARM, POLLINATOR 1 e
-POLLINATOR 2 (lidos do campo no fim da partida). RS = média de RP; desempate pela média de pontos
-da aliança, depois o maior placar.
-
-O organizador pode **aceitar** um resultado em revisão, **lançar um placar à mão** ou **anular**
-uma partida (ela ganha um código de sala novo e a sala antiga deixa de contar).
+Variáveis de build: `VITE_GAME_SERVER_URL=wss://<app>.fly.dev` e `VITE_NEON_AUTH_URL=<a mesma do
+Neon Auth>`. O `vercel.json` do DSIM só publica as branches `main` e `alpha`.
 
 ## Onde está o código
 
 | arquivo | o quê |
 |---|---|
-| `src/net/otcTournament.ts` | todas as regras, puras (sorteio, ranking, eliminatórias) |
-| `server/otc.ts` | banco (um documento JSON por torneio), API `/api/otc…`, gancho de fim de partida |
-| `server/db/migrations/0900_otc_tournaments.sql` | tabelas `otc_tournaments` e `otc_codes` |
-| `server/room.ts` | só acrescenta `otcBonusRp` ao resultado da partida |
-| `server/index.ts` | chama `otcOnMatchEnd` quando uma sala termina |
+| `src/net/otcTournament.ts` | todas as regras, puras (inscrição, sorteio, cartões, ranking, eliminatórias) |
+| `server/otc.ts` | permissões, banco (um documento JSON por torneio), API `/api/otc…`, admissão na sala, resultado do fim da partida |
+| `server/db/migrations/0900_*.sql`, `0901_*.sql` | torneios, códigos de sala, equipe de cada conta |
+| `server/room.ts` | política OTC na sala: aliança fixa, sem bot, só o árbitro inicia/encerra, números do ranking |
+| `server/index.ts` | admissão na entrada da sala e ponte para os controles do árbitro |
 | `server/regions.ts` | `DEPLOY_REGIONS` configurável por variável de ambiente |
 | `src/ui/Tournament.tsx`, `src/ui/otc.css` | as páginas |
-| `scripts/otcsmoke.ts`, `scripts/otcdbtest.ts` | `npm run test:otc` |
-
-As mudanças fora desses arquivos foram mantidas mínimas para dar para puxar correções do DSIM.
+| `scripts/otcsmoke.ts`, `otcdbtest.ts`, `otcroomtest.ts` | `npm run test:otc` |
 
 ## Limites conhecidos
 
-- O sistema não sabe **quem** é cada equipe dentro da sala: confia que cada uma entra pelo botão
-  da própria aliança. O organizador confere pela lista de nomes "Na sala" quando um resultado
-  cai em revisão, e pode assistir qualquer partida.
-- Eliminatória simples (não é a dupla eliminação da FTC).
-- Sem banco (`DATABASE_URL`), os torneios ficam desligados.
+- Uma sala de torneio só funciona com `SIM_WORKERS=0` (já configurado no `fly.otc.toml`).
+- Não testado ainda com 4 pessoas reais conectadas: testar antes do primeiro evento.

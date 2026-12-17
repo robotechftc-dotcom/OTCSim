@@ -1,11 +1,11 @@
 /**
- * OTC tournaments against a REAL Postgres (PGlite, in memory) — `npm run test:otc`
- * runs this after `scripts/otcsmoke.ts`. Exercises the migration, the row-locked
- * `mutate`, the HTTP surface and the end-of-match hook exactly as the server calls them.
+ * OTC tournaments against a REAL Postgres (PGlite, in memory) — `npm run test:otc` runs this
+ * after `scripts/otcsmoke.ts`. Exercises the migrations, the permissions of every operation,
+ * the row-locked `mutate`, room admission, the end-of-match hook and the referee's room
+ * controls (through a fake room), exactly as the server calls them.
  */
 import { PGlite } from '@electric-sql/pglite';
 import type { IncomingMessage } from 'node:http';
-import { Readable } from 'node:stream';
 import { setPoolForTests, type DbPool } from '../server/db/pool';
 import type { MatchOutcome } from '../server/room';
 import type { OtcView } from '../src/net/otcTournament';
@@ -35,7 +35,7 @@ function adapt(db: PGlite): DbPool {
 }
 
 async function main(): Promise<void> {
-  process.env.OTC_ADMIN_KEY = 'segredo-de-teste';
+  process.env.ADMIN_USER_IDS = 'robotech';
   const db = new PGlite();
   await db.waitReady;
   setPoolForTests(adapt(db));
@@ -43,106 +43,127 @@ async function main(): Promise<void> {
   const otc = await import('../server/otc');
   await migrate();
 
-  /** call the HTTP handler the way server/api.ts does */
-  const call = async (method: string, path: string, body?: unknown): Promise<{ code: number; body: any }> => {
-    let out = { code: 0, body: null as unknown };
-    const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]) as unknown as IncomingMessage;
-    (req as { method?: string }).method = method;
-    const readBody = async (r: IncomingMessage): Promise<string> => {
-      let s = '';
-      for await (const chunk of r as unknown as AsyncIterable<Buffer | string>) s += chunk.toString();
-      return s;
-    };
-    const handled = await otc.handleOtcApi(req, new URL(path, 'http://x'), (code, b) => (out = { code, body: b }), readBody);
-    check(`http ${method} ${path}: handled`, handled);
-    return out as { code: number; body: any };
+  // accounts: Robotech, an operator, a referee, a stranger and eight teams
+  const users = ['robotech', 'op', 'ref', 'stranger', ...Array.from({ length: 8 }, (_, i) => `team${i}`)];
+  for (const u of users) await db.query('insert into profiles (user_id, handle, username) values ($1, $2, $3)', [u, u, u]);
+  const as = (userId: string) => ({ userId, name: userId, admin: userId === 'robotech' });
+  const ok = async (who: string, body: Record<string, unknown>): Promise<any> => otc.otcActForTest(as(who), body);
+  const err = async (who: string, body: Record<string, unknown>): Promise<string> => {
+    try {
+      await otc.otcActForTest(as(who), body);
+      return '';
+    } catch (e) {
+      return String((e as Error).message);
+    }
   };
-  const admin = (op: string, extra: Record<string, unknown> = {}) =>
-    call('POST', '/api/otc/admin', { key: 'segredo-de-teste', op, ...extra });
 
-  check('http: other paths are not ours', !(await otc.handleOtcApi({} as IncomingMessage, new URL('http://x/api/elo'), () => {}, async () => '')));
+  // ---- creation is Robotech's ----
+  check('create: an operator cannot create', (await err('op', { op: 'create', name: 'X' })).includes('permissão'));
+  const v0 = (await ok('robotech', { op: 'create', name: 'Regional Sergipe', season: '2026-27', operators: ['@op'] })) as OtcView;
+  const id = v0.tournament.id;
+  check('create: operator named by @username', v0.tournament.operators[0]?.userId === 'op');
+  check('create: unknown username is an error', (await err('robotech', { op: 'setOperators', id, usernames: ['ninguem'] })).includes('@ninguem'));
 
-  const bad = await call('POST', '/api/otc/admin', { key: 'errada', op: 'check' });
-  check('admin: wrong key refused', bad.code === 403, bad);
-  check('admin: right key accepted', (await admin('check')).code === 200);
+  // ---- operator ----
+  check('operator: a stranger cannot open registration', (await err('stranger', { op: 'setRegistration', id, open: true })).includes('permissão'));
+  await ok('op', { op: 'setRegistration', id, open: true });
+  await ok('op', { op: 'setReferees', id, usernames: '@ref' });
+  await ok('op', { op: 'options', id, matchesPerTeam: 2, playoffAlliances: 2 });
 
-  const created = await admin('create', { name: 'Regional Sergipe', matchesPerTeam: 2, playoffAlliances: 2, bestOf: 1 });
-  check('create: 200', created.code === 200, created);
-  const id = (created.body as OtcView).tournament.id;
-  const list = await call('GET', '/api/otc');
-  check('list: shows it', list.body.tournaments.some((t: { id: string }) => t.id === id), list.body);
+  // ---- teams ----
+  check('team: must say which team it is first', (await err('team0', { op: 'register', id })).includes('equipe'));
+  for (let i = 0; i < 8; i++) {
+    await ok(`team${i}`, { op: 'setTeam', number: 26900 + i, name: `Equipe ${i}` });
+    await ok(`team${i}`, { op: 'register', id });
+  }
+  let v = (await ok('op', { op: 'reject', id, userId: 'team7', reason: 'número errado' })) as OtcView;
+  check('reject: with a reason', v.tournament.registrations.find((r) => r.userId === 'team7')?.reason === 'número errado');
+  await ok('team7', { op: 'register', id });
+  for (let i = 0; i < 8; i++) v = (await ok('op', { op: 'approve', id, userId: `team${i}` })) as OtcView;
+  check('approve: 8 teams', v.tournament.teams.length === 8);
 
-  const teams = Array.from({ length: 6 }, (_, i) => ({ number: 26900 + i, name: `Equipe ${i}` }));
-  check('teams: added', (await admin('addTeams', { id, teams })).body.tournament.teams.length === 6);
-  const gen = await admin('generate', { id });
-  check('generate: 3 matches for 6 teams × 2', gen.body.tournament.matches.length === 3, gen.body);
-  const codes = (await db.query<{ n: number }>('select count(*)::int as n from otc_codes where tournament_id = $1', [id])).rows[0].n;
-  check('generate: every room code is recorded', codes === 3, codes);
-  const err = await admin('generate', { id });
-  check('generate: a second draw is a 400 with a sentence', err.code === 400 && typeof err.body.error === 'string', err);
+  // one regional per season
+  const other = (await ok('robotech', { op: 'create', name: 'Regional Bahia', season: '2026-27', operators: ['op'] })) as OtcView;
+  await ok('op', { op: 'setRegistration', id: other.tournament.id, open: true });
+  check('season: a second regional is refused', (await err('team0', { op: 'register', id: other.tournament.id })).includes('já está inscrita'));
+  const nac = (await ok('robotech', { op: 'create', name: 'Nacional', kind: 'nacional', season: '2026-27' })) as OtcView;
+  check('nacional: only Robotech adds teams', (await err('op', { op: 'addTeam', id: nac.tournament.id, username: 'team0', number: 26900 })).includes('permissão'));
+  const nv = (await ok('robotech', { op: 'addTeam', id: nac.tournament.id, username: '@team0', number: 26900, name: 'Equipe 0' })) as OtcView;
+  check('nacional: added directly', nv.tournament.teams.length === 1);
 
-  // a room ends: the hook files it
-  const view = (await call('GET', `/api/otc/${id}`)).body as OtcView;
-  const outcome = (code: string, red: number, blue: number, players = 4, bots = false): MatchOutcome =>
-    ({
-      game: 'biobuzz',
-      config: { kind: 'versus', game: 'biobuzz' },
-      ranked: false,
-      bots,
-      result: { score: { red, blue }, foulPoints: { red: 0, blue: 0 }, hash: 0, ticks: 0 },
-      replay: {} as never,
-      participants: Array.from({ length: players }, (_, i) => ({
-        clientId: `c${i}`,
-        handle: `piloto${i}`,
-        alliance: i < 2 ? 'red' : 'blue',
-        drivetrain: 'mecanum',
-        score: 0,
-        spec: {} as never,
-        assists: {} as never,
-      })),
-      otcBonusRp: { red: 2, blue: 0 },
-    }) as unknown as MatchOutcome;
+  // ---- views hide private data ----
+  const req = (auth?: string) => ({ method: 'GET', headers: auth ? { authorization: auth } : {} }) as unknown as IncomingMessage;
+  let pub: any = null;
+  await otc.handleOtcApi(req(), new URL(`http://x/api/otc/${id}`), (_c, b) => (pub = b), async () => '');
+  check('view: public sees no account ids or registrations', pub.tournament.teams.every((t: { userId: string }) => t.userId === '') && pub.tournament.registrations.length === 0, pub.tournament.registrations);
 
-  const [m1, m2, m3] = view.tournament.matches;
-  await otc.otcOnMatchEnd(m1.code, outcome(m1.code, 80, 40));
-  await otc.otcOnMatchEnd(m2.code, outcome(m2.code, 10, 90, 3));
-  await otc.otcOnMatchEnd('ZZZZZZ', outcome('ZZZZZZ', 1, 2)); // not a tournament room
-  let v = (await call('GET', `/api/otc/${id}`)).body as OtcView;
-  const f1 = v.tournament.matches.find((m) => m.id === m1.id)!;
-  const f2 = v.tournament.matches.find((m) => m.id === m2.id)!;
-  check('hook: clean match is done', f1.status === 'done' && f1.result?.red.score === 80, f1);
-  check('hook: bonus RP carried', f1.result?.red.bonusRp === 2);
-  check('hook: 3 drivers ⇒ review with a reason', f2.status === 'review' && (f2.result?.flags?.length ?? 0) > 0, f2);
-  const top = v.rankings[0];
-  check('ranking: winner of Q1 with bonus has RS 5', top.rs === 5, v.rankings);
+  // ---- schedule + rooms ----
+  v = (await ok('op', { op: 'generate', id })) as OtcView;
+  const q1 = v.tournament.matches[0];
+  check('generate: 4 matches, registration closed', v.tournament.matches.length === 4 && !v.tournament.registrationOpen);
+  const accountOf = (n: number) => `team${n - 26900}`;
+  const redUser = accountOf(q1.red[0]);
+  const outsider = ['team0', 'team1', 'team2', 'team3', 'team4', 'team5', 'team6', 'team7'].find(
+    (u) => ![...q1.red, ...q1.blue].map(accountOf).includes(u),
+  )!;
+  const code = q1.code.toLowerCase(); // the join path lowercases room codes
+  const a1 = await otc.otcAdmission(code, redUser);
+  check('admission: a scheduled team gets its alliance', !!a1 && a1.ok && a1.policy.roster[redUser] === 'red', a1);
+  const a2 = await otc.otcAdmission(code, outsider);
+  check('admission: another team is refused', !!a2 && !a2.ok, a2);
+  const a3 = await otc.otcAdmission(code, null);
+  check('admission: signed out is refused', !!a3 && !a3.ok);
+  check('admission: a normal room code is not ours', (await otc.otcAdmission('zzzzzz', redUser)) === null);
 
-  check('accept: 200', (await admin('accept', { id, match: m2.id })).code === 200);
-  await otc.otcOnMatchEnd(m3.code, outcome(m3.code, 50, 50, 4, true));
-  v = (await call('GET', `/api/otc/${id}`)).body;
-  check('hook: bot ⇒ review', v.tournament.matches.find((m) => m.id === m3.id)!.status === 'review');
-  const voided = await admin('void', { id, match: m3.id });
-  const m3b = (voided.body as OtcView).tournament.matches.find((m) => m.id === m3.id)!;
-  check('void: new code, scheduled', m3b.code !== m3.code && m3b.status === 'scheduled', m3b);
-  await otc.otcOnMatchEnd(m3.code, outcome(m3.code, 99, 0));
-  v = (await call('GET', `/api/otc/${id}`)).body;
-  check('void: the OLD room can no longer file', v.tournament.matches.find((m) => m.id === m3.id)!.status === 'scheduled');
-  await otc.otcOnMatchEnd(m3b.code, outcome(m3b.code, 60, 61));
-  v = (await call('GET', `/api/otc/${id}`)).body;
-  check('quals done ⇒ selection', v.tournament.status === 'selection', v.tournament.status);
+  // referee controls through a fake room
+  const calls: string[] = [];
+  otc.setOtcRoomAccess((c) =>
+    c.toUpperCase() === q1.code.toUpperCase()
+      ? { state: () => ({ phase: 'lobby', players: [] }), start: () => (calls.push('start'), null), reset: () => (calls.push('reset'), null) }
+      : null,
+  );
+  check('referee: a team cannot start', (await err(redUser, { op: 'start', id, match: q1.id })).includes('permissão'));
+  await ok('ref', { op: 'start', id, match: q1.id });
+  check('referee: start reaches the room', calls.includes('start'));
+  check('referee: a match with no room yet says so', (await err('ref', { op: 'start', id, match: v.tournament.matches[1].id })).includes('Ninguém'));
 
-  const seeds = v.rankings.map((r) => r.number);
-  const al = await admin('alliances', { id, alliances: [[seeds[0], seeds[1]], [seeds[2], seeds[3]]] });
-  check('alliances: 200', al.code === 200, al.body);
-  const fin = (al.body as OtcView).tournament.matches.find((m) => m.id === 'F-1')!;
-  check('final: opened with a room code', !!fin && /^[A-Z0-9]{6}$/.test(fin.code), fin);
-  await otc.otcOnMatchEnd(fin.code, outcome(fin.code, 30, 70));
-  v = (await call('GET', `/api/otc/${id}`)).body;
-  check('final: event done', v.tournament.status === 'done');
-  check('podium: champion is alliance 2', v.podium?.champion.join() === [seeds[2], seeds[3]].join(), v.podium);
+  // the room finishes with one red team missing
+  const present = [q1.red[1], ...q1.blue].map(accountOf);
+  const outcome = {
+    game: 'biobuzz',
+    config: { kind: 'versus', game: 'biobuzz' },
+    ranked: false,
+    result: { score: { red: 80, blue: 40 }, foulPoints: { red: 5, blue: 0 }, hash: 0, ticks: 0 },
+    replay: {},
+    participants: present.map((u, i) => ({ userId: u, handle: u, alliance: i === 0 ? 'red' : 'blue' })),
+    otcStats: { red: { bonusRp: 1, noFoul: 75, tips: 3, auto: 23 }, blue: { bonusRp: 0, noFoul: 40, tips: 1, auto: 3 } },
+  } as unknown as MatchOutcome;
+  await otc.otcOnMatchEnd(code, outcome);
+  v = (await ok('ref', { op: 'confirm', id, match: q1.id, cards: [{ team: q1.blue[0], card: 'yellow' }] })) as OtcView;
+  const m1 = v.tournament.matches[0];
+  check('hook: no-show detected from who was in the room', m1.result?.noShow.join() === String(q1.red[0]), m1.result);
+  check('hook: tiebreak numbers carried', m1.result?.red.noFoul === 75 && m1.result?.red.auto === 23 && m1.result?.red.tips === 3);
+  check('confirm: done, confirmed by the referee', m1.status === 'done' && m1.result?.confirmedBy === 'ref');
+  const nsRow = v.rankings.find((r) => r.number === q1.red[0])!;
+  check('ranking: no-show has 0 RP and counts', nsRow.rp === 0 && nsRow.played === 1 && nsRow.noShows === 1, nsRow);
+  check('ranking: yellow carried', v.rankings.find((r) => r.number === q1.blue[0])?.yellow === true);
+  check('admission: a played match refuses new seats', !((await otc.otcAdmission(code, redUser)) as { ok: boolean }).ok);
 
-  check('delete: 200', (await admin('delete', { id })).code === 200);
-  check('delete: codes cascade', (await db.query<{ n: number }>('select count(*)::int as n from otc_codes')).rows[0].n === 0);
-  check('get: 404 after delete', (await call('GET', `/api/otc/${id}`)).code === 404);
+  // replay resets the same room
+  v = (await ok('ref', { op: 'replay', id, match: q1.id })) as OtcView;
+  check('replay: scheduled again, room reset', v.tournament.matches[0].status === 'scheduled' && calls.includes('reset'));
+
+  // the live view is referee-only
+  let live: any = null;
+  let liveCode = 0;
+  await otc.handleOtcApi(req(), new URL(`http://x/api/otc/${id}/live`), (c, b) => ((liveCode = c), (live = b)), async () => '');
+  check('live: the public cannot see rooms', liveCode === 403, live);
+
+  // ---- deleting ----
+  check('delete: only Robotech', (await err('op', { op: 'delete', id })).includes('permissão'));
+  await ok('robotech', { op: 'delete', id });
+  const left = await db.query<{ n: number }>('select count(*)::int as n from otc_codes where tournament_id = $1', [id]);
+  check('delete: codes cascade', left.rows[0].n === 0);
 
   console.log(`otcdbtest: ${checks - failures}/${checks} passed`);
   if (failures) process.exit(1);

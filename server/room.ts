@@ -60,11 +60,28 @@ import { roomPersists } from './channel';
 import { eloMode } from './eloMode';
 import { bbScoreWorld } from '../src/games/biobuzz/score';
 
-/** OTC fork: how many BONUS RPs (SWARM, POLLINATOR 1, POLLINATOR 2) each alliance earned */
-function otcBonusRpOf(w: World): Record<Alliance, number> {
-  const rp = bbScoreWorld(w).rp;
-  const n = (a: Alliance): number => +rp[a].swarm + +rp[a].pollinator1 + +rp[a].pollinator2;
-  return { red: n('red'), blue: n('blue') };
+import type { OtcRoomPolicy, OtcRoomState } from './otc';
+
+/** OTC fork: per-alliance numbers the tournament ranking needs (Table 13-1), off the settled world */
+export interface OtcSideStats {
+  /** SWARM + POLLINATOR 1 + POLLINATOR 2 */
+  bonusRp: number;
+  /** alliance points without the fouls it was awarded */
+  noFoul: number;
+  tips: number;
+  /** AUTO points, latched when AUTO ended */
+  auto: number;
+}
+
+function otcStatsOf(w: World, auto: Record<Alliance, number> | null): Record<Alliance, OtcSideStats> {
+  const s = bbScoreWorld(w);
+  const one = (a: Alliance): OtcSideStats => ({
+    bonusRp: +s.rp[a].swarm + +s.rp[a].pollinator1 + +s.rp[a].pollinator2,
+    noFoul: w.match.scores[a].voided ? 0 : s[a].total,
+    tips: s[a].tips,
+    auto: auto?.[a] ?? 0,
+  });
+  return { red: one('red'), blue: one('blue') };
 }
 /* TYPE-ONLY, and it has to stay that way: `./ranked` imports `./db/repo`, which imports `pg`.
    A value import here would drag a Postgres driver into the browser bundle — see
@@ -410,9 +427,8 @@ export interface MatchOutcome {
   result: ReplayResult;
   replay: Replay;
   participants: MatchParticipant[];
-  /** OTC fork: BIOBUZZ bonus ranking points per alliance (SWARM + POLLINATOR 1 + 2), read off
-   *  the settled world, for the tournament ranking (server/otc.ts). Absent for other games. */
-  otcBonusRp?: Record<Alliance, number>;
+  /** OTC fork: BIOBUZZ numbers for the tournament ranking (server/otc.ts); absent for other games */
+  otcStats?: Record<Alliance, OtcSideStats>;
 }
 
 /**
@@ -431,6 +447,14 @@ export class Room {
   // but hold no robot slot and never count toward capacity/roster/persistence.
   private readonly spectators = new Map<string, Client>();
   private hostId = '';
+  /**
+   * OTC fork: set by server/index.ts when this room is a tournament match. Seats are the
+   * scheduled team accounts on their scheduled alliances; no bots; only a referee starts.
+   * Rooms running on worker threads never get one (fly.otc.toml runs SIM_WORKERS=0).
+   */
+  otc: OtcRoomPolicy | null = null;
+  /** OTC: each alliance's AUTO points, latched on the first tick after AUTO */
+  private otcAuto: Record<Alliance, number> | null = null;
   /** the seat `reserveHost` named, or '' for every room the cloud runs — see `detach` */
   private reservedHost = '';
   // monotonic connection counter: every add/reattach stamps the owning socket with
@@ -1198,6 +1222,7 @@ export class Room {
     client.conn = ++this.connSeq;
     if (!client.seatToken) client.seatToken = randomUUID();
     client.seatSecured = !!client.caps?.includes('seat');
+    if (this.otc && client.userId && this.otc.roster[client.userId]) client.player.alliance = this.otc.roster[client.userId];
     this.clients.set(client.id, client);
     if (!this.hostId) this.hostId = client.id;
     client.send({ t: 'welcome', clientId: client.id, seatToken: client.seatToken });
@@ -1905,6 +1930,8 @@ export class Room {
         // the matchmaker) — a client may re-pick its spec / pose / ready, never its
         // side, or two partners could stack one alliance.
         if (this.pendingMatch && this.phase === 'strategy') delete patch.alliance;
+        // OTC: the schedule decides the side
+        if (this.otc) delete patch.alliance;
         const namesBefore = Room.nameFingerprint(c.player);
         Object.assign(c.player, patch);
         /**
@@ -1969,6 +1996,10 @@ export class Room {
         if (this.holdUntil) this.sayHold();
         break;
       case 'start':
+        if (this.otc) {
+          c.send({ t: 'error', message: 'Quem inicia a partida é o árbitro.' });
+          break;
+        }
         // physics WASM may still be loading in the first moment after boot; refuse
         // rather than throw inside step() (which would kill the tick loop)
         if (id === this.hostId && this.world === null && this.phase === 'connecting') {
@@ -2000,6 +2031,10 @@ export class Room {
         // HOST ONLY, like `start` and `lobby`: the roster is shared state and one guest must
         // not seat an AI into everybody else's match.
         if (id !== this.hostId) break;
+        if (this.otc) {
+          c.send({ t: 'error', message: 'Partida de torneio não tem bot.' });
+          break;
+        }
         const err = this.addBot(typeof msg.tier === 'string' ? msg.tier : undefined);
         if (err) c.send({ t: 'error', message: err });
         break;
@@ -2009,11 +2044,13 @@ export class Room {
         if (typeof msg.seat === 'string') this.removeBot(msg.seat);
         break;
       case 'rematch':
+        if (this.otc) break; // a tournament match is played once; the referee decides a replay
         this.voteRematch(id, msg.on === true);
         break;
       case 'lobby':
         // host only, exactly like `start` — the room is shared state and one player must
         // not tear the results screen out from under the rest of it.
+        if (this.otc) break; // OTC: the referee resets the room
         if (id === this.hostId) this.returnToLobby();
         break;
       case 'restart':
@@ -3021,6 +3058,11 @@ export class Room {
     const w = this.world as World;
     this.lastFrame = this.frameCommands(w.tick + 1);
     simModuleFor(this.game).step(w, C.SIM_DT, this.lastFrame);
+    if (this.otc && this.game === 'biobuzz' && !this.otcAuto && (w.match.phase === 'transition' || w.match.phase === 'teleop')) {
+      // AUTO is over: LEAVE, AUTO PARK and the TIPS so far are AUTO's (Table 10-2)
+      const s = bbScoreWorld(w);
+      this.otcAuto = { red: s.red.leave + s.red.parkAuto + s.red.tipPts, blue: s.blue.leave + s.blue.parkAuto + s.blue.tipPts };
+    }
     this.recorder?.record(w.tick, this.lastFrame);
     this.countParticipation(w);
     const due = w.tick % SNAPSHOT_INTERVAL === 0;
@@ -3126,7 +3168,7 @@ export class Room {
         result,
         replay,
         participants,
-        otcBonusRp: this.game === 'biobuzz' ? otcBonusRpOf(w) : undefined,
+        otcStats: this.game === 'biobuzz' ? otcStatsOf(w, this.otcAuto) : undefined,
       });
       // resolves once persisted (async DB write): versus → per-driver ELO deltas;
       // record → the run's leaderboard standing. Broadcast so the results screen
@@ -3456,7 +3498,11 @@ export class Room {
     if (this.world === null) return; // already a lobby
     if (!this.finalized || this.resultPending) return;
     if (!this.canRecycle()) return;
+    this.recycleToLobby();
+  }
 
+  /** the teardown half of `returnToLobby`, without its guards (OTC's referee reset uses it) */
+  private recycleToLobby(): void {
     this.stop(); // kills the tick loop AND releases every single-game lock
     if (this.graceReap) {
       clearTimeout(this.graceReap);
@@ -3543,6 +3589,55 @@ export class Room {
     // the last driver may have closed their tab on the results screen; with the world gone
     // there is no loop and no grace reaper left to notice an empty room.
     if (this.clients.size === 0) this.onEmpty();
+  }
+
+  // ---- OTC fork: the referee's controls (server/otc.ts, through server/index.ts) ----------
+
+  /** what the referee sees: who is seated, connected, and whether the match is running */
+  otcState(): OtcRoomState {
+    const w = this.world;
+    return {
+      phase: w === null && this.phase !== 'match' ? 'lobby' : this.finalized ? 'done' : 'playing',
+      players: [...this.clients.values()].map((c) => ({
+        userId: c.userId ?? '',
+        name: c.player.name,
+        alliance: c.player.alliance,
+        connected: c.connected,
+      })),
+      timeLeft: w ? Math.max(0, Math.round(w.match.phaseTimeLeft)) : undefined,
+    };
+  }
+
+  /**
+   * Referee START. Whoever is seated plays; a scheduled team that is not here is a NO-SHOW
+   * (its robot is simply not on the field). Nobody's READY is required. Returns the refusal.
+   */
+  otcStart(): string | null {
+    if (!this.otc) return 'Esta sala não é de torneio.';
+    if (this.world !== null || this.phase !== 'connecting') return 'A partida já está em andamento.';
+    if (this.cancelled) return 'Esta sala foi encerrada; peça às equipes para entrarem de novo.';
+    if (![...this.clients.values()].some((c) => c.connected)) return 'Não há nenhuma equipe conectada na sala.';
+    if (!this.physicsReadyForRoom()) return 'O servidor ainda está carregando; tente de novo em instantes.';
+    for (const c of this.clients.values()) {
+      const side = c.userId ? this.otc.roster[c.userId] : undefined;
+      if (side) c.player.alliance = side;
+    }
+    this.otcAuto = null;
+    this.startMatch();
+    return this.world !== null || this.phase !== 'connecting' ? null : 'A partida não começou; veja a mensagem na sala.';
+  }
+
+  /** Referee ABORT (mid-match) or RESET (after a match, for a replay): back to the lobby, nothing filed. */
+  otcReset(): string | null {
+    if (!this.otc) return 'Esta sala não é de torneio.';
+    if (this.world === null) return null; // already a lobby
+    if (this.resultPending) return 'O resultado ainda está sendo salvo; tente de novo em instantes.';
+    // a match still running must not finalize on its way out
+    this.finalized = true;
+    this.otcAuto = null;
+    this.broadcast({ t: 'error', message: 'O árbitro encerrou a partida. Aguarde na sala.' });
+    this.recycleToLobby();
+    return null;
   }
 
   /** TEST SEAM: the live world, read-only. Lets a test assert what an input

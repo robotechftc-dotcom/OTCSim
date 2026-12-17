@@ -2,9 +2,10 @@
    Everything else on those pages is the shared page/panel/table/button anatomy from
    shell.css; only what has no equivalent lives here. Tokens only (docs/ui-standard.md). */
 
-.otc-format {
+.otc-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
   gap: var(--ds-s-3);
 }
 
@@ -145,17 +146,60 @@
   border-radius: var(--ds-round);
 }
 
-.otc-flag {
-  display: block;
-}
 
-.otc-manual {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  align-items: end;
+/* the team's "next match" line and the operator's registration rows */
+.otc-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--ds-s-3);
 }
 
-.otc-score-in {
-  width: 100%;
+.otc-pad {
+  padding: 0 var(--ds-s-4) var(--ds-s-2);
+}
+
+/* one match in the referee's queue */
+.otc-ref {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-2);
+  padding: var(--ds-s-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-round);
+}
+
+.otc-ref-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ds-s-2);
+}
+
+.otc-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-3);
+  padding-top: var(--ds-s-2);
+  border-top: 1px solid var(--ds-line-soft);
+}
+
+.otc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-s-1);
+  font-size: var(--ds-t-sm);
+}
+
+.otc-reason {
+  min-width: 200px;
+}
+
+/* a yellow card: the gold fill keeps fixed ink (THEMING category 2) */
+.otc-table .otc-yellow {
+  background: var(--ds-gold);
+  border-color: transparent;
+  color: var(--ds-gold-ink);
 }

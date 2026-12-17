@@ -1,81 +1,123 @@
 /**
- * OTC (Online Tech Challenge) — TOURNAMENT LOGIC. Pure, DOM-free, no clock, no I/O.
+ * OTC (Online Tech Challenge) — TOURNAMENT RULES. Pure, DOM-free, no clock, no I/O.
  *
- * Shared by the game server (which owns and persists a tournament as ONE JSON document per
- * event, `server/otc.ts`) and the client (which only reads it). Everything that changes a
- * tournament is a function here taking the document and returning nothing but mutating it,
- * so the server can run it inside one row-locked transaction and `scripts/otcsmoke.ts` can
- * drive it with no database at all.
+ * Shared by the game server (which owns and persists each tournament as ONE JSON document,
+ * `server/otc.ts`) and the client (which only reads it). Every change is a function here that
+ * mutates the document, so the server runs it inside one row-locked transaction and
+ * `scripts/otcsmoke.ts` drives it with no database. Who MAY call which function (Robotech
+ * admin, operator, referee, team) is decided by the server; this module only knows the rules.
  *
- * The format follows the FTC event shape the OTC uses (docs/otc.md):
- *  - QUALIFICATIONS: 2v2 matches, alliances drawn at random, every team plays the same number
- *    of matches; teams that fill an incomplete last round play as SURROGATES (the result does
- *    not count for them, as in FTC).
- *  - RANKING (BIOBUZZ manual, Table 10-2/10-3): WIN 3 RP, TIE 1, plus SWARM, POLLINATOR 1 and
- *    POLLINATOR 2. Ranking score = average RP; ties broken by average alliance score, then
- *    highest score, then team number.
- *  - ALLIANCE SELECTION: the organizer enters the alliances (captain + pick) after quals.
- *  - PLAYOFFS: 2 alliances (final only) or 4 (semifinals 1v4 and 2v3, then the final),
- *    best of 1 or best of 3. A tie does not count as a win: another match is scheduled.
- *  - The winner of the final is the CHAMPION alliance, the loser the FINALIST — the two that
- *    go to the OTC national.
+ * Follows the FTC 2026-27 Competition Manual (docs/otc.md):
+ *  - REGISTRATION: a team account applies; the event's operator approves or rejects, and a
+ *    rejected team may fix and apply again. Robotech may also add a team directly (national).
+ *  - QUALIFICATIONS (13.6): 2v2, random alliances, the same count per team, SURROGATE fills
+ *    that count for nothing. The referee confirms every result.
+ *  - NO-SHOW (owner ruling): 0 RP, 0 match points, 0 in every tiebreaker, and the match still
+ *    counts in the team's average.
+ *  - CARDS (10.6.1): a YELLOW is carried into later matches; a second YELLOW becomes a RED;
+ *    a RED disqualifies. In quals a DQ hits only that team (T601) and its match contributes 0 to
+ *    every sort criterion (13.6.3). Yellows clear at the end of quals. In playoffs cards go to
+ *    the whole alliance and a DQ alliance loses (T705).
+ *  - RANKING (Table 13-1): RS (average RP) · average alliance points without fouls · average
+ *    TIPS · average AUTO points · random. RP: WIN 3, TIE 1, + SWARM, POLLINATOR 1 and 2.
  */
 
 export type OtcStatus = 'setup' | 'quals' | 'selection' | 'playoffs' | 'done';
+export type OtcKind = 'regional' | 'nacional';
 export type OtcStage = 'qual' | 'sf1' | 'sf2' | 'final';
+/** scheduled → (room finishes) review → (referee confirms) done */
 export type OtcMatchStatus = 'scheduled' | 'review' | 'done';
 export type OtcSide = 'red' | 'blue';
+export type OtcCard = 'yellow' | 'red';
+export type OtcRegStatus = 'pending' | 'approved' | 'rejected';
+
+export interface OtcPerson {
+  userId: string;
+  name: string;
+}
 
 export interface OtcTeam {
   number: number;
   name: string;
+  /** the team account that plays this team's matches */
+  userId: string;
+}
+
+export interface OtcRegistration {
+  userId: string;
+  number: number;
+  name: string;
+  status: OtcRegStatus;
+  /** the operator's words when rejecting */
+  reason?: string;
+  at: string;
 }
 
 export interface OtcSideResult {
+  /** alliance total, fouls awarded to it included (what the scoreboard shows) */
   score: number;
-  /** BONUS ranking points earned (SWARM + POLLINATOR 1 + POLLINATOR 2), 0..3 */
+  /** alliance points WITHOUT fouls — tiebreaker 2 */
+  noFoul: number;
+  /** HIVE TIPS — tiebreaker 3 */
+  tips: number;
+  /** AUTO points — tiebreaker 4 */
+  auto: number;
+  /** SWARM + POLLINATOR 1 + POLLINATOR 2, 0..3 */
   bonusRp: number;
+}
+
+export interface OtcCardEntry {
+  team: number;
+  card: OtcCard;
 }
 
 export interface OtcResult {
   red: OtcSideResult;
   blue: OtcSideResult;
-  /** who was actually in the room when it ended (display names), for the organizer's check */
+  /** scheduled teams whose robot never entered the match */
+  noShow: number[];
+  cards: OtcCardEntry[];
+  /** who was in the room (display names) */
   players?: { side: OtcSide; name: string }[];
-  /** a bot was seated at some point */
-  bots?: boolean;
-  /** typed in by the organizer instead of coming from the simulator */
+  /** typed in by a referee instead of coming from the simulator */
   manual?: boolean;
-  /** why it needs review, in words (empty when it went straight to done) */
+  /** things the referee should look at, in words */
   flags?: string[];
-  /** ISO time it was recorded */
   at: string;
+  /** the referee who confirmed it */
+  confirmedBy?: string;
 }
 
 export interface OtcMatch {
-  /** stable id: Q1, Q2 … / SF1-1, SF1-2 … / F-1 … */
+  /** Q1, Q2 … / SF1-1 … / F-1 … */
   id: string;
   stage: OtcStage;
-  /** order within its stage (quals) or series (playoffs), from 1 */
   number: number;
   red: number[];
   blue: number[];
-  /** teams in this match whose result does not count for them */
+  /** teams whose result in this match does not count for them */
   surrogates: number[];
-  /** the room code the four drivers join */
+  /** the server room this match is played in (internal: teams join by account, not by code) */
   code: string;
   status: OtcMatchStatus;
   result?: OtcResult;
 }
 
 export interface OtcTournament {
-  v: 1;
+  v: 2;
   id: string;
   name: string;
+  kind: OtcKind;
+  /** e.g. "2026-27"; a team plays one regional per season */
+  season: string;
   status: OtcStatus;
+  registrationOpen: boolean;
   matchesPerTeam: number;
   playoffAlliances: 2 | 4;
   bestOf: 1 | 3;
+  operators: OtcPerson[];
+  referees: OtcPerson[];
+  registrations: OtcRegistration[];
   teams: OtcTeam[];
   matches: OtcMatch[];
   /** seed order; each alliance is [captain, pick] */
@@ -94,8 +136,13 @@ export interface OtcRankRow {
   rp: number;
   /** ranking score = average RP */
   rs: number;
-  avgScore: number;
-  maxScore: number;
+  avgNoFoul: number;
+  avgTips: number;
+  avgAuto: number;
+  noShows: number;
+  dqs: number;
+  /** carries a YELLOW right now (quals) */
+  yellow: boolean;
 }
 
 export class OtcError extends Error {}
@@ -107,6 +154,7 @@ const fail = (msg: string): never => {
 export const OTC_MAX_TEAMS = 64;
 export const OTC_MAX_MATCHES_PER_TEAM = 12;
 export const OTC_NAME_MAX = 40;
+export const OTC_REASON_MAX = 200;
 
 /** a small seeded PRNG (mulberry32); the schedule is reproducible from its seed */
 function rng(seed: number): () => number {
@@ -136,32 +184,48 @@ const cleanName = (s: unknown): string =>
     .trim()
     .slice(0, OTC_NAME_MAX);
 
+
+const cleanSeason = (s: unknown): string => {
+  const v = String(s ?? '').trim();
+  return /^\d{4}-\d{2}$/.test(v) ? v : fail('Temporada no formato 2026-27.');
+};
+
+const teamNumber = (raw: unknown): number => {
+  const n = Math.trunc(Number(raw));
+  if (!(n >= 1 && n <= 999999)) fail(`Número de equipe inválido: ${String(raw)}`);
+  return n;
+};
+
 // ---------------------------------------------------------------------------------------
-// creation + teams
+// creation + options
 // ---------------------------------------------------------------------------------------
 
 export function newTournament(
   id: string,
   name: string,
-  opts: { matchesPerTeam?: number; playoffAlliances?: number; bestOf?: number },
+  opts: { kind?: unknown; season?: unknown; matchesPerTeam?: number; playoffAlliances?: number; bestOf?: number },
   nowIso: string,
 ): OtcTournament {
-  const n = cleanName(name);
-  if (!n) fail('Dê um nome ao torneio.');
   const t: OtcTournament = {
-    v: 1,
+    v: 2,
     id,
-    name: n,
+    name: '',
+    kind: opts.kind === 'nacional' ? 'nacional' : 'regional',
+    season: cleanSeason(opts.season ?? '2026-27'),
     status: 'setup',
+    registrationOpen: false,
     matchesPerTeam: 5,
     playoffAlliances: 4,
     bestOf: 1,
+    operators: [],
+    referees: [],
+    registrations: [],
     teams: [],
     matches: [],
     alliances: [],
     createdAt: nowIso,
   };
-  setOptions(t, opts);
+  setOptions(t, { name, matchesPerTeam: opts.matchesPerTeam, playoffAlliances: opts.playoffAlliances, bestOf: opts.bestOf });
   return t;
 }
 
@@ -174,9 +238,8 @@ export function setOptions(
     if (!n) fail('Dê um nome ao torneio.');
     t.name = n;
   }
-  const touchesFormat =
-    opts.matchesPerTeam !== undefined || opts.playoffAlliances !== undefined || opts.bestOf !== undefined;
-  if (touchesFormat && t.status !== 'setup' && t.status !== 'quals' && t.status !== 'selection') {
+  const touchesFormat = opts.playoffAlliances !== undefined || opts.bestOf !== undefined;
+  if (touchesFormat && (t.status === 'playoffs' || t.status === 'done')) {
     fail('O formato não pode mudar depois que as eliminatórias começaram.');
   }
   if (opts.matchesPerTeam !== undefined) {
@@ -197,24 +260,92 @@ export function setOptions(
   }
 }
 
-export function addTeams(t: OtcTournament, teams: { number: unknown; name: unknown }[]): void {
-  if (t.status !== 'setup') fail('Equipes só podem ser adicionadas antes de gerar a tabela.');
-  for (const raw of teams) {
-    const number = Math.trunc(Number(raw.number));
-    if (!(number >= 1 && number <= 999999)) fail(`Número de equipe inválido: ${String(raw.number)}`);
-    const name = cleanName(raw.name) || `Equipe ${number}`;
-    const existing = t.teams.find((x) => x.number === number);
-    if (existing) existing.name = name;
-    else t.teams.push({ number, name });
+export function setPeople(t: OtcTournament, which: 'operators' | 'referees', people: OtcPerson[]): void {
+  const seen = new Set<string>();
+  t[which] = people.filter((p) => p.userId && !seen.has(p.userId) && (seen.add(p.userId), true)).slice(0, 20);
+}
+
+// ---------------------------------------------------------------------------------------
+// registration
+// ---------------------------------------------------------------------------------------
+
+export function setRegistrationOpen(t: OtcTournament, open: boolean): void {
+  if (open && t.status !== 'setup') fail('As inscrições só abrem antes de gerar a tabela.');
+  t.registrationOpen = open;
+}
+
+/**
+ * A team account applies (or re-applies after a rejection, possibly with a corrected number
+ * or name). The one-regional-per-season rule needs the other tournaments and is the server's.
+ */
+export function register(t: OtcTournament, userId: string, team: { number: unknown; name: unknown }, nowIso: string): void {
+  if (t.status !== 'setup' || !t.registrationOpen) fail('As inscrições deste torneio não estão abertas.');
+  const number = teamNumber(team.number);
+  const name = cleanName(team.name) || `Equipe ${number}`;
+  const clash = t.registrations.find((r) => r.number === number && r.userId !== userId && r.status !== 'rejected');
+  if (clash) fail(`A equipe ${number} já está inscrita por outra conta. Fale com a operadora.`);
+  const mine = t.registrations.find((r) => r.userId === userId);
+  if (mine?.status === 'approved') fail('Sua equipe já está aprovada neste torneio.');
+  if (mine) {
+    Object.assign(mine, { number, name, status: 'pending' as const, at: nowIso });
+    delete mine.reason;
+  } else {
+    if (t.registrations.length >= OTC_MAX_TEAMS * 3) fail('Este torneio recebeu inscrições demais.');
+    t.registrations.push({ userId, number, name, status: 'pending', at: nowIso });
   }
-  if (t.teams.length > OTC_MAX_TEAMS) fail(`No máximo ${OTC_MAX_TEAMS} equipes por torneio.`);
+}
+
+/** a team withdraws its application (or its place) before the schedule exists */
+export function withdraw(t: OtcTournament, userId: string): void {
+  if (t.status !== 'setup') fail('Depois do sorteio, só a operadora tira uma equipe.');
+  t.registrations = t.registrations.filter((r) => r.userId !== userId);
+  t.teams = t.teams.filter((x) => x.userId !== userId);
+}
+
+export function approve(t: OtcTournament, userId: string): void {
+  if (t.status !== 'setup') fail('A tabela já foi gerada.');
+  const r = t.registrations.find((x) => x.userId === userId);
+  if (!r) fail('Inscrição não encontrada.');
+  const reg = r as OtcRegistration;
+  if (t.teams.some((x) => x.number === reg.number && x.userId !== userId)) fail(`Já existe uma equipe ${reg.number} aprovada.`);
+  if (t.teams.length >= OTC_MAX_TEAMS && !t.teams.some((x) => x.userId === userId)) fail(`No máximo ${OTC_MAX_TEAMS} equipes.`);
+  reg.status = 'approved';
+  delete reg.reason;
+  t.teams = t.teams.filter((x) => x.userId !== userId);
+  t.teams.push({ number: reg.number, name: reg.name, userId });
   t.teams.sort((a, b) => a.number - b.number);
+}
+
+export function reject(t: OtcTournament, userId: string, reason: unknown): void {
+  if (t.status !== 'setup') fail('A tabela já foi gerada.');
+  const r = t.registrations.find((x) => x.userId === userId);
+  if (!r) fail('Inscrição não encontrada.');
+  const reg = r as OtcRegistration;
+  reg.status = 'rejected';
+  const why = String(reason ?? '').replace(/\s+/g, ' ').trim().slice(0, OTC_REASON_MAX);
+  if (why) reg.reason = why;
+  else delete reg.reason;
+  t.teams = t.teams.filter((x) => x.userId !== userId);
+}
+
+/** Robotech adds a team directly (the national), already approved */
+export function addTeamDirect(t: OtcTournament, userId: string, team: { number: unknown; name: unknown }, nowIso: string): void {
+  if (t.status !== 'setup') fail('Equipes só entram antes de gerar a tabela.');
+  const number = teamNumber(team.number);
+  const name = cleanName(team.name) || `Equipe ${number}`;
+  t.registrations = t.registrations.filter((r) => r.userId !== userId);
+  t.registrations.push({ userId, number, name, status: 'pending', at: nowIso });
+  approve(t, userId);
 }
 
 export function removeTeam(t: OtcTournament, number: number): void {
   if (t.status !== 'setup') fail('Equipes só podem ser removidas antes de gerar a tabela.');
+  const team = t.teams.find((x) => x.number === number);
   t.teams = t.teams.filter((x) => x.number !== number);
+  if (team) t.registrations = t.registrations.filter((r) => r.userId !== team.userId);
 }
+
+export const teamOfUser = (t: OtcTournament, userId: string): OtcTeam | undefined => t.teams.find((x) => x.userId === userId);
 
 // ---------------------------------------------------------------------------------------
 // qualification schedule
@@ -336,93 +467,18 @@ export function generateQuals(t: OtcTournament, seed: number, newCode: () => str
     status: 'scheduled' as const,
   }));
   t.status = 'quals';
+  t.registrationOpen = false;
 }
 
 // ---------------------------------------------------------------------------------------
 // results + ranking
 // ---------------------------------------------------------------------------------------
-
-export function winnerOf(r: OtcResult): OtcSide | 'tie' {
-  if (r.red.score > r.blue.score) return 'red';
-  if (r.blue.score > r.red.score) return 'blue';
-  return 'tie';
-}
-
-/** the RP one alliance earned in a match: WIN 3, TIE 1, plus its bonus RPs */
-export function matchRp(r: OtcResult, side: OtcSide): number {
-  const w = winnerOf(r);
-  const base = w === side ? 3 : w === 'tie' ? 1 : 0;
-  return base + Math.max(0, Math.min(3, r[side].bonusRp));
-}
-
-export function rankings(t: OtcTournament): OtcRankRow[] {
-  const rows = new Map<number, OtcRankRow & { scoreSum: number }>();
-  for (const team of t.teams) {
-    rows.set(team.number, {
-      rank: 0,
-      number: team.number,
-      name: team.name,
-      played: 0,
-      wins: 0,
-      losses: 0,
-      ties: 0,
-      rp: 0,
-      rs: 0,
-      avgScore: 0,
-      maxScore: 0,
-      scoreSum: 0,
-    });
-  }
-  for (const m of t.matches) {
-    if (m.stage !== 'qual' || m.status !== 'done' || !m.result) continue;
-    const w = winnerOf(m.result);
-    for (const side of ['red', 'blue'] as const) {
-      for (const n of m[side]) {
-        if (m.surrogates.includes(n)) continue;
-        const row = rows.get(n);
-        if (!row) continue;
-        const sc = m.result[side].score;
-        row.played++;
-        row.rp += matchRp(m.result, side);
-        row.scoreSum += sc;
-        row.maxScore = Math.max(row.maxScore, sc);
-        if (w === 'tie') row.ties++;
-        else if (w === side) row.wins++;
-        else row.losses++;
-      }
-    }
-  }
-  const list = [...rows.values()].map((r) => ({
-    ...r,
-    rs: r.played ? r.rp / r.played : 0,
-    avgScore: r.played ? r.scoreSum / r.played : 0,
-  }));
-  list.sort(
-    (a, b) => b.rs - a.rs || b.avgScore - a.avgScore || b.maxScore - a.maxScore || a.number - b.number,
-  );
-  return list.map(({ scoreSum: _s, ...r }, i) => ({ ...r, rank: i + 1 }));
-}
+// results, cards and the referee
+// ---------------------------------------------------------------------------------------
 
 export function findByCode(t: OtcTournament, code: string): OtcMatch | undefined {
-  return t.matches.find((m) => m.code === code);
-}
-
-/**
- * The simulator finished a match in room `code`. Returns the match it was filed under, or
- * null when the code is not an open match of this tournament (already done, or replaced).
- */
-export function recordResult(
-  t: OtcTournament,
-  code: string,
-  res: OtcResult,
-  newCode: () => string,
-): OtcMatch | null {
-  const m = findByCode(t, code);
-  if (!m || m.status !== 'scheduled') return null;
-  m.result = res;
-  m.status = res.flags && res.flags.length ? 'review' : 'done';
-  advance(t, newCode);
-  return m;
+  const c = code.toUpperCase();
+  return t.matches.find((m) => m.code.toUpperCase() === c);
 }
 
 function matchById(t: OtcTournament, id: string): OtcMatch {
@@ -431,63 +487,251 @@ function matchById(t: OtcTournament, id: string): OtcMatch {
   return m as OtcMatch;
 }
 
-/** organizer: accept a result that was held for review */
-export function acceptResult(t: OtcTournament, id: string, newCode: () => string): void {
-  const m = matchById(t, id);
-  if (m.status !== 'review' || !m.result) fail('Essa partida não está em revisão.');
-  m.status = 'done';
-  advance(t, newCode);
+export const teamsOf = (m: OtcMatch): number[] => [...m.red, ...m.blue];
+export const sideOf = (m: OtcMatch, team: number): OtcSide | null =>
+  m.red.includes(team) ? 'red' : m.blue.includes(team) ? 'blue' : null;
+
+/**
+ * The room finished. The result waits for the referee (status `review`); nothing counts until
+ * it is confirmed. Returns the match, or null when the room is not an open match of this event.
+ */
+export function recordRoomResult(t: OtcTournament, code: string, res: Omit<OtcResult, 'cards' | 'confirmedBy'>): OtcMatch | null {
+  const m = findByCode(t, code);
+  if (!m || m.status !== 'scheduled') return null;
+  const teams = teamsOf(m);
+  m.result = { ...res, noShow: res.noShow.filter((n) => teams.includes(n)), cards: [] };
+  m.status = 'review';
+  return m;
 }
 
-/** organizer: type a result in (overrides whatever the simulator reported) */
-export function setManualResult(
+export interface OtcConfirmInput {
+  red?: Partial<OtcSideResult>;
+  blue?: Partial<OtcSideResult>;
+  noShow?: unknown;
+  cards?: unknown;
+}
+
+function cleanSide(base: OtcSideResult | undefined, patch: Partial<OtcSideResult> | undefined): OtcSideResult {
+  const num = (v: unknown, fallback: number, max: number, label: string): number => {
+    if (v === undefined || v === null || v === '') return fallback;
+    const n = Math.trunc(Number(v));
+    if (!(n >= 0 && n <= max)) fail(`${label} inválido.`);
+    return n;
+  };
+  const b = base ?? { score: NaN, noFoul: NaN, tips: 0, auto: 0, bonusRp: 0 };
+  const out = {
+    score: num(patch?.score, b.score, 9999, 'Placar'),
+    noFoul: num(patch?.noFoul, b.noFoul, 9999, 'Pontos sem faltas'),
+    tips: num(patch?.tips, b.tips, 99, 'TIPS'),
+    auto: num(patch?.auto, b.auto, 9999, 'Pontos de AUTO'),
+    bonusRp: num(patch?.bonusRp, b.bonusRp, 3, 'RP bônus'),
+  };
+  if (Number.isNaN(out.score)) fail('Informe o placar das duas alianças.');
+  if (Number.isNaN(out.noFoul)) out.noFoul = out.score;
+  if (out.noFoul > out.score) out.noFoul = out.score;
+  return out;
+}
+
+/**
+ * The referee confirms a match: the simulator's numbers, optionally corrected, plus no-shows
+ * and cards. Also the path for a result typed in by hand (a match with no room result).
+ * Editing an already confirmed match is allowed (the ranking is recomputed from scratch).
+ */
+export function confirmResult(
   t: OtcTournament,
   id: string,
-  red: { score: unknown; bonusRp?: unknown },
-  blue: { score: unknown; bonusRp?: unknown },
+  input: OtcConfirmInput,
+  by: string,
   nowIso: string,
   newCode: () => string,
 ): void {
   const m = matchById(t, id);
-  if (m.stage !== 'qual' && seriesDecidedWithout(t, m)) fail('A série dessa partida já foi decidida por outras partidas.');
-  const side = (s: { score: unknown; bonusRp?: unknown }): OtcSideResult => {
-    const score = Math.trunc(Number(s.score));
-    const bonusRp = Math.trunc(Number(s.bonusRp ?? 0));
-    if (!(score >= 0 && score <= 9999)) fail('Placar inválido.');
-    if (!(bonusRp >= 0 && bonusRp <= 3)) fail('RP bônus: de 0 a 3.');
-    return { score, bonusRp };
+  if (m.stage !== 'qual' && m.status !== 'done' && seriesDecidedWithout(t, m)) fail('A série dessa partida já foi decidida.');
+  const teams = teamsOf(m);
+  const list = (v: unknown): number[] =>
+    Array.isArray(v) ? [...new Set(v.map((x) => Math.trunc(Number(x))))].filter((n) => teams.includes(n)) : [];
+  const cards: OtcCardEntry[] = Array.isArray(input.cards)
+    ? (input.cards as { team?: unknown; card?: unknown }[])
+        .map((c) => ({ team: Math.trunc(Number(c?.team)), card: c?.card === 'red' ? ('red' as const) : ('yellow' as const) }))
+        .filter((c) => teams.includes(c.team))
+        .slice(0, 8)
+    : (m.result?.cards ?? []);
+  const prev = m.result;
+  m.result = {
+    red: cleanSide(prev?.red, input.red),
+    blue: cleanSide(prev?.blue, input.blue),
+    noShow: input.noShow !== undefined ? list(input.noShow) : (prev?.noShow ?? []),
+    cards,
+    players: prev?.players,
+    flags: prev?.flags,
+    manual: prev ? prev.manual || !!(input.red || input.blue) : true,
+    at: prev?.at ?? nowIso,
+    confirmedBy: by,
   };
-  m.result = { red: side(red), blue: side(blue), manual: true, at: nowIso, players: m.result?.players };
   m.status = 'done';
   advance(t, newCode);
 }
 
-/** organizer: throw a result away and replay the match in a fresh room */
-export function voidMatch(t: OtcTournament, id: string, newCode: () => string): void {
+/** the referee throws a result away; the same room plays the match again */
+export function replayMatch(t: OtcTournament, id: string, newCode: () => string): void {
   const m = matchById(t, id);
   if (m.stage !== 'qual' && m.status === 'done' && laterSeriesStarted(t, m)) {
-    fail('A fase seguinte já começou; anule as partidas dela primeiro.');
+    fail('A fase seguinte já começou; refaça as partidas dela primeiro.');
   }
   delete m.result;
   m.status = 'scheduled';
-  m.code = newCode();
   if (t.status === 'selection' && m.stage === 'qual') t.status = 'quals';
   if (t.status === 'done') t.status = 'playoffs';
-  // a playoff match that was only scheduled because of a decided series may now be extra
   advance(t, newCode);
 }
 
+/**
+ * CARDS, applied in match order (10.6.1). Quals: per TEAM; a yellow is carried, a second one
+ * is a red, a red disqualifies, every card leaves a yellow carried; all of it clears when quals
+ * end. Playoffs: per ALLIANCE (the seed), same rules, and a disqualified alliance loses.
+ */
+interface Effects {
+  /** quals: teams disqualified in each match */
+  dqTeams: Map<string, Set<number>>;
+  /** playoffs: alliances disqualified in each match */
+  dqSides: Map<string, { red: boolean; blue: boolean }>;
+  /** quals: teams carrying a yellow now */
+  carry: Set<number>;
+}
+
+function allianceOfTeam(t: OtcTournament, team: number): number {
+  return t.alliances.findIndex((a) => a.includes(team));
+}
+
+function effects(t: OtcTournament): Effects {
+  const dqTeams = new Map<string, Set<number>>();
+  const dqSides = new Map<string, { red: boolean; blue: boolean }>();
+  const carry = new Set<number>();
+  const quals = t.matches.filter((m) => m.stage === 'qual' && m.status === 'done' && m.result).sort((a, b) => a.number - b.number);
+  for (const m of quals) {
+    const dq = new Set<number>();
+    for (const c of m.result!.cards) {
+      if (c.card === 'red' || carry.has(c.team)) dq.add(c.team);
+      carry.add(c.team);
+    }
+    dqTeams.set(m.id, dq);
+  }
+  const acarry = new Set<number>();
+  for (const m of t.matches) {
+    if (m.stage === 'qual' || m.status !== 'done' || !m.result) continue;
+    const side = { red: false, blue: false };
+    for (const c of m.result.cards) {
+      const s = sideOf(m, c.team);
+      const a = allianceOfTeam(t, c.team);
+      if (!s) continue;
+      if (c.card === 'red' || acarry.has(a)) side[s] = true;
+      acarry.add(a);
+    }
+    dqSides.set(m.id, side);
+  }
+  return { dqTeams, dqSides, carry: t.status === 'quals' ? carry : new Set() };
+}
+
+/** the score winner, before cards */
+export function scoreWinner(r: OtcResult): OtcSide | 'tie' {
+  if (r.red.score > r.blue.score) return 'red';
+  if (r.blue.score > r.red.score) return 'blue';
+  return 'tie';
+}
+
+/** who won a confirmed match, cards included (a disqualified playoff alliance loses) */
+function winnerWith(fx: Effects, m: OtcMatch): OtcSide | 'tie' {
+  const r = m.result as OtcResult;
+  if (m.stage !== 'qual') {
+    const d = fx.dqSides.get(m.id);
+    if (d?.red && d.blue) return 'tie';
+    if (d?.red) return 'blue';
+    if (d?.blue) return 'red';
+  }
+  return scoreWinner(r);
+}
+
+export function winnerOf(t: OtcTournament, m: OtcMatch): OtcSide | 'tie' | null {
+  if (m.status !== 'done' || !m.result) return null;
+  return winnerWith(effects(t), m);
+}
+
+/** RP for one alliance: WIN 3, TIE 1, plus its bonus RPs (before any no-show/DQ zeroing) */
+export function matchRp(r: OtcResult, side: OtcSide): number {
+  const w = scoreWinner(r);
+  const base = w === side ? 3 : w === 'tie' ? 1 : 0;
+  return base + Math.max(0, Math.min(3, r[side].bonusRp));
+}
+
+/** a stable pseudo-random number per team, the last tiebreaker (13.6.3, "random sort") */
+function coin(t: OtcTournament, n: number): number {
+  let h = 2166136261;
+  for (const ch of `${t.id}:${n}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return (h >>> 0) / 4294967296;
+}
+
+export function rankings(t: OtcTournament): OtcRankRow[] {
+  const fx = effects(t);
+  type Acc = OtcRankRow & { nf: number; tp: number; au: number };
+  const rows = new Map<number, Acc>();
+  for (const team of t.teams) {
+    rows.set(team.number, {
+      rank: 0, number: team.number, name: team.name, played: 0, wins: 0, losses: 0, ties: 0, rp: 0, rs: 0,
+      avgNoFoul: 0, avgTips: 0, avgAuto: 0, noShows: 0, dqs: 0, yellow: fx.carry.has(team.number), nf: 0, tp: 0, au: 0,
+    });
+  }
+  for (const m of t.matches) {
+    if (m.stage !== 'qual' || m.status !== 'done' || !m.result) continue;
+    const r = m.result;
+    const w = scoreWinner(r);
+    const dq = fx.dqTeams.get(m.id) ?? new Set<number>();
+    for (const side of ['red', 'blue'] as const) {
+      for (const n of m[side]) {
+        if (m.surrogates.includes(n)) continue;
+        const row = rows.get(n);
+        if (!row) continue;
+        row.played++;
+        if (r.noShow.includes(n) || dq.has(n)) {
+          // 0 RP, 0 points, 0 in every tiebreaker — and it still counts in the average
+          if (r.noShow.includes(n)) row.noShows++;
+          else row.dqs++;
+          row.losses++;
+          continue;
+        }
+        row.rp += matchRp(r, side);
+        row.nf += r[side].noFoul;
+        row.tp += r[side].tips;
+        row.au += r[side].auto;
+        if (w === 'tie') row.ties++;
+        else if (w === side) row.wins++;
+        else row.losses++;
+      }
+    }
+  }
+  const list = [...rows.values()].map((r) => {
+    const d = r.played || 1;
+    return { ...r, rs: r.played ? r.rp / d : 0, avgNoFoul: r.nf / d, avgTips: r.tp / d, avgAuto: r.au / d };
+  });
+  list.sort(
+    (a, b) =>
+      b.rs - a.rs ||
+      b.avgNoFoul - a.avgNoFoul ||
+      b.avgTips - a.avgTips ||
+      b.avgAuto - a.avgAuto ||
+      coin(t, a.number) - coin(t, b.number),
+  );
+  return list.map(({ nf: _a, tp: _b, au: _c, ...r }, i) => ({ ...r, rank: i + 1 }));
+}
+
 // ---------------------------------------------------------------------------------------
-// alliance selection + playoffs
+// alliances + playoffs (single elimination for now; double elimination is phase 2)
 // ---------------------------------------------------------------------------------------
 
 export function setAlliances(t: OtcTournament, alliances: unknown, newCode: () => string): void {
   if (t.status !== 'selection') fail('A seleção de alianças só acontece depois das classificatórias.');
-  if (!Array.isArray(alliances) || alliances.length !== t.playoffAlliances) {
-    fail(`Informe ${t.playoffAlliances} alianças.`);
-  }
+  if (!Array.isArray(alliances) || alliances.length !== t.playoffAlliances) fail(`Informe ${t.playoffAlliances} alianças.`);
   const seen = new Set<number>();
-  const clean = (alliances as unknown[]).map((a, i) => {
+  t.alliances = (alliances as unknown[]).map((a, i) => {
     if (!Array.isArray(a) || a.length !== 2) fail(`Aliança ${i + 1}: capitã e escolhida.`);
     return (a as unknown[]).map((x) => {
       const n = Math.trunc(Number(x));
@@ -497,14 +741,12 @@ export function setAlliances(t: OtcTournament, alliances: unknown, newCode: () =
       return n;
     });
   });
-  t.alliances = clean;
   t.status = 'playoffs';
   advance(t, newCode);
 }
 
 const SERIES_OF: Record<Exclude<OtcStage, 'qual'>, string> = { sf1: 'SF1', sf2: 'SF2', final: 'F' };
 
-/** the two alliance SEEDS (1-based) in a series, red first; null while not yet known */
 function seriesSeeds(t: OtcTournament, stage: Exclude<OtcStage, 'qual'>): [number, number] | null {
   if (t.playoffAlliances === 2) return stage === 'final' ? [1, 2] : null;
   if (stage === 'sf1') return [1, 4];
@@ -515,18 +757,17 @@ function seriesSeeds(t: OtcTournament, stage: Exclude<OtcStage, 'qual'>): [numbe
   return a < b ? [a, b] : [b, a];
 }
 
-/** wins per side in a series (done matches only; ties count for nobody) */
-function seriesWins(t: OtcTournament, stage: OtcStage): { red: number; blue: number } {
+function seriesWins(t: OtcTournament, stage: OtcStage, skip?: OtcMatch): { red: number; blue: number } {
+  const fx = effects(t);
   const w = { red: 0, blue: 0 };
   for (const m of t.matches) {
-    if (m.stage !== stage || m.status !== 'done' || !m.result) continue;
-    const x = winnerOf(m.result);
+    if (m === skip || m.stage !== stage || m.status !== 'done' || !m.result) continue;
+    const x = winnerWith(fx, m);
     if (x !== 'tie') w[x]++;
   }
   return w;
 }
 
-/** the winning SEED of a series, or null while undecided */
 export function seriesWinner(t: OtcTournament, stage: Exclude<OtcStage, 'qual'>): number | null {
   const seeds = seriesSeeds(t, stage);
   if (!seeds) return null;
@@ -547,12 +788,7 @@ export function seriesLoser(t: OtcTournament, stage: Exclude<OtcStage, 'qual'>):
 function seriesDecidedWithout(t: OtcTournament, m: OtcMatch): boolean {
   if (m.stage === 'qual') return false;
   const need = Math.ceil(t.bestOf / 2);
-  const w = { red: 0, blue: 0 };
-  for (const x of t.matches) {
-    if (x === m || x.stage !== m.stage || x.status !== 'done' || !x.result) continue;
-    const r = winnerOf(x.result);
-    if (r !== 'tie') w[r]++;
-  }
+  const w = seriesWins(t, m.stage, m);
   return w.red >= need || w.blue >= need;
 }
 
@@ -560,8 +796,6 @@ function laterSeriesStarted(t: OtcTournament, m: OtcMatch): boolean {
   return (m.stage === 'sf1' || m.stage === 'sf2') && t.matches.some((x) => x.stage === 'final');
 }
 
-/** drop SCHEDULED playoff matches that are no longer needed (their series is decided, or the
- *  series itself can no longer be formed after a void) */
 function pruneUnneeded(t: OtcTournament): void {
   t.matches = t.matches.filter((m) => {
     if (m.stage === 'qual' || m.status !== 'scheduled') return true;
@@ -571,11 +805,7 @@ function pruneUnneeded(t: OtcTournament): void {
   });
 }
 
-/**
- * Move the event forward after anything changed: quals → selection when every qual match is
- * done; in playoffs, open the next match of every undecided series, open the final once both
- * semifinals are decided, and finish the event when the final is.
- */
+/** move the event forward: quals → selection; open the next playoff match; finish */
 export function advance(t: OtcTournament, newCode: () => string): void {
   if (t.status === 'quals') {
     const quals = t.matches.filter((m) => m.stage === 'qual');
@@ -589,7 +819,7 @@ export function advance(t: OtcTournament, newCode: () => string): void {
     const seeds = seriesSeeds(t, stage);
     if (!seeds || seriesWinner(t, stage) !== null) continue;
     const inSeries = t.matches.filter((m) => m.stage === stage);
-    if (inSeries.some((m) => m.status !== 'done')) continue; // one open match at a time
+    if (inSeries.some((m) => m.status !== 'done')) continue;
     const [rs, bs] = seeds;
     const n = inSeries.length + 1;
     t.matches.push({
@@ -606,7 +836,6 @@ export function advance(t: OtcTournament, newCode: () => string): void {
   if (seriesWinner(t, 'final') !== null) t.status = 'done';
 }
 
-/** the champion and finalist alliances (team numbers), once the final is decided */
 export function podium(t: OtcTournament): { champion: number[]; finalist: number[] } | null {
   const w = seriesWinner(t, 'final');
   const l = seriesLoser(t, 'final');
@@ -618,11 +847,17 @@ export function teamName(t: OtcTournament, n: number): string {
   return t.teams.find((x) => x.number === n)?.name ?? `Equipe ${n}`;
 }
 
-/** the summary row a tournament list shows */
+// ---------------------------------------------------------------------------------------
+// what clients read
+// ---------------------------------------------------------------------------------------
+
 export interface OtcSummary {
   id: string;
   name: string;
+  kind: OtcKind;
+  season: string;
   status: OtcStatus;
+  registrationOpen: boolean;
   teams: number;
   createdAt: string;
 }
@@ -630,16 +865,50 @@ export interface OtcSummary {
 export const summaryOf = (t: OtcTournament): OtcSummary => ({
   id: t.id,
   name: t.name,
+  kind: t.kind,
+  season: t.season,
   status: t.status,
+  registrationOpen: t.registrationOpen,
   teams: t.teams.length,
   createdAt: t.createdAt,
 });
 
-/** what the public page reads: the document plus the derived tables */
+/** the caller's powers on one tournament (decided by the server) */
+export interface OtcMe {
+  signedIn: boolean;
+  admin: boolean;
+  operator: boolean;
+  referee: boolean;
+  /** this account's team in this tournament, if approved */
+  team: OtcTeam | null;
+  /** this account's application, if any */
+  registration: OtcRegistration | null;
+}
+
 export interface OtcView {
   tournament: OtcTournament;
   rankings: OtcRankRow[];
   podium: { champion: number[]; finalist: number[] } | null;
+  /** effective winner per confirmed match id (cards included) */
+  winners: Record<string, OtcSide | 'tie'>;
+  me?: OtcMe;
 }
 
-export const viewOf = (t: OtcTournament): OtcView => ({ tournament: t, rankings: rankings(t), podium: podium(t) });
+/**
+ * The public document. Registrations other than the caller's are reduced to what a public
+ * page needs (no user ids, no rejection reasons); staff get them whole.
+ */
+export function viewOf(t: OtcTournament, me?: OtcMe): OtcView {
+  const fx = effects(t);
+  const winners: Record<string, OtcSide | 'tie'> = {};
+  for (const m of t.matches) if (m.status === 'done' && m.result) winners[m.id] = winnerWith(fx, m);
+  const staff = !!me && (me.admin || me.operator);
+  const pub: OtcTournament = staff
+    ? t
+    : {
+        ...t,
+        registrations: t.registrations.filter((r) => r.userId === (me && me.registration?.userId)),
+        teams: t.teams.map((x) => ({ ...x, userId: '' })),
+      };
+  return { tournament: pub, rankings: rankings(t), podium: podium(t), winners, me };
+}

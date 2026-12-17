@@ -22,7 +22,8 @@ import { initPhysics } from '../src/sim/physicsEngine';
 import { initPhysics3d } from '../src/games/biobuzz/sim3d/engine';
 import { migrate } from './db/migrate';
 import { persistMatch, persistDodges, persistBehaviour } from './persist';
-import { otcOnMatchEnd } from './otc';
+import { otcAdmission, otcOnMatchEnd, setOtcRoomAccess } from './otc';
+import { Room } from './room';
 import { routeTarget } from './routing';
 import { SERVER_CHANNEL, isAlphaServer } from './channel';
 import { LAN_MODE, enforceLanPolicy } from './lanMode';
@@ -169,6 +170,12 @@ enforceLanPolicy();
 
 const PORT = Number(process.env.PORT ?? 8787);
 const rooms = new Map<string, RoomHandle>();
+// OTC fork: the referee's controls reach a tournament room through here (server/otc.ts)
+setOtcRoomAccess((code) => {
+  const r = rooms.get(code.toLowerCase());
+  if (!(r instanceof Room) || !r.otc) return null;
+  return { state: () => r.otcState(), start: () => r.otcStart(), reset: () => r.otcReset() };
+});
 /**
  * LAN rendezvous, kept deliberately apart from `rooms`.
  *
@@ -3512,6 +3519,30 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         send({ t: 'error', message: suspensionMessage(susp) });
         abandon();
         return;
+      }
+    }
+    /**
+     * OTC fork: A TOURNAMENT MATCH ROOM SEATS ONLY ITS FOUR SCHEDULED TEAM ACCOUNTS, each on the
+     * alliance the schedule gives it (server/otc.ts). Any other code is untouched.
+     */
+    {
+      const gate = await otcAdmission(code, user?.userId ?? null);
+      if (closed) {
+        abandon();
+        return;
+      }
+      if (gate && !gate.ok) {
+        send({ t: 'error', message: gate.message });
+        abandon();
+        return;
+      }
+      if (gate?.ok) {
+        if (r instanceof Room) r.otc = gate.policy;
+        else {
+          send({ t: 'error', message: 'Servidor sem suporte a salas de torneio (SIM_WORKERS precisa ser 0).' });
+          abandon();
+          return;
+        }
       }
     }
     /**

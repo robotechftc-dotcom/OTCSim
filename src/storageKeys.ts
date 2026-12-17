@@ -116,8 +116,6 @@ export const VERIFY_BANNER_KEY = 'decodesim.verifyBanner.v1';
  * lose the party (`net/discordActivity.ts`)
  */
 export const DISCORD_INSTANCE_KEY = 'decodesim.discordInstance.v1';
-/** OTC fork: the tournament organizer key, typed once per tab (`net/otcApi.ts`) */
-export const OTC_ADMIN_SESSION_KEY = 'decodesim.otcAdmin.v1';
 /** OTC fork: which team you follow on each tournament page, `{ [tournamentId]: team }` */
 export const OTC_MY_TEAM_KEY = 'decodesim.otcMyTeam.v1';
 
@@ -309,14 +307,6 @@ export const STORAGE_KEYS: readonly StorageKeyEntry[] = [
     retention: 'Until you clear your browser data.',
   },
   // ---- OTC fork (src/ui/Tournament.tsx), kept together at the end so upstream merges stay clean
-  {
-    key: OTC_ADMIN_SESSION_KEY,
-    storage: 'session',
-    category: 'necessary',
-    purpose:
-      'The tournament organizer password you typed on the OTC tournament page, so you are not asked again on every click. Only written if you enter it.',
-    retention: 'Ends with this browser tab, or when you leave organizer mode.',
-  },
   {
     key: OTC_MY_TEAM_KEY,
     storage: 'local',

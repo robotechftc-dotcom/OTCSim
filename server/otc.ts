@@ -1,50 +1,102 @@
 /**
  * OTC (Online Tech Challenge) tournaments — the server half. Fork-only (docs/otc.md).
  *
- * The rules live in `src/net/otcTournament.ts` (pure, tested by `npm run test:otc`). This file
- * is the plumbing around them:
- *  - storage: one JSON document per tournament (migration 0900), changed only under a row lock;
- *  - the HTTP surface (`handleOtcApi`): public reads, and organizer writes guarded by the
- *    `OTC_ADMIN_KEY` secret;
- *  - the hook a finished room calls (`otcOnMatchEnd`): if the room's code belongs to a
- *    tournament match, its score is filed there.
+ * The rules live in `src/net/otcTournament.ts` (pure, `npm run test:otc`). This file is the
+ * plumbing and the PERMISSIONS around them:
  *
- * Nothing here touches ranked, ELO, records or the DSIM tables. With no `DATABASE_URL` the
- * whole feature is off and every endpoint says so.
+ *   Robotech (admin)  — `ADMIN_USER_IDS`: creates and deletes tournaments, names each one's
+ *                       operators, adds teams directly (the national), and can do everything
+ *                       below on any tournament.
+ *   operator          — named per tournament: registrations, referees, format, schedule.
+ *   referee           — named per tournament by its operator (the operator is a referee too):
+ *                       starts, aborts, confirms and replays matches.
+ *   team              — one account per team: says which team it is, applies, plays.
+ *
+ * Storage: one JSON document per tournament (0900), changed only under a row lock; the room
+ * codes it minted in `otc_codes`; the account → team claim in `otc_team_accounts` (0901).
+ *
+ * The ROOM side: a match is played in a server room whose code only the server hands out.
+ * `otcAdmission` decides who may sit in it (the four scheduled team accounts, each on its own
+ * alliance), and `otcOnMatchEnd` files what the room produced for the referee to confirm. The
+ * room itself refuses bots, refuses a player's own START, and is started by a referee through
+ * `OtcRoomControl` (server/index.ts wires it).
  */
 import type { IncomingMessage } from 'node:http';
-import { timingSafeEqual, createHash } from 'node:crypto';
 import { dbEnabled, q, tx } from './db/pool';
+import { ensureProfile, getProfile, getProfileByUsername } from './db/repo';
+import { verifyAuthToken } from './auth';
+import { ADMIN_IDS } from './staff';
 import { generateRoomCode } from '../src/net/roomCode';
 import {
   OtcError,
-  acceptResult,
-  addTeams,
+  addTeamDirect,
+  approve,
+  confirmResult,
+  findByCode,
   generateQuals,
   newTournament,
-  recordResult,
+  recordRoomResult,
+  register,
+  reject,
   removeTeam,
+  replayMatch,
   setAlliances,
-  setManualResult,
   setOptions,
+  setPeople,
+  setRegistrationOpen,
   summaryOf,
+  teamOfUser,
   viewOf,
-  voidMatch,
-  type OtcResult,
+  withdraw,
+  type OtcMe,
+  type OtcPerson,
+  type OtcSideResult,
   type OtcTournament,
 } from '../src/net/otcTournament';
 import type { Alliance } from '../src/types';
 import type { MatchOutcome } from './room';
 
-const ADMIN_KEY = (process.env.OTC_ADMIN_KEY ?? '').trim();
+// ---------------------------------------------------------------------------------------
+// the room bridge (server/index.ts registers it)
+// ---------------------------------------------------------------------------------------
 
-/** constant-time check of the organizer key; always false while the key is unset */
-export function otcAdminOk(key: unknown): boolean {
-  if (!ADMIN_KEY || typeof key !== 'string' || !key) return false;
-  const a = createHash('sha256').update(key).digest();
-  const b = createHash('sha256').update(ADMIN_KEY).digest();
-  return timingSafeEqual(a, b);
+export interface OtcPresence {
+  userId: string;
+  name: string;
+  alliance: Alliance;
+  connected: boolean;
 }
+
+export interface OtcRoomState {
+  /** 'lobby' while waiting, 'playing' while the match runs, 'done' on the results screen */
+  phase: 'lobby' | 'playing' | 'done';
+  players: OtcPresence[];
+  /** seconds left on the match clock while playing */
+  timeLeft?: number;
+}
+
+export interface OtcRoomControl {
+  state(): OtcRoomState;
+  /** referee START; null when started, else the reason in words */
+  start(): string | null;
+  /** referee ABORT / back to the lobby for a replay; nothing is filed */
+  reset(): string | null;
+}
+
+/** what a room enforces for a tournament match */
+export interface OtcRoomPolicy {
+  /** userId → the alliance that account must play on */
+  roster: Record<string, Alliance>;
+}
+
+let roomAccess: (code: string) => OtcRoomControl | null = () => null;
+export function setOtcRoomAccess(fn: (code: string) => OtcRoomControl | null): void {
+  roomAccess = fn;
+}
+
+// ---------------------------------------------------------------------------------------
+// storage
+// ---------------------------------------------------------------------------------------
 
 const TID_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 function newTournamentId(): string {
@@ -58,13 +110,9 @@ const isUniqueViolation = (e: unknown): boolean =>
 
 /**
  * Change one tournament atomically: lock its row, run `fn` on the document, record every room
- * code `fn` minted, write it back. A code collision (one in ~10^8) rolls the whole change back
- * and it is retried with fresh codes.
+ * code `fn` minted, write it back. A code collision rolls everything back and retries.
  */
-async function mutate(
-  id: string,
-  fn: (t: OtcTournament, newCode: () => string) => void,
-): Promise<OtcTournament> {
+async function mutate(id: string, fn: (t: OtcTournament, newCode: () => string) => void): Promise<OtcTournament> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await tx(async (query) => {
@@ -88,73 +136,359 @@ async function mutate(
   }
 }
 
-export async function createTournament(
-  name: unknown,
-  opts: { matchesPerTeam?: number; playoffAlliances?: number; bestOf?: number },
-): Promise<OtcTournament> {
-  for (let attempt = 0; ; attempt++) {
-    const t = newTournament(newTournamentId(), String(name ?? ''), opts, new Date().toISOString());
-    try {
-      await q('insert into otc_tournaments (id, doc) values ($1, $2)', [t.id, JSON.stringify(t)]);
-      return t;
-    } catch (e) {
-      if (isUniqueViolation(e) && attempt < 4) continue;
-      throw e;
-    }
-  }
-}
-
-export async function listTournaments(): Promise<ReturnType<typeof summaryOf>[]> {
-  const rows = await q<{ doc: OtcTournament }>('select doc from otc_tournaments order by created_at desc limit 200');
-  return rows.map((r) => summaryOf(r.doc));
-}
-
-export async function getTournament(id: string): Promise<OtcTournament | null> {
+async function getTournament(id: string): Promise<OtcTournament | null> {
   const rows = await q<{ doc: OtcTournament }>('select doc from otc_tournaments where id = $1', [id]);
-  return rows[0]?.doc ?? null;
+  const t = rows[0]?.doc ?? null;
+  return t && t.v === 2 ? t : null;
 }
 
-/** how many BONUS ranking points each alliance earned — filled by the room for BIOBUZZ */
-export type BonusRp = Record<Alliance, number>;
+async function allTournaments(): Promise<OtcTournament[]> {
+  const rows = await q<{ doc: OtcTournament }>('select doc from otc_tournaments order by created_at desc limit 300');
+  return rows.map((r) => r.doc).filter((t) => t.v === 2);
+}
+
+async function tournamentOfCode(code: string): Promise<OtcTournament | null> {
+  const rows = await q<{ tournament_id: string }>('select tournament_id from otc_codes where code = $1', [code.toUpperCase()]);
+  return rows.length ? getTournament(rows[0].tournament_id) : null;
+}
+
+export interface OtcAccountTeam {
+  number: number;
+  name: string;
+}
+
+async function accountTeam(userId: string): Promise<OtcAccountTeam | null> {
+  const rows = await q<{ number: number; name: string }>('select number, name from otc_team_accounts where user_id = $1', [userId]);
+  return rows[0] ? { number: rows[0].number, name: rows[0].name } : null;
+}
+
+// ---------------------------------------------------------------------------------------
+// who is asking
+// ---------------------------------------------------------------------------------------
+
+interface Caller {
+  userId: string;
+  name: string;
+  admin: boolean;
+}
+
+/** TEST SEAM: who is asking, decided by a test harness instead of a token (never set in production) */
+let callerOverride: ((req: IncomingMessage) => Caller | null) | null = null;
+export function setOtcCallerForTest(fn: ((req: IncomingMessage) => Caller | null) | null): void {
+  callerOverride = fn;
+}
+
+async function callerOf(req: IncomingMessage): Promise<Caller | null> {
+  if (callerOverride) return callerOverride(req);
+  const auth = req.headers['authorization'];
+  const token = typeof auth === 'string' && auth.startsWith('Bearer ') ? auth.slice(7) : undefined;
+  if (!token) return null;
+  const u = await verifyAuthToken(token).catch(() => null);
+  if (!u) return null;
+  return { userId: u.userId, name: u.handle || 'Conta', admin: ADMIN_IDS.has(u.userId) };
+}
+
+const isOperator = (t: OtcTournament, c: Caller | null): boolean =>
+  !!c && (c.admin || t.operators.some((p) => p.userId === c.userId));
+const isReferee = (t: OtcTournament, c: Caller | null): boolean =>
+  isOperator(t, c) || (!!c && t.referees.some((p) => p.userId === c.userId));
+
+function meOf(t: OtcTournament, c: Caller | null): OtcMe {
+  return {
+    signedIn: !!c,
+    admin: !!c?.admin,
+    operator: isOperator(t, c),
+    referee: isReferee(t, c),
+    team: c ? (teamOfUser(t, c.userId) ?? null) : null,
+    registration: c ? (t.registrations.find((r) => r.userId === c.userId) ?? null) : null,
+  };
+}
+
+const deny = (): never => {
+  throw new OtcError('Sua conta não tem permissão para isso neste torneio.');
+};
+
+/** "@username" or "username" → a person, or an error naming who was not found */
+async function peopleOf(raw: unknown): Promise<OtcPerson[]> {
+  const names = (Array.isArray(raw) ? raw : String(raw ?? '').split(/[\s,;]+/))
+    .map((s) => String(s).trim().replace(/^@/, '').toLowerCase())
+    .filter(Boolean)
+    .slice(0, 20);
+  const out: OtcPerson[] = [];
+  for (const n of names) {
+    const p = await getProfileByUsername(n);
+    if (!p) throw new OtcError(`Não existe conta com o usuário @${n}.`);
+    out.push({ userId: p.userId, name: p.username ? `@${p.username}` : p.handle });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------
+// rooms
+// ---------------------------------------------------------------------------------------
 
 /**
- * A room finished a match. If its code is a tournament match, file the result there.
+ * May this account sit in room `code`? `null` when the code is not a tournament room (the
+ * ordinary custom-room rules apply). Otherwise the verdict, and for an allowed seat the policy
+ * the room enforces: every scheduled team account on its own alliance.
+ */
+export async function otcAdmission(
+  code: string,
+  userId: string | null,
+): Promise<null | { ok: false; message: string } | { ok: true; policy: OtcRoomPolicy }> {
+  if (!dbEnabled) return null;
+  const t = await tournamentOfCode(code);
+  if (!t) return null;
+  const m = findByCode(t, code);
+  if (!m) return null;
+  if (m.status !== 'scheduled') return { ok: false, message: `A partida ${m.id} já foi jogada.` };
+  const roster: Record<string, Alliance> = {};
+  for (const side of ['red', 'blue'] as const) {
+    for (const n of m[side]) {
+      const team = t.teams.find((x) => x.number === n);
+      if (team?.userId) roster[team.userId] = side;
+    }
+  }
+  if (!userId) return { ok: false, message: 'Entre na conta da sua equipe para jogar esta partida.' };
+  if (!roster[userId]) {
+    return { ok: false, message: `A partida ${m.id} é das equipes ${[...m.red, ...m.blue].join(', ')}. Só elas entram como pilotos.` };
+  }
+  return { ok: true, policy: { roster } };
+}
+
+/**
+ * A room finished a match. If it is a tournament match, file what it produced for the referee.
  * Never throws into the caller (the room's own persistence runs regardless).
- *
- * A result goes straight to DONE only when the room looks like a real tournament match:
- * BIOBUZZ, four drivers, two per alliance, no bot ever seated. Anything else is filed for the
- * organizer to accept or void, with the reason in words.
  */
 export async function otcOnMatchEnd(code: string, o: MatchOutcome): Promise<void> {
   if (!dbEnabled) return;
   try {
-    const rows = await q<{ tournament_id: string }>('select tournament_id from otc_codes where code = $1', [code]);
-    if (!rows.length) return;
+    const t0 = await tournamentOfCode(code);
+    if (!t0) return;
     const flags: string[] = [];
     if ((o.game ?? 'decode') !== 'biobuzz') flags.push(`Jogo errado na sala (${o.game ?? 'decode'}).`);
-    if (o.config.kind !== 'versus') flags.push('A sala não era uma partida normal.');
-    const red = o.participants.filter((p) => p.alliance === 'red').length;
-    const blue = o.participants.filter((p) => p.alliance === 'blue').length;
-    if (red !== 2 || blue !== 2) flags.push(`Robôs na sala: ${red} no vermelho, ${blue} no azul (o certo é 2 e 2).`);
     if (o.bots) flags.push('Um bot jogou nessa sala.');
-    const result: OtcResult = {
-      red: { score: o.result.score.red, bonusRp: o.otcBonusRp?.red ?? 0 },
-      blue: { score: o.result.score.blue, bonusRp: o.otcBonusRp?.blue ?? 0 },
-      players: o.participants.map((p) => ({ side: p.alliance, name: (p.handle ?? '').slice(0, 40) })),
-      bots: !!o.bots,
-      flags,
-      at: new Date().toISOString(),
-    };
-    const t = await mutate(rows[0].tournament_id, (doc, newCode) => {
-      recordResult(doc, code, result, newCode);
+    const present = new Set(o.participants.map((p) => p.userId).filter(Boolean) as string[]);
+    const stat = (a: Alliance): OtcSideResult => ({
+      score: o.result.score[a],
+      noFoul: o.otcStats?.[a].noFoul ?? o.result.score[a],
+      tips: o.otcStats?.[a].tips ?? 0,
+      auto: o.otcStats?.[a].auto ?? 0,
+      bonusRp: o.otcStats?.[a].bonusRp ?? 0,
     });
-    const m = t.matches.find((x) => x.code === code);
-    console.log(
-      `[otc] ${t.id} ${m?.id ?? '?'} (${code}): ${result.red.score}-${result.blue.score} → ${m?.status ?? 'ignored'}${flags.length ? ` [${flags.join(' ')}]` : ''}`,
-    );
+    const t = await mutate(t0.id, (doc) => {
+      const m = findByCode(doc, code);
+      if (!m) return;
+      const noShow = [...m.red, ...m.blue].filter((n) => {
+        const team = doc.teams.find((x) => x.number === n);
+        return !team || !present.has(team.userId);
+      });
+      recordRoomResult(doc, code, {
+        red: stat('red'),
+        blue: stat('blue'),
+        noShow,
+        players: o.participants.map((p) => ({ side: p.alliance, name: (p.handle ?? '').slice(0, 40) })),
+        flags,
+        at: new Date().toISOString(),
+      });
+    });
+    const m = findByCode(t, code);
+    console.log(`[otc] ${t.id} ${m?.id ?? '?'} (${code}): ${o.result.score.red}-${o.result.score.blue} → ${m?.status ?? 'ignored'}`);
   } catch (e) {
     console.error('[otc] could not file result for room', code, e);
   }
+}
+
+// ---------------------------------------------------------------------------------------
+// operations
+// ---------------------------------------------------------------------------------------
+
+type Body = Record<string, unknown>;
+
+async function act(c: Caller, body: Body): Promise<unknown> {
+  const op = String(body.op ?? '');
+  const id = String(body.id ?? '');
+  const match = String(body.match ?? '');
+  const now = (): string => new Date().toISOString();
+
+  // ---- the account itself ----
+  if (op === 'setTeam') {
+    const number = Math.trunc(Number(body.number));
+    const name = String(body.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!(number >= 1 && number <= 999999)) throw new OtcError('Número de equipe inválido.');
+    if (!name) throw new OtcError('Informe o nome da equipe.');
+    await ensureProfile(c.userId, c.name);
+    await q(
+      `insert into otc_team_accounts (user_id, number, name) values ($1, $2, $3)
+       on conflict (user_id) do update set number = excluded.number, name = excluded.name, updated_at = now()`,
+      [c.userId, number, name],
+    );
+    return { team: { number, name } };
+  }
+
+  // ---- Robotech only ----
+  if (op === 'create') {
+    if (!c.admin) deny();
+    for (let attempt = 0; ; attempt++) {
+      const t = newTournament(
+        newTournamentId(),
+        String(body.name ?? ''),
+        {
+          kind: body.kind,
+          season: body.season,
+          matchesPerTeam: body.matchesPerTeam as number | undefined,
+          playoffAlliances: body.playoffAlliances as number | undefined,
+          bestOf: body.bestOf as number | undefined,
+        },
+        now(),
+      );
+      if (body.operators !== undefined) setPeople(t, 'operators', await peopleOf(body.operators));
+      try {
+        await q('insert into otc_tournaments (id, doc) values ($1, $2)', [t.id, JSON.stringify(t)]);
+        return viewOf(t, meOf(t, c));
+      } catch (e) {
+        if (isUniqueViolation(e) && attempt < 4) continue;
+        throw e;
+      }
+    }
+  }
+
+  const t0 = await getTournament(id);
+  if (!t0) throw new OtcError('Torneio não encontrado.');
+  const view = (t: OtcTournament): unknown => viewOf(t, meOf(t, c));
+
+  switch (op) {
+    case 'delete':
+      if (!c.admin) deny();
+      await q('delete from otc_tournaments where id = $1', [id]);
+      return { ok: true };
+    case 'setOperators': {
+      if (!c.admin) deny();
+      const people = await peopleOf(body.usernames);
+      return view(await mutate(id, (t) => setPeople(t, 'operators', people)));
+    }
+    case 'addTeam': {
+      if (!c.admin) deny();
+      const [p] = await peopleOf([body.username]);
+      return view(await mutate(id, (t) => addTeamDirect(t, p.userId, { number: body.number, name: body.name }, now())));
+    }
+
+    // ---- the operator (or Robotech) ----
+    case 'options':
+      if (!isOperator(t0, c)) deny();
+      return view(
+        await mutate(id, (t) =>
+          setOptions(t, {
+            name: c.admin ? (body.name as string | undefined) : undefined,
+            matchesPerTeam: body.matchesPerTeam as number | undefined,
+            playoffAlliances: body.playoffAlliances as number | undefined,
+            bestOf: body.bestOf as number | undefined,
+          }),
+        ),
+      );
+    case 'setReferees': {
+      if (!isOperator(t0, c)) deny();
+      const people = await peopleOf(body.usernames);
+      return view(await mutate(id, (t) => setPeople(t, 'referees', people)));
+    }
+    case 'setRegistration':
+      if (!isOperator(t0, c)) deny();
+      return view(await mutate(id, (t) => setRegistrationOpen(t, body.open === true)));
+    case 'approve':
+      if (!isOperator(t0, c)) deny();
+      return view(await mutate(id, (t) => approve(t, String(body.userId ?? ''))));
+    case 'reject':
+      if (!isOperator(t0, c)) deny();
+      return view(await mutate(id, (t) => reject(t, String(body.userId ?? ''), body.reason)));
+    case 'removeTeam':
+      if (!isOperator(t0, c)) deny();
+      return view(await mutate(id, (t) => removeTeam(t, Number(body.number))));
+    case 'generate':
+      if (!isOperator(t0, c)) deny();
+      return view(await mutate(id, (t, nc) => generateQuals(t, Math.floor(Math.random() * 2 ** 31), nc)));
+    case 'alliances':
+      if (!isOperator(t0, c)) deny();
+      return view(await mutate(id, (t, nc) => setAlliances(t, body.alliances, nc)));
+
+    // ---- the referee (or operator, or Robotech) ----
+    case 'start':
+    case 'abort': {
+      if (!isReferee(t0, c)) deny();
+      const m = t0.matches.find((x) => x.id === match);
+      if (!m) throw new OtcError(`Partida ${match} não existe.`);
+      if (op === 'start' && m.status !== 'scheduled') throw new OtcError(`A partida ${m.id} já foi jogada.`);
+      const room = roomAccess(m.code);
+      if (!room) throw new OtcError('Ninguém entrou na sala dessa partida ainda.');
+      const err = op === 'start' ? room.start() : room.reset();
+      if (err) throw new OtcError(err);
+      return { ok: true };
+    }
+    case 'confirm': {
+      if (!isReferee(t0, c)) deny();
+      const by = (await getProfile(c.userId).catch(() => null))?.handle ?? c.name;
+      return view(
+        await mutate(id, (t, nc) =>
+          confirmResult(
+            t,
+            match,
+            {
+              red: body.red as Partial<OtcSideResult> | undefined,
+              blue: body.blue as Partial<OtcSideResult> | undefined,
+              noShow: body.noShow,
+              cards: body.cards,
+            },
+            by,
+            now(),
+            nc,
+          ),
+        ),
+      );
+    }
+    case 'replay': {
+      if (!isReferee(t0, c)) deny();
+      const t = await mutate(id, (doc, nc) => replayMatch(doc, match, nc));
+      const m = t.matches.find((x) => x.id === match);
+      if (m) roomAccess(m.code)?.reset();
+      return view(t);
+    }
+
+    // ---- a team account ----
+    case 'register': {
+      const mine = await accountTeam(c.userId);
+      if (!mine) throw new OtcError('Primeiro diga qual equipe esta conta representa (número e nome).');
+      if (t0.kind === 'regional') {
+        // one regional per season, by account and by team number
+        for (const o of await allTournaments()) {
+          if (o.id === t0.id || o.kind !== 'regional' || o.season !== t0.season) continue;
+          const hit = o.registrations.find(
+            (r) => r.status !== 'rejected' && (r.userId === c.userId || r.number === mine.number),
+          );
+          if (hit) throw new OtcError(`A equipe ${mine.number} já está inscrita no regional "${o.name}" desta temporada.`);
+        }
+      }
+      return view(await mutate(id, (t) => register(t, c.userId, mine, now())));
+    }
+    case 'withdraw':
+      return view(await mutate(id, (t) => withdraw(t, c.userId)));
+    default:
+      throw new OtcError('Operação desconhecida.');
+  }
+}
+
+/** the referee's live view: who is in each open match's room */
+function liveOf(t: OtcTournament): Record<string, OtcRoomState> {
+  const out: Record<string, OtcRoomState> = {};
+  for (const m of t.matches) {
+    if (m.status !== 'scheduled') continue;
+    const r = roomAccess(m.code);
+    if (r) out[m.id] = r.state();
+  }
+  return out;
+}
+
+/** TEST SEAM (scripts/otcdbtest.ts): run an operation as a given caller, no token involved */
+export function otcActForTest(caller: { userId: string; name: string; admin: boolean }, body: Record<string, unknown>): Promise<unknown> {
+  return act(caller, body);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -163,75 +497,13 @@ export async function otcOnMatchEnd(code: string, o: MatchOutcome): Promise<void
 
 type Json = (code: number, body: unknown) => void;
 
-/** the organizer's write operations, one endpoint: POST /api/otc/admin { key, op, … } */
-async function adminOp(body: Record<string, unknown>): Promise<unknown> {
-  const op = String(body.op ?? '');
-  const id = String(body.id ?? '');
-  const match = String(body.match ?? '');
-  const now = (): string => new Date().toISOString();
-  switch (op) {
-    case 'check':
-      return { ok: true };
-    case 'create': {
-      const t = await createTournament(body.name, {
-        matchesPerTeam: body.matchesPerTeam as number | undefined,
-        playoffAlliances: body.playoffAlliances as number | undefined,
-        bestOf: body.bestOf as number | undefined,
-      });
-      return viewOf(t);
-    }
-    case 'delete': {
-      await q('delete from otc_tournaments where id = $1', [id]);
-      return { ok: true };
-    }
-    case 'options':
-      return viewOf(
-        await mutate(id, (t) =>
-          setOptions(t, {
-            name: body.name as string | undefined,
-            matchesPerTeam: body.matchesPerTeam as number | undefined,
-            playoffAlliances: body.playoffAlliances as number | undefined,
-            bestOf: body.bestOf as number | undefined,
-          }),
-        ),
-      );
-    case 'addTeams': {
-      const teams = Array.isArray(body.teams) ? (body.teams as { number: unknown; name: unknown }[]).slice(0, 100) : [];
-      return viewOf(await mutate(id, (t) => addTeams(t, teams)));
-    }
-    case 'removeTeam':
-      return viewOf(await mutate(id, (t) => removeTeam(t, Number(body.number))));
-    case 'generate':
-      return viewOf(await mutate(id, (t, nc) => generateQuals(t, Math.floor(Math.random() * 2 ** 31), nc)));
-    case 'accept':
-      return viewOf(await mutate(id, (t, nc) => acceptResult(t, match, nc)));
-    case 'manual':
-      return viewOf(
-        await mutate(id, (t, nc) =>
-          setManualResult(
-            t,
-            match,
-            (body.red ?? {}) as { score: unknown; bonusRp?: unknown },
-            (body.blue ?? {}) as { score: unknown; bonusRp?: unknown },
-            now(),
-            nc,
-          ),
-        ),
-      );
-    case 'void':
-      return viewOf(await mutate(id, (t, nc) => voidMatch(t, match, nc)));
-    case 'alliances':
-      return viewOf(await mutate(id, (t, nc) => setAlliances(t, body.alliances, nc)));
-    default:
-      throw new OtcError('Operação desconhecida.');
-  }
-}
-
 /**
  * `/api/otc…` routes. Returns false when the path is not ours.
- *   GET  /api/otc          → { enabled, admin, tournaments }
- *   GET  /api/otc/<id>     → OtcView
- *   POST /api/otc/admin    → organizer operation (body carries `key`)
+ *   GET  /api/otc              → { tournaments, me: { signedIn, admin, team } }
+ *   GET  /api/otc/<id>         → OtcView (with `me`; staff see registrations and account ids)
+ *   GET  /api/otc/<id>/live    → referee: { [matchId]: OtcRoomState }
+ *   GET  /api/otc/<id>/play    → team: the room code of the team's next open match
+ *   POST /api/otc/act          → { op, … } (Authorization: Bearer)
  */
 export async function handleOtcApi(
   req: IncomingMessage,
@@ -245,40 +517,58 @@ export async function handleOtcApi(
     json(503, { error: 'Os torneios precisam do banco de dados (DATABASE_URL), que não está configurado.', code: 'otc_off' });
     return true;
   }
-  if (req.method === 'GET' && p === '/api/otc') {
-    json(200, { enabled: true, admin: !!ADMIN_KEY, tournaments: await listTournaments() });
-    return true;
-  }
-  if (req.method === 'POST' && p === '/api/otc/admin') {
-    let body: Record<string, unknown>;
-    try {
-      const raw = JSON.parse(await readBody(req)) as unknown;
-      body = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-    } catch {
-      json(400, { error: 'Pedido inválido.' });
+  try {
+    const c = await callerOf(req);
+    if (req.method === 'GET' && p === '/api/otc') {
+      const list = (await allTournaments()).map(summaryOf);
+      json(200, { tournaments: list, me: { signedIn: !!c, admin: !!c?.admin, team: c ? await accountTeam(c.userId) : null } });
       return true;
     }
-    if (!otcAdminOk(body.key)) {
-      // a wrong key costs a moment, so guessing it from a script is slow
-      await new Promise((r) => setTimeout(r, 600));
-      json(403, { error: ADMIN_KEY ? 'Senha de organizador incorreta.' : 'O servidor não tem OTC_ADMIN_KEY configurada.' });
+    if (req.method === 'POST' && p === '/api/otc/act') {
+      if (!c) {
+        json(401, { error: 'Entre na sua conta para fazer isso.' });
+        return true;
+      }
+      let body: Body;
+      try {
+        const raw = JSON.parse(await readBody(req)) as unknown;
+        body = raw && typeof raw === 'object' ? (raw as Body) : {};
+      } catch {
+        json(400, { error: 'Pedido inválido.' });
+        return true;
+      }
+      json(200, await act(c, body));
       return true;
     }
-    try {
-      json(200, await adminOp(body));
-    } catch (e) {
-      if (e instanceof OtcError) json(400, { error: e.message });
-      else throw e;
+    const m = p.match(/^\/api\/otc\/([a-z0-9]{4,16})(\/live|\/play)?$/);
+    if (req.method === 'GET' && m) {
+      const t = await getTournament(m[1]);
+      if (!t) {
+        json(404, { error: 'Torneio não encontrado.' });
+        return true;
+      }
+      if (m[2] === '/live') {
+        if (!isReferee(t, c)) json(403, { error: 'Só a arbitragem vê as salas.' });
+        else json(200, liveOf(t));
+        return true;
+      }
+      if (m[2] === '/play') {
+        const team = c ? teamOfUser(t, c.userId) : undefined;
+        const next = team
+          ? t.matches.find((x) => x.status === 'scheduled' && (x.red.includes(team.number) || x.blue.includes(team.number)))
+          : undefined;
+        if (!team) json(403, { error: 'Esta conta não é de uma equipe deste torneio.' });
+        else if (!next) json(404, { error: 'Sua equipe não tem partida aberta agora.' });
+        else json(200, { match: next.id, code: next.code, side: next.red.includes(team.number) ? 'red' : 'blue' });
+        return true;
+      }
+      json(200, viewOf(t, meOf(t, c)));
+      return true;
     }
-    return true;
+    json(404, { error: 'unknown endpoint' });
+  } catch (e) {
+    if (e instanceof OtcError) json(400, { error: e.message });
+    else throw e;
   }
-  const m = p.match(/^\/api\/otc\/([a-z0-9]{4,16})$/);
-  if (req.method === 'GET' && m) {
-    const t = await getTournament(m[1]);
-    if (!t) json(404, { error: 'Torneio não encontrado.' });
-    else json(200, viewOf(t));
-    return true;
-  }
-  json(404, { error: 'unknown endpoint' });
   return true;
 }

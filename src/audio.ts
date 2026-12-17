@@ -352,6 +352,10 @@ export class MatchAudio {
       }
       if (interrupt) window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
+      // OTC: the announcer is ALWAYS English, like a real FTC event, even on a pt-BR browser.
+      // Without `lang`, a browser with no English voice loaded yet reads the numbers with its
+      // default (Portuguese) voice.
+      u.lang = 'en-US';
       const v = this.pickVoice();
       if (v) u.voice = v;
       u.rate = 1.1;

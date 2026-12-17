@@ -53,7 +53,7 @@ export function RobotCard({
   /** present ⇒ a delete ✕ beside the card, in a `.ds-opt-slot` */
   onDelete?: () => void;
 }) {
-  const cls = `ds-opt ds-robot-card${on ? ' em uso' : ''}`;
+  const cls = `ds-opt ds-robot-card${on ? ' on' : ''}`;
   const body = (
     <>
       {thumb}

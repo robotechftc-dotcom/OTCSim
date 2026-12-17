@@ -385,7 +385,7 @@ function BreakdownTable({
   sections: readonly VersusSection[];
   rowsActive: boolean;
 }) {
-  const cls = `resx-row${rowsActive ? ' em' : ''}`;
+  const cls = `resx-row${rowsActive ? ' in' : ''}`;
   return (
     <table className="resx-breakdown" aria-label="Detalhamento do placar">
       <tbody>
@@ -417,7 +417,7 @@ function BreakdownTable({
 /** the SOLO breakdown, sitting beside the total inside the one alliance half — same
  * cascading rows, single value column. */
 function SoloTable({ sections, rowsActive }: { sections: readonly SoloSection[]; rowsActive: boolean }) {
-  const cls = `resx-row${rowsActive ? ' em' : ''}`;
+  const cls = `resx-row${rowsActive ? ' in' : ''}`;
   return (
     <table className="resx-breakdown resx-breakdown-solo" aria-label="Detalhamento do placar">
       <tbody>

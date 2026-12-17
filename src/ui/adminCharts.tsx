@@ -107,7 +107,7 @@ export function Tile({
   good?: 'up' | 'down' | 'none';
 }) {
   const dir = change == null || Math.abs(change) < 0.05 ? 'flat' : change > 0 ? 'up' : 'down';
-  const tone = good === 'none' || dir === 'flat' ? '' : dir === good ? ' subiu' : ' caiu';
+  const tone = good === 'none' || dir === 'flat' ? '' : dir === good ? ' up' : ' down';
   return (
     <div className="an-tile">
       <span className="an-tile-label">{label}</span>

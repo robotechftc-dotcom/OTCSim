@@ -1520,7 +1520,7 @@ export class GameController {
       const left = this.world.match.phaseTimeLeft;
       if (left <= 6.5 && this.lastTransitionBeep === -1) {
         this.lastTransitionBeep = 4;
-        this.audio.say('Pilotos, peguem os controles');
+        this.audio.say('Drivers, pick up your controllers');
       }
       const n = Math.ceil(left);
       if (n <= 3 && n >= 1 && n < this.lastTransitionBeep) {
@@ -1624,7 +1624,7 @@ export class GameController {
       this.lastBeepAt = n;
       // numbers interrupt any in-flight speech so the spoken count always
       // lands exactly on the visual digit
-      if (n >= C.PRE_COUNTDOWN) this.audio.say('A partida começa em');
+      if (n >= C.PRE_COUNTDOWN) this.audio.say('Match begins in');
       else this.audio.say(String(n), true);
     }
     return n; // > 3 means the "Match begins in" lead-in

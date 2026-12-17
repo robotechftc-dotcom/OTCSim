@@ -68,7 +68,7 @@ async function main(): Promise<void> {
   check('operator: a stranger cannot open registration', (await err('stranger', { op: 'setRegistration', id, open: true })).includes('permissão'));
   await ok('op', { op: 'setRegistration', id, open: true });
   await ok('op', { op: 'setReferees', id, usernames: '@ref' });
-  await ok('op', { op: 'options', id, matchesPerTeam: 2, playoffAlliances: 2 });
+  await ok('op', { op: 'options', id, matchesPerTeam: 2 });
 
   // ---- teams ----
   check('team: must say which team it is first', (await err('team0', { op: 'register', id })).includes('equipe'));
@@ -158,6 +158,41 @@ async function main(): Promise<void> {
   let liveCode = 0;
   await otc.handleOtcApi(req(), new URL(`http://x/api/otc/${id}/live`), (c, b) => ((liveCode = c), (live = b)), async () => '');
   check('live: the public cannot see rooms', liveCode === 403, live);
+
+  // ---- finish quals by hand, then the live selection's permissions ----
+  for (const m of v.tournament.matches) {
+    v = (await ok('ref', { op: 'confirm', id, match: m.id, red: { score: 50 }, blue: { score: 10 } })) as OtcView;
+  }
+  check('quals: all confirmed ⇒ selection', v.tournament.status === 'selection', v.tournament.status);
+  check('selection: a team cannot open it', (await err('team0', { op: 'selStart', id })).includes('permissão'));
+  v = (await ok('op', { op: 'selStart', id })) as OtcView;
+  const sel = v.tournament.selection!;
+  check('selection: 8 teams ⇒ 2 alliances (Table 13-2)', sel.count === 2);
+  const cap = accountOf(sel.order[0]);
+  const target = sel.order[3];
+  const notCap = accountOf(sel.order[1]);
+  check('selection: only the captain invites', (await err(notCap, { op: 'selInvite', id, team: target })).includes('permissão'));
+  await ok(cap, { op: 'selInvite', id, team: target });
+  check('selection: only the invited team answers', (await err(cap, { op: 'selRespond', id, accept: true })).includes('permissão'));
+  // presence ping
+  const here = (await ok(accountOf(target), { op: 'here', id })) as { online: number[] };
+  check('presence: a team page counts as online', here.online.includes(target));
+  v = (await ok(accountOf(target), { op: 'selRespond', id, accept: true })) as OtcView;
+  check('selection: accepted ⇒ A1 formed', v.tournament.selection!.formed[0].join() === [sel.order[0], target].join());
+  // the operator answers for a team that dropped, and can undo
+  const s2 = v.tournament.selection!;
+  const cap2 = s2.order.find((n) => !s2.formed.flat().includes(n))!;
+  v = (await ok('op', { op: 'selInvite', id, team: s2.order.find((n) => n !== cap2 && !s2.formed.flat().includes(n)) })) as OtcView;
+  check('selection: the operator invites for the captain (logged)', v.tournament.selection!.log.at(-1)!.includes('operadora'));
+  v = (await ok('op', { op: 'selUndo', id })) as OtcView;
+  check('selection: undo', v.tournament.selection!.invite === null);
+  v = (await ok('op', { op: 'selInvite', id, team: s2.order.find((n) => n !== cap2 && !s2.formed.flat().includes(n)) })) as OtcView;
+  v = (await ok('op', { op: 'selRespond', id, accept: true })) as OtcView;
+  check('selection: done ⇒ playoffs, finals open', v.tournament.status === 'playoffs' && v.tournament.matches.some((m) => m.id === 'M1' && m.status === 'scheduled'));
+  const fin = v.tournament.matches.find((m) => m.id === 'M1')!;
+  const finUser = accountOf(fin.blue[0]);
+  const fa = await otc.otcAdmission(fin.code.toLowerCase(), finUser);
+  check('admission: a playoff match seats its alliance', !!fa && fa.ok && fa.policy.roster[finUser] === 'blue', fa);
 
   // ---- deleting ----
   check('delete: only Robotech', (await err('op', { op: 'delete', id })).includes('permissão'));

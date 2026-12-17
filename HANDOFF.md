@@ -1,3 +1,11 @@
+# HANDOFF — 2026-12-17b (OTC Fase 2: seleção de alianças ao vivo + dupla eliminação)
+
+**State: branch `otc-torneio`.** `build`, `server:check`, `uiaudit`, `docaudit`, `contrast`, `bundleaudit`, `test:mm`, `test:otc` passam. `npm test`: só a checagem de `fieldDims.gen.ts` (já falhava no upstream).
+
+- **Alianças:** número pela tabela 13-2 (`allianceCountFor`), fixado em `startSelection`. Formato e "melhor de" saíram das opções.
+- **Seleção ao vivo:** `OtcSelection` no documento; capitã da vez = melhor equipe livre e não ausente (a promoção sai sozinha). Ops `selStart/selInvite/selRespond/selAbsent/selUndo`; a permissão da capitã/convidada é checada DENTRO do lock. Presença: `here` a cada 8 s, janela de 20 s, só em memória.
+- **Chave:** `OTC_BRACKETS` copia as tabelas 13-4/5/6 ("X vs. Y" do manual = azul vs. vermelho); final extra só se a vencedora da chave inferior ganhar a primeira final; 2 alianças = melhor de 3. `npm run test:otc` roda 25 chaves aleatórias de 6 e 8 alianças checando que todos menos a campeã têm 2 derrotas.
+
 # HANDOFF — 2026-12-17 (OTC Fase 1: contas, inscrição, salas por conta, árbitro, ranking 2026-27)
 
 **State: branch `otc-torneio`.** `build`, `server:check`, `uiaudit`, `docaudit`, `contrast`, `bundleaudit`, `test:mm`, `test:otc` (smoke + PGlite + sala real) passam. `npm test`: só a checagem de `fieldDims.gen.ts`, que já falhava no upstream.

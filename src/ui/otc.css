@@ -203,3 +203,98 @@
   border-color: transparent;
   color: var(--ds-gold-ink);
 }
+
+/* ---- live alliance selection ---- */
+.otc-alliances {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--ds-s-2);
+}
+
+.otc-alliance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-1);
+  padding: var(--ds-s-2) var(--ds-s-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-round);
+}
+
+.otc-alliance.now {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+}
+
+.otc-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ds-s-3);
+  padding: var(--ds-s-3);
+  border: 1px solid var(--ds-accent);
+  border-radius: var(--ds-round);
+}
+
+.otc-turn.away {
+  border-color: var(--ds-warn);
+}
+
+.otc-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--ds-s-2);
+  border-radius: var(--ds-round-full);
+  background: var(--ds-line-strong);
+}
+
+.otc-dot.on {
+  background: var(--ds-ok);
+}
+
+.otc-teamlist li.otc-out {
+  color: var(--ds-mut);
+}
+
+.otc-log {
+  margin: 0;
+  padding-left: var(--ds-s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-1);
+  font-size: var(--ds-t-sm);
+  color: var(--ds-mut);
+}
+
+/* ---- double-elimination bracket ---- */
+.otc-bracket {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--ds-s-4);
+}
+
+.otc-bracket-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-2);
+}
+
+.otc-slot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ds-s-2);
+  padding: var(--ds-s-2) var(--ds-s-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-round);
+}
+
+.otc-seed {
+  font-family: var(--ds-font-mono);
+}
+
+.otc-seed.won {
+  font-weight: 800;
+  color: var(--ds-ok-ink);
+}

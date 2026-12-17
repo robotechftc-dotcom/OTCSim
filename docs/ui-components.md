@@ -221,12 +221,12 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-panel` | src/ui/shell.css:1997 | 460 |
-| `.ds-panel-body` | src/ui/shell.css:2054 | 115 |
+| `.ds-panel` | src/ui/shell.css:1997 | 468 |
+| `.ds-panel-body` | src/ui/shell.css:2054 | 117 |
 | `.ds-panel-foot` | src/ui/shell.css:2128 | 3 |
-| `.ds-panel-h` | src/ui/shell.css:2171 | 98 |
+| `.ds-panel-h` | src/ui/shell.css:2171 | 100 |
 | `.ds-panel-open` | src/ui/shell.css:2307 | 8 |
-| `.ds-panel-title` | src/ui/shell.css:2241 | 104 |
+| `.ds-panel-title` | src/ui/shell.css:2241 | 106 |
 
 ## `ds-bind` — 5
 
@@ -408,7 +408,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-field` | src/ui/shell.css:2209 | 90 |
+| `.ds-field` | src/ui/shell.css:2209 | 88 |
 | `.ds-field-row` | src/ui/shell.css:2098 | 16 |
 
 ## `ds-fold` — 2
@@ -429,7 +429,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-hint` | src/ui/shell.css:2134 | 206 |
+| `.ds-hint` | src/ui/shell.css:2134 | 208 |
 | `.ds-hint-caption` | src/ui/shell.css:4259 | 1 |
 
 ## `ds-homestats` — 2
@@ -513,8 +513,8 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-tileset` | src/ui/shell.css:1981 | 9 |
-| `.ds-tileset-label` | src/ui/shell.css:1984 | 5 |
+| `.ds-tileset` | src/ui/shell.css:1981 | 10 |
+| `.ds-tileset-label` | src/ui/shell.css:1984 | 6 |
 
 ## `ds-usersearch` — 2
 
@@ -576,7 +576,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-btn` | src/ui/shell.css:653 | 265 |
+| `.ds-btn` | src/ui/shell.css:653 | 272 |
 
 ## `ds-checkline` — 1
 
@@ -588,7 +588,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-chip` | src/ui/shell.css:1562 | 39 |
+| `.ds-chip` | src/ui/shell.css:1562 | 40 |
 
 ## `ds-clickable` — 1
 

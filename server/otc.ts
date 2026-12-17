@@ -40,10 +40,15 @@ import {
   reject,
   removeTeam,
   replayMatch,
-  setAlliances,
+  currentCaptain,
+  selAbsent,
+  selInvite,
+  selRespond,
+  selUndo,
   setOptions,
   setPeople,
   setRegistrationOpen,
+  startSelection,
   summaryOf,
   teamOfUser,
   viewOf,
@@ -160,6 +165,32 @@ export interface OtcAccountTeam {
 async function accountTeam(userId: string): Promise<OtcAccountTeam | null> {
   const rows = await q<{ number: number; name: string }>('select number, name from otc_team_accounts where user_id = $1', [userId]);
   return rows[0] ? { number: rows[0].number, name: rows[0].name } : null;
+}
+
+// ---------------------------------------------------------------------------------------
+// presence: which teams have the tournament page open (alliance selection)
+// ---------------------------------------------------------------------------------------
+
+/** a team page pings every few seconds; seen within this window = online */
+const ONLINE_MS = 20_000;
+const seen = new Map<string, Map<number, number>>();
+
+function markSeen(tid: string, team: number): void {
+  let m = seen.get(tid);
+  if (!m) seen.set(tid, (m = new Map()));
+  m.set(team, Date.now());
+}
+
+function onlineTeams(tid: string): number[] {
+  const m = seen.get(tid);
+  if (!m) return [];
+  const now = Date.now();
+  const out: number[] = [];
+  for (const [team, at] of m) {
+    if (now - at <= ONLINE_MS) out.push(team);
+    else m.delete(team);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -337,8 +368,6 @@ async function act(c: Caller, body: Body): Promise<unknown> {
           kind: body.kind,
           season: body.season,
           matchesPerTeam: body.matchesPerTeam as number | undefined,
-          playoffAlliances: body.playoffAlliances as number | undefined,
-          bestOf: body.bestOf as number | undefined,
         },
         now(),
       );
@@ -355,7 +384,8 @@ async function act(c: Caller, body: Body): Promise<unknown> {
 
   const t0 = await getTournament(id);
   if (!t0) throw new OtcError('Torneio não encontrado.');
-  const view = (t: OtcTournament): unknown => viewOf(t, meOf(t, c));
+  const view = (t: OtcTournament): unknown => ({ ...viewOf(t, meOf(t, c)), online: onlineTeams(t.id) });
+  const myTeam = teamOfUser(t0, c.userId)?.number ?? null;
 
   switch (op) {
     case 'delete':
@@ -381,8 +411,6 @@ async function act(c: Caller, body: Body): Promise<unknown> {
           setOptions(t, {
             name: c.admin ? (body.name as string | undefined) : undefined,
             matchesPerTeam: body.matchesPerTeam as number | undefined,
-            playoffAlliances: body.playoffAlliances as number | undefined,
-            bestOf: body.bestOf as number | undefined,
           }),
         ),
       );
@@ -406,9 +434,38 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     case 'generate':
       if (!isOperator(t0, c)) deny();
       return view(await mutate(id, (t, nc) => generateQuals(t, Math.floor(Math.random() * 2 ** 31), nc)));
-    case 'alliances':
+
+    // ---- live alliance selection ----
+    case 'here':
+      // a team page is open: counts as "present" for the selection screen
+      if (myTeam !== null) markSeen(id, myTeam);
+      return { online: onlineTeams(id) };
+    case 'selStart':
       if (!isOperator(t0, c)) deny();
-      return view(await mutate(id, (t, nc) => setAlliances(t, body.alliances, nc)));
+      return view(await mutate(id, (t) => startSelection(t)));
+    case 'selInvite':
+      // permission checked again INSIDE the lock: the captain may have changed since t0 was read
+      return view(
+        await mutate(id, (t) => {
+          const asCaptain = !!t.selection && myTeam !== null && currentCaptain(t.selection) === myTeam;
+          if (!asCaptain && !isOperator(t, c)) deny();
+          selInvite(t, body.team, asCaptain ? '' : 'pela operadora');
+        }),
+      );
+    case 'selRespond':
+      return view(
+        await mutate(id, (t, nc) => {
+          const asInvited = !!t.selection?.invite && myTeam !== null && t.selection.invite.team === myTeam;
+          if (!asInvited && !isOperator(t, c)) deny();
+          selRespond(t, body.accept === true, asInvited ? '' : 'pela operadora', nc);
+        }),
+      );
+    case 'selAbsent':
+      if (!isOperator(t0, c)) deny();
+      return view(await mutate(id, (t, nc) => selAbsent(t, body.team, nc)));
+    case 'selUndo':
+      if (!isOperator(t0, c)) deny();
+      return view(await mutate(id, (t) => selUndo(t)));
 
     // ---- the referee (or operator, or Robotech) ----
     case 'start':
@@ -562,7 +619,7 @@ export async function handleOtcApi(
         else json(200, { match: next.id, code: next.code, side: next.red.includes(team.number) ? 'red' : 'blue' });
         return true;
       }
-      json(200, viewOf(t, meOf(t, c)));
+      json(200, { ...viewOf(t, meOf(t, c)), online: onlineTeams(t.id) });
       return true;
     }
     json(404, { error: 'unknown endpoint' });

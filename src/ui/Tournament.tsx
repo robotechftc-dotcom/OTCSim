@@ -12,8 +12,13 @@ import {
   type OtcRoomState,
 } from '../net/otcApi';
 import {
+  allianceCountFor,
+  awaitedTeam,
+  currentCaptain,
+  invitable,
   teamName,
   type OtcCard,
+  type OtcSlotKind,
   type OtcMatch,
   type OtcStatus,
   type OtcSummary,
@@ -41,12 +46,6 @@ const STATUS_LABEL: Record<OtcStatus, string> = {
   done: 'Encerrado',
 };
 
-const STAGE_LABEL: Record<OtcMatch['stage'], string> = {
-  qual: '',
-  sf1: 'Semifinal 1',
-  sf2: 'Semifinal 2',
-  final: 'Final',
-};
 
 const f2 = (n: number): string => n.toFixed(2);
 const f1 = (n: number): string => n.toFixed(1);
@@ -240,54 +239,16 @@ function MyTeamPanel({ me, onSaved }: { me: OtcListMe; onSaved: () => void }) {
   );
 }
 
-function FormatPickers({
-  mpt,
-  setMpt,
-  alliances,
-  setAlliances,
-  bestOf,
-  setBestOf,
-}: {
-  mpt: string;
-  setMpt: (v: string) => void;
-  alliances: '2' | '4';
-  setAlliances: (v: '2' | '4') => void;
-  bestOf: '1' | '3';
-  setBestOf: (v: '1' | '3') => void;
-}) {
+function FormatPickers({ mpt, setMpt }: { mpt: string; setMpt: (v: string) => void }) {
   return (
     <div className="otc-form">
       <label className="ds-field col">
-        <span className="cap">Partidas por equipe</span>
+        <span className="cap">Partidas classificatórias por equipe</span>
         <Select
           value={mpt}
           ariaLabel="Partidas classificatórias por equipe"
           options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
           onChange={setMpt}
-        />
-      </label>
-      <label className="ds-field col">
-        <span className="cap">Eliminatórias</span>
-        <Select
-          value={alliances}
-          ariaLabel="Alianças nas eliminatórias"
-          options={[
-            { value: '4', label: '4 alianças' },
-            { value: '2', label: '2 alianças' },
-          ]}
-          onChange={setAlliances}
-        />
-      </label>
-      <label className="ds-field col">
-        <span className="cap">Séries</span>
-        <Select
-          value={bestOf}
-          ariaLabel="Tamanho das séries"
-          options={[
-            { value: '1', label: 'Melhor de 1' },
-            { value: '3', label: 'Melhor de 3' },
-          ]}
-          onChange={setBestOf}
         />
       </label>
     </div>
@@ -300,8 +261,6 @@ function CreatePanel({ onCreated }: { onCreated: (id: string) => void }) {
   const [season, setSeason] = useState('2026-27');
   const [operators, setOperators] = useState('');
   const [mpt, setMpt] = useState('5');
-  const [alliances, setAlliances] = useState<'2' | '4'>('4');
-  const [bestOf, setBestOf] = useState<'1' | '3'>('1');
   const { busy, err, run } = useAct();
   return (
     <div className="ds-panel ds-panel-open">
@@ -335,7 +294,7 @@ function CreatePanel({ onCreated }: { onCreated: (id: string) => void }) {
             <input className="ds-input" value={operators} onChange={(e) => setOperators(e.target.value)} placeholder="@ftcamb" />
           </label>
         </div>
-        <FormatPickers mpt={mpt} setMpt={setMpt} alliances={alliances} setAlliances={setAlliances} bestOf={bestOf} setBestOf={setBestOf} />
+        <FormatPickers mpt={mpt} setMpt={setMpt} />
         <div className="ds-field-row">
           <button
             className="ds-btn primary"
@@ -343,7 +302,7 @@ function CreatePanel({ onCreated }: { onCreated: (id: string) => void }) {
             onClick={() =>
               run(
                 'create',
-                { name, kind, season, operators, matchesPerTeam: Number(mpt), playoffAlliances: Number(alliances), bestOf: Number(bestOf) },
+                { name, kind, season, operators, matchesPerTeam: Number(mpt) },
                 (v) => onCreated((v as OtcView).tournament.id),
               )
             }
@@ -428,6 +387,7 @@ function TournamentDetail({
       <h1 className="ds-h1">{t.name}</h1>
       <p className="ds-sub">
         {t.kind === 'nacional' ? 'Nacional' : 'Regional'} {t.season} · {STATUS_LABEL[t.status]} · {t.teams.length} equipes
+        {t.playoffAlliances ? ` · ${t.playoffAlliances} alianças` : ''}
         {t.operators.length ? ` · operadora: ${t.operators.map((p) => p.name).join(', ')}` : ''}
       </p>
       {error && <p className="ds-hint err">Sem atualização: {error}</p>}
@@ -491,6 +451,10 @@ function TournamentDetail({
           )}
         </div>
       )}
+
+      {(t.status === 'selection' || (t.selection && !t.selection.done)) && <SelectionPanel view={view} onChange={setView} />}
+
+      {view.bracket.length > 0 && t.matches.some((m) => m.stage === 'playoff') && <BracketPanel view={view} />}
 
       {t.status !== 'setup' && <RankingPanel view={view} mine={highlight} />}
 
@@ -691,7 +655,9 @@ function MatchRow({
     <tr className={mySide ? 'otc-mine-row' : undefined}>
       <td>
         <span className="otc-mid">{m.id}</span>
-        {STAGE_LABEL[m.stage] && <span className="otc-stage">{STAGE_LABEL[m.stage]}</span>}
+        {m.stage === 'playoff' && (
+          <span className="otc-stage">{KIND_LABEL[view.bracket.find((d) => d.n === m.slot)?.kind ?? 'upper']}</span>
+        )}
       </td>
       <TeamCell t={t} teams={m.red} m={m} mine={mine} />
       <TeamCell t={t} teams={m.blue} m={m} mine={mine} />
@@ -993,7 +959,6 @@ function OperatorPanels({ view, onChange }: { view: OtcView; onChange: (v: OtcVi
     <>
       {t.status === 'setup' && <RegistrationsPanel view={view} onChange={onChange} />}
       {t.status === 'setup' && <SchedulePanel view={view} onChange={onChange} />}
-      {t.status === 'selection' && <AllianceTools view={view} onChange={onChange} />}
       <RefereesPanel view={view} onChange={onChange} />
     </>
   );
@@ -1067,9 +1032,7 @@ function SchedulePanel({ view, onChange }: { view: OtcView; onChange: (v: OtcVie
   const t = view.tournament;
   const { busy, err, run } = useAct(onChange);
   const [mpt, setMpt] = useState(String(t.matchesPerTeam));
-  const [alliances, setAlliances] = useState<'2' | '4'>(String(t.playoffAlliances) as '2' | '4');
-  const [bestOf, setBestOf] = useState<'1' | '3'>(String(t.bestOf) as '1' | '3');
-  const changed = mpt !== String(t.matchesPerTeam) || alliances !== String(t.playoffAlliances) || bestOf !== String(t.bestOf);
+  const changed = mpt !== String(t.matchesPerTeam);
   const slots = t.teams.length * t.matchesPerTeam;
   const pending = t.registrations.some((r) => r.status === 'pending');
   return (
@@ -1078,9 +1041,9 @@ function SchedulePanel({ view, onChange }: { view: OtcView; onChange: (v: OtcVie
         <h2 className="ds-panel-title">Formato e sorteio</h2>
       </div>
       <div className="ds-panel-body stack">
-        <FormatPickers mpt={mpt} setMpt={setMpt} alliances={alliances} setAlliances={setAlliances} bestOf={bestOf} setBestOf={setBestOf} />
+        <FormatPickers mpt={mpt} setMpt={setMpt} />
         <div className="ds-field-row">
-          <button className="ds-btn" disabled={busy || !changed} onClick={() => run('options', { id: t.id, matchesPerTeam: Number(mpt), playoffAlliances: Number(alliances), bestOf: Number(bestOf) })}>
+          <button className="ds-btn" disabled={busy || !changed} onClick={() => run('options', { id: t.id, matchesPerTeam: Number(mpt) })}>
             Salvar formato
           </button>
           <button className="ds-btn primary" disabled={busy || changed || t.teams.length < 4} onClick={() => run('generate', { id: t.id })}>
@@ -1090,7 +1053,7 @@ function SchedulePanel({ view, onChange }: { view: OtcView; onChange: (v: OtcVie
         <p className="ds-hint">
           {t.teams.length < 4
             ? 'São precisas pelo menos 4 equipes aprovadas.'
-            : `${Math.ceil(slots / 4)} partidas${slots % 4 ? `, com ${4 - (slots % 4)} vaga(s) de surrogate` : ''}. O sorteio fecha as inscrições.`}
+            : `${Math.ceil(slots / 4)} partidas${slots % 4 ? `, com ${4 - (slots % 4)} vaga(s) de surrogate` : ''}. Eliminatórias com ${allianceCountFor(t.teams.length)} alianças (tabela 13-2). O sorteio fecha as inscrições.`}
           {pending ? ' Ainda há inscrições esperando aprovação.' : ''}
         </p>
         <Err text={err} />
@@ -1122,46 +1085,234 @@ function RefereesPanel({ view, onChange }: { view: OtcView; onChange: (v: OtcVie
   );
 }
 
-function AllianceTools({ view, onChange }: { view: OtcView; onChange: (v: OtcView) => void }) {
+// ---- live alliance selection (13.7.1) --------------------------------------------------
+
+function SelectionPanel({ view, onChange }: { view: OtcView; onChange: (v: OtcView) => void }) {
   const t = view.tournament;
+  const me = view.me;
+  const s = t.selection;
   const { busy, err, run } = useAct(onChange);
-  const n = t.playoffAlliances;
-  const [picks, setPicks] = useState<string[][]>(() => {
-    const order = view.rankings.map((r) => String(r.number));
-    const caps = order.slice(0, n);
-    const rest = order.slice(n);
-    return caps.map((c, i) => [c, rest[i] ?? '']);
-  });
-  const options = [{ value: '', label: '—' }, ...view.rankings.map((r) => ({ value: String(r.number), label: `${r.rank}º · ${r.number} ${r.name}` }))];
-  const all = picks.flat();
-  const complete = all.every((x) => x !== '') && new Set(all).size === all.length;
+  const myTeam = me?.team?.number ?? null;
+  const op = !!me?.operator;
+  const online = new Set(view.online ?? []);
+  if (myTeam !== null) online.add(myTeam); // this page is open: we are here
+
+  // a team page says it is here, so the selection screen can tell "dropped" from "deciding"
+  const ping = useCallback(() => {
+    if (myTeam !== null) otcAct('here', { id: t.id }).catch(() => {});
+  }, [myTeam, t.id]);
+  usePoll(ping, 8000);
+
+  if (!s) {
+    const count = allianceCountFor(t.teams.length);
+    return (
+      <div className="ds-panel">
+        <div className="ds-panel-h">
+          <h2 className="ds-panel-title">Seleção de alianças</h2>
+        </div>
+        <div className="ds-panel-body stack">
+          <p className="ds-hint">
+            {t.teams.length} equipes ⇒ {count} alianças de 2 (tabela 13-2). As capitãs escolhem ao vivo, na ordem do ranking.
+            Cada equipe precisa estar com esta página aberta.
+          </p>
+          {op ? (
+            <div className="ds-field-row">
+              <button className="ds-btn primary" disabled={busy} onClick={() => run('selStart', { id: t.id })}>
+                Abrir a seleção de alianças
+              </button>
+            </div>
+          ) : (
+            <p className="ds-hint">Aguardando a operadora abrir a seleção.</p>
+          )}
+          <Err text={err} />
+        </div>
+      </div>
+    );
+  }
+
+  const cap = currentCaptain(s);
+  const awaited = awaitedTeam(s);
+  const canInvite = invitable(s);
+  const rankOf = new Map(view.rankings.map((r) => [r.number, r.rank]));
+  const allied = new Set(s.formed.flat());
+  const amCaptain = !s.done && !s.invite && myTeam !== null && cap === myTeam;
+  const amInvited = !s.done && !!s.invite && s.invite.team === myTeam;
+  const label = (n: number): string => `${n} ${teamName(t, n)}`;
+  const turn = s.formed.length + 1;
+
   return (
     <div className="ds-panel ds-panel-open">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Seleção de alianças</h2>
+        <h2 className="ds-panel-title">Seleção de alianças {s.done ? '(encerrada)' : 'ao vivo'}</h2>
+        {op && !s.done && (
+          <button className="ds-btn small ghost" disabled={busy || s.history.length === 0} onClick={() => run('selUndo', { id: t.id })}>
+            Desfazer último passo
+          </button>
+        )}
       </div>
       <div className="ds-panel-body stack">
-        <p className="ds-hint">Provisório até a seleção ao vivo: registre aqui as alianças formadas.</p>
-        {picks.map((a, i) => (
-          <div key={i} className="otc-alliance-row">
-            <span className="otc-mid">A{i + 1}</span>
-            {a.map((v, j) => (
-              <Select
-                key={j}
-                value={v}
-                options={options}
-                ariaLabel={`Aliança ${i + 1}, ${j === 0 ? 'capitã' : 'escolhida'}`}
-                onChange={(nv) => setPicks((p) => p.map((row, ri) => (ri === i ? row.map((x, xj) => (xj === j ? nv : x)) : row)))}
-              />
+        <div className="otc-alliances">
+          {Array.from({ length: s.count }, (_, i) => {
+            const a = s.formed[i];
+            const now = !s.done && i === s.formed.length;
+            return (
+              <div key={i} className={now ? 'otc-alliance now' : 'otc-alliance'}>
+                <span className="otc-mid">A{i + 1}</span>
+                <span>{a ? label(a[0]) : now && cap !== null ? label(cap) : '—'}</span>
+                <span className="otc-dim">{a ? (a[1] !== undefined ? label(a[1]) : 'sem parceira') : now && s.invite ? `convite: ${label(s.invite.team)}` : ''}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {!s.done && awaited !== null && (
+          <div className={online.has(awaited) ? 'otc-turn' : 'otc-turn away'}>
+            <span>
+              {s.invite ? (
+                <>
+                  <b>{label(s.invite.team)}</b> decide o convite da A{turn} ({cap !== null ? label(cap) : ''}).
+                </>
+              ) : (
+                <>
+                  Vez da A{turn}: <b>{cap !== null ? label(cap) : ''}</b> convida uma equipe.
+                </>
+              )}{' '}
+              {!online.has(awaited) && (
+                <span className="ds-chip off">
+                  {awaited} desconectada{op ? ' — aguarde, decida por ela ou marque ausente' : ' — aguardando voltar'}
+                </span>
+              )}
+            </span>
+            {amInvited && (
+              <span className="otc-actions">
+                <button className="ds-btn danger" disabled={busy} onClick={() => run('selRespond', { id: t.id, accept: false })}>
+                  Recusar
+                </button>
+                <button className="ds-btn primary" disabled={busy} onClick={() => run('selRespond', { id: t.id, accept: true })}>
+                  Aceitar
+                </button>
+              </span>
+            )}
+            {op && s.invite && !amInvited && (
+              <span className="otc-actions">
+                <button className="ds-btn small danger" disabled={busy} onClick={() => run('selRespond', { id: t.id, accept: false })}>
+                  Recusar por ela
+                </button>
+                <button className="ds-btn small" disabled={busy} onClick={() => run('selRespond', { id: t.id, accept: true })}>
+                  Aceitar por ela
+                </button>
+              </span>
+            )}
+          </div>
+        )}
+        {amCaptain && <p className="ds-hint ok">Sua equipe é a capitã da vez: convide uma equipe da lista.</p>}
+
+        {!s.done && (
+          <ul className="otc-teamlist">
+            {s.order.map((n) => {
+              const status = allied.has(n)
+                ? 'em aliança'
+                : s.absent.includes(n)
+                  ? 'ausente'
+                  : n === cap
+                    ? 'capitã da vez'
+                    : s.declined.includes(n)
+                      ? 'recusou (pode ser capitã)'
+                      : '';
+              const pickable = !s.invite && canInvite.includes(n);
+              return (
+                <li key={n} className={allied.has(n) || s.absent.includes(n) ? 'otc-out' : undefined}>
+                  <span>
+                    <span className={online.has(n) ? 'otc-dot on' : 'otc-dot'} aria-label={online.has(n) ? 'conectada' : 'desconectada'} />
+                    {rankOf.get(n)}º · {label(n)} {status && <span className="otc-dim">· {status}</span>}
+                  </span>
+                  <span className="otc-actions">
+                    {pickable && (amCaptain || op) && (
+                      <button className="ds-btn small primary" disabled={busy} onClick={() => run('selInvite', { id: t.id, team: n })}>
+                        {amCaptain ? 'Convidar' : 'Convidar pela capitã'}
+                      </button>
+                    )}
+                    {op && !allied.has(n) && !s.absent.includes(n) && (
+                      <button className="ds-btn small ghost" disabled={busy} onClick={() => run('selAbsent', { id: t.id, team: n })}>
+                        Ausente
+                      </button>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {s.log.length > 0 && (
+          <ol className="otc-log">
+            {s.log.slice(-8).map((l, i) => (
+              <li key={i}>{l}</li>
             ))}
+          </ol>
+        )}
+        <Err text={err} />
+      </div>
+    </div>
+  );
+}
+
+// ---- double-elimination bracket (Tables 13-3..13-6) ------------------------------------
+
+const KIND_LABEL: Record<OtcSlotKind, string> = { upper: 'Chave superior', lower: 'Chave inferior', final: 'Final' };
+
+function srcLabel(src: string): string {
+  if (src[0] === 'A') return `A${src.slice(1)}`;
+  return `${src[0] === 'W' ? 'Vencedor' : 'Perdedor'} M${src.slice(1)}`;
+}
+
+function BracketPanel({ view }: { view: OtcView }) {
+  const t = view.tournament;
+  const defs = view.bracket;
+  if (!defs.length) return null;
+  const finals = defs.filter((d) => d.kind === 'final');
+  const groups: OtcSlotKind[] = t.playoffAlliances === 2 ? ['final'] : ['upper', 'lower', 'final'];
+  return (
+    <div className="ds-panel">
+      <div className="ds-panel-h">
+        <h2 className="ds-panel-title">Eliminatórias · dupla eliminação ({t.playoffAlliances} alianças)</h2>
+      </div>
+      <div className="ds-panel-body otc-bracket">
+        {groups.map((k) => (
+          <div key={k} className="otc-bracket-col">
+            <span className="ds-tileset-label">{KIND_LABEL[k]}</span>
+            {defs
+              .filter((d) => d.kind === k)
+              .map((d) => {
+                const ms = t.matches.filter((m) => m.stage === 'playoff' && m.slot === d.n);
+                const last = ms[ms.length - 1];
+                const optional = d.kind === 'final' && finals.indexOf(d) > 0;
+                if (optional && !last) {
+                  return (
+                    <div key={d.n} className="otc-slot otc-dim">
+                      M{d.n} · se precisar
+                    </div>
+                  );
+                }
+                const w = last ? view.winners[last.id] : undefined;
+                const seed = (i: 0 | 1, src: string): string => (last?.seeds ? `A${last.seeds[i]}` : srcLabel(src));
+                return (
+                  <div key={d.n} className="otc-slot">
+                    <span className="otc-mid">M{d.n}</span>
+                    <span className={w === 'red' ? 'otc-seed won' : 'otc-seed'}>{seed(0, d.red)}</span>
+                    <span className="otc-dim">×</span>
+                    <span className={w === 'blue' ? 'otc-seed won' : 'otc-seed'}>{seed(1, d.blue)}</span>
+                    {last?.status === 'done' && last.result && (
+                      <span className="otc-score">
+                        {last.result.red.score}–{last.result.blue.score}
+                      </span>
+                    )}
+                    {ms.length > 1 && <span className="otc-dim">({ms.length - 1} empate{ms.length > 2 ? 's' : ''})</span>}
+                  </div>
+                );
+              })}
           </div>
         ))}
-        <div className="ds-field-row">
-          <button className="ds-btn primary" disabled={busy || !complete} onClick={() => run('alliances', { id: t.id, alliances: picks.map((a) => a.map(Number)) })}>
-            Confirmar alianças e abrir as eliminatórias
-          </button>
-        </div>
-        <Err text={err} />
       </div>
     </div>
   );

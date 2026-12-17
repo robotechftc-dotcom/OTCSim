@@ -40,9 +40,19 @@ Tudo usa as contas do DSIM (Neon Auth). Cada conta tem um `@usuário`.
    - **Cartões (10.6.1):** amarelo fica guardado; o segundo vira vermelho; vermelho
      desqualifica (classificatória: só a equipe, com 0 na partida; eliminatória: a aliança
      inteira perde). Amarelos zeram no fim das classificatórias.
-7. **Seleção de alianças e eliminatórias:** por enquanto a operadora registra as alianças e as
-   eliminatórias são simples. **Fase 2:** seleção ao vivo (com proteção contra queda) e dupla
-   eliminação nas chaves do manual (2, 4, 6 e 8 alianças, conforme o número de equipes).
+7. **Seleção de alianças ao vivo (13.7.1):** o número de alianças sai da tabela 13-2 (4–10
+   equipes: 2; 11–20: 4; 21–40: 6; 41–64: 8). A operadora abre a seleção; na vez de cada aliança,
+   a capitã (sempre a melhor equipe do ranking ainda livre) convida pela própria conta e a
+   convidada aceita ou recusa na tela dela. Quem recusa não pode mais ser escolhida, mas pode ser
+   capitã. Se uma capitã aceita outro convite, as de baixo sobem sozinhas. Sem tempo limite;
+   **proteção contra queda:** o estado fica no servidor (quem volta continua de onde parou), a
+   tela mostra quem está conectado e, se a equipe da vez cair, a operadora pode esperar,
+   decidir por ela (fica registrado), marcar ausente (T701: fora das eliminatórias) ou desfazer
+   o último passo. Sem equipes livres, a aliança fica incompleta.
+8. **Eliminatórias em dupla eliminação** (tabelas 13-3 a 13-6): chave superior e inferior, duas
+   derrotas eliminam. A final da chave superior contra a vencedora da inferior; se a da inferior
+   vencer, há a final extra ("se precisar"). Com 2 alianças, só finais: quem ganhar 2. Empate
+   repete a partida. A página mostra a chave e, no fim, a campeã e a finalista.
 
 ## Subir o servidor (Fly, região gru)
 

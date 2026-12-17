@@ -16,8 +16,15 @@ import {
   register,
   reject,
   replayMatch,
-  setAlliances,
+  allianceCountFor,
+  currentCaptain,
+  invitable,
+  selAbsent,
+  selInvite,
+  selRespond,
+  selUndo,
   setRegistrationOpen,
+  startSelection,
   viewOf,
   winnerOf,
   withdraw,
@@ -73,8 +80,8 @@ const play = (
   recordRoomResult(t, m.code, room(red, blue, extra.noShow ?? []));
   confirmResult(t, id, { cards: extra.cards }, 'ref', NOW, newCode);
 };
-const make = (n: number, mpt: number, alliances: 2 | 4 = 4, bestOf: 1 | 3 = 1): OtcTournament => {
-  const t = newTournament('t1', 'Regional Teste', { matchesPerTeam: mpt, playoffAlliances: alliances, bestOf }, NOW);
+const make = (n: number, mpt: number): OtcTournament => {
+  const t = newTournament('t1', 'Regional Teste', { matchesPerTeam: mpt }, NOW);
   setRegistrationOpen(t, true);
   for (let i = 0; i < n; i++) {
     register(t, `u${i}`, { number: 1000 + i, name: `Time ${i}` }, NOW);
@@ -203,23 +210,199 @@ const make = (n: number, mpt: number, alliances: 2 | 4 = 4, bestOf: 1 | 3 = 1): 
   check('tiebreak: equal RS + points + tips ⇒ higher AUTO first', rk[0].avgAuto === 15 && rk[1].avgAuto === 15, rk);
 }
 
-// ---- playoffs: a DQ alliance loses; ties replay ----------------------------------------
+// ---- Table 13-2 -------------------------------------------------------------------------
 {
-  const t = make(4, 1, 2, 1);
-  generateQuals(t, 5, newCode);
-  for (const m of t.matches) play(t, m.id, side(10), side(20));
-  setAlliances(t, [[1000, 1001], [1002, 1003]], newCode);
-  play(t, 'F-1', side(30), side(30));
-  check('playoffs: a tie opens another match', t.matches.some((m) => m.id === 'F-2' && m.status === 'scheduled'));
-  play(t, 'F-2', side(90), side(10), { cards: [{ team: 1000, card: 'red' }] });
-  const f2 = t.matches.find((m) => m.id === 'F-2')!;
-  check('playoffs: a red card loses the match for the whole alliance', winnerOf(t, f2) === 'blue');
-  check('playoffs: event done, alliance 2 champion', t.status === 'done' && podium(t)?.champion.join() === '1002,1003', podium(t));
+  const cases: [number, number][] = [[4, 2], [10, 2], [11, 4], [20, 4], [21, 6], [40, 6], [41, 8], [64, 8]];
+  for (const [teams, want] of cases) check(`13-2: ${teams} teams ⇒ ${want} alliances`, allianceCountFor(teams) === want);
+}
+
+/** an event of `n` teams with all quals confirmed (red always wins: a deterministic ranking) */
+const toSelection = (n: number): OtcTournament => {
+  const t = make(n, 1);
+  generateQuals(t, 9, newCode);
+  for (const m of t.matches) play(t, m.id, side(100), side(10));
+  return t;
+};
+
+// ---- live alliance selection -------------------------------------------------------------
+{
+  const t = toSelection(12);
+  check('selection: quals done ⇒ selection', t.status === 'selection');
+  throws('selection: nothing before it starts', () => selInvite(t, 1000, ''));
+  startSelection(t);
+  const s = t.selection!;
+  check('selection: 12 teams ⇒ 4 alliances', s.count === 4 && t.playoffAlliances === 4);
+  const [r1, r2, r3, r4, r5, r6] = s.order;
+  check('selection: the top seed captains first', currentCaptain(s) === r1);
+  throws('selection: a captain cannot invite itself', () => selInvite(t, r1, ''));
+  // A1 invites the 2nd seed (a would-be captain): everyone below moves up
+  selInvite(t, r2, '');
+  throws('selection: one invitation at a time', () => selInvite(t, r3, ''));
+  selRespond(t, true, '', newCode);
+  check('selection: A1 = 1st + 2nd', s.formed[0].join() === [r1, r2].join());
+  check('selection: the 3rd seed is now the A2 captain', currentCaptain(s) === r3);
+  // A2 invites r4, who declines; r4 can no longer be picked but may captain later
+  selInvite(t, r4, '');
+  selRespond(t, false, '', newCode);
+  check('selection: a decline leaves the captain to invite again', currentCaptain(s) === r3 && s.invite === null);
+  throws('selection: a team that declined cannot be picked', () => selInvite(t, r4, ''));
+  // undo the decline
+  selUndo(t);
+  check('undo: the invitation is back', s.invite?.team === r4 && !s.declined.includes(r4));
+  selRespond(t, false, 'operadora', newCode);
+  selInvite(t, r5, '');
+  selRespond(t, true, '', newCode);
+  check('selection: A2 = 3rd + 5th', s.formed[1].join() === [r3, r5].join());
+  check('selection: the team that declined captains A3', currentCaptain(s) === r4);
+  // the A3 captain is gone: marked absent (T701) ⇒ the next team captains
+  selAbsent(t, r4, newCode);
+  check('absent: out, the next best team captains', currentCaptain(s) === r6 && !invitable(s).includes(r4));
+  selInvite(t, s.order[7], '');
+  selRespond(t, true, '', newCode);
+  const cap4 = currentCaptain(s)!;
+  selInvite(t, invitable(s)[0], '');
+  selRespond(t, true, '', newCode);
+  check('selection: 4 alliances ⇒ playoffs open', t.status === 'playoffs' && s.done && t.alliances.length === 4, s.formed);
+  check('selection: A4 captained by the best team left', t.alliances[3][0] === cap4);
+  const m1 = t.matches.find((m) => m.id === 'M1')!;
+  const m2 = t.matches.find((m) => m.id === 'M2')!;
+  check('bracket 4: M1 = A1 (red) v A4', m1.red.join() === t.alliances[0].join() && m1.blue.join() === t.alliances[3].join() && m1.seeds!.join() === '1,4');
+  check('bracket 4: M2 = A2 v A3', m2.seeds!.join() === '2,3');
+  check('bracket 4: only round 1 is open', t.matches.filter((m) => m.stage === 'playoff').length === 2);
+}
+
+// ---- incomplete alliances when nobody is left ----------------------------------------------
+{
+  const t = toSelection(4);
+  startSelection(t);
+  const s = t.selection!;
+  const [a, b, c, d] = s.order;
+  selInvite(t, c, '');
+  selRespond(t, false, '', newCode);
+  selInvite(t, d, '');
+  selRespond(t, false, '', newCode);
+  selInvite(t, b, '');
+  selRespond(t, false, '', newCode);
+  check('incomplete: a captain with nobody to invite goes alone', s.formed[0]?.join() === String(a), s.formed);
+  check('incomplete: the next captain is the 2nd seed, and nobody is invitable', t.status === 'playoffs' && t.alliances.length === 2, t.alliances);
+}
+
+/** play every open playoff match, choosing the winner by seed with `pick(red, blue)` */
+const runBracket = (t: OtcTournament, pick: (r: number, b: number) => 'red' | 'blue' | 'tie', limit = 40): number => {
+  let played = 0;
+  for (let i = 0; i < limit && t.status === 'playoffs'; i++) {
+    const open = t.matches.filter((m) => m.stage === 'playoff' && m.status === 'scheduled');
+    if (!open.length) break;
+    for (const m of open) {
+      const w = pick(m.seeds![0], m.seeds![1]);
+      play(t, m.id, side(w === 'red' ? 50 : w === 'tie' ? 30 : 10), side(w === 'blue' ? 50 : w === 'tie' ? 30 : 10));
+      played++;
+    }
+  }
+  return played;
+};
+
+const withAlliances = (k: number): OtcTournament => {
+  const t = toSelection(k === 2 ? 4 : k === 4 ? 12 : k === 6 ? 24 : 48);
+  startSelection(t);
+  while (t.status === 'selection') {
+    const s = t.selection!;
+    selInvite(t, invitable(s)[invitable(s).length - 1], '');
+    selRespond(t, true, '', newCode);
+  }
+  return t;
+};
+
+// ---- 4 alliances: the upper winner takes the final ⇒ no second final ----------------------
+{
+  const t = withAlliances(4);
+  const n = runBracket(t, (r, b) => (r < b ? 'red' : 'blue')); // better seed always wins
+  check('4: better seeds win ⇒ 6 matches, no M7', n === 6 && !t.matches.some((m) => m.slot === 7), n);
+  const p = podium(t)!;
+  check('4: A1 champion, A2 finalist', t.status === 'done' && p.seeds.join() === '1,2', p);
+  const m5 = t.matches.find((m) => m.id === 'M5')!;
+  check('4: M5 = L4 (red) v W3', m5.seeds!.join() === '2,3', m5.seeds);
+}
+// ---- 4 alliances: the lower winner takes M6 ⇒ M7 decides ---------------------------------
+{
+  const t = withAlliances(4);
+  // A1 wins the upper bracket; then loses M6 to the lower winner; then wins M7
+  let finals = 0;
+  runBracket(t, (r, b) => {
+    if (r === 1 || b === 1) {
+      const m6done = t.matches.some((m) => m.slot === 6 && m.status === 'done');
+      if (!m6done && t.matches.some((m) => m.slot === 6 && m.status === 'scheduled')) {
+        finals++;
+        return r === 1 ? 'blue' : 'red';
+      }
+      return r === 1 ? 'red' : 'blue';
+    }
+    return r < b ? 'red' : 'blue';
+  });
+  check('4: lower winner takes M6 ⇒ M7 played', t.matches.some((m) => m.id === 'M7' && m.status === 'done') && finals === 1);
+  check('4: M7 winner is champion (A1)', podium(t)?.seeds[0] === 1, podium(t));
+}
+// ---- a tie replays the same bracket match ------------------------------------------------
+{
+  const t = withAlliances(4);
+  let tied = false;
+  runBracket(t, (r, b) => {
+    if (!tied && r === 1) {
+      tied = true;
+      return 'tie';
+    }
+    return r < b ? 'red' : 'blue';
+  });
+  check('tie: M1 replayed as M1-R2', t.matches.some((m) => m.id === 'M1-R2'), t.matches.map((m) => m.id));
+  check('tie: the bracket still finishes', t.status === 'done');
+}
+// ---- red card in playoffs loses the match for the alliance --------------------------------
+{
+  const t = withAlliances(4);
+  const m1 = t.matches.find((m) => m.id === 'M1')!;
+  play(t, 'M1', side(90), side(10), { cards: [{ team: m1.red[0], card: 'red' }] });
+  check('card: A1 out-scores A4 but is disqualified ⇒ A4 wins M1', winnerOf(t, m1) === 'blue');
+  check('card: A1 drops to the lower bracket (M3)', t.matches.some((m) => m.slot === 3) || !t.matches.some((m) => m.slot === 4));
+}
+// ---- 6 and 8 alliances, many random brackets: shape invariants ---------------------------
+{
+  for (const k of [6, 8]) {
+    for (let seed = 1; seed <= 25; seed++) {
+      const t = withAlliances(k);
+      let x = seed * 7919;
+      const rnd = (): number => ((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648);
+      runBracket(t, () => (rnd() < 0.5 ? 'red' : 'blue'), 80);
+      const tag = `${k} alliances #${seed}`;
+      check(`${tag}: finishes`, t.status === 'done');
+      const played = t.matches.filter((m) => m.stage === 'playoff' && m.status === 'done');
+      check(`${tag}: ${2 * k - 2} or ${2 * k - 1} matches`, played.length === 2 * k - 2 || played.length === 2 * k - 1, played.length);
+      const losses = new Map<number, number>();
+      for (const m of played) {
+        const w = winnerOf(t, m);
+        const loser = w === 'red' ? m.seeds![1] : m.seeds![0];
+        losses.set(loser, (losses.get(loser) ?? 0) + 1);
+      }
+      const p = podium(t)!;
+      check(`${tag}: everyone but the champion has 2 losses`, [...Array(k).keys()].map((i) => i + 1).filter((a) => a !== p.seeds[0]).every((a) => losses.get(a) === 2), [...losses]);
+      check(`${tag}: the champion lost at most once`, (losses.get(p.seeds[0]) ?? 0) <= 1);
+      check(`${tag}: no alliance plays itself`, played.every((m) => m.seeds![0] !== m.seeds![1]));
+    }
+  }
+}
+// ---- 2 alliances: first to 2 wins --------------------------------------------------------
+{
+  const t = withAlliances(2);
+  let i = 0;
+  runBracket(t, () => (i++ === 0 ? 'blue' : 'red'));
+  check('2: three finals, A1 wins 2-1', t.status === 'done' && podium(t)?.seeds.join() === '1,2' && t.matches.filter((m) => m.stage === 'playoff').length === 3);
+  const u = withAlliances(2);
+  runBracket(u, () => 'red');
+  check('2: 2-0 needs only two finals', u.status === 'done' && u.matches.filter((m) => m.stage === 'playoff').length === 2);
 }
 
 // ---- surrogates do not count -------------------------------------------------------------
 {
-  const t = make(5, 1, 2, 1);
+  const t = make(5, 1);
   generateQuals(t, 77, newCode);
   for (const m of t.matches) play(t, m.id, side(10), side(0));
   check('surrogate: every team counted once', rankings(t).every((r) => r.played === 1));

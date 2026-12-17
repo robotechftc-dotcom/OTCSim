@@ -251,7 +251,7 @@ export function tutorialChecks(check: Check): void {
     check('runner: the finished view says so and holds a sign-off line', vEnd.finished && vEnd.hint.length > 0, vEnd.title);
     // 12-16: the card's eyebrow says "Tutorial complete", so the title is the NEXT ACTION, not a
     // second way of saying it, and the hint carries no dash appositive or reassurance.
-    check('runner: the finished title points at Solo Practice rather than repeating "complete"', /Solo practice/i.test(vEnd.title) && !/complete/i.test(vEnd.title), vEnd.title);
+    check('runner: the finished title points at Solo Practice rather than repeating "complete"', /treino solo/i.test(vEnd.title) && !/conclu/i.test(vEnd.title), vEnd.title);
     check('runner: the finished hint has no dash', !/[—–]/.test(hintText(vEnd.hint)), hintText(vEnd.hint));
     check('runner: advance() past the end stays finished rather than throwing', runner.advance() === false);
     // STAGING IS A NO-OP ONCE FINISHED — this is what makes the last rebuild an ordinary free
@@ -299,23 +299,23 @@ export function tutorialChecks(check: Check): void {
   {
     const shoot = BIOBUZZ_TUTORIAL.steps.find((s) => s.id === 'shoot')!;
     const kb: TutorialHintCtx = { bindings: DEFAULT_BINDINGS, gamepad: false, touch: false };
-    check('hint: the default fire binding renders as SPACE', hintText(shoot.hint(kb)).includes('SPACE'), hintText(shoot.hint(kb)));
+    check('hint: the default fire binding renders as SPACE', hintText(shoot.hint(kb)).includes('ESPAÇO'), hintText(shoot.hint(kb)));
     // REBIND IT. This is the whole reason a hint is a function of the bindings: a tutorial that
     // told a player to press a key they had moved would be worse than one with no hints at all.
     const rebound = cloneBindings(DEFAULT_BINDINGS);
     rebound.keys.fire = ['j'];
     const reb: TutorialHintCtx = { bindings: rebound, gamepad: false, touch: false };
-    check('hint: a rebound fire key renders as the NEW key', hintText(shoot.hint(reb)).includes('J') && !hintText(shoot.hint(reb)).includes('SPACE'), hintText(shoot.hint(reb)));
+    check('hint: a rebound fire key renders as the NEW key', hintText(shoot.hint(reb)).includes('J') && !hintText(shoot.hint(reb)).includes('ESPAÇO'), hintText(shoot.hint(reb)));
     // A PAD IN THEIR HANDS ⇒ name the button, not the key.
     const pad: TutorialHintCtx = { bindings: DEFAULT_BINDINGS, gamepad: true, touch: false };
     check('hint: with a pad connected it names the pad button (RT)', hintText(shoot.hint(pad)).includes('RT'), hintText(shoot.hint(pad)));
-    check('hint: …and does not also name the key', !hintText(shoot.hint(pad)).includes('SPACE'));
+    check('hint: …and does not also name the key', !hintText(shoot.hint(pad)).includes('ESPAÇO'));
     // An UNBOUND action says so rather than printing `undefined`.
     const unbound = cloneBindings(DEFAULT_BINDINGS);
     unbound.keys.fire = [];
     check(
       'hint: an UNBOUND action is named, with where to bind it — never "unbound" or "undefined" in a sentence (12-09)',
-      hintText(shoot.hint({ bindings: unbound, gamepad: false, touch: false })).startsWith('Shoot has no key. Bind one in Controls.'),
+      hintText(shoot.hint({ bindings: unbound, gamepad: false, touch: false })).startsWith('Lançar não tem tecla. Defina um atalho em Controles.'),
       hintText(shoot.hint({ bindings: unbound, gamepad: false, touch: false })),
     );
     // a NESTED hint (driveHint inside a step's sentence) with an unbound key collapses to the one
@@ -324,14 +324,14 @@ export function tutorialChecks(check: Check): void {
     noUp.keys.driveUp = [];
     for (const s of [...BIOBUZZ_TUTORIAL.steps, ...DECODE_TUTORIAL.steps]) {
       const t = hintText(s.hint({ bindings: noUp, gamepad: false, touch: false }));
-      if (!/has no key/.test(t)) continue;
-      check(`hint: ${s.id} with an unbound nested key is exactly the one line`, /^\w[\w ]* has no key\. Bind one in Controls\.$/.test(t), t);
+      if (!/não tem tecla/.test(t)) continue;
+      check(`hint: ${s.id} with an unbound nested key is exactly the one line`, /^\S[^.]* não tem tecla\. Defina um atalho em Controles\.$/.test(t), t);
     }
     // the DRIVE hint: the four translation keys on a keyboard, the stick pick on a pad
     const dk = hintText(driveHint(kb));
     check('hint: the drive line names the four bound translation keys', ['W', 'A', 'S', 'D'].every((k) => dk.includes(k)), dk);
     const dp = hintText(driveHint(pad));
-    check('hint: on a pad it names the chosen drive stick instead', /left stick/i.test(dp) && /right stick/i.test(dp), dp);
+    check('hint: on a pad it names the chosen drive stick instead', /stick esquerdo/i.test(dp) && /stick direito/i.test(dp), dp);
     /* ⚠️ 'C', NOT 'Z': `bbPlace` shares Chain Reaction's claw key now (owner, 2026-09-22 —
        the defaults must be allowed duplicates across games, by ROLE, or they run out of keys).
        The old NAME of this check was "falls back to the key when the action has no pad twin",
@@ -343,21 +343,21 @@ export function tutorialChecks(check: Check): void {
     // same failure as naming an unbound key, one device further along — measured at 375px while
     // this was being built, which is why `touch` is in the context at all.
     const touch: TutorialHintCtx = { bindings: DEFAULT_BINDINGS, gamepad: false, touch: true };
-    check('hint: on touch the fire control is the on-screen SHOOT button', hintText(shoot.hint(touch)).includes('SHOOT') && !hintText(shoot.hint(touch)).includes('SPACE'), hintText(shoot.hint(touch)));
+    check('hint: on touch the fire control is the on-screen SHOOT button', hintText(shoot.hint(touch)).includes('LANÇAR') && !hintText(shoot.hint(touch)).includes('ESPAÇO'), hintText(shoot.hint(touch)));
     check('hint: on touch the drive line names the sticks, not WASD', hintText(driveHint(touch)).includes('stick') && !hintText(driveHint(touch)).includes('W’’'.slice(0, 1) + 'ASD'), hintText(driveHint(touch)));
     check('hint: a PAD still wins over touch (a pad on a tablet is what is in their hands)', hintText(shoot.hint({ bindings: DEFAULT_BINDINGS, gamepad: true, touch: true })).includes('RT'));
     // and the PARK clause, which names a key with no on-screen button, is DROPPED on touch
     const park = BIOBUZZ_TUTORIAL.steps.find((s) => s.id === 'park')!;
     check('hint: the PARK key clause is dropped on touch (there is no on-screen PARK button)', !hintText(park.hint(touch)).includes(' P ') && hintText(park.hint(kb)).includes('P '), hintText(park.hint(touch)));
     // CONTROLS ARRIVE AS PARTS, drawn as keycaps on the card (12-10) — the drive keys one cap each
-    check('hint: a control is a keycap PART, not text run into the sentence', shoot.hint(kb).some((p) => typeof p !== 'string' && p.key === 'SPACE'));
+    check('hint: a control is a keycap PART, not text run into the sentence', shoot.hint(kb).some((p) => typeof p !== 'string' && p.key === 'ESPAÇO'));
     check('hint: the keyboard drive line is six caps (four translate, two turn)', driveHint(kb).filter((p) => typeof p !== 'string').length === 6);
     // an unbound PAD bind says "button", not "key"
     const noPad = cloneBindings(DEFAULT_BINDINGS);
     noPad.pad.buttons.fire = [];
     noPad.pad.combos.fire = [];
     const np = hintText(shoot.hint({ bindings: noPad, gamepad: true, touch: false }));
-    check('hint: an unbound PAD action says the action has no button', np.startsWith('Shoot has no button.'), np);
+    check('hint: an unbound PAD action says the action has no button', np.startsWith('Lançar não tem botão.'), np);
     // EVERY HINT, BOTH GAMES, EVERY DEVICE: opens with a capital (12-08, the pad drive line was
     // "left stick to drive…" at the start of a sentence) and stays short enough not to grow the
     // card across the joysticks on a phone (12-05 — BIOBUZZ's retrieve hint was 55 words).
@@ -370,7 +370,7 @@ export function tutorialChecks(check: Check): void {
     const trig: TutorialHintCtx = { bindings: triggers, gamepad: true, touch: false };
     check(
       'hint: with the triggers turning, the drive line names LT and RT and Shoot names its other button',
-      hintText(driveHint(trig)) === 'Left stick to drive, LT and RT to turn' &&
+      hintText(driveHint(trig)) === 'Stick esquerdo para andar, LT e RT para girar' &&
         hintText(shoot.hint(trig)).includes('A') && !hintText(shoot.hint(trig)).includes('RT'),
       `${hintText(driveHint(trig))} | ${hintText(shoot.hint(trig))}`,
     );
@@ -395,8 +395,8 @@ export function tutorialChecks(check: Check): void {
     // caps belong to the HUD chips only.
     check('hint: no all-caps game noun in hint prose, on every device (19-24)', caps.length === 0, caps.join(' | '));
     // 12-17: aim assist is ONE idea, so it is one sentence in both games
-    const aim = [...BIOBUZZ_TUTORIAL.steps, ...DECODE_TUTORIAL.steps].filter((s) => /turret/i.test(hintText(s.hint(kb))));
-    check('hint: both games word aim assist the same way (12-17)', aim.length === 2 && aim.every((s) => hintText(s.hint(kb)).endsWith('The turret aims for you.')), aim.map((s) => s.id).join(','));
+    const aim = [...BIOBUZZ_TUTORIAL.steps, ...DECODE_TUTORIAL.steps].filter((s) => /turret|torreta/i.test(hintText(s.hint(kb))));
+    check('hint: both games word aim assist the same way (12-17)', aim.length === 2 && aim.every((s) => /(The turret aims for you|A torreta mira para você)\.$/.test(hintText(s.hint(kb)))), aim.map((s) => s.id).join(','));
   }
 
   // ═══════════════════════════════════════════════════════════════════════════

@@ -38,9 +38,9 @@ import {
  */
 
 export const BB_MODE_LABELS: Record<BbScoreMode, string> = {
-  turret: 'Single turret',
-  twinturret: 'Double turret',
-  dumper: 'Dumper',
+  turret: 'Torreta simples',
+  twinturret: 'Torreta dupla',
+  dumper: 'Caçamba',
 };
 
 /** the one-line TRADEOFF each launcher is actually picked for. A label says what it is; a
@@ -51,9 +51,9 @@ export const BB_MODE_LABELS: Record<BbScoreMode, string> = {
  * the robot). ⚠️ None of these may sell a launcher on hopper size: the hopper is capped at 4 for
  * every build (owner ruling 2026-09-12), so that difference does not exist. */
 export const BB_MODE_BLURBS: Record<BbScoreMode, string> = {
-  turret: 'POLLEN only · aims itself',
-  twinturret: 'One POLLEN turret, one NECTAR turret',
-  dumper: 'POLLEN and NECTAR · turn to aim',
+  turret: 'Só POLLEN · mira sozinha',
+  twinturret: 'Uma torreta de POLLEN, uma de NECTAR',
+  dumper: 'POLLEN e NECTAR · gire para mirar',
 };
 
 /** the label for a resolved LAUNCHER slot. One function so a picker option, a preset card and a
@@ -101,7 +101,7 @@ export function bbLiftKindLabel(kind: BbLiftKind, now?: number): string {
 
 /** THE LIFT SLOT'S ABSENT CASE: a build with no Box Tube has to SAY so. The StarterBot ships
  * without one, so this is the common reading, not the edge case. */
-export const BB_LIFT_NONE_LABEL = 'No box tube';
+export const BB_LIFT_NONE_LABEL = 'Sem box tube';
 
 /** the label for a resolved LIFT slot, including the NONE case — `bbLauncherLabel`'s twin. */
 export function bbLiftLabel(lift: BbLiftSpec | null, now?: number): string {
@@ -110,41 +110,41 @@ export function bbLiftLabel(lift: BbLiftSpec | null, now?: number): string {
 
 export const BB_INTAKE_LABELS: Record<BbIntakeKind, string> = {
   sweeper: 'Sweeper',
-  siderollers: 'Side rollers',
-  ramp: 'Deployable ramp',
+  siderollers: 'Roletes laterais',
+  ramp: 'Rampa desdobrável',
 };
 
 /** the one-line TRADEOFF each intake archetype is picked for. All three take a ground POLLEN
  * identically (`mechs.ts`); what differs is whether the hardware can also reach the POLLEN
  * sitting at the bottom of a FLOWER's opening, which the sweeper's roller line never does. */
 export const BB_INTAKE_KIND_BLURBS: Record<BbIntakeKind, string> = {
-  sweeper: 'Ground POLLEN only · can’t reach into a FLOWER’s opening',
-  siderollers: 'Reaches into a FLOWER’s opening and pulls the bottom POLLEN out',
-  ramp: 'Deploy to wedge under a FLOWER’s bottom POLLEN · folded, it takes nothing',
+  sweeper: 'Só POLLEN do chão · não alcança a abertura de uma FLOWER',
+  siderollers: 'Alcança a abertura de uma FLOWER e puxa o POLLEN de baixo',
+  ramp: 'Desdobre para entrar sob o POLLEN de baixo de uma FLOWER · dobrada, não pega nada',
 };
 
 /** MOUNT labels — kept SHORT, because they sit in a 4-up button grid. The buttons carry no
  * blurb (owner, 2026-09-24). */
 export const BB_INTAKE_MOUNT_LABELS: Record<BbIntakeMount, string> = {
-  front: 'FRONT',
-  back: 'BACK',
-  side: 'SIDES',
-  frontback: 'FRONT+BACK',
+  front: 'FRENTE',
+  back: 'TRÁS',
+  side: 'LATERAIS',
+  frontback: 'FRENTE+TRÁS',
 };
 
 /** Position labels, short enough to sit in a 3x3 chassis-map cell. Shared by the turretless
  * firing-edge picker, the turret POSITION picker AND the lift's mast-mount picker — the same
  * nine points every time. */
 export const BB_MOUNT_POS_LABELS: Record<BbMountPos, string> = {
-  frontleft: 'F·LEFT',
-  front: 'FRONT',
-  frontright: 'F·RIGHT',
-  left: 'LEFT',
-  center: 'CENTER',
-  right: 'RIGHT',
-  backleft: 'B·LEFT',
-  back: 'BACK',
-  backright: 'B·RIGHT',
+  frontleft: 'F·ESQ',
+  front: 'FRENTE',
+  frontright: 'F·DIR',
+  left: 'ESQUERDA',
+  center: 'CENTRO',
+  right: 'DIREITA',
+  backleft: 'T·ESQ',
+  back: 'TRÁS',
+  backright: 'T·DIR',
 };
 
 /**
@@ -169,7 +169,7 @@ export function bbConfigSummary(spec: RobotSpec): string {
   const parts = [
     bbLauncherLabel(launcher),
     `${BB_INTAKE_MOUNT_LABELS[mount]} sweeper`,
-    `${bbLauncherMountLabel(launcher)} launcher`,
+    `${bbLauncherMountLabel(launcher)} lançador`,
   ];
   if (lift) parts.push(`${bbLiftKindLabel(lift.kind)} · ${BB_MOUNT_POS_LABELS[lift.mount]}`);
   // POLLEN, never "balls" — the user-visible word for this game's scoring element.
@@ -206,14 +206,14 @@ export function bbStatTiles(spec: RobotSpec): readonly GameStatTile[] {
   return [
     {
       value: bbLauncherLabel(launcher),
-      label: 'launcher',
+      label: 'lançador',
       sub: bbIsTurreted(launcher)
         ? bbLauncherMountLabel(launcher)
         : BB_MOUNT_POS_LABELS[launcher.mount],
     },
     {
       value: bbLiftLabel(lift),
-      label: 'flower scoring',
+      label: 'pontuação nas FLOWERS',
       sub: lift ? BB_MOUNT_POS_LABELS[lift.mount] : undefined,
       absent: !lift,
     },

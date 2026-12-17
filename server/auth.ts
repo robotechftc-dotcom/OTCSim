@@ -87,7 +87,7 @@ const REQUIRE_VERIFIED = process.env.REQUIRE_VERIFIED_EMAIL === '1';
 
 /** the one sentence, so the four refusal sites cannot drift apart */
 export const VERIFY_EMAIL_REFUSAL =
-  'Verify your email to play ranked. Enter the code we emailed you on your Profile page.';
+  'Confirme seu e-mail para jogar ranqueado. Digite o código que mandamos por e-mail na sua página de Perfil.';
 
 /**
  * May this user do the things that need a verified address? The ONE predicate —

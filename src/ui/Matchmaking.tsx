@@ -42,7 +42,7 @@ import { clearStagedMatch, loadStagedMatch, saveStagedMatch } from '../net/stage
  */
 const BACKGROUND_QUEUE_TIP = (
   <>
-    <b>← Back</b> keeps you in the queue.
+    <b>← Voltar</b> mantém você na fila.
   </>
 );
 
@@ -73,10 +73,8 @@ const BACKGROUND_QUEUE_TIP = (
  */
 const READY_WINDOW_NOTE = (
   <>
-    Once a match is found: <b>{Math.round(RANKED_JOIN_GRACE_MS / 1000)}s</b> to load in, then{' '}
-    <b>{Math.round(STRATEGY_DURATION_MS / 1000)}s</b> to ready up. Miss either and the match is
-    cancelled and your standing drops. <b>Don’t refresh or close the tab.</b> That counts as
-    leaving.
+    Quando uma partida for encontrada: <b>{Math.round(RANKED_JOIN_GRACE_MS / 1000)}s</b> para carregar, depois{' '}
+    <b>{Math.round(STRATEGY_DURATION_MS / 1000)}s</b> para ficar pronto. Se perder qualquer um, a partida é cancelada e sua reputação cai. <b>Não recarregue nem feche a aba.</b> Isso conta como sair.
   </>
 );
 
@@ -174,11 +172,10 @@ export function Matchmaking({
   }, [twoPhysics]);
   const rankedPhysicsNote =
     !twoPhysics || ranked3d === null ? null : ranked3d ? (
-      <p className="ds-hint">Ranked matches run on the 3D physics.</p>
+      <p className="ds-hint">As partidas ranqueadas rodam na física 3D.</p>
     ) : (
       <p className="ds-form-err">
-        ⚠ This server hasn’t been updated for 3D ranked matches yet. Custom rooms and practice
-        still work.
+        ⚠ Este servidor ainda não foi atualizado para partidas ranqueadas em 3D. Salas personalizadas e treino continuam funcionando.
       </p>
     );
   // the ranked queue refused us on ACCOUNT STANDING (a live clock, so `tick` re-renders it)
@@ -321,7 +318,7 @@ export function Matchmaking({
         });
       });
       lobby.on('error', (msg) => updateQueue({ error: msg }));
-      lobby.on('closed', () => updateQueue({ error: 'Lost connection to the game server.' }));
+      lobby.on('closed', () => updateQueue({ error: 'Conexão com o servidor de jogo perdida.' }));
       parkQueue(parkedState(lobby, false));
       return;
     }
@@ -443,7 +440,7 @@ export function Matchmaking({
       lobby.on('error', (msg) => strategyCancelled(msg));
       lobby.on('closed', () => {
         if (!startedRef.current && !assigningRef.current)
-          setError('Lost connection to the game server.');
+          setError('Conexão com o servidor de jogo perdida.');
       });
     }
     // REPLAY whatever landed WHILE PARKED. These events have already fired and will
@@ -548,7 +545,7 @@ export function Matchmaking({
   };
 
   const playerInfo = (): Omit<LobbyPlayer, 'clientId'> => ({
-    name: settings.spec.teamName || 'Player',
+    name: settings.spec.teamName || 'Jogador',
     teamName: settings.spec.teamName,
     teamNumber: settings.spec.teamNumber,
     alliance: 'red' as const, // matchmaking assigns the real alliance
@@ -609,7 +606,7 @@ export function Matchmaking({
       lobby.on('standingLock', (until, score) => { setLock({ until, score }); setSearching(false); });
       lobby.on('error', (msg) => strategyCancelled(msg));
       lobby.on('closed', () => {
-        if (!startedRef.current) strategyCancelled('Lost connection to the match server.');
+        if (!startedRef.current) strategyCancelled('Conexão com o servidor de partidas perdida.');
       });
       return;
     }
@@ -636,7 +633,7 @@ export function Matchmaking({
       updateQueue({ start: m, found: true });
     });
     lobby.on('error', (msg) => updateQueue({ error: msg }));
-    lobby.on('closed', () => updateQueue({ error: 'Lost connection to the match server.' }));
+    lobby.on('closed', () => updateQueue({ error: 'Conexão com o servidor de partidas perdida.' }));
   };
 
   /**
@@ -683,7 +680,7 @@ export function Matchmaking({
     const lobby = openAssignedRoom(room, false);
     mm.dispose();
     if (!lobby) {
-      updateQueue({ assignedRoom: room, found: true, error: 'Couldn’t reach the match server.' });
+      updateQueue({ assignedRoom: room, found: true, error: 'Não foi possível conectar ao servidor de partidas.' });
       return;
     }
     updateQueue({ lobby, assignedRoom: room, joined: true, found: true });
@@ -715,13 +712,13 @@ export function Matchmaking({
 
   /** "30 minutes" / "2 hours" / "7 days" — a lock length in the biggest unit that stays exact */
   const minutesText = (min: number): string => {
-    if (min < 60) return `${min} minute${min === 1 ? '' : 's'}`;
+    if (min < 60) return `${min} minuto${min === 1 ? '' : 's'}`;
     if (min < 60 * 24) {
       const h = Math.round(min / 60);
-      return `${h} hour${h === 1 ? '' : 's'}`;
+      return `${h} hora${h === 1 ? '' : 's'}`;
     }
     const d = Math.round(min / (60 * 24));
-    return `${d} day${d === 1 ? '' : 's'}`;
+    return `${d} dia${d === 1 ? '' : 's'}`;
   };
 
   /** the cancellation notice: WHY it died and what it cost you. Rendered next to every
@@ -739,24 +736,24 @@ export function Matchmaking({
               that actually changed. A dodge only ever reaches the rating after a warning and
               three cooldowns have been ignored, and when it does, it is said plainly. */}
           <b>
-            {st ? `−${st.points} standing · ${st.scoreBefore} → ${st.scoreAfter}` : 'Match cancelled'}
+            {st ? `−${st.points} de reputação · ${st.scoreBefore} → ${st.scoreAfter}` : 'Partida cancelada'}
             {st && st.ratingCharge > 0 && ` · −${st.ratingCharge} rating`}
           </b>
           <span>
-            You {DODGE_REASON[y.kind]}. That is your {nth} in {WINDOW_HOURS.dodge} hours
+            Você {DODGE_REASON[y.kind]}. Essa é sua {nth} em {WINDOW_HOURS.dodge} horas
             {st && st.cooldownMin > 0
-              ? `. Ranked is locked for ${minutesText(st.cooldownMin)}.`
+              ? `. O ranqueado está bloqueado por ${minutesText(st.cooldownMin)}.`
               : '.'}
           </span>
           {/* TELL THEM WHAT THE NEXT ONE COSTS. Both systems this is patterned on publish the
               next rung rather than letting a player discover it by hitting it, and the whole
               point of an escalating ladder is that it can be seen coming. */}
           {st && st.nextCooldownMin > st.cooldownMin && (
-            <span>The next one locks it for {minutesText(st.nextCooldownMin)}.</span>
+            <span>A próxima bloqueia por {minutesText(st.nextCooldownMin)}.</span>
           )}
           {st && (
             <span className="ds-muted">
-              Account standing: {tierOf(st.scoreAfter).name.toLowerCase()}. Finishing matches earns it back.
+              Reputação da conta: {tierOf(st.scoreAfter).name.toLowerCase()}. Terminar partidas recupera.
             </span>
           )}
         </div>
@@ -765,11 +762,11 @@ export function Matchmaking({
     const who = dodge.others.filter((o) => o.kind).length;
     return (
       <div className="ds-dodge clear">
-        <b>Nothing was charged to you</b>
+        <b>Nada foi cobrado de você</b>
         <span>
           {who > 0
-            ? `${who === 1 ? 'A player' : `${who} players`} didn’t make it to the match. You were ready, so this one is on them.`
-            : 'The match was cancelled before it started.'}
+            ? `${who === 1 ? 'Um jogador' : `${who} jogadores`} não chegou à partida. Você estava pronto, então a culpa não é sua.`
+            : 'A partida foi cancelada antes de começar.'}
         </span>
       </div>
     );
@@ -782,26 +779,26 @@ export function Matchmaking({
     if (!lock || lock.until <= tick) return null;
     return (
       <div className="ds-dodge charged">
-        <b>Ranked is locked for {lockRemaining(lock.until, tick)}</b>
+        <b>O ranqueado está bloqueado por {lockRemaining(lock.until, tick)}</b>
         <span>
-          Your account standing is {tierOf(lock.score).name.toLowerCase()} ({lock.score}/{STANDING_MAX}).{' '}
+          A reputação da sua conta está {tierOf(lock.score).name.toLowerCase()} ({lock.score}/{STANDING_MAX}).{' '}
           {tierOf(lock.score).blurb}
         </span>
         {/* "finishing matches earns it back" is `dodgeNote`'s line, and the two
             notices can stand one above the other in the same panel. Said once, in
             one wording, by whichever one is up. */}
-        <span className="ds-muted">Custom rooms and solo practice are unaffected.</span>
+        <span className="ds-muted">Salas personalizadas e treino solo não são afetados.</span>
       </div>
     );
   };
 
   const find = async (): Promise<void> => {
     if (!gameServerUrl()) {
-      setError('The game server isn’t configured.');
+      setError('O servidor de jogo não está configurado.');
       return;
     }
     if (restartPending) {
-      setError('Server is restarting shortly. Try again in a minute.');
+      setError('O servidor vai reiniciar em instantes. Tente de novo em um minuto.');
       return;
     }
     /**
@@ -821,7 +818,7 @@ export function Matchmaking({
     if (moduleFor(queueGame).physicsOptions?.includes('3d')) {
       const caps = await serverCaps().catch(() => [] as string[]);
       if (!caps.includes(BB3D_CAP)) {
-        setError('This server hasn’t been updated for 3D ranked matches yet. Try again later, or play a custom room.');
+        setError('Este servidor ainda não foi atualizado para partidas ranqueadas em 3D. Tente mais tarde, ou jogue uma sala personalizada.');
         return;
       }
     }
@@ -853,7 +850,7 @@ export function Matchmaking({
     try {
       transport = new WebSocketTransport(gameServerUrlWith({ mm: '1' }));
     } catch {
-      setError('Couldn’t reach the game server.');
+      setError('Não foi possível conectar ao servidor de jogo.');
       setSearching(false);
       return;
     }
@@ -881,7 +878,7 @@ export function Matchmaking({
     });
     lobby.on('closed', () => {
       if (!startedRef.current && !assigningRef.current)
-        setError('Lost connection to the game server.');
+        setError('Conexão com o servidor de jogo perdida.');
     });
     lobby.queue(
       // a challenge fixes the bucket, and it must win over `mode` state: the auto-
@@ -925,7 +922,7 @@ export function Matchmaking({
     lobbyRef.current?.dispose(); // the matchmaker socket's whole job is done
     const lobby = openAssignedRoom(room, true);
     if (!lobby) {
-      setError('Couldn’t reach the match server.');
+      setError('Não foi possível conectar ao servidor de partidas.');
       return;
     }
     joinedRef.current = true;
@@ -978,15 +975,15 @@ export function Matchmaking({
   // everyone — the server also rejects an anonymous queue as a backstop.
   if (!signedIn) {
     return page(
-      'Ranked match',
+      'Partida ranqueada',
       '',
       <>
         <p className="ds-hint">
-          Ranked needs an account. Custom rooms are open to everyone.
+          O ranqueado precisa de conta. As salas personalizadas são abertas a todos.
         </p>
         <div className="ds-actions">
           <button className="ds-cta" onClick={onSignIn}>
-            SIGN IN
+            ENTRAR
           </button>
         </div>
       </>,
@@ -1032,8 +1029,8 @@ export function Matchmaking({
    */
   if (found) {
     return page(
-      'Match found',
-      `${mode.toUpperCase()} · loading into the match`,
+      'Partida encontrada',
+      `${mode.toUpperCase()} · carregando a partida`,
       <>
         <p className="ds-hint">{READY_WINDOW_NOTE}</p>
         {error && <p className="ds-form-err">⚠ {error}</p>}
@@ -1051,19 +1048,19 @@ export function Matchmaking({
     // describe something that isn't happening.
     if (ch) {
       return page(
-        `Waiting for @${ch.opponent}`,
+        `Esperando @${ch.opponent}`,
         // a closed pair has no queue to report a depth for; a premade genuinely is
         // in the open 2v2 pool once both have accepted, so show it
         ch.partyOnly
           ? `${formatLabel(ch.format)} · ${elapsed}s`
-          : `${formatLabel(ch.format)} · ${queue.size}/${queue.need} in queue · ${elapsed}s`,
+          : `${formatLabel(ch.format)} · ${queue.size}/${queue.need} na fila · ${elapsed}s`,
         <>
           {/* the rated line is gone: the sub two rows above already reads "Rated 1v1 ·
               14s", and "they start the moment they accept" is what "Waiting for @name"
               means. The premade line stays — being put on the SAME alliance is the one
               thing here the title does not say. */}
           {!ch.partyOnly && (
-            <p className="ds-hint">You queue together as a team once they accept.</p>
+            <p className="ds-hint">Vocês entram na fila juntos como equipe quando ele aceitar.</p>
           )}
           {/* the wait here is somebody else's response time, so it is the screen
               MOST worth telling people they can leave */}
@@ -1073,15 +1070,15 @@ export function Matchmaking({
           {lockNote()}
           <div className="ds-actions">
             <button className="ds-cta secondary" onClick={cancel}>
-              CANCEL
+              CANCELAR
             </button>
           </div>
         </>,
       );
     }
     return page(
-      'Finding a match…',
-      `${mode.toUpperCase()} · ${queue.size}/${queue.need} in queue · ${elapsed}s`,
+      'Buscando partida…',
+      `${mode.toUpperCase()} · ${queue.size}/${queue.need} na fila · ${elapsed}s`,
       <>
         {/* region-local first; widen automatically as you wait, or on demand */}
         {!noWiden && multiServer() && (
@@ -1099,11 +1096,11 @@ export function Matchmaking({
             // the first press — a past-tense status that no longer says what pressing
             // it does, and a second statement of a count `widenHint` already carries.
             <button className="ds-cta secondary" onClick={expand}>
-              EXPAND SEARCH
+              AMPLIAR BUSCA
             </button>
           )}
           <button className="ds-cta secondary" onClick={cancel}>
-            CANCEL
+            CANCELAR
           </button>
         </div>
       </>,
@@ -1111,7 +1108,7 @@ export function Matchmaking({
   }
 
   return page(
-    'Ranked match',
+    'Partida ranqueada',
     '',
     <>
       {/* OptRow, so the pick carries aria-pressed and not only the `.on` fill */}
@@ -1136,18 +1133,18 @@ export function Matchmaking({
             {/* ALL THREE numbers bold and inked, off `.ds-hint b` — one of three
                 parallel numbers in a sentence styled and the other two not read as
                 formatting that gave up halfway through. */}
-            <b>{depth[mode]}</b> waiting in {mode.toUpperCase()} ·{' '}
-            <b>{depth[mode === '1v1' ? '2v2' : '1v1']}</b> in{' '}
-            {(mode === '1v1' ? '2v2' : '1v1').toUpperCase()} · <b>{presence.online}</b> online
+            <b>{depth[mode]}</b> esperando em {mode.toUpperCase()} ·{' '}
+            <b>{depth[mode === '1v1' ? '2v2' : '1v1']}</b> em{' '}
+            {(mode === '1v1' ? '2v2' : '1v1').toUpperCase()} · <b>{presence.online}</b> on-line
           </>
         ) : (
-          'Checking who’s online…'
+          'Vendo quem está on-line…'
         )}
       </p>
       {multiServer() && (
         // ONE SPELLING OF A PICK (ui.md): a single tile whose LABEL carried "ON"/"OFF" is the
         // bad one — the state belongs to the tiles, and the label stays the question.
-        <ToggleRow label="Only my region" value={noWiden} onPick={setNoWiden} />
+        <ToggleRow label="Só a minha região" value={noWiden} onPick={setNoWiden} />
       )}
       {/* THE CUTOVER, STATED BEFORE IT IS ENFORCED (plan §7). `find()` refuses a BIOBUZZ ranked
           queue on a server that has not been deployed with the 3D code; saying so here means the
@@ -1156,7 +1153,7 @@ export function Matchmaking({
       {rankedPhysicsNote}
       <p className="ds-hint">{READY_WINDOW_NOTE}</p>
       {/* the server's sentence points at the Profile page; the code form is right here */}
-      {error && <p className="ds-form-err">⚠ {unverified ? 'Verify your email to play ranked.' : error}</p>}
+      {error && <p className="ds-form-err">⚠ {unverified ? 'Confirme seu e-mail para jogar ranqueado.' : error}</p>}
       {error && unverified && (
         <VerifyEmailInline
           onVerified={() => {
@@ -1166,15 +1163,15 @@ export function Matchmaking({
           }}
         />
       )}
-      {verifiedHere && !error && <p className="ds-hint ok">Email verified. Press FIND MATCH.</p>}
+      {verifiedHere && !error && <p className="ds-hint ok">E-mail confirmado. Aperte BUSCAR PARTIDA.</p>}
       {dodgeNote()}
       {lockNote()}
       {restartPending && (
-        <p className="ds-form-err">⚠ Server is restarting shortly. Queueing is paused for a moment.</p>
+        <p className="ds-form-err">⚠ O servidor vai reiniciar em instantes. A fila está pausada por um momento.</p>
       )}
       <div className="ds-actions">
         <button className="ds-cta" disabled={restartPending} onClick={() => void find()}>
-          FIND MATCH
+          BUSCAR PARTIDA
         </button>
       </div>
     </>,

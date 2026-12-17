@@ -99,7 +99,7 @@ export function MatchStrategy({
   // the chip's whole label: "Rating", never "ELO", in anything a player reads (the system is Glicko-2)
   const ratingChip = (p: LobbyPlayer): string => {
     const e = p.slot !== undefined ? intros.find((i) => i.id === p.slot)?.elo : null;
-    return e === null || e === undefined ? 'Unranked' : `Rating ${Math.round(e)}`;
+    return e === null || e === undefined ? 'Sem rank' : `Rating ${Math.round(e)}`;
   };
 
   const secsLeft = Math.max(0, Math.ceil((deadline - now) / 1000));
@@ -198,11 +198,11 @@ export function MatchStrategy({
     return (
       <div className="ds-console">
         <div className="ds-console-in">
-          <ConsoleHead onBack={() => setBuilding(false)} backLabel="← Done" />
+          <ConsoleHead onBack={() => setBuilding(false)} backLabel="← Pronto" />
           <Menu settings={settings} onChange={onBuilderChange} />
           <div className="ds-actions">
             <button className="ds-cta" onClick={() => setBuilding(false)}>
-              DONE
+              PRONTO
             </button>
           </div>
         </div>
@@ -220,10 +220,10 @@ export function MatchStrategy({
   return (
     <div className="ds-console">
       <div className="ds-console-in">
-        <ConsoleHead onBack={onLeave} backLabel="← Leave" />
+        <ConsoleHead onBack={onLeave} backLabel="← Sair" />
         <div className="ds-title">
           <h1>
-            {ranked ? 'Match strategy' : 'Starting the match'}
+            {ranked ? 'Estratégia da partida' : 'Começando a partida'}
           </h1>
         {/* the sub sits INSIDE `.ds-title`, the title's caption (see `ConsoleHead`). The
             countdown chip's tooltip is gone —
@@ -247,7 +247,7 @@ export function MatchStrategy({
         {/* opponents — minimal (server redacts their builds) */}
         {opponents.length > 0 && (
           <section className="ds-sec">
-            <h2>{opponents.length > 1 ? 'Opponents' : 'Opponent'}</h2>
+            <h2>{opponents.length > 1 ? 'Adversários' : 'Adversário'}</h2>
             <div className="ds-players">
               {opponents.map((p) => (
                 <div key={p.clientId} className={`ds-player ${p.alliance}`}>
@@ -260,12 +260,12 @@ export function MatchStrategy({
                     <SupporterBadge supporter={p.supporter} role={p.role} />
                     <BadgeMarks badges={p.badges} />
                   </span>
-                  <span className="ptm">Team {p.teamNumber || '-'}</span>
+                  <span className="ptm">Equipe {p.teamNumber || '-'}</span>
                   <span className={`ds-chip ${p.alliance}`}>{p.alliance.toUpperCase()}</span>
                   {ranked && <span className="ds-chip">{ratingChip(p)}</span>}
-                  {p.ready3d === false && <span className="ds-chip off">LOADING 3D</span>}
+                  {p.ready3d === false && <span className="ds-chip off">CARREGANDO 3D</span>}
                   <span className={`ds-chip ${p.ready ? 'on' : 'off'}`}>
-                    {p.ready ? 'READY' : '…'}
+                    {p.ready ? 'PRONTO' : '…'}
                   </span>
                 </div>
               ))}
@@ -275,7 +275,7 @@ export function MatchStrategy({
 
         {/* your alliance — full build reveal */}
         <section className="ds-sec">
-          <h2>Your alliance</h2>
+          <h2>Sua aliança</h2>
           <div className="ds-strat-cards">
             {[me, ...mates].filter(Boolean).map((p) => {
               const pl = p as LobbyPlayer;
@@ -295,20 +295,20 @@ export function MatchStrategy({
                   <div className="ds-strat-meta">
                     <span className="pnm">
                       {pl.name}
-                      {isMe ? ' (you)' : ''}
+                      {isMe ? ' (você)' : ''}
                       <SupporterBadge supporter={pl.supporter} role={pl.role} />
                       <BadgeMarks badges={pl.badges} />
                     </span>
                     <span className="ptm">
-                      {spec.name} · Team {pl.teamNumber || '-'}
+                      {spec.name} · Equipe {pl.teamNumber || '-'}
                     </span>
                     {buildRow(spec)}
                     <div className="ds-strat-chips">
                       <span className={`ds-chip ${pl.alliance}`}>{pl.alliance.toUpperCase()}</span>
-                      {pl.ready3d === false && <span className="ds-chip off">LOADING 3D</span>}
+                      {pl.ready3d === false && <span className="ds-chip off">CARREGANDO 3D</span>}
                       <span className="ds-chip">
                         {pl.startPose
-                          ? 'CUSTOM'
+                          ? 'PERSONALIZADO'
                           : settings.game === 'chain'
                             ? (CHAIN_START_POSES[pl.startIndex]?.name ?? '-')
                             : (moduleFor(settings.game).startAnchorName?.(pl.startIndex, pl.alliance) ??
@@ -317,7 +317,7 @@ export function MatchStrategy({
                       </span>
                       {ranked && <span className="ds-chip">{ratingChip(pl)}</span>}
                       <span className={`ds-chip ${pl.ready ? 'on' : 'off'}`}>
-                        {pl.ready ? 'READY' : 'NOT READY'}
+                        {pl.ready ? 'PRONTO' : 'NÃO PRONTO'}
                       </span>
                     </div>
                   </div>
@@ -332,11 +332,11 @@ export function MatchStrategy({
             re-pick offered here would be a control that changes a match already committed. */}
         {ranked && me && (
           <section className="ds-sec">
-            <h2>Start position</h2>
+            <h2>Posição inicial</h2>
             {rs.canSwap && (
               <RoleSwapBar
                 role={startRole}
-                partnerName={rs.partner?.name ?? 'Partner'}
+                partnerName={rs.partner?.name ?? 'Parceiro'}
                 rs={rs}
                 dismissed={swapDismissed}
                 onDismiss={dismissSwap}
@@ -398,7 +398,7 @@ export function MatchStrategy({
             the start-position section above) */}
         {ranked && (
         <section className="ds-sec">
-          <h2>Your robot</h2>
+          <h2>Seu robô</h2>
           <div className="ds-opts robots">
             {settings.savedRobots.map((r, i) => {
               const active =
@@ -422,7 +422,7 @@ export function MatchStrategy({
               );
             })}
             <button className="ds-opt mini" onClick={() => setBuilding(true)}>
-              <span className="ot">Edit build</span>
+              <span className="ot">Editar montagem</span>
             </button>
           </div>
         </section>
@@ -435,7 +435,7 @@ export function MatchStrategy({
               disabled={!startLegal && !me?.ready}
               onClick={toggleReady}
             >
-              {me?.ready ? '✓ READY' : 'READY UP'}
+              {me?.ready ? '✓ PRONTO' : 'FICAR PRONTO'}
             </button>
           </div>
         )}
@@ -445,14 +445,14 @@ export function MatchStrategy({
             is still loading is named above and said here. */}
         <p className={loading3d.length ? 'ds-loading' : 'ds-hint'}>
           {loading3d.length
-            ? 'Loading 3D physics… The match starts as soon as every driver’s field is ready.'
+            ? 'Carregando física 3D… A partida começa assim que o campo de todos os pilotos estiver pronto.'
             : !ranked
-              ? 'Everyone ready. Starting…'
+              ? 'Todos prontos. Começando…'
               : !startLegal
-                ? '⚠ Your start position isn’t legal for this chassis. Fix it above, or pick a preset, to ready up.'
+                ? '⚠ Sua posição inicial não é válida para este chassi. Corrija acima, ou escolha uma pronta, para ficar pronto.'
                 : allReady
-                  ? 'Everyone ready. Starting…'
-                  : `The match starts when all ${players.length} drivers are ready. It CANCELS if anyone isn’t ready in ${secsLeft}s.`}
+                  ? 'Todos prontos. Começando…'
+                  : `A partida começa quando os ${players.length} pilotos estiverem prontos. Ela é CANCELADA se alguém não estiver pronto em ${secsLeft}s.`}
         </p>
       </div>
     </div>

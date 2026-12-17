@@ -49,7 +49,7 @@ import type { Alliance, ScoreBreakdown } from '../types';
 const DRIVETRAIN_LABEL: Record<string, string> = {
   ...DRIVETRAIN_LABELS,
   // sentinel for a mixed-drivetrain duo run (overall board only, no dt-specific)
-  overall: 'Mixed',
+  overall: 'Misto',
 };
 const prettyDrivetrain = (d: string): string => DRIVETRAIN_LABEL[d] ?? d;
 
@@ -229,8 +229,8 @@ function ResultsWait({ lost, onExit }: { lost: boolean; onExit: () => void }) {
     <div className="resx-wait">
       <p className="resx-wait-text">
         {lost
-          ? 'Couldn’t get the final score from the server. Check Career for the result.'
-          : 'Waiting for the field to settle…'}
+          ? 'Não foi possível obter o placar final do servidor. Veja o resultado em Carreira.'
+          : 'Esperando o campo assentar…'}
       </p>
       <div className="overlay-buttons" onClick={(e) => e.stopPropagation()}>
         <button className="secondary" onClick={onExit}>
@@ -279,7 +279,7 @@ function rosterFor(
       const d = drivers.find((x) => x.robotId === s.id);
       return {
         robotId: s.id,
-        name: s.spec.name || `Driver ${s.id}`,
+        name: s.spec.name || `Piloto ${s.id}`,
         teamNumber: s.spec.teamNumber,
         isLocal: s.id === localRobotId,
         elo: eloResults?.find((r) => r.robotId === s.id) ?? null,
@@ -301,8 +301,8 @@ function useEloPending(ranked: boolean, eloResults: EloResultRow[] | null): stri
   if (!ranked || eloResults !== null) return null;
   // alpha builds never persist — the server sends no eloResult, so say so up front
   // instead of spinning on "Updating rating…"
-  if (appChannel() === 'alpha') return 'Not rated on this test build.';
-  return timedOut ? 'No rating change this match.' : 'Updating rating…';
+  if (appChannel() === 'alpha') return 'Sem rating nesta versão de teste.';
+  return timedOut ? 'Sem mudança de rating nesta partida.' : 'Atualizando rating…';
 }
 
 function RosterList({
@@ -341,7 +341,7 @@ function RosterList({
                   Status disc ONLY here — no worn badges. See the note in styles.css beside
                   `.resx-roster-name` for the measurement that decided it. */}
               <SupporterBadge supporter={p.supporter} role={p.role} />
-              {p.isLocal && <span className="resx-you">YOU</span>}
+              {p.isLocal && <span className="resx-you">VOCÊ</span>}
             </span>,
             <span className="resx-roster-meta">
               {order(
@@ -385,9 +385,9 @@ function BreakdownTable({
   sections: readonly VersusSection[];
   rowsActive: boolean;
 }) {
-  const cls = `resx-row${rowsActive ? ' in' : ''}`;
+  const cls = `resx-row${rowsActive ? ' em' : ''}`;
   return (
-    <table className="resx-breakdown" aria-label="Score breakdown">
+    <table className="resx-breakdown" aria-label="Detalhamento do placar">
       <tbody>
         {sections.map(([title, rows], s) => (
           <Fragment key={title}>
@@ -417,9 +417,9 @@ function BreakdownTable({
 /** the SOLO breakdown, sitting beside the total inside the one alliance half — same
  * cascading rows, single value column. */
 function SoloTable({ sections, rowsActive }: { sections: readonly SoloSection[]; rowsActive: boolean }) {
-  const cls = `resx-row${rowsActive ? ' in' : ''}`;
+  const cls = `resx-row${rowsActive ? ' em' : ''}`;
   return (
-    <table className="resx-breakdown resx-breakdown-solo" aria-label="Score breakdown">
+    <table className="resx-breakdown resx-breakdown-solo" aria-label="Detalhamento do placar">
       <tbody>
         {sections.map(([title, rows], s) => (
           <Fragment key={title}>
@@ -452,11 +452,11 @@ function SoloTable({ sections, rowsActive }: { sections: readonly SoloSection[];
 /** one side of a VERSUS board: the winner names itself, a tie names both, and the loser keeps
  *  the slot and prints nothing so the two halves' rosters and totals stay on one line. */
 const versusBanner = (win: boolean, tie: boolean): ResultBanner =>
-  tie ? { text: 'TIE', tone: 'quiet' } : { text: win ? 'WINNER' : '' };
+  tie ? { text: 'EMPATE', tone: 'quiet' } : { text: win ? 'VENCEDOR' : '' };
 
 /** the alliance's own name, which LABELS its total — the fill already says which side this
  *  is, so the word `TOTAL` beside the number was saying nothing the panel had not said. */
-const ALLIANCE_NAME: Record<Alliance, string> = { red: 'Red', blue: 'Blue' };
+const ALLIANCE_NAME: Record<Alliance, string> = { red: 'Vermelha', blue: 'Azul' };
 
 /**
  * ONE ALLIANCE HALF — full height, solid alliance fill. A WINNER banner across the top, team
@@ -587,7 +587,7 @@ function RematchVote({
       aria-pressed={vote.mine}
       onClick={onToggle}
     >
-      {waiting ? 'WAITING…' : unrated ? 'UNRATED REMATCH' : 'REMATCH'} {vote.votes}/{vote.need}
+      {waiting ? 'AGUARDANDO…' : unrated ? 'REVANCHE SEM RATING' : 'REVANCHE'} {vote.votes}/{vote.need}
     </button>
   );
 }
@@ -812,9 +812,9 @@ export function Results({
     const redF = isRed ? c.foulPts : c.oppFoulPts;
     const blueF = isRed ? c.oppFoulPts : c.foulPts;
     return [
-      ['SCORING', [['Particles ×mult', redP, blueP]]],
-      ['RING STAND / PARK', [['Descend / Ascend / Park', red.total - redP - redF, blue.total - blueP - blueF]]],
-      ['PENALTIES', [['Fouls awarded', redF, blueF]]],
+      ['PONTUAÇÃO', [['Partículas ×mult', redP, blueP]]],
+      ['SUPORTE / ESTACIONAR', [['Descer / Subir / Estacionar', red.total - redP - redF, blue.total - blueP - blueF]]],
+      ['PENALIDADES', [['Faltas recebidas', redF, blueF]]],
     ];
   };
 
@@ -835,36 +835,36 @@ export function Results({
     ? crSections()
     : [
         [
-          'AUTONOMOUS',
+          'AUTÔNOMO',
           [
-            ['Leave', ...val((s) => s.leave)],
-            ['Classified', ...val((s) => s.autoClassified)],
-            ['Overflow', ...val((s) => s.autoOverflow)],
-            ['Pattern', ...val((s) => s.autoPattern)],
+            ['Saída', ...val((s) => s.leave)],
+            ['Classificados', ...val((s) => s.autoClassified)],
+            ['Excedentes', ...val((s) => s.autoOverflow)],
+            ['Padrão', ...val((s) => s.autoPattern)],
           ],
         ],
         [
-          'DRIVER-CONTROLLED',
+          'CONTROLADO PELO PILOTO',
           [
-            ['Classified', ...val((s) => s.teleClassified)],
-            ['Overflow', ...val((s) => s.teleOverflow)],
-            ['Pattern', ...val((s) => s.telePattern)],
+            ['Classificados', ...val((s) => s.teleClassified)],
+            ['Excedentes', ...val((s) => s.teleOverflow)],
+            ['Padrão', ...val((s) => s.telePattern)],
           ],
         ],
         [
-          'END OF MATCH',
+          'FIM DA PARTIDA',
           [
-            ['Depot', ...val((s) => s.depot)],
-            ['Base return', ...val((s) => s.base)],
+            ['Depósito', ...val((s) => s.depot)],
+            ['Retorno à base', ...val((s) => s.base)],
           ],
         ],
         [
           // penalty POINTS awarded to each alliance (from the OPPONENT's fouls) —
           // shown as points, not counts, so the breakdown reconciles with each TOTAL
-          'PENALTIES',
+          'PENALIDADES',
           [
-            ['Minor', f.blue.minor * PTS_FOUL_MINOR, f.red.minor * PTS_FOUL_MINOR],
-            ['Major', f.blue.major * PTS_FOUL_MAJOR, f.red.major * PTS_FOUL_MAJOR],
+            ['Leve', f.blue.minor * PTS_FOUL_MINOR, f.red.minor * PTS_FOUL_MINOR],
+            ['Grave', f.blue.major * PTS_FOUL_MAJOR, f.red.major * PTS_FOUL_MAJOR],
           ],
         ],
       ];
@@ -883,7 +883,7 @@ export function Results({
   // makes a run solo practice, bots or not — a practice run against a bot is still practice,
   // and calling it CUSTOM 1V1 because the field had an opponent on it would be wrong.
   const modeLabel = canRematch
-    ? 'SOLO PRACTICE'
+    ? 'TREINO SOLO'
     : ranked
       ? `RANKED${format ? ` ${format}` : ''}`
       : lanActive()
@@ -905,11 +905,11 @@ export function Results({
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label="Match results"
+      aria-label="Resultado da partida"
     >
       {phase !== 'wait' && (
         <div className="resx-sting" aria-hidden="true">
-          MATCH RESULTS
+          RESULTADO DA PARTIDA
         </div>
       )}
       {/* THE OUTCOME, said once (06-19). Mounted empty from the start: a live region has to
@@ -917,10 +917,10 @@ export function Results({
       <p className="ds-sr" aria-live="polite">
         {doneVisible
           ? solo
-            ? `Final score ${hud.alliance === 'red' ? redFinal : blueFinal}`
+            ? `Placar final ${hud.alliance === 'red' ? redFinal : blueFinal}`
             : winner === 'tie'
-              ? `Tie, ${redFinal} to ${blueFinal}`
-              : `${ALLIANCE_NAME[winner]} wins ${Math.max(redFinal, blueFinal)} to ${Math.min(redFinal, blueFinal)}`
+              ? `Empate, ${redFinal} a ${blueFinal}`
+              : `${ALLIANCE_NAME[winner]} vence por ${Math.max(redFinal, blueFinal)} a ${Math.min(redFinal, blueFinal)}`
           : ''}
       </p>
       {/* ⚠️ THE HEADER AND THE ACTIONS ROW LIVE INSIDE THE BODY GRID, in its centre column,
@@ -936,7 +936,7 @@ export function Results({
       <div className={`resx-body${solo ? ' resx-body-solo' : ''}`}>
         <header className="resx-bar">
           <span className="resx-eyebrow">{modeLabel}</span>
-          <h2 className="resx-title">{revealed ? 'MATCH RESULTS' : 'FINAL SCORE'}</h2>
+          <h2 className="resx-title">{revealed ? 'RESULTADO DA PARTIDA' : 'PLACAR FINAL'}</h2>
           <span className="resx-season">{season}</span>
         </header>
         {!revealed && <ResultsWait lost={lost} onExit={onExit} />}
@@ -986,9 +986,9 @@ export function Results({
                 {/* full stops, not a dash, and "the red alliance" rather than a bare RED straight
                     after "Red card", which is the penalty (06-21) */}
                 {red.voided && blue.voided
-                  ? 'Red cards. Both alliances forfeit the match.'
-                  : `Red card. The ${red.voided ? 'red' : 'blue'} alliance forfeits the match.`}{' '}
-                Points are shown but do not count.
+                  ? 'Cartões vermelhos. As duas alianças perdem a partida.'
+                  : `Cartão vermelho. A aliança ${red.voided ? 'vermelha' : 'azul'} perde a partida.`}{' '}
+                Os pontos aparecem, mas não contam.
               </p>
             )}
             {eloNote && <p className="resx-note">{eloNote}</p>}
@@ -1001,12 +1001,12 @@ export function Results({
                 {lanActive()
                   ? lanHost
                     ? signedIn
-                      ? '✓ Saved on this computer. It goes to your account next time you’re online.'
-                      : '✓ Saved on this computer. Sign in to save it to your account.'
-                    : '✓ Match over. The host keeps the replay.'
+                      ? '✓ Salvo neste computador. Vai para a sua conta na próxima vez que você estiver on-line.'
+                      : '✓ Salvo neste computador. Entre para salvar na sua conta.'
+                    : '✓ Partida encerrada. O anfitrião fica com o replay.'
                   : matchResult.kind === 'record'
-                    ? '✓ Recorded. Sign in to save it to the leaderboard.'
-                    : '✓ Match recorded.'}
+                    ? '✓ Registrado. Entre para salvar no ranking.'
+                    : '✓ Partida registrada.'}
               </p>
             )}
             {/* A practice run says what it IS. It was not on a leaderboard and never will be —
@@ -1015,8 +1015,8 @@ export function Results({
             {practiceRun && !matchResult && (
               <p className="resx-note ok">
                 {signedIn
-                  ? '✓ Saved to your practice replays.'
-                  : '✓ Saved on this device. Sign in to keep it on your account.'}
+                  ? '✓ Salvo nos seus replays de treino.'
+                  : '✓ Salvo neste dispositivo. Entre para manter na sua conta.'}
               </p>
             )}
             {/* EXIT FIRST, PRIMARY LAST (ui-standard §6: primary is rightmost). Everything but
@@ -1027,7 +1027,7 @@ export function Results({
               </button>
               {(matchResult ?? practiceRun) && onWatchReplay && (
                 <button className="secondary" onClick={() => onWatchReplay((matchResult ?? practiceRun)!.replay)}>
-                  WATCH REPLAY
+                  VER REPLAY
                 </button>
               )}
               {rematchVote && (
@@ -1038,12 +1038,12 @@ export function Results({
                   when somebody left, or when the sides want swapping. */}
               {onBackToLobby && (
                 <button className={rank(primary === 'lobby')} onClick={onBackToLobby}>
-                  BACK TO LOBBY
+                  VOLTAR AO LOBBY
                 </button>
               )}
               {canRematch && (
                 <button className={rank(primary === 'rematch')} onClick={onRematch}>
-                  REMATCH
+                  REVANCHE
                 </button>
               )}
               {/* the OTHER thing you want after a ranked match. REMATCH beside it plays
@@ -1051,7 +1051,7 @@ export function Results({
                   menu and back in through Play ▸ Ranked. */}
               {onQueueAgain && (
                 <button className={rank(primary === 'queue')} onClick={onQueueAgain}>
-                  QUEUE AGAIN
+                  NA FILA DE NOVO
                 </button>
               )}
             </div>
@@ -1069,7 +1069,7 @@ export function Results({
                   setReporting((v) => !v);
                 }}
               >
-                <span aria-hidden="true">⚑</span> Report a player
+                <span aria-hidden="true">⚑</span> Denunciar um jogador
               </button>
             )}
             {/* ...and the SCORE itself. A separate action from reporting a player because it is a
@@ -1087,14 +1087,14 @@ export function Results({
                   setScoreReporting((v) => !v);
                 }}
               >
-                <span aria-hidden="true">⚖</span> Report a misscore
+                <span aria-hidden="true">⚖</span> Reportar placar errado
               </button>
             )}
             {/* the link is gone once the claim is filed (one per match), so the confirmation
                 takes the focus it would otherwise drop */}
             {scoreReported && (
               <p className="results-report-done resx-linkbtn" ref={scoreDone} tabIndex={-1} role="status">
-                Misscore reported. A moderator will check the replay.
+                Placar errado reportado. Um moderador vai conferir o replay.
               </p>
             )}
             {scoreReporting && onReportScore && (
@@ -1158,9 +1158,9 @@ function RecordStanding({
     // alpha builds are not persisted server-side (no recordResult ever arrives) —
     // don't leave a signed-in player spinning on "Saving…"
     if (appChannel() === 'alpha') {
-      return <p className="resx-standing pending">Not saved on this test build.</p>;
+      return <p className="resx-standing pending">Não salvo nesta versão de teste.</p>;
     }
-    if (signedIn) return <p className="resx-standing pending">Saving · computing your rank…</p>;
+    if (signedIn) return <p className="resx-standing pending">Salvando · calculando sua posição…</p>;
     // ⚠️ A BUTTON, not a sentence with an arrow stuck on the end. This was a `<p>` reading
     // "… see your rank →", which promises an affordance the markup did not have: a signed-out
     // player could read the offer and had no way at all to take it from this screen. The
@@ -1173,13 +1173,13 @@ function RecordStanding({
           onSignIn();
         }}
       >
-        Sign in to save this run and see your rank →
+        Entre para salvar esta corrida e ver sua posição →
       </button>
     ) : (
-      <p className="resx-standing signin">Sign in next time to save a run to the leaderboard.</p>
+      <p className="resx-standing signin">Entre da próxima vez para salvar uma corrida no ranking.</p>
     );
   }
-  const cat = `${info.mode === 'duo' ? 'Duo' : 'Solo'} · ${prettyDrivetrain(info.drivetrain)}`;
+  const cat = `${info.mode === 'duo' ? 'Dupla' : 'Solo'} · ${prettyDrivetrain(info.drivetrain)}`;
   const tone = info.isWR ? 'wr' : info.isPB ? 'pb' : 'rank';
   return (
     <p className={`resx-standing ${tone}`}>
@@ -1258,24 +1258,24 @@ function RecordResults({
       ])
     : cr && hud.chain
       ? [
-          ['SCORING', [['Particles ×mult', hud.chain.particlePts]]],
-          ['END GAME', [['Park / Ascend', mine.total - hud.chain.particlePts - hud.chain.foulPts]]],
+          ['PONTUAÇÃO', [['Partículas ×mult', hud.chain.particlePts]]],
+          ['FINAL DA PARTIDA', [['Estacionar / Subir', mine.total - hud.chain.particlePts - hud.chain.foulPts]]],
         ]
       : [
-          ['AUTONOMOUS', [
-            ['Leave', mine.leave],
-            ['Classified', mine.autoClassified],
-            ['Overflow', mine.autoOverflow],
-            ['Pattern', mine.autoPattern],
+          ['AUTÔNOMO', [
+            ['Saída', mine.leave],
+            ['Classificados', mine.autoClassified],
+            ['Excedentes', mine.autoOverflow],
+            ['Padrão', mine.autoPattern],
           ]],
-          ['DRIVER-CONTROLLED', [
-            ['Classified', mine.teleClassified],
-            ['Overflow', mine.teleOverflow],
-            ['Pattern', mine.telePattern],
+          ['CONTROLADO PELO PILOTO', [
+            ['Classificados', mine.teleClassified],
+            ['Excedentes', mine.teleOverflow],
+            ['Padrão', mine.telePattern],
           ]],
-          ['END OF MATCH', [
-            ['Depot', mine.depot],
-            ['Base return', mine.base],
+          ['FIM DA PARTIDA', [
+            ['Depósito', mine.depot],
+            ['Retorno à base', mine.base],
           ]],
         ];
   // PENALTIES belongs to whoever owns the breakdown: a game with its own `resultsRows`
@@ -1283,14 +1283,14 @@ function RecordResults({
   // heading twice. `!own` is `!cr` for both games that existed - neither filled the slot.
   if (!own) {
     sections.push([
-      'PENALTIES',
-      [[`Fouls committed (${f.minor} minor · ${f.major} major)`, penaltyPts > 0 ? -penaltyPts : 0]],
+      'PENALIDADES',
+      [[`Faltas cometidas (${f.minor} leves · ${f.major} graves)`, penaltyPts > 0 ? -penaltyPts : 0]],
     ]);
   }
 
   const season = seasonFor(hud.game).name;
   const duo = roster.length > 1;
-  const modeLabel = `${duo ? 'DUO' : 'SOLO'} RECORD RUN`;
+  const modeLabel = `CORRIDA DE RECORDE ${duo ? 'EM DUPLA' : 'SOLO'}`;
   const actionsRef = useFocusPrimaryAction(doneVisible);
   const stageRef = useDialog();
 
@@ -1302,22 +1302,22 @@ function RecordResults({
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label="Run results"
+      aria-label="Resultado da corrida"
     >
       {phase !== 'wait' && (
         <div className="resx-sting" aria-hidden="true">
-          RUN COMPLETE
+          CORRIDA CONCLUÍDA
         </div>
       )}
       <p className="ds-sr" aria-live="polite">
-        {doneVisible ? `${cr ? 'Total' : 'Net score'} ${netScore}` : ''}
+        {doneVisible ? `${cr ? 'Total' : 'Placar líquido'} ${netScore}` : ''}
       </p>
       {/* the header and the actions sit INSIDE the body grid here too — see the note at the
           other screen. One column, so they simply stack above and below the half. */}
       <div className="resx-body resx-body-solo">
         <header className="resx-bar">
           <span className="resx-eyebrow">{modeLabel}</span>
-          <h2 className="resx-title">{revealed ? 'RUN COMPLETE' : 'FINAL SCORE'}</h2>
+          <h2 className="resx-title">{revealed ? 'CORRIDA CONCLUÍDA' : 'PLACAR FINAL'}</h2>
           <span className="resx-season">{season}</span>
         </header>
         {!revealed && <ResultsWait lost={lost} onExit={onExit} />}
@@ -1339,7 +1339,7 @@ function RecordResults({
               roster={roster}
               showElo={false}
               total={netCount}
-              totalLabel={cr ? 'Total' : 'Net score'}
+              totalLabel={cr ? 'Total' : 'Placar líquido'}
             />
             <SoloTable sections={sections} rowsActive={rowsActive} />
           </>
@@ -1352,7 +1352,7 @@ function RecordResults({
               </button>
               {(matchResult ?? practiceRun) && onWatchReplay && (
                 <button className="secondary" onClick={() => onWatchReplay((matchResult ?? practiceRun)!.replay)}>
-                  WATCH REPLAY
+                  VER REPLAY
                 </button>
               )}
               {/* CO-OP: the run belongs to both drivers, so restarting is a vote —
@@ -1360,7 +1360,7 @@ function RecordResults({
               {rematchVote && <RematchVote vote={rematchVote} onToggle={onRematchVote} primary={!canRematch} />}
               {(canRematch || onRunAgain) && (
                 <button className="primary" onClick={onRunAgain ?? onRematch}>
-                  RUN AGAIN
+                  CORRER DE NOVO
                 </button>
               )}
             </div>

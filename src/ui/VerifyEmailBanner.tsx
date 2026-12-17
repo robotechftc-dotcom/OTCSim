@@ -80,10 +80,10 @@ export function VerifyEmailBanner() {
             said "ranked needs it" for months while the switch was off. The refusal
             itself names the reason when it happens. */}
         {state === 'sent' ? (
-          <>A new code is on its way to {email}. Enter it below.</>
+          <>Um novo código está a caminho de {email}. Digite abaixo.</>
         ) : (
           <>
-            <strong>Verify your email.</strong> Enter the code we sent to {email}.
+            <strong>Confirme seu e-mail.</strong> Digite o código que enviamos para {email}.
           </>
         )}
         {state === 'error' && <span className="err"> {error}</span>}
@@ -91,7 +91,7 @@ export function VerifyEmailBanner() {
       </div>
       {state !== 'sent' && (
         <button className="ds-btn small" onClick={resend} disabled={state === 'sending' || !email}>
-          {state === 'sending' ? 'Sending…' : 'Resend'}
+          {state === 'sending' ? 'Enviando…' : 'Reenviar'}
         </button>
       )}
       <button
@@ -100,7 +100,7 @@ export function VerifyEmailBanner() {
           dismiss();
           setHidden(true);
         }}
-        aria-label="Hide until next visit"
+        aria-label="Esconder até a próxima visita"
       >
         <CloseGlyph />
       </button>

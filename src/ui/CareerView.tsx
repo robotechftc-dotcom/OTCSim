@@ -104,7 +104,7 @@ export function CareerView({
   const viewing = season ?? current;
   const info = seasons.find((s) => s.season === viewing);
   const archived = viewing != null && current != null && viewing < current;
-  const seasonLabel = info ? periodLabel(info) : 'Current period';
+  const seasonLabel = info ? periodLabel(info) : 'Período atual';
   const name = stats?.handle ?? nameFallback;
 
   return (
@@ -120,7 +120,7 @@ export function CareerView({
             {seasonLabel}
             {archived ? ' · final' : ''}
           </h2>
-          <PeriodPicker seasons={seasons} current={current} value={season} onChange={setSeason} label="Period" />
+          <PeriodPicker seasons={seasons} current={current} value={season} onChange={setSeason} label="Período" />
           <CareerPanel
             stats={stats}
             status={status}
@@ -132,7 +132,7 @@ export function CareerView({
           <MatchHistory
             fetchPage={fetchPage}
             season={season}
-            seasonLabel={info ? periodLabel(info) : 'this period'}
+            seasonLabel={info ? periodLabel(info) : 'este período'}
             onWatch={nav.onWatch}
             onOpenProfile={nav.onOpenProfile}
           />

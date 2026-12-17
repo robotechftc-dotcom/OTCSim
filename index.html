@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -13,7 +13,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="DSIM" />
+    <meta name="apple-mobile-web-app-title" content="OTC Simulator" />
     <!-- keep in sync with --ds-bg (shell.css) and THEME_BG (src/theme.ts) -->
     <meta name="theme-color" content="#f9faf7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#20262c" media="(prefers-color-scheme: dark)" />
@@ -28,19 +28,19 @@
       once React is up (for Googlebot, which does render). Keep the two in sync:
       the values here ARE the home-route values in that module.
     -->
-    <title>DSIM presented by Offset Robotics</title>
+    <title>OTC Simulator</title>
     <meta
       name="description"
-      content="An online driving simulator for FIRST Tech Challenge. Build a robot, drive DECODE, Chain Reaction or BIOBUZZ, and play solo or ranked."
+      content="Simulador de pilotagem on-line da Online Tech Challenge (FIRST Tech Challenge). Monte um robô, pilote no BIOBUZZ e jogue torneios, treinos e partidas on-line."
     />
     <link rel="canonical" href="https://www.playdsim.com/" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="DSIM" />
-    <meta property="og:title" content="DSIM: Online FTC Driving Simulator" />
+    <meta property="og:site_name" content="OTC Simulator" />
+    <meta property="og:title" content="OTC Simulator: simulador de pilotagem FTC on-line" />
     <meta
       property="og:description"
-      content="An online driving simulator for FIRST Tech Challenge. Build a robot, drive DECODE, Chain Reaction or BIOBUZZ, and play solo or ranked."
+      content="Simulador de pilotagem on-line da Online Tech Challenge (FIRST Tech Challenge). Monte um robô, pilote no BIOBUZZ e jogue torneios, treinos e partidas on-line."
     />
     <meta property="og:url" content="https://www.playdsim.com/" />
     <!--
@@ -58,20 +58,20 @@
     <meta property="og:image:type" content="image/png" />
     <meta
       property="og:image:alt"
-      content="DSIM: online FTC driving simulator. Presented by Offset Robotics."
+      content="OTC Simulator: simulador de pilotagem FTC on-line. Apresentado por Offset Robotics."
     />
-    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale" content="pt_BR" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="DSIM: Online FTC Driving Simulator" />
+    <meta name="twitter:title" content="OTC Simulator: simulador de pilotagem FTC on-line" />
     <meta
       name="twitter:description"
-      content="An online driving simulator for FIRST Tech Challenge. Build a robot, drive DECODE, Chain Reaction or BIOBUZZ, and play solo or ranked."
+      content="Simulador de pilotagem on-line da Online Tech Challenge (FIRST Tech Challenge). Monte um robô, pilote no BIOBUZZ e jogue torneios, treinos e partidas on-line."
     />
     <meta name="twitter:image" content="https://www.playdsim.com/og.png" />
     <meta
       name="twitter:image:alt"
-      content="DSIM: online FTC driving simulator. Presented by Offset Robotics."
+      content="OTC Simulator: simulador de pilotagem FTC on-line. Apresentado por Offset Robotics."
     />
     <!--
       Google AdSense site verification. This has to sit in the served HTML of EVERY
@@ -114,12 +114,12 @@
       {
         "@context": "https://schema.org",
         "@type": "WebSite",
-        "name": "DSIM",
-        "alternateName": "DSIM: Online FTC Driving Simulator",
+        "name": "OTC Simulator",
+        "alternateName": "OTC Simulator: simulador de pilotagem FTC on-line",
         "url": "https://www.playdsim.com/",
-        "description": "An online driving simulator for FIRST Tech Challenge. Build a robot, drive DECODE, Chain Reaction or BIOBUZZ, and play solo or ranked.",
-        "inLanguage": "en",
-        "publisher": { "@type": "Organization", "name": "DSIM", "url": "https://www.playdsim.com/" }
+        "description": "Simulador de pilotagem on-line da Online Tech Challenge (FIRST Tech Challenge). Monte um robô, pilote no BIOBUZZ e jogue torneios, treinos e partidas on-line.",
+        "inLanguage": "pt-BR",
+        "publisher": { "@type": "Organization", "name": "OTC Simulator", "url": "https://www.playdsim.com/" }
       }
     </script>
 
@@ -278,8 +278,8 @@
   <body>
     <div id="root">
       <div id="seo-home">
-        <p class="sh-eyebrow">FIRST Tech Challenge</p>
-        <h1>DSIM</h1>
+        <p class="sh-eyebrow">Online Tech Challenge</p>
+        <h1>OTC Simulator</h1>
         <!-- THIS IS THE LOADING SCREEN. React clears #root on mount, so everything
              here is what a visitor looks at while the bundle parses and the Rapier
              WASM decodes (main.tsx blocks the first render on both) — and what a
@@ -304,7 +304,7 @@
              only HOW the link opens — the placement and its hand-written UTM tag below are a
              contracted obligation (docs/area/sponsor.md) and are untouched. -->
         <p class="sh-presents">
-          Presented by
+          Apresentado por
           <a
             href="https://offsetrobotics.com/?utm_source=dsim&amp;utm_medium=loading&amp;utm_campaign=biobuzz-2026"
             target="_blank"
@@ -315,22 +315,20 @@
         <!-- The two games, as real links. Each is its own indexable page with its
              own title and description (see applyRouteMeta), and these are the only
              thing pointing a crawler at them. -->
-        <nav class="sh-games" aria-label="Game">
-          <a class="on" href="/decode">DECODE</a>
-          <a href="/chain">Chain Reaction</a>
-          <a href="/biobuzz">BIOBUZZ</a>
+        <nav class="sh-games" aria-label="Jogo">
+          <a class="on" href="/biobuzz">BIOBUZZ</a>
         </nav>
-        <nav class="sh-menu" aria-label="Main">
-          <a class="sh-btn primary" href="/decode/modes"><b>Play</b><span>Pick a game mode</span></a>
-          <a class="sh-btn" href="/decode/configure/robot"
-            ><b>Configure</b><span>Robot &amp; match setup</span></a
+        <nav class="sh-menu" aria-label="Principal">
+          <a class="sh-btn primary" href="/biobuzz/modes"><b>Jogar</b><span>Escolha um modo</span></a>
+          <a class="sh-btn" href="/biobuzz/configure/robot"
+            ><b>Configurar</b><span>Robô e partida</span></a
           >
-          <a class="sh-btn" href="/decode/records"><b>Records</b><span>Leaderboard &amp; career</span></a>
-          <a class="sh-btn" href="/decode/download"><b>Download</b><span>Desktop app</span></a>
+          <a class="sh-btn" href="/biobuzz/records"><b>Recordes</b><span>Ranking e carreira</span></a>
+          <a class="sh-btn" href="/biobuzz/download"><b>Baixar</b><span>App para computador</span></a>
         </nav>
         <p class="sh-foot">
-          <a href="/decode/changelogs">Changes</a>
-          <a href="/decode/contributors">Contributors</a>
+          <a href="/biobuzz/changelogs">Novidades</a>
+          <a href="/biobuzz/contributors">Colaboradores</a>
           <!-- external, so same rule as the sponsor link above: never a same-frame
                navigation, because this markup is also the Discord Activity's boot screen -->
           <a href="https://github.com/genius0412/dsim" target="_blank" rel="noreferrer">GitHub</a>

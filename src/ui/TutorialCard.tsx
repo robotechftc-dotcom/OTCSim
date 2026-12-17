@@ -64,13 +64,13 @@ export function TutorialCard({
     return (
       <div className="ds-tut" data-hud-band role="status">
         <div className="ds-tut-body">
-          <p className="ds-tut-step">Tutorial complete</p>
+          <p className="ds-tut-step">Tutorial concluído</p>
           <p className="ds-tut-title">{view.title}</p>
           <HintLine hint={view.hint} />
         </div>
         <div className="ds-tut-acts">
           <button className="game-btn primary" onClick={onExit}>
-            Keep driving
+            Continuar pilotando
           </button>
         </div>
       </div>
@@ -88,7 +88,7 @@ export function TutorialCard({
         <div className="ds-tut-body" role="status" aria-atomic="true">
           <div className="ds-tut-head">
             <p className="ds-tut-step">
-              {ack !== null ? `✓ Step ${ack + 1} done` : `Step ${view.index + 1} of ${view.count}`}
+              {ack !== null ? `✓ Etapa ${ack + 1} concluída` : `Etapa ${view.index + 1} de ${view.count}`}
             </p>
             {/* the counter already says it in words, so the pips are for the eye only */}
             <span className="ds-tut-pips" aria-hidden="true">
@@ -104,12 +104,12 @@ export function TutorialCard({
             and it never skips on its own — a tutorial that moved on while somebody was still
             trying would be a tutorial that decided they had failed. */}
         {view.stuck && (
-          <p className="ds-tut-nudge">Stuck? Replay puts the field back, Skip moves on.</p>
+          <p className="ds-tut-nudge">Travou? Repetir coloca o campo de volta, Pular segue em frente.</p>
         )}
       </div>
       <div className="ds-tut-acts">
-        <button className="game-btn" onClick={onReplay} title="Put this step back the way it started">
-          Replay
+        <button className="game-btn" onClick={onReplay} title="Deixar esta etapa como começou">
+          Repetir
         </button>
         <button
           className="game-btn"
@@ -117,12 +117,12 @@ export function TutorialCard({
             skipped.current = true;
             onSkip();
           }}
-          title="Move on to the next step"
+          title="Ir para a próxima etapa"
         >
-          Skip
+          Pular
         </button>
-        <button className="game-btn" onClick={onExit} title="Leave the tutorial and keep driving">
-          Exit
+        <button className="game-btn" onClick={onExit} title="Sair do tutorial e continuar pilotando">
+          Sair
         </button>
       </div>
     </div>

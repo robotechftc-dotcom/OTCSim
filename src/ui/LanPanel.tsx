@@ -61,10 +61,10 @@ import { RoomFriendsLayout } from './Lobby';
  * resolve new versions, they are trying to run the thing.
  */
 const HOST_STEPS = [
-  { what: 'Clone the code', cmd: `git clone ${LINKS.repo}` },
-  { what: 'Open the code root', cmd: 'cd dsim' },
-  { what: 'Install once', cmd: 'npm ci' },
-  { what: 'Host', cmd: 'npm run lan' },
+  { what: 'Clone o código', cmd: `git clone ${LINKS.repo}` },
+  { what: 'Abra a raiz do código', cmd: 'cd dsim' },
+  { what: 'Instale uma vez', cmd: 'npm ci' },
+  { what: 'Hospedar', cmd: 'npm run lan' },
 ] as const;
 export function LanPanel({
   signedIn,
@@ -121,7 +121,7 @@ export function LanPanel({
    * and guarded the same way against a `displayName` that resolves AFTER mount clobbering a
    * deliberate edit (`nameEditedRef`).
    */
-  const [name, setName] = useState(displayName || 'Player');
+  const [name, setName] = useState(displayName || 'Jogador');
   const nameEditedRef = useRef(false);
   useEffect(() => {
     if (displayName && !nameEditedRef.current) setName(displayName);
@@ -247,7 +247,7 @@ export function LanPanel({
       })
       .catch((e: Error) => {
         host.stop();
-        setTabErr(e.message || 'Couldn’t start hosting. Try again.');
+        setTabErr(e.message || 'Não foi possível começar a hospedar. Tente de novo.');
         setTabBusy(false);
       });
   };
@@ -276,7 +276,7 @@ export function LanPanel({
         onConnected(r.code, undefined, name);
       })
       .catch((e: Error) => {
-        setJoinCodeErr(e.message || 'Couldn’t reach that room. Check the code and try again.');
+        setJoinCodeErr(e.message || 'Não foi possível chegar a essa sala. Confira o código e tente de novo.');
         setJoinCodeBusy(false);
       });
   };
@@ -399,10 +399,10 @@ export function LanPanel({
     if (!hit.ok) {
       setJoinErr(
         hit.error === 'empty'
-          ? 'Enter the address shown on the host’s screen.'
+          ? 'Digite o endereço que aparece na tela do anfitrião.'
           : hit.error === 'not-private'
-            ? 'That address isn’t on your local network.'
-            : 'Couldn’t read that address. It should look like 192.168.1.5:8787.',
+            ? 'Esse endereço não está na sua rede local.'
+            : 'Não foi possível ler esse endereço. Ele deve ser parecido com 192.168.1.5:8787.',
       );
       return;
     }
@@ -436,16 +436,16 @@ export function LanPanel({
     >
       <div className="ds-console">
         <div className="ds-console-in narrow">
-          <ConsoleHead onBack={onBack} title="LAN play" />
+          <ConsoleHead onBack={onBack} title="Jogo em LAN" />
 
           {active && (
             <div className="ds-panel ds-panel-body stack">
               <p className="ds-lan-state">
-                Connected to <b>{lanServerUrl().replace(/^wss?:\/\//, '')}</b>
+                Conectado a <b>{lanServerUrl().replace(/^wss?:\/\//, '')}</b>
               </p>
               <div className="ds-actions">
                 <button className="ds-btn" onClick={leave}>
-                  Disconnect
+                  Desconectar
                 </button>
               </div>
             </div>
@@ -453,7 +453,7 @@ export function LanPanel({
 
           <div className="ds-panel ds-panel-body stack">
             <label className="ds-field">
-              <span className="cap">Your name</span>
+              <span className="cap">Seu nome</span>
               <input
                 className="ds-input"
                 value={name}
@@ -471,14 +471,14 @@ export function LanPanel({
                 aria-pressed={entryMode === 'host'}
                 onClick={() => setEntryMode('host')}
               >
-                <span className="ot">Host room</span>
+                <span className="ot">Hospedar sala</span>
               </button>
               <button
                 className={`ds-opt ${entryMode === 'join' ? 'on' : ''}`}
                 aria-pressed={entryMode === 'join'}
                 onClick={() => setEntryMode('join')}
               >
-                <span className="ot">Join room</span>
+                <span className="ot">Entrar na sala</span>
               </button>
             </div>
 
@@ -491,47 +491,46 @@ export function LanPanel({
                 {!tabHost && (
                   <>
                     <p className="ds-hint">
-                      Needs internet for a moment at the start so players can find each other. After
-                      that the match stays on your network.
+                      Precisa de internet por um momento no começo para os jogadores se encontrarem. Depois disso a partida fica na sua rede.
                     </p>
                     {!signedIn && !anonHostOk && (
-                      <p className="ds-hint warn">Sign in to host. Matches are saved to your account.</p>
+                      <p className="ds-hint warn">Entre para hospedar. As partidas são salvas na sua conta.</p>
                     )}
                     {!signedIn && anonHostOk && (
-                      <p className="ds-hint warn">This server has no accounts. Matches stay on this device.</p>
+                      <p className="ds-hint warn">Este servidor não tem contas. As partidas ficam neste dispositivo.</p>
                     )}
                     {tabErr && <p className="ds-form-err">⚠ {tabErr}</p>}
                     <div className="ds-actions">
                       <button className="ds-cta" onClick={startTabHost} disabled={!mayTabHost || tabBusy}>
-                        {tabBusy ? 'STARTING…' : 'HOST ROOM'}
+                        {tabBusy ? 'INICIANDO…' : 'HOSPEDAR SALA'}
                       </button>
                     </div>
                   </>
                 )}
                 {tabHost && (
                   <>
-                    <p className="ds-hint">Share this code with your players.</p>
-                    <button className="ds-lan-url" onClick={() => copy(tabCode)} title="Copy">
+                    <p className="ds-hint">Compartilhe este código com seus jogadores.</p>
+                    <button className="ds-lan-url" onClick={() => copy(tabCode)} title="Copiar">
                       <span className="u">{tabCode}</span>
-                      <span className="c">{copied === tabCode ? 'Copied' : 'Copy'}</span>
+                      <span className="c">{copied === tabCode ? 'Copiado' : 'Copiar'}</span>
                     </button>
                     <p className="ds-hint">
                       {tabGuests === 0
-                        ? 'Waiting for players…'
-                        : `${tabGuests} ${tabGuests === 1 ? 'player' : 'players'} joined.`}
+                        ? 'Esperando jogadores…'
+                        : `${tabGuests} ${tabGuests === 1 ? 'jogador entrou' : 'jogadores entraram'}.`}
                     </p>
                     {/* THE HOST LOOP'S OWN HEALTH. A throttled tab does not announce itself — it
                         just runs the match slowly for everyone else — so the one person who can
                         fix it is told. See docs/lan-webrtc.md §6. */}
                     {tabHealth && tabHealth.behind > 250 && (
-                      <p className="ds-hint warn">Your browser is slowing this tab. Keep it visible while you host.</p>
+                      <p className="ds-hint warn">Seu navegador está deixando esta aba mais lenta. Mantenha ela visível enquanto hospeda.</p>
                     )}
                     <div className="ds-actions">
                       <button className="ds-cta" onClick={playTabHost}>
-                        GO TO THE ROOM
+                        IR PARA A SALA
                       </button>
                       <button className="ds-btn" onClick={() => tabHost.stop()}>
-                        Stop hosting
+                        Parar de hospedar
                       </button>
                     </div>
                   </>
@@ -544,33 +543,33 @@ export function LanPanel({
                     primary because it is the one that needs nothing explained; the address
                     path is tucked behind the disclosure below for the no-internet case. */}
                 <label className="ds-field">
-                  <span className="cap">Room code</span>
+                  <span className="cap">Código da sala</span>
                   <input
                     className="ds-input"
                     value={joinCode}
                     onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                     onKeyDown={(e) => e.key === 'Enter' && joinByCode()}
-                    placeholder="6 characters"
+                    placeholder="6 caracteres"
                     spellCheck={false}
                     autoCapitalize="characters"
                     maxLength={6}
                   />
                 </label>
-                <p className="ds-hint">Both players must be on the same network.</p>
+                <p className="ds-hint">Os dois jogadores precisam estar na mesma rede.</p>
                 {joinCodeErr && <p className="ds-form-err">⚠ {joinCodeErr}</p>}
                 <div className="ds-actions">
                   <button className="ds-cta" onClick={joinByCode} disabled={joinCode.length < 6 || joinCodeBusy}>
-                    {joinCodeBusy ? 'CONNECTING…' : 'JOIN'}
+                    {joinCodeBusy ? 'CONECTANDO…' : 'ENTRAR'}
                   </button>
                 </div>
 
                 <button className="ds-btn ghost small" onClick={() => setAddrOpen((v) => !v)}>
-                  {addrOpen ? 'Hide' : 'Joining a terminal-hosted server instead?'}
+                  {addrOpen ? 'Esconder' : 'Vai entrar num servidor hospedado pelo terminal?'}
                 </button>
                 {addrOpen && (
                   <>
                     <label className="ds-field">
-                      <span className="cap">Host address</span>
+                      <span className="cap">Endereço do anfitrião</span>
                       <input
                         className="ds-input"
                         value={addr}
@@ -588,17 +587,17 @@ export function LanPanel({
                         says what to do instead. */}
                     {openInstead && (
                       <p className="ds-hint warn">
-                        Your browser blocks this page from reaching a local server. Open <b>{openInstead}</b>{' '}
-                        in a new tab instead.
+                        Seu navegador impede esta página de chegar a um servidor local. Abra <b>{openInstead}</b>{' '}
+                        numa nova aba.
                       </p>
                     )}
                     <div className="ds-actions">
                       <button className="ds-cta" onClick={join}>
-                        CONNECT
+                        CONECTAR
                       </button>
                       {openInstead && (
                         <button className="ds-btn" onClick={() => copy(openInstead)}>
-                          {copied === openInstead ? 'Copied' : 'Copy address'}
+                          {copied === openInstead ? 'Copiado' : 'Copiar endereço'}
                         </button>
                       )}
                     </div>
@@ -630,25 +629,23 @@ export function LanPanel({
                   only the HOST needs any of this. `docs/lan-selfhost.md` carries the long
                   version. ---------------------------------------------------------------- */}
               <div className="ds-panel ds-panel-body stack">
-                <p className="ds-lan-state">Host without browser</p>
+                <p className="ds-lan-state">Hospedar sem navegador</p>
                 <p className="ds-hint">
-                  Runs the game server from a terminal, so it works with no internet at all. Players
-                  join by address instead of a code. Needs Node.js and Git, on macOS, Windows or Linux.
+                  Roda o servidor de jogo pelo terminal, então funciona sem nenhuma internet. Os jogadores entram pelo endereço em vez de um código. Precisa de Node.js e Git, no macOS, Windows ou Linux.
                 </p>
                 <ol className="ds-lan-steps">
                   {HOST_STEPS.map((step) => (
                     <li key={step.cmd}>
                       <span className="s">{step.what}</span>
-                      <button className="ds-lan-url compact" onClick={() => copy(step.cmd)} title="Copy">
+                      <button className="ds-lan-url compact" onClick={() => copy(step.cmd)} title="Copiar">
                         <span className="u">{step.cmd}</span>
-                        <span className="c">{copied === step.cmd ? 'Copied' : 'Copy'}</span>
+                        <span className="c">{copied === step.cmd ? 'Copiado' : 'Copiar'}</span>
                       </button>
                     </li>
                   ))}
                 </ol>
                 <p className="ds-hint">
-                  It prints the addresses to share and hosts until you press Ctrl-C. The first run takes
-                  a minute to build. Players don’t install anything.
+                  Ele mostra os endereços para compartilhar e hospeda até você apertar Ctrl-C. A primeira vez leva um minuto para compilar. Os jogadores não instalam nada.
                 </p>
               </div>
 
@@ -657,16 +654,15 @@ export function LanPanel({
                   {!running && (
                     <>
                       <p className="ds-hint">
-                        Starts a game server on this computer. Players open the address it shows in a
-                        browser.
+                        Inicia um servidor de jogo neste computador. Os jogadores abrem no navegador o endereço que ele mostra.
                       </p>
                       {!signedIn && (
-                        <p className="ds-hint warn">Sign in to host. Matches are saved to your account.</p>
+                        <p className="ds-hint warn">Entre para hospedar. As partidas são salvas na sua conta.</p>
                       )}
                       {hostErr && <p className="ds-form-err">⚠ {hostErr}</p>}
                       <div className="ds-actions">
                         <button className="ds-cta" disabled={hostBusy || !signedIn} onClick={startHost}>
-                          {hostBusy ? 'STARTING…' : 'HOST ROOM'}
+                          {hostBusy ? 'INICIANDO…' : 'HOSPEDAR SALA'}
                         </button>
                       </div>
                     </>
@@ -675,38 +671,36 @@ export function LanPanel({
                   {running && (
                     <>
                       <p className="ds-lan-state">
-                        Hosting on port <b>{port}</b>
+                        Hospedando na porta <b>{port}</b>
                       </p>
                       {joinUrls.length === 0 ? (
                         <p className="ds-hint warn">
-                          This computer isn’t on a network other players can reach. Connect to Wi-Fi or
-                          ethernet, then start hosting again.
+                          Este computador não está numa rede que outros jogadores alcancem. Conecte no Wi-Fi ou cabo e comece a hospedar de novo.
                         </p>
                       ) : (
                         <>
-                          <p className="ds-hint">Players open this in a browser on the same network:</p>
+                          <p className="ds-hint">Os jogadores abrem isto num navegador na mesma rede:</p>
                           <div className="ds-lan-urls">
                             {joinUrls.map((u, i) => (
                               <button
                                 key={u}
                                 className={`ds-lan-url${i === 0 ? ' primary' : ''}`}
                                 onClick={() => copy(u)}
-                                title="Copy"
+                                title="Copiar"
                               >
                                 <span className="u">{u}</span>
-                                <span className="c">{copied === u ? 'Copied' : 'Copy'}</span>
+                                <span className="c">{copied === u ? 'Copiado' : 'Copiar'}</span>
                               </button>
                             ))}
                           </div>
                           {joinUrls.length > 1 && (
-                            <p className="ds-hint">If the first address doesn’t work, try the next.</p>
+                            <p className="ds-hint">Se o primeiro endereço não funcionar, tente o próximo.</p>
                           )}
                         </>
                       )}
                       {skew && (
                         <p className="ds-hint warn">
-                          Your server runs a different DSIM build ({skew}) than this window ({appBuild()}).
-                          Play from <b>http://localhost:{port}</b> so everyone is on the same build.
+                          Seu servidor roda outra versão do simulador ({skew}) diferente desta janela ({appBuild()}). Jogue por <b>http://localhost:{port}</b> para todos ficarem na mesma versão.
                         </p>
                       )}
                       <div className="ds-actions">
@@ -723,11 +717,11 @@ export function LanPanel({
                               onConnected(undefined, undefined, name);
                             }}
                           >
-                            PLAY ON MY SERVER
+                            JOGAR NO MEU SERVIDOR
                           </button>
                         )}
                         <button className="ds-btn" disabled={hostBusy} onClick={stopHost}>
-                          Stop hosting
+                          Parar de hospedar
                         </button>
                       </div>
                     </>

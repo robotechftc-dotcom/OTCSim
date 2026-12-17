@@ -795,11 +795,11 @@ export class Room {
    */
   addBot(tier?: string): string | null {
     const drv = this.botDriver;
-    if (!drv) return 'This game has no AI drivers yet.';
-    if (this.pendingMatch || this.ranked) return 'A ranked match cannot have bots in it.';
-    if (this.config.kind === 'record') return 'A record run cannot have bots in it.';
-    if (this.world !== null || this.phase === 'match') return 'The match has already started.';
-    if (this.seatsTaken >= roomCapacity(this.config)) return 'The room is full.';
+    if (!drv) return 'Este jogo ainda não tem pilotos de IA.';
+    if (this.pendingMatch || this.ranked) return 'Uma partida ranqueada não pode ter bots.';
+    if (this.config.kind === 'record') return 'Uma corrida de recorde não pode ter bots.';
+    if (this.world !== null || this.phase === 'match') return 'A partida já começou.';
+    if (this.seatsTaken >= roomCapacity(this.config)) return 'A sala está cheia.';
     const red = this.sideCount('red');
     const blue = this.sideCount('blue');
     const alliance: Alliance = red <= blue ? 'red' : 'blue';
@@ -1565,7 +1565,7 @@ export class Room {
           // here a closed tab and a pulled cable are the same event, and pretending otherwise
           // would just advertise which one is cheaper (see src/dodge.ts).
           this.cancelPending(
-            'Match cancelled - a player disconnected.',
+            'Partida cancelada - um jogador desconectou.',
             c.userId ? [{ userId: c.userId, kind: 'bail' as DodgeKind }] : [],
           );
           return;
@@ -1746,7 +1746,7 @@ export class Room {
     if (c.connected) {
       c.send({
         t: 'error',
-        message: 'This match was opened in another tab - that tab has it now.',
+        message: 'Esta partida foi aberta em outra aba - aquela aba está com ela agora.',
       });
     }
     c.send = send;
@@ -2020,11 +2020,11 @@ export class Room {
            */
           const unready = [...this.clients.values()].some((o) => o.id !== this.hostId && !o.player.ready);
           if (unready) {
-            c.send({ t: 'error', message: 'Everyone has to be ready before the match can start.' });
+            c.send({ t: 'error', message: 'Todos precisam estar prontos para a partida começar.' });
             break;
           }
           if (this.physicsReadyForRoom()) this.startMatch();
-          else c.send({ t: 'error', message: 'Server is starting up - try again in a moment.' });
+          else c.send({ t: 'error', message: 'O servidor está iniciando - tente de novo em instantes.' });
         }
         break;
       case 'addBot': {
@@ -2157,7 +2157,7 @@ export class Room {
       if (guest) {
         this.broadcast({
           t: 'error',
-          message: 'Both drivers must be signed in to save a Duo record run.',
+          message: 'Os dois pilotos precisam estar logados para salvar uma corrida de recorde em dupla.',
         });
         return;
       }
@@ -2174,7 +2174,7 @@ export class Room {
         if (!this.startPoseLegal(c.player.spec, a, c.player.startPose)) {
           this.broadcast({
             t: 'error',
-            message: 'A driver’s start position is invalid for their chassis - fix it to start.',
+            message: 'A posição inicial de um piloto não é válida para o chassi dele - corrija para começar.',
           });
           return;
         }
@@ -2471,7 +2471,7 @@ export class Room {
     this.pendingTimer = setTimeout(
       () =>
         this.cancelPending(
-          'Match cancelled - an opponent did not connect.',
+          'Partida cancelada - um adversário não conectou.',
           this.absentRoster().map((userId) => ({ userId, kind: 'noshow' as DodgeKind })),
         ),
       RANKED_JOIN_GRACE_MS,
@@ -2737,7 +2737,7 @@ export class Room {
       // NEVER READIED: the players who sat out the window. Anyone who readied is innocent —
       // they did everything asked of them and still lost the match.
       this.cancelPending(
-        'Match cancelled - not everyone readied up in time.',
+        'Partida cancelada - nem todos ficaram prontos a tempo.',
         [
           ...[...this.clients.values()]
             .filter((c) => c.connected && c.userId && !c.player.ready)
@@ -2771,7 +2771,7 @@ export class Room {
     for (const c of this.clients.values()) if (c.connected && c.userId) byUser.set(c.userId, c);
     if (!p.roster.every((r) => r.userId && byUser.has(r.userId))) {
       this.cancelPending(
-        'Match cancelled - an opponent disconnected.',
+        'Partida cancelada - um adversário desconectou.',
         this.absentRoster().map((userId) => ({ userId, kind: 'bail' as DodgeKind })),
       );
       return;
@@ -2805,7 +2805,7 @@ export class Room {
   /** a staged ranked match no player (or not everyone) showed up for: tell whoever
    * did connect and tear the room down (no rated match runs). */
   private cancelPending(
-    message = 'Match cancelled - an opponent did not connect.',
+    message = 'Partida cancelada - um adversário não conectou.',
     culprits: { userId: string; kind: DodgeKind }[] = [],
   ): void {
     if (this.world !== null) return; // already started
@@ -4143,7 +4143,7 @@ export class Room {
    *  otherwise only reachable by waiting out RANKED_JOIN_GRACE_MS. */
   forceJoinGraceForTest(): void {
     this.cancelPending(
-      'Match cancelled - an opponent did not connect.',
+      'Partida cancelada - um adversário não conectou.',
       this.absentRoster().map((userId) => ({ userId, kind: 'noshow' as DodgeKind })),
     );
   }

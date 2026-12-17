@@ -44,10 +44,10 @@ export interface AwardRow {
  * being 1 on every such row is exactly what would make that lie easy to ship.
  */
 export function awardRankWord(kind: AwardRow['kind'], rank: number): string {
-  if (kind === 'record_drivetrain') return 'Champion';
-  if (rank === 1) return 'Champion';
-  if (rank === 2) return 'Finalist';
-  if (rank === 3) return 'Semifinalist';
+  if (kind === 'record_drivetrain') return 'Campeão';
+  if (rank === 1) return 'Campeão';
+  if (rank === 2) return 'Finalista';
+  if (rank === 3) return 'Semifinalista';
   return `#${rank}`;
 }
 
@@ -55,10 +55,10 @@ export function awardRankWord(kind: AwardRow['kind'], rank: number): string {
 export function awardBoardWord(a: Pick<AwardRow, 'kind' | 'mode' | 'drivetrain'>): string {
   if (a.kind === 'ranked' || a.kind === 'ranked_act') return a.mode; // '1v1' | '2v2'
   const dt = a.drivetrain ? (DRIVETRAIN_LABELS[a.drivetrain as DrivetrainType] ?? a.drivetrain) : null;
-  const solo = a.mode === 'duo' ? 'Duo ' : '';
+  const solo = a.mode === 'duo' ? 'em dupla ' : '';
   // "Record" is the board's own name on the site, so a record award says so rather than
   // inventing a synonym the player would have to map back to a page they know.
-  return dt ? `${solo}${dt} Record` : `${solo}Record`;
+  return dt ? `Recorde ${solo}${dt}` : `Recorde ${solo}`.trim();
 }
 
 /**
@@ -70,8 +70,8 @@ export function awardBoardWord(a: Pick<AwardRow, 'kind' | 'mode' | 'drivetrain'>
 export function awardSentence(a: AwardRow): string {
   const season = seasonFor(a.game).name;
   // an ACT award names the act alone: the ladder it is a placement on spans every season in it
-  if (a.kind === 'ranked_act') return `${season} · Act ${a.act} · ${awardBoardWord(a)} ${awardRankWord(a.kind, a.rank)}`;
-  return `${season} · Act ${a.act} Season ${a.seasonNo} · ${awardBoardWord(a)} ${awardRankWord(a.kind, a.rank)}`;
+  if (a.kind === 'ranked_act') return `${season} · Ato ${a.act} · ${awardBoardWord(a)} ${awardRankWord(a.kind, a.rank)}`;
+  return `${season} · Ato ${a.act} Temporada ${a.seasonNo} · ${awardBoardWord(a)} ${awardRankWord(a.kind, a.rank)}`;
 }
 
 /**

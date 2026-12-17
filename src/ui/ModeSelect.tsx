@@ -93,21 +93,21 @@ export function ModeSelect({
   const [seen, setSeen] = useState(() => tutorialSeen(game));
   return (
     <>
-      <h1 className="ds-h1">Pick a mode</h1>
+      <h1 className="ds-h1">Escolha um modo</h1>
       {/* NO GAME SERVER is said ONCE, as the page's sub-line, not as a "Needs the game server"
           line on each of the five online tiles (design review 02-04). `multiplayer` is a
           build-time flag, so in practice only dev and audit builds ever show this. */}
       {!multiplayer && (
         <p className="ds-sub" role="status">
-          Online play is unavailable: this build has no game server.
+          O jogo on-line não está disponível: esta versão não tem servidor de jogo.
         </p>
       )}
 
       {activeGame && (
         <div className="ds-rejoin" role="alert">
-          <b>You’re already in a game.</b>
+          <b>Você já está em uma partida.</b>
           <button className="ds-btn primary" onClick={onRejoin}>
-            Rejoin match →
+            Voltar à partida →
           </button>
         </div>
       )}
@@ -124,7 +124,7 @@ export function ModeSelect({
               DECODE’s tutorial has four, and a build with no Box Tube is asked five. The count is
               resolved per game and per ROBOT (`TutorialStep.applies`), so the only honest place it
               can be printed is the card itself, which does print it. */}
-          <b>New to {APP_NAME}?</b>
+          <b>Novo no {APP_NAME}?</b>
           {/* NOT NOW sets the flag that finishing or exiting a run sets (design review 12-13): an
               experienced driver on a new device should not have to start the tutorial to get
               rid of the offer for it. */}
@@ -136,10 +136,10 @@ export function ModeSelect({
                 setSeen(true);
               }}
             >
-              Not now
+              Agora não
             </button>
             <button className="ds-btn primary" onClick={onTutorial}>
-              Start the tutorial
+              Começar o tutorial
             </button>
           </span>
         </div>
@@ -149,17 +149,17 @@ export function ModeSelect({
           A TILE IS ITS TITLE: the mono kicker over each one (SOLO, RECORDS, LIVE …) repeated the
           title or the set's own label, so it is gone. */}
       <section className="ds-tileset">
-        <p className="ds-tileset-label">Practice · offline</p>
+        <p className="ds-tileset-label">Treino · off-line</p>
         <div className="ds-tiles">
           <button className="ds-tile primary" onClick={onSoloMatch}>
             <span>
-              <span className="t">Solo practice</span>
+              <span className="t">Treino solo</span>
             </span>
           </button>
 
           <button className="ds-tile" onClick={onFreeDrive}>
             <span>
-              <span className="t">Free drive</span>
+              <span className="t">Pilotagem livre</span>
             </span>
           </button>
         </div>
@@ -168,12 +168,12 @@ export function ModeSelect({
       {/* Online — ranked + score-attack records (need the game server / sign-in) */}
       {compete && (
       <section className="ds-tileset">
-        <p className="ds-tileset-label">Compete · online</p>
+        <p className="ds-tileset-label">Competir · on-line</p>
         <div className="ds-tiles">
           <button className="ds-tile" onClick={onRanked} disabled={!multiplayer || !signedIn}>
             <span>
               <span className="t">
-                Find match
+                Buscar partida
                 <QueueCounts className="tile" />
               </span>
               {/* ⚠️ CONDITIONAL, and it must stay that way. A previous pass rendered
@@ -187,7 +187,7 @@ export function ModeSelect({
                   `authReady` flag down from AccountSync; do not reserve the line. */}
               {multiplayer && !signedIn && (
                 <span className="d">
-                  Sign in to play ranked
+                  Entre para jogar ranqueado
                 </span>
               )}
             </span>
@@ -195,13 +195,13 @@ export function ModeSelect({
 
           <button className="ds-tile" onClick={onRecordRun} disabled={!multiplayer}>
             <span>
-              <span className="t">Solo record run</span>
+              <span className="t">Corrida de recorde solo</span>
             </span>
           </button>
 
           <button className="ds-tile" onClick={onDuoRecord} disabled={!multiplayer}>
             <span>
-              <span className="t">Duo record run</span>
+              <span className="t">Corrida de recorde em dupla</span>
             </span>
           </button>
         </div>
@@ -210,7 +210,7 @@ export function ModeSelect({
 
       {/* Custom room */}
       <section className="ds-tileset">
-        <p className="ds-tileset-label">Custom · online</p>
+        <p className="ds-tileset-label">Personalizado · on-line</p>
         <div className="ds-tiles">
           {onTournament && (
             <button className="ds-tile primary" onClick={onTournament} disabled={!multiplayer}>
@@ -221,12 +221,12 @@ export function ModeSelect({
           )}
           <button className="ds-tile" onClick={onCustomRoom} disabled={!multiplayer}>
             <span>
-              <span className="t">Custom room</span>
+              <span className="t">Sala personalizada</span>
             </span>
           </button>
           <button className="ds-tile" onClick={onWatch} disabled={!multiplayer}>
             <span>
-              <span className="t">Watch live</span>
+              <span className="t">Assistir ao vivo</span>
               {/* ⚠️ THE LIST BEHIND THIS TILE CAN NEVER HOLD THIS ACTIVITY'S OWN MATCH.
                   `isPublicLive` admits ranked matches and record runs only — a custom room is
                   private to the code its host handed out — and every activity room is a custom
@@ -242,8 +242,8 @@ export function ModeSelect({
               {inActivity && (
                 <span className="d">
                   {activityCode
-                    ? `This activity’s lobbies aren’t listed. The main one is code ${activityCode}.`
-                    : 'This activity’s lobbies aren’t listed. You need a room code to watch one.'}
+                    ? `Os lobbies desta atividade não ficam listados. O principal é o código ${activityCode}.`
+                    : 'Os lobbies desta atividade não ficam listados. Você precisa de um código de sala para assistir.'}
                 </span>
               )}
             </span>
@@ -267,11 +267,11 @@ export function ModeSelect({
           happen, so the tile is a dead end and is not offered, exactly like the Compete set. */}
       {lanOn && !inActivity && (
         <section className="ds-tileset">
-          <p className="ds-tileset-label">LAN · same network</p>
+          <p className="ds-tileset-label">LAN · mesma rede</p>
           <div className="ds-tiles">
             <button className="ds-tile" onClick={onLan}>
               <span>
-                <span className="t">Host or join</span>
+                <span className="t">Criar ou entrar</span>
               </span>
             </button>
           </div>

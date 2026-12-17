@@ -122,16 +122,16 @@ export function bbPassPresetPoint(preset: BbPassPreset, alliance: Alliance, from
 /** a short label for the picker. Kept beside the geometry so a new preset cannot ship nameless
  *  — `npm test` asserts every id has one. */
 export const BB_PASS_PRESET_LABEL: Record<BbPassPreset, string> = {
-  pastGoal: 'Past the goal',
-  farEnd: 'Far end',
+  pastGoal: 'Depois do gol',
+  farEnd: 'Fundo do campo',
   loadingZone: 'Loading zone',
-  centre: 'Centre',
+  centre: 'Centro',
 };
 
 /** one line of help per preset, for the picker. Same rule as the labels. */
 export const BB_PASS_PRESET_HINT: Record<BbPassPreset, string> = {
-  pastGoal: 'Just past your hive, on the far side from wherever you are.',
-  farEnd: 'Deep at the other end of the field, where your partner starts.',
-  loadingZone: 'Your own loading zone, against the side wall.',
-  centre: 'The middle of your half, clear of both hives.',
+  pastGoal: 'Logo depois da sua hive, do lado oposto de onde você está.',
+  farEnd: 'No fundo, na outra ponta do campo, onde seu parceiro começa.',
+  loadingZone: 'Sua própria loading zone, encostada na parede lateral.',
+  centre: 'O meio da sua metade, longe das duas hives.',
 };

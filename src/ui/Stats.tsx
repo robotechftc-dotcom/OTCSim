@@ -35,8 +35,8 @@ export function Stats(nav: CareerNav = {}) {
       <>
         <div className="ds-panel">
           <div className="ds-empty">
-            <div className="big">Accounts are off in this build</div>
-            This build has no sign-in, so your rating, records and match history aren’t saved. Solo practice and free drive still work.
+            <div className="big">As contas estão desligadas nesta versão</div>
+            Esta versão não tem login, então seu rating, recordes e histórico de partidas não são salvos. O treino solo e a pilotagem livre continuam funcionando.
           </div>
         </div>
         <PracticeReplays signedIn={false} game={nav.game} onWatchLocal={nav.onWatchLocal} />
@@ -67,7 +67,7 @@ function StatsSignedIn({ nav }: { nav: CareerNav }) {
   if (session.isPending) {
     return (
       <div className="ds-panel">
-        <div className="ds-loading">Loading…</div>
+        <div className="ds-loading">Carregando…</div>
       </div>
     );
   }
@@ -85,15 +85,15 @@ function StatsSignedIn({ nav }: { nav: CareerNav }) {
       <>
         <div className="ds-panel">
           <div className="ds-empty">
-            <div className="big">Sign in to see your career</div>
-            Track your rating, records and match history.
+            <div className="big">Entre para ver sua carreira</div>
+            Acompanhe seu rating, recordes e histórico de partidas.
           </div>
           {/* the action ON the empty state (design review 19-13): "from the top bar" pointed at
               an unlabelled avatar. Same anatomy as Appearance's signed-out panel. */}
           <div className="ds-panel-body row">
             <span className="ds-head-spacer" />
             <button className="ds-btn primary" onClick={() => setAuthOpen(true)}>
-              Sign in
+              Entrar
             </button>
           </div>
           {authOpen && <AuthPanel onClose={() => setAuthOpen(false)} />}
@@ -109,8 +109,8 @@ function StatsSignedIn({ nav }: { nav: CareerNav }) {
       <>
         <div className="ds-panel">
           <div className="ds-empty">
-            <div className="big">Career is online-only</div>
-            This build isn’t connected to a game server. Solo practice and free drive still work.
+            <div className="big">A carreira é só on-line</div>
+            Esta versão não está conectada a um servidor de jogo. O treino solo e a pilotagem livre continuam funcionando.
           </div>
         </div>
         {/* the local half needs no server either */}
@@ -120,7 +120,7 @@ function StatsSignedIn({ nav }: { nav: CareerNav }) {
     );
   }
 
-  const nameFallback = user.name ?? user.email ?? 'Player';
+  const nameFallback = user.name ?? user.email ?? 'Jogador';
   return (
     <CareerView
       loadStats={loadStats}
@@ -153,7 +153,7 @@ function StatsSignedIn({ nav }: { nav: CareerNav }) {
         </>
       )}
       headerAction={(stats) =>
-        stats?.username ? <ShareButton username={stats.username} label="Share my profile" /> : undefined
+        stats?.username ? <ShareButton username={stats.username} label="Compartilhar meu perfil" /> : undefined
       }
       nav={nav}
     />

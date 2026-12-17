@@ -43,10 +43,10 @@ function writeDismissed(d: Dismissed): void {
 }
 
 const KIND_LABEL: Record<SiteBanner['kind'], string> = {
-  restart: 'Restart',
-  warning: 'Warning',
-  'known-bug': 'Known bug',
-  info: 'Notice',
+  restart: 'Reinício',
+  warning: 'Aviso',
+  'known-bug': 'Bug conhecido',
+  info: 'Comunicado',
 };
 
 export function BannerStack() {
@@ -104,7 +104,7 @@ export function BannerStack() {
 
   const [first, ...rest] = shown;
   return (
-    <div className="ds-banners" role="region" aria-label="Site notices">
+    <div className="ds-banners" role="region" aria-label="Avisos do site">
       {bypass && (
         <p className="ds-banner-bypass" role="status">
           {bypass}
@@ -114,7 +114,7 @@ export function BannerStack() {
       {open && rest.map((b) => <BannerRow key={`${b.id}.${b.revision}`} b={b} now={now} onDismiss={dismiss} />)}
       {rest.length > 0 && (
         <button className="ds-banner-more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {open ? 'Show less' : `${rest.length} more`}
+          {open ? 'Mostrar menos' : `${rest.length} more`}
         </button>
       )}
     </div>
@@ -129,7 +129,7 @@ export function BannerRow({ b, now, onDismiss }: { b: SiteBanner; now: number; o
       <span className="ds-banner-msg">
         <MarkdownInline text={b.message} />
       </span>
-      <button className="ds-banner-x" aria-label={`Dismiss ${KIND_LABEL[b.kind].toLowerCase()}`} onClick={() => onDismiss(b)}>
+      <button className="ds-banner-x" aria-label={`Dispensar ${KIND_LABEL[b.kind].toLowerCase()}`} onClick={() => onDismiss(b)}>
         <CloseGlyph size={12} />
       </button>
     </div>
@@ -161,10 +161,10 @@ function RestartRow({ b, now }: { b: SiteBanner; now: number }) {
       <span className="ds-banner-msg">
         <span role="status">
           {b.message}
-          {restarting && ' · restarting now…'}
-          {at && <span className="ds-sr"> at {at}</span>}
+          {restarting && ' · reiniciando agora…'}
+          {at && <span className="ds-sr"> às {at}</span>}
         </span>
-        {clock && <span aria-hidden> in {clock}</span>}
+        {clock && <span aria-hidden> em {clock}</span>}
       </span>
     </div>
   );

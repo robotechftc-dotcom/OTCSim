@@ -3,8 +3,8 @@ import { fetchLinks, startLink, unlinkProvider, type LinkProvider } from '../net
 
 const LABEL: Record<LinkProvider, string> = { github: 'GitHub', discord: 'Discord' };
 const WHY: Record<LinkProvider, string> = {
-  github: 'Star the repo for the Stargazer badge and a star decal for your robot.',
-  discord: 'Boost the Discord server and you get supporter perks while the boost is up.',
+  github: 'Dê uma estrela no repositório para ganhar o emblema Stargazer e um adesivo de estrela para seu robô.',
+  discord: 'Impulsione o servidor do Discord e ganhe benefícios de apoiador enquanto o impulso durar.',
 };
 
 /**
@@ -36,8 +36,8 @@ export function LinkedAccounts() {
   useEffect(() => {
     const p = new URLSearchParams(window.location.search).get('link');
     if (!p) return;
-    if (p === 'taken') setError('That account is already linked to another DSIM profile.');
-    else if (p === 'error') setError('Couldn’t finish linking. Try again.');
+    if (p === 'taken') setError('Essa conta já está ligada a outro perfil.');
+    else if (p === 'error') setError('Não foi possível terminar a ligação. Tente de novo.');
     // strip it so a reload does not repeat the message
     window.history.replaceState(null, '', window.location.pathname);
   }, []);
@@ -53,7 +53,7 @@ export function LinkedAccounts() {
       })
       .catch(() => {
         setBusy(null);
-        setError('Couldn’t start linking. Check your connection and try again.');
+        setError('Não foi possível iniciar a ligação. Confira sua conexão e tente de novo.');
       });
   };
 
@@ -67,18 +67,18 @@ export function LinkedAccounts() {
       })
       .catch(() => {
         setBusy(null);
-        setError('Couldn’t disconnect that account.');
+        setError('Não foi possível desconectar essa conta.');
       });
   };
 
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Linked accounts</h2>
+        <h2 className="ds-panel-title">Contas ligadas</h2>
       </div>
       <div className="ds-panel-body stack">
         <p className="ds-hint">
-          Linking stores the account’s id. No email, no password, no access token.
+          Ligar uma conta guarda só o ID dela. Sem e-mail, sem senha, sem token de acesso.
         </p>
         {/* ONE ROW PER PROVIDER (ui-standard §6 Row): name and hint left, then the state
             as a chip — "Connected" used to be implied only by the button reading Disconnect —
@@ -96,18 +96,18 @@ export function LinkedAccounts() {
                     to lose the decal. */}
                 <span className="ds-hint">
                   {on && p === 'github'
-                    ? 'Disconnecting GitHub also removes the badge and the decal you earned for starring.'
+                    ? 'Desconectar o GitHub também remove o emblema e o adesivo que você ganhou pela estrela.'
                     : WHY[p]}
                 </span>
               </div>
-              {on && <span className="ds-chip on">Connected</span>}
+              {on && <span className="ds-chip on">Conectada</span>}
               <button
                 className={`ds-btn ${on ? 'ghost' : ''} small${busy === p ? ' busy' : ''}`}
                 disabled={busy === p}
                 aria-busy={busy === p}
                 onClick={() => (on ? disconnect(p) : connect(p))}
               >
-                {on ? 'Disconnect' : `Connect ${LABEL[p]}`}
+                {on ? 'Desconectar' : `Conectar ${LABEL[p]}`}
               </button>
             </div>
           );

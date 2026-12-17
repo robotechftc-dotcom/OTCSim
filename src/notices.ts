@@ -168,17 +168,17 @@ export function ratingRefund(
  *  hours and would call a week "168 hours". */
 export function durationWords(min: number): string {
   const m = Math.max(1, Math.round(min));
-  if (m < 60) return `${m} minute${m === 1 ? '' : 's'}`;
+  if (m < 60) return `${m} minuto${m === 1 ? '' : 's'}`;
   if (m < 1440) {
     const h = Math.round(m / 60);
-    return `${h} hour${h === 1 ? '' : 's'}`;
+    return `${h} hora${h === 1 ? '' : 's'}`;
   }
   const d = Math.round(m / 1440);
-  return `${d} day${d === 1 ? '' : 's'}`;
+  return `${d} dia${d === 1 ? '' : 's'}`;
 }
 
 const gameName = (id: string | null): string | null => SEASONS.find((s) => s.key === id)?.name ?? null;
-const scoreWords = (s: Score2): string => `Red ${s.red}, Blue ${s.blue}`;
+const scoreWords = (s: Score2): string => `Vermelha ${s.red}, Azul ${s.blue}`;
 const reasonWords = (reasons: string[]): string =>
   reasons.map((r) => REPORT_LABELS[r as ReportReason] ?? r).join(', ');
 const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -193,10 +193,10 @@ function costLines(c: Partial<StandingCost>): string[] {
   const points = num(c.points);
   if (points > 0) {
     const after = num(c.scoreAfter);
-    out.push(`Standing −${points}, now ${after} (${tierOf(after).name}).`);
+    out.push(`Reputação −${points}, agora ${after} (${tierOf(after).name}).`);
   }
-  if (num(c.cooldownMin) > 0) out.push(`Ranked is locked for ${durationWords(num(c.cooldownMin))}.`);
-  if (num(c.ratingCharge) > 0) out.push(`−${num(c.ratingCharge)} rating on your most recent ranked ladder.`);
+  if (num(c.cooldownMin) > 0) out.push(`O ranqueado está bloqueado por ${durationWords(num(c.cooldownMin))}.`);
+  if (num(c.ratingCharge) > 0) out.push(`−${num(c.ratingCharge)} de rating na sua escada ranqueada mais recente.`);
   return out;
 }
 
@@ -223,7 +223,7 @@ export function noticeView(
   const matchMeta = (): string | null => {
     const parts: string[] = [];
     const mode = typeof d.mode === 'string' ? d.mode : null;
-    if (mode) parts.push(`${d.ranked === true ? 'Ranked' : d.ranked === false ? 'Custom' : ''} ${mode}`.trim());
+    if (mode) parts.push(`${d.ranked === true ? 'Ranqueada' : d.ranked === false ? 'Personalizada' : ''} ${mode}`.trim());
     const g = gameName(n.game);
     if (g) parts.push(g);
     if (typeof d.at === 'string' && d.at) parts.push(fmtDate(d.at));
@@ -243,16 +243,16 @@ export function noticeView(
       if (now !== was) {
         lines.push(
           now === 'win'
-            ? 'You’re now recorded as the winner.'
+            ? 'Agora você está registrado como vencedor.'
             : now === 'loss'
-              ? 'You’re now recorded as losing it.'
-              : 'It’s now recorded as a tie.',
+              ? 'Agora você está registrado como perdedor.'
+              : 'Agora está registrado como empate.',
         );
       }
-      if (refund > 0) lines.push(`+${refund} rating given back for the loss.`);
-      else if (d.ranked === true && now !== was) lines.push('Your rating stays where it was.');
+      if (refund > 0) lines.push(`+${refund} de rating devolvido pela derrota.`);
+      else if (d.ranked === true && now !== was) lines.push('Seu rating fica onde estava.');
       return {
-        title: 'A match score was corrected',
+        title: 'O placar de uma partida foi corrigido',
         meta: matchMeta(),
         lines,
         tone: refund > 0 || RESULT_RANK[now] > RESULT_RANK[was] ? 'good' : 'info',
@@ -263,13 +263,13 @@ export function noticeView(
       const before = score2(c?.before);
       const after = score2(c?.after);
       return {
-        title: 'Your misscore report was upheld',
+        title: 'Sua reclamação de placar errado foi aceita',
         meta: matchMeta(),
         lines: [
           before && after
-            ? `The score was corrected: ${scoreWords(before)} → ${scoreWords(after)}.`
-            : 'A moderator agreed the score was wrong.',
-          'Thanks for the report.',
+            ? `O placar foi corrigido: ${scoreWords(before)} → ${scoreWords(after)}.`
+            : 'Um moderador concordou que o placar estava errado.',
+          'Obrigado pela denúncia.',
         ],
         tone: 'good',
       };
@@ -278,36 +278,36 @@ export function noticeView(
       const cost = (d.cost ?? null) as Partial<StandingCost> | null;
       const charged = cost ? costLines(cost) : [];
       return {
-        title: 'Your misscore report was rejected',
+        title: 'Sua reclamação de placar errado foi rejeitada',
         meta: matchMeta(),
         lines: [
-          'A moderator checked the replay. The recorded score stands.',
-          ...(charged.length ? ['The report was found to be made in bad faith.', ...charged] : []),
+          'Um moderador conferiu o replay. O placar registrado continua valendo.',
+          ...(charged.length ? ['A reclamação foi considerada de má-fé.', ...charged] : []),
         ],
         tone: charged.length ? 'bad' : 'info',
       };
     }
     case 'report.actioned': {
-      const subject = typeof d.subject === 'string' && d.subject ? d.subject : 'a player';
+      const subject = typeof d.subject === 'string' && d.subject ? d.subject : 'um jogador';
       const reasons = Array.isArray(d.reasons) ? (d.reasons as string[]) : [];
       return {
-        title: 'A player you reported was penalized',
+        title: 'Um jogador que você denunciou foi punido',
         meta: null,
         lines: [
-          `A moderator reviewed your report against ${subject}${reasons.length ? ` (${reasonWords(reasons)})` : ''} and took action.`,
-          'Thanks for the report.',
+          `Um moderador analisou sua denúncia contra ${subject}${reasons.length ? ` (${reasonWords(reasons)})` : ''} e tomou providências.`,
+          'Obrigado pela denúncia.',
         ],
         tone: 'good',
       };
     }
     case 'report.closed': {
-      const subject = typeof d.subject === 'string' && d.subject ? d.subject : 'a player';
+      const subject = typeof d.subject === 'string' && d.subject ? d.subject : 'um jogador';
       const reasons = Array.isArray(d.reasons) ? (d.reasons as string[]) : [];
       return {
-        title: 'Your report was reviewed',
+        title: 'Sua denúncia foi analisada',
         meta: null,
         lines: [
-          `A moderator reviewed your report against ${subject}${reasons.length ? ` (${reasonWords(reasons)})` : ''} and took no action.`,
+          `Um moderador analisou sua denúncia contra ${subject}${reasons.length ? ` (${reasonWords(reasons)})` : ''} e não tomou providências.`,
         ],
         tone: 'info',
       };
@@ -315,14 +315,14 @@ export function noticeView(
     case 'penalty': {
       const reasons = Array.isArray(d.reasons) ? (d.reasons as string[]) : [];
       const n2 = num(d.reporters);
-      const who = n2 > 1 ? `${n2} players` : 'another player';
+      const who = n2 > 1 ? `${n2} jogadores` : 'outro jogador';
       return {
-        title: 'Reports against you were upheld',
+        title: 'As denúncias contra você foram aceitas',
         meta: null,
         lines: [
-          `A moderator reviewed reports from ${who}${reasons.length ? ` (${reasonWords(reasons)})` : ''} and upheld them.`,
+          `Um moderador analisou denúncias de ${who}${reasons.length ? ` (${reasonWords(reasons)})` : ''} e as aceitou.`,
           ...costLines(d as Partial<StandingCost>),
-          'Clean ranked matches and time earn standing back.',
+          'Partidas ranqueadas limpas e o tempo recuperam a reputação.',
         ],
         tone: 'bad',
       };
@@ -332,21 +332,21 @@ export function noticeView(
       const after = num(d.scoreAfter);
       const pardoned = num(d.pardoned);
       const lines: string[] = [];
-      if (after !== before) lines.push(`Standing ${before} → ${after} (${tierOf(after).name}).`);
+      if (after !== before) lines.push(`Reputação ${before} → ${after} (${tierOf(after).name}).`);
       if (pardoned > 0) {
-        lines.push(`${pardoned} penalt${pardoned === 1 ? 'y no longer counts' : 'ies no longer count'} against you.`);
+        lines.push(`${pardoned} penalidade${pardoned === 1 ? ' não conta mais' : 's não contam mais'} contra você.`);
       }
-      if (d.lock === 'cleared') lines.push('Your ranked lock was lifted.');
-      else if (typeof d.lock === 'number' && d.lock > 0) lines.push(`Ranked is locked for ${durationWords(d.lock)}.`);
+      if (d.lock === 'cleared') lines.push('Seu bloqueio no ranqueado foi retirado.');
+      else if (typeof d.lock === 'number' && d.lock > 0) lines.push(`O ranqueado está bloqueado por ${durationWords(d.lock)}.`);
       const better = after > before || pardoned > 0 || d.lock === 'cleared';
       const worse = after < before || (typeof d.lock === 'number' && d.lock > 0);
       return {
         title:
           after > before
-            ? 'A moderator restored your standing'
+            ? 'Um moderador restaurou sua reputação'
             : after < before
-              ? 'A moderator lowered your standing'
-              : 'A moderator reviewed your standing',
+              ? 'Um moderador reduziu sua reputação'
+              : 'Um moderador analisou sua reputação',
         meta: null,
         lines,
         tone: worse ? 'bad' : better ? 'good' : 'info',
@@ -358,12 +358,12 @@ export function noticeView(
       const mode = d.mode === '2v2' ? '2v2' : '1v1';
       const g = gameName(n.game);
       return {
-        title: 'Ranked ratings were recalculated',
-        meta: g ? `Ranked ${mode} · ${g}` : `Ranked ${mode}`,
+        title: 'Os ratings do ranqueado foram recalculados',
+        meta: g ? `Ranqueado ${mode} · ${g}` : `Ranqueado ${mode}`,
         lines: [
-          `Your ${mode} rating: ${before} → ${after}.`,
-          'Every ranked match this act was re-rated under the new rules: a player’s first games no longer swing the rating as far.',
-          `To be ranked on the board you now need ${RANKED_PLACEMENT[mode]} ${mode} matches.`,
+          `Seu rating ${mode}: ${before} → ${after}.`,
+          'Toda partida ranqueada deste ato foi recalculada com as novas regras: as primeiras partidas de um jogador não mexem mais tanto no rating.',
+          `Para aparecer no ranking agora você precisa de ${RANKED_PLACEMENT[mode]} partidas ${mode}.`,
         ],
         tone: after > before ? 'good' : 'info',
       };
@@ -392,17 +392,17 @@ export interface FiledReport {
 
 /** what a filed report's status means to the person who filed it */
 export function filedStatus(r: Pick<FiledReport, 'kind' | 'status' | 'smite'>): { label: string; tone: NoticeTone | 'open' } {
-  if (r.status === 'open') return { label: 'Waiting for review', tone: 'open' };
+  if (r.status === 'open') return { label: 'Aguardando análise', tone: 'open' };
   if (r.kind === 'player') {
-    return r.status === 'reviewed' ? { label: 'Action taken', tone: 'good' } : { label: 'No action', tone: 'info' };
+    return r.status === 'reviewed' ? { label: 'Providência tomada', tone: 'good' } : { label: 'Sem providência', tone: 'info' };
   }
-  if (r.status === 'upheld') return { label: 'Upheld', tone: 'good' };
-  return (r.smite ?? 0) > 0 ? { label: 'Rejected, standing charged', tone: 'bad' } : { label: 'Rejected', tone: 'info' };
+  if (r.status === 'upheld') return { label: 'Aceita', tone: 'good' };
+  return (r.smite ?? 0) > 0 ? { label: 'Rejeitada, reputação cobrada', tone: 'bad' } : { label: 'Rejeitada', tone: 'info' };
 }
 
 /** what a filed report is about, in one line */
 export function filedWhat(r: Pick<FiledReport, 'kind' | 'subject' | 'reason'>): string {
-  if (r.kind === 'score') return 'Misscore';
+  if (r.kind === 'score') return 'Placar errado';
   const reason = r.reason ? REPORT_LABELS[r.reason as ReportReason] ?? r.reason : null;
-  return `${r.subject ?? 'A player'}${reason ? `: ${reason}` : ''}`;
+  return `${r.subject ?? 'Um jogador'}${reason ? `: ${reason}` : ''}`;
 }

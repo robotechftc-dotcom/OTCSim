@@ -476,12 +476,12 @@ export function PadNavLayer(): JSX.Element | null {
       )}
       {padActive && !padNavSuspended() && !osk && (
         <div className="ds-padhint" role="note" aria-live="off">
-          <span className="ds-key fixed">{g.confirm}</span> Select
-          <span className="ds-key fixed">{g.back}</span> Back
+          <span className="ds-key fixed">{g.confirm}</span> Selecionar
+          <span className="ds-key fixed">{g.back}</span> Voltar
           <span className="ds-key fixed">
             {g.lb}/{g.rb}
           </span>{' '}
-          Section
+          Seção
         </div>
       )}
     </>,
@@ -512,7 +512,7 @@ function PadKeyboard({
   }, []);
   const chars = (state.layout === 'letters' ? OSK_LETTERS : OSK_DIGITS).split('');
   return (
-    <div className="ds-osk" ref={ref} role="group" aria-label="On-screen keyboard">
+    <div className="ds-osk" ref={ref} role="group" aria-label="Teclado na tela">
       <div className="ds-osk-val" aria-live="polite">
         {state.value || ' '}
       </div>
@@ -525,7 +525,7 @@ function PadKeyboard({
       </div>
       <div className="ds-osk-row">
         <button className={`ds-osk-key wide${state.caps ? ' on' : ''}`} aria-pressed={state.caps} onClick={() => onAction({ t: 'caps' })}>
-          Caps
+          Maiúsc.
         </button>
         <button
           className="ds-osk-key wide"
@@ -534,18 +534,18 @@ function PadKeyboard({
           {state.layout === 'letters' ? '123' : 'abc'}
         </button>
         <button className="ds-osk-key wide" onClick={() => onAction({ t: 'space' })}>
-          Space
+          Espaço
         </button>
         <button className="ds-osk-key wide" onClick={() => onAction({ t: 'back' })}>
-          Delete
+          Apagar
         </button>
         <button className="ds-osk-key wide secondary" data-padnav-back onClick={onDone}>
-          Done
+          Pronto
         </button>
       </div>
       <div className="ds-osk-foot">
-        <span className="ds-key fixed">{glyphs.confirm}</span> Type
-        <span className="ds-key fixed">{glyphs.back}</span> Close
+        <span className="ds-key fixed">{glyphs.confirm}</span> Digitar
+        <span className="ds-key fixed">{glyphs.back}</span> Fechar
       </div>
     </div>
   );

@@ -133,178 +133,178 @@ export const STORAGE_KEYS: readonly StorageKeyEntry[] = [
     storage: 'local',
     category: 'necessary',
     purpose:
-      'The room code of the multiplayer match this browser is in, so closing the tab by accident and reopening it rejoins the match instead of abandoning your alliance.',
-    retention: 'Removed when the match ends or you leave it.',
+      'O código da sala da partida multijogador em que este navegador está, para que fechar a aba sem querer e abrir de novo volte à partida em vez de abandonar sua aliança.',
+    retention: 'Removido quando a partida termina ou você sai dela.',
   },
   {
     key: DISCORD_INSTANCE_KEY,
     storage: 'session',
     category: 'necessary',
     purpose:
-      'The Discord activity this tab was launched into, so a reload inside the activity still finds the same party. Only written when DSIM runs as a Discord Activity.',
-    retention: 'Ends with this browser tab.',
+      'A atividade do Discord em que esta aba foi aberta, para que recarregar dentro da atividade ainda encontre o mesmo grupo. Só é gravado quando o simulador roda como Atividade do Discord.',
+    retention: 'Acaba com esta aba do navegador.',
   },
   {
     key: LAN_RUNS_KEY,
     storage: 'local',
     category: 'necessary',
     purpose:
-      'Matches this device hosted on a self-hosted server, with their input logs, waiting to reach your account. Venue wifi fails at exactly the final whistle, so the match waits here until an upload succeeds.',
-    retention: 'Removed once uploaded. The last 40 are kept; the oldest goes first past that.',
+      'Partidas que este dispositivo hospedou num servidor auto-hospedado, com seus registros de entrada, esperando chegar à sua conta. O Wi-Fi do local cai bem no apito final, então a partida espera aqui até um envio dar certo.',
+    retention: 'Removido depois de enviado. As últimas 40 ficam guardadas; a mais antiga sai primeiro depois disso.',
   },
   {
     key: PRACTICE_RUNS_KEY,
     storage: 'local',
     category: 'necessary',
     purpose:
-      'Your solo practice runs: score, length, and the input log that reproduces the run. Solo practice runs on this device with no server watching it, so this is the only copy until you sign in.',
+      'Suas corridas de treino solo: placar, duração e o registro de entradas que reproduz a corrida. O treino solo roda neste dispositivo sem servidor olhando, então esta é a única cópia até você entrar.',
     retention:
-      'The last 10 are kept; the oldest goes first past that. Deleting a run removes it at once.',
+      'As últimas 10 ficam guardadas; a mais antiga sai primeiro depois disso. Apagar uma corrida remove na hora.',
   },
   {
     key: SETTINGS_KEY,
     storage: 'local',
     category: 'necessary',
     purpose:
-      'Your robot builds, saved robots, control bindings, driver assists, audio, start positions and mobile layout. Signed in, the same values also sync to your account.',
+      'Suas montagens de robô, robôs salvos, atalhos de controle, assistências do piloto, áudio, posições iniciais e layout do celular. Logado, os mesmos valores também sincronizam com sua conta.',
     retention:
-      'Until you clear your browser data, or use "Reset all settings" on your profile. Signed in, the synced copy leaves with your account.',
+      'Até você limpar os dados do navegador, ou usar "Resetar todas as configurações" no seu perfil. Logado, a cópia sincronizada vai embora com sua conta.',
   },
   {
     key: STAGED_MATCH_KEY,
     storage: 'local',
     category: 'necessary',
     purpose:
-      'A ranked match the matchmaker has set up for you, so a reload between the queue and the field still finds it.',
-    retention: 'Removed when you enter the match, or shortly after it expires.',
+      'Uma partida ranqueada que o matchmaker montou para você, para que recarregar entre a fila e o campo ainda a encontre.',
+    retention: 'Removido quando você entra na partida, ou logo depois que ela expira.',
   },
   {
     key: VERIFY_BANNER_KEY,
     storage: 'session',
     category: 'necessary',
-    purpose: 'That you dismissed the "verify your email" banner, so it stays dismissed.',
-    retention: 'Ends with this browser tab.',
+    purpose: 'Que você dispensou o aviso de "confirme seu e-mail", para ele continuar dispensado.',
+    retention: 'Acaba com esta aba do navegador.',
   },
   {
     key: CHUNK_RELOAD_KEY,
     storage: 'session',
     category: 'necessary',
     purpose:
-      'Which version of the site this tab last reloaded from to pick up a new one, so a missing file cannot make it reload forever.',
-    retention: 'Ends with this browser tab.',
+      'De qual versão do site esta aba recarregou por último para pegar uma nova, para que um arquivo faltando não faça ela recarregar para sempre.',
+    retention: 'Acaba com esta aba do navegador.',
   },
   {
     key: ANALYTICS_KEY,
     storage: 'local',
     category: 'preference',
     purpose:
-      'Whether anonymous usage analytics are on. Absent means on, because the measurement is cookieless and carries no identifiers; the switch is below.',
-    retention: 'Until you clear your browser data.',
+      'Se as estatísticas de uso anônimas estão ligadas. Ausente significa ligado, porque a medição não usa cookies e não carrega identificadores; a chave fica abaixo.',
+    retention: 'Até você limpar os dados do navegador.',
   },
   {
     key: BANNERS_DISMISSED_KEY,
     storage: 'local',
     category: 'preference',
     purpose:
-      'Which site banners (known bugs, notices) you closed, so a closed one stays closed. An edited banner shows again.',
-    retention: 'Until you clear your browser data. Entries for banners that have ended are dropped.',
+      'Quais avisos do site (bugs conhecidos, comunicados) você fechou, para que um fechado continue fechado. Um aviso editado aparece de novo.',
+    retention: 'Até você limpar os dados do navegador. Os registros de avisos que já acabaram são descartados.',
   },
   {
     key: CAMERA_KEY,
     storage: 'local',
     category: 'preference',
-    purpose: 'Which 3D camera you last watched a match from.',
-    retention: 'Until you clear your browser data.',
+    purpose: 'De qual câmera 3D você assistiu a uma partida por último.',
+    retention: 'Até você limpar os dados do navegador.',
   },
   {
     key: CHAIN_DISCLAIMER_KEY,
     storage: 'local',
     category: 'preference',
-    purpose: 'That you have read the notice explaining Chain Reaction is an unofficial game.',
-    retention: 'Until you clear your browser data.',
+    purpose: 'Que você leu o aviso explicando que Chain Reaction é um jogo não oficial.',
+    retention: 'Até você limpar os dados do navegador.',
   },
   {
     key: DRIVER_HEIGHT_KEY,
     storage: 'local',
     category: 'preference',
     purpose:
-      'Your own height, if you entered it, to place BIOBUZZ’s 3D driver camera at your real eye level. Kept per device, since the person in front of the screen is not an account fact.',
-    retention: 'Until you clear your browser data, or use the setting’s "Clear" button.',
+      'Sua altura, se você informou, para colocar a câmera 3D do piloto do BIOBUZZ na altura real dos seus olhos. Guardada por dispositivo, já que a pessoa na frente da tela não é um dado da conta.',
+    retention: 'Até você limpar os dados do navegador, ou usar o botão "Limpar" da configuração.',
   },
   {
     key: FREE_CAM_NAV_KEY,
     storage: 'local',
     category: 'preference',
-    purpose: 'Which mouse-button layout the free 3D camera uses, and which way the scroll wheel zooms.',
-    retention: 'Until you clear your browser data.',
+    purpose: 'Qual layout de botões do mouse a câmera 3D livre usa, e para que lado a rodinha dá zoom.',
+    retention: 'Até você limpar os dados do navegador.',
   },
   {
     key: FRIENDS_PANEL_OPEN_KEY,
     storage: 'local',
     category: 'preference',
-    purpose: 'Whether the friends rail is expanded.',
-    retention: 'Until you clear your browser data.',
+    purpose: 'Se a barra de amigos está aberta.',
+    retention: 'Até você limpar os dados do navegador.',
   },
   {
     key: GRAPHICS_KEY,
     storage: 'local',
     category: 'preference',
     purpose:
-      'The 3D quality preset for this machine. Kept per device rather than per account, because a graphics card is a property of the computer in front of you.',
-    retention: 'Until you clear your browser data.',
+      'A predefinição de qualidade 3D desta máquina. Guardada por dispositivo e não por conta, porque a placa de vídeo é do computador na sua frente.',
+    retention: 'Até você limpar os dados do navegador.',
   },
   {
     key: LAN_SERVER_KEY,
     storage: 'local',
     category: 'preference',
-    purpose: 'The address of the self-hosted server you last joined, so you can rejoin it.',
-    retention: 'Until you clear your browser data, or leave the self-hosted server.',
+    purpose: 'O endereço do servidor auto-hospedado em que você entrou por último, para você poder voltar.',
+    retention: 'Até você limpar os dados do navegador, ou sair do servidor auto-hospedado.',
   },
   {
     key: PREDICTION_KEY,
     storage: 'local',
     category: 'preference',
     purpose:
-      'Whether the client predicts your robot between server updates. A per-device feel setting, not an account one.',
-    retention: 'Until you clear your browser data.',
+      'Se o cliente prevê seu robô entre as atualizações do servidor. Uma configuração de sensação por dispositivo, não da conta.',
+    retention: 'Até você limpar os dados do navegador.',
   },
   {
     key: PREDICTION_OFF_NOTICE_KEY,
     storage: 'local',
     category: 'preference',
-    purpose: 'That the "prediction is off" explanation has already been shown once.',
-    retention: 'Until you clear your browser data.',
+    purpose: 'Que a explicação de "previsão desligada" já foi mostrada uma vez.',
+    retention: 'Até você limpar os dados do navegador.',
   },
   {
     key: SEEN_ANNOUNCEMENTS_KEY,
     storage: 'local',
     category: 'preference',
     purpose:
-      'Which in-app announcements you have read, as a list of the last 200 announcement ids. It works signed out, which is why it is not on your account.',
-    retention: 'Until you clear your browser data.',
+      'Quais comunicados do app você já leu, como uma lista dos últimos 200 IDs. Funciona sem login, por isso não fica na sua conta.',
+    retention: 'Até você limpar os dados do navegador.',
   },
   {
     key: THEME_KEY,
     storage: 'local',
     category: 'preference',
     purpose:
-      'Light, dark, or follow your system. Read before the first paint, so the page does not flash the wrong theme.',
-    retention: 'Until you clear your browser data.',
+      'Claro, escuro ou seguir o sistema. Lido antes do primeiro desenho, para a página não piscar no tema errado.',
+    retention: 'Até você limpar os dados do navegador.',
   },
   {
     key: TUTORIAL_SEEN_KEY,
     storage: 'local',
     category: 'preference',
     purpose:
-      'Which games’ tutorials you have finished, left or turned down on this device, so the first-run card for that game is not shown again.',
-    retention: 'Until you clear your browser data.',
+      'Quais tutoriais de jogo você terminou, deixou ou recusou neste dispositivo, para o cartão de primeira vez daquele jogo não aparecer de novo.',
+    retention: 'Até você limpar os dados do navegador.',
   },
   {
     key: VIEW_KEY,
     storage: 'local',
     category: 'preference',
-    purpose: 'Whether matches are drawn in 2D or 3D on this device.',
-    retention: 'Until you clear your browser data.',
+    purpose: 'Se as partidas são desenhadas em 2D ou 3D neste dispositivo.',
+    retention: 'Até você limpar os dados do navegador.',
   },
   // ---- OTC fork (src/ui/Tournament.tsx), kept together at the end so upstream merges stay clean
   {
@@ -312,8 +312,8 @@ export const STORAGE_KEYS: readonly StorageKeyEntry[] = [
     storage: 'local',
     category: 'preference',
     purpose:
-      'Which team you picked to follow on each OTC tournament page, so its matches are filtered and highlighted when you come back.',
-    retention: 'Until you clear your browser data.',
+      'Qual equipe você escolheu acompanhar em cada página de torneio da OTC, para as partidas dela ficarem filtradas e destacadas quando você voltar.',
+    retention: 'Até você limpar os dados do navegador.',
   },
 ];
 
@@ -338,13 +338,13 @@ export const STORAGE_CATEGORY_ORDER: readonly StorageCategory[] = [
 
 /** the category heading, and one line saying what the group means */
 export const STORAGE_CATEGORY_LABEL: Record<StorageCategory, string> = {
-  necessary: 'Needed to play',
-  preference: 'Your preferences',
-  analytics: 'Analytics',
+  necessary: 'Necessárias para jogar',
+  preference: 'Suas preferências',
+  analytics: 'Estatísticas de uso',
 };
 
 export const STORAGE_CATEGORY_BLURB: Record<StorageCategory, string> = {
-  necessary: 'Without these the thing you asked for does not work. They are not tracking.',
-  preference: 'Choices you made, remembered on this device. Nothing here is needed to play.',
-  analytics: 'Measurement of how the app is used.',
+  necessary: 'Sem elas, o que você pediu não funciona. Não são rastreamento.',
+  preference: 'Escolhas que você fez, lembradas neste dispositivo. Nada aqui é necessário para jogar.',
+  analytics: 'Medição de como o app é usado.',
 };

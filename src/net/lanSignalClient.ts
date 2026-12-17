@@ -66,23 +66,23 @@ export class LanSignalClient implements LanSignalBus {
     const url = primaryWsUrl();
     this.ready = new Promise<void>((resolve, reject) => {
       if (!url) {
-        reject(new LanSignalError('No game server is configured.', 'noserver'));
+        reject(new LanSignalError('Nenhum servidor de jogo configurado.', 'noserver'));
         return;
       }
       let ws: WebSocket;
       try {
         ws = new WebSocket(url);
       } catch {
-        reject(new LanSignalError('Could not reach the DSIM server.', 'noserver'));
+        reject(new LanSignalError('Não foi possível conectar ao servidor.', 'noserver'));
         return;
       }
       this.ws = ws;
       ws.addEventListener('open', () => resolve());
-      ws.addEventListener('error', () => reject(new LanSignalError('Could not reach the DSIM server.', 'noserver')));
+      ws.addEventListener('error', () => reject(new LanSignalError('Não foi possível conectar ao servidor.', 'noserver')));
       ws.addEventListener('close', () => {
         this.ready = null;
         this.ws = null;
-        this.pending?.reject(new LanSignalError('Lost the connection to the DSIM server.', 'noserver'));
+        this.pending?.reject(new LanSignalError('A conexão com o servidor caiu.', 'noserver'));
         this.pending = null;
         if (!this.disposed) for (const cb of this.closedCbs) cb();
       });
@@ -130,12 +130,12 @@ export class LanSignalClient implements LanSignalBus {
   /** send a request and wait for its one expected reply (or a `lanError`) */
   private async request(m: ClientMsg, want: 'lanHosting' | 'lanJoined'): Promise<ServerMsg> {
     await this.connect();
-    if (this.pending) throw new LanSignalError('A connection request is already in progress.', 'busy');
+    if (this.pending) throw new LanSignalError('Já existe um pedido de conexão em andamento.', 'busy');
     return new Promise<ServerMsg>((resolve, reject) => {
       const timer = setTimeout(() => {
         if (this.pending?.want === want) {
           this.pending = null;
-          reject(new LanSignalError('The DSIM server did not answer.', 'timeout'));
+          reject(new LanSignalError('O servidor não respondeu.', 'timeout'));
         }
       }, REQUEST_TIMEOUT_MS);
       const done = <T,>(fn: (v: T) => void) => (v: T) => {
@@ -156,7 +156,7 @@ export class LanSignalClient implements LanSignalBus {
   async host(code: string): Promise<{ code: string; hostId: string }> {
     const authToken = await getAuthToken().catch(() => undefined);
     const m = await this.request({ t: 'lanHost', code, authToken: authToken ?? undefined }, 'lanHosting');
-    if (m.t !== 'lanHosting') throw new LanSignalError('Unexpected reply.', 'protocol');
+    if (m.t !== 'lanHosting') throw new LanSignalError('Resposta inesperada.', 'protocol');
     return { code: m.code, hostId: m.hostId };
   }
 
@@ -170,7 +170,7 @@ export class LanSignalClient implements LanSignalBus {
     // optional here: only a closed site asks who a guest is
     const authToken = await getAuthToken().catch(() => undefined);
     const m = await this.request({ t: 'lanJoin', code, authToken: authToken ?? undefined }, 'lanJoined');
-    if (m.t !== 'lanJoined') throw new LanSignalError('Unexpected reply.', 'protocol');
+    if (m.t !== 'lanJoined') throw new LanSignalError('Resposta inesperada.', 'protocol');
     return { code: m.code, hostId: m.hostId };
   }
 

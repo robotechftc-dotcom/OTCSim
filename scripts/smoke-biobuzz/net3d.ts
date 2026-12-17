@@ -601,8 +601,8 @@ export function net3dChecks(check: Check): void {
     check('ready3d: the record page announces readiness on its own room too', rr.includes('announcePhysicsReady('));
     check('ready3d: ...and shows a loading state rather than a bare status line', rr.includes('ds-loading'));
     const ms = readFileSync('src/ui/MatchStrategy.tsx', 'utf8');
-    check('ready3d: the strategy screen names the seats that are still loading', ms.includes('LOADING 3D'));
-    check('ready3d: ...and says so instead of “Everyone ready. Starting…”', /loading3d\.length[\s\S]{0,160}Loading 3D physics/.test(ms));
+    check('ready3d: the strategy screen names the seats that are still loading', ms.includes('CARREGANDO 3D'));
+    check('ready3d: ...and says so instead of “Everyone ready. Starting…”', /loading3d\.length[\s\S]{0,160}Carregando física 3D/.test(ms));
     check('ready3d: ...and hides the ELO column when the window is not ranked', /ranked && <span className="ds-chip">\{ratingChip\(/.test(ms));
   }
 
@@ -697,7 +697,7 @@ export function net3dChecks(check: Check): void {
   // second half reads the server source.
   {
     check('caps: the refusal says exactly what the plan says it says',
-      BB3D_REFUSAL === 'Update DSIM to play this room.', BB3D_REFUSAL);
+      BB3D_REFUSAL === 'Atualize o simulador para jogar nesta sala.', BB3D_REFUSAL);
     check('caps: this build advertises the capability', CLIENT_CAPS.includes(BB3D_CAP));
     check('caps: a 3D room refuses a client with no caps at all', !physicsAllowed('3d', []));
     check('caps: ...and one whose caps predate it', !physicsAllowed('3d', ['strategy', 'startpose', 'game']));
@@ -1474,7 +1474,7 @@ export function net3dChecks(check: Check): void {
     const rec = readFileSync('src/ui/RecordRun.tsx', 'utf8');
     check(
       'ruling: a record run PREFLIGHTS the 3D chunk and refuses rather than falling back',
-      /initPhysics3d\(\)/.test(rec) && /that record runs need/.test(rec),
+      /initPhysics3d\(\)/.test(rec) && /que as corridas de recorde precisam/.test(rec),
     );
     const view = readFileSync('src/ui/GameView.tsx', 'utf8');
     check(

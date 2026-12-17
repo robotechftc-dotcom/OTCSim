@@ -55,7 +55,7 @@ export type BadgeSize = 'sm' | 'md' | 'lg' | 'xl';
 export function BadgeArt({ id, n = 1, size = 'sm' }: { id: BadgeId; n?: number; size?: BadgeSize }) {
   const tier = BADGE_TIER[id];
   const label = BADGE_LABELS[id];
-  const said = n > 1 ? `${label} badge, earned ${n} times` : `${label} badge`;
+  const said = n > 1 ? `Emblema ${label}, conquistado ${n} vezes` : `${label} badge`;
   const podium = tier === 'gold' || tier === 'silver' || tier === 'bronze';
   return (
     <span className={`badge-mark badge-${size} tier-${tier}`} role="img" aria-label={said} title={said}>

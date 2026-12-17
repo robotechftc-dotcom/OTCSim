@@ -142,14 +142,14 @@ export function PracticeReplays({
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <span className="ds-panel-title">Practice replays</span>
+        <span className="ds-panel-title">Replays de treino</span>
       </div>
       {loading && rows.length === 0 ? (
-        <div className="ds-loading">Loading…</div>
+        <div className="ds-loading">Carregando…</div>
       ) : rows.length === 0 ? (
         <div className="ds-empty">
-          <div className="big">No practice runs yet</div>
-          Finish a Solo practice match and it is kept here.
+          <div className="big">Nenhuma corrida de treino ainda</div>
+          Termine uma partida de treino solo e ela fica guardada aqui.
         </div>
       ) : (
         <>
@@ -160,15 +160,15 @@ export function PracticeReplays({
             <table className="ds-table">
               <thead>
                 <tr>
-                  <th>Played</th>
-                  <th className="num">Score</th>
-                  <th className="num">Length</th>
+                  <th>Jogado</th>
+                  <th className="num">Placar</th>
+                  <th className="num">Duração</th>
                   {/* TWO COLUMNS, not one (design review 09-22): what was SIMULATED and what it
                       was WATCHED in answer different questions, and only the first one decides
                       whether the score means anything against ranked play (the note under the
                       table). One cell read "2D 3D VIEW". */}
-                  <th>Physics</th>
-                  <th>View</th>
+                  <th>Física</th>
+                  <th>Visão</th>
                   <th className="r" />
                 </tr>
               </thead>
@@ -182,7 +182,7 @@ export function PracticeReplays({
                       {r.withRobots && (
                         <>
                           {' '}
-                          <span className="ds-badge">With robots</span>
+                          <span className="ds-badge">Com robôs</span>
                         </>
                       )}
                     </td>
@@ -222,7 +222,7 @@ export function PracticeReplays({
                           }}
                           disabled={!(r.localId && loadPracticeReplay(r.localId)) && !r.replayId}
                         >
-                          <span aria-hidden="true">▶</span> Watch
+                          <span aria-hidden="true">▶</span> Assistir
                         </button>
                         {/* ONE CLICK USED TO DELETE, and the button's only name was "✕" (design
                             review 09-01). A local-only run never uploaded is gone for good, so the
@@ -231,12 +231,12 @@ export function PracticeReplays({
                           <button
                             className="ds-btn small ghost"
                             onClick={() => {
-                              const what = `the ${fmtDay(r.at)} run (score ${r.score})`;
-                              if (!window.confirm(`Remove ${what} from this device?`)) return;
+                              const what = `a corrida de ${fmtDay(r.at)} (placar ${r.score})`;
+                              if (!window.confirm(`Remover ${what} deste dispositivo?`)) return;
                               deletePracticeRun(r.localId!);
                               reload();
                             }}
-                            aria-label={`Remove the ${fmtDay(r.at)} run, score ${r.score}, from this device`}
+                            aria-label={`Remover a corrida de ${fmtDay(r.at)}, placar ${r.score}, deste dispositivo`}
                           >
                             <span aria-hidden="true">✕</span>
                           </button>
@@ -254,21 +254,21 @@ export function PracticeReplays({
           {blocked && (
             <div className="ds-panel-foot">
               <p className="ds-hint warn">
-                These runs are only on this device. Verify your email to save them to your account.
+                Estas corridas estão só neste dispositivo. Confirme seu e-mail para salvá-las na sua conta.
               </p>
               <VerifyEmailInline />
             </div>
           )}
           <p className="ds-panel-foot ds-hint">
             {signedIn
-              ? `Last ${MAX_LOCAL_RUNS} runs are saved.`
-              : `Last ${MAX_LOCAL_RUNS} runs are saved on this device. Sign in to keep them on your account.`}{' '}
+              ? `As últimas ${MAX_LOCAL_RUNS} corridas ficam salvas.`
+              : `As últimas ${MAX_LOCAL_RUNS} corridas ficam salvas neste dispositivo. Entre para mantê-las na sua conta.`}{' '}
             {/* THE COMPARABILITY NOTE (plan §6/§7). Ranked and record rooms run the 3D solve, so
                 a 2D-physics practice score is a score in a different game — close, but not the
                 same field. Saying so here is what stops somebody reading a practice number as a
                 board number. The VIEW is deliberately not part of that sentence: it changes what
                 you see and nothing about what is simulated. */}
-            Only 3D-physics runs are comparable with ranked play.
+            Só corridas na física 3D são comparáveis com o ranqueado.
           </p>
         </>
       )}

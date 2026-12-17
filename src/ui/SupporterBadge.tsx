@@ -127,18 +127,18 @@ function BadgeIcon({ kind, size = 'sm' }: { kind: BadgeKind; size?: 'sm' | 'md' 
  */
 const BADGES = {
   owner: {
-    label: 'Owner',
-    title: 'Owner · builds and runs DSIM',
+    label: 'Dono',
+    title: 'Dono · cria e mantém o DSIM',
     glyph: 'M64 35 71.2 57.1 94.4 57.1 75.6 70.8 82.8 92.9 64 79.2 45.2 92.9 52.4 70.8 33.6 57.1 56.8 57.1Z',
   },
   admin: {
     label: 'Admin',
-    title: 'Admin · helps run DSIM',
+    title: 'Admin · ajuda a manter o simulador',
     glyph: 'M64 34 94 64 64 94 34 64Z',
   },
   supporter: {
-    label: 'Supporter',
-    title: 'Supporter · helps pay for the servers',
+    label: 'Apoiador',
+    title: 'Apoiador · ajuda a pagar os servidores',
     glyph:
       'M64 88.7C64 88.7 38 71.4 38 55 38 46.1 45.1 39.3 53.5 39.3 58.4 39.3 62.1 41.7 64 44.5 65.9 41.7 69.6 39.3 74.5 39.3 82.9 39.3 90 46.1 90 55 90 71.4 64 88.7 64 88.7Z',
   },

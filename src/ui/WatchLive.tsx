@@ -74,9 +74,9 @@ export function WatchLive({
   return (
     <>
       <button className="ds-back" onClick={onBack}>
-        ← Back
+        ← Voltar
       </button>
-      <h1 className="ds-h1">Watch live</h1>
+      <h1 className="ds-h1">Assistir ao vivo</h1>
 
       {/* ONE panel, four bodies. The populated grid used to render with NO panel at
           all, so the page swapped a ~90px bordered card for a bare full-width grid of
@@ -85,24 +85,24 @@ export function WatchLive({
           allowed to appear and disappear; only its contents change. */}
       <div className="ds-panel">
         <div className="ds-panel-h">
-          <h2 className="ds-panel-title">Live now</h2>
+          <h2 className="ds-panel-title">Ao vivo agora</h2>
         </div>
         {!configured ? (
           <div className="ds-empty">
-            <div className="big">Spectating is unavailable</div>
-            This build has no game server, and live matches run on it.
+            <div className="big">Assistir não está disponível</div>
+            Esta versão não tem servidor de jogo, e as partidas ao vivo rodam nele.
           </div>
         ) : error ? (
           <div className="ds-empty">
-            <div className="big">Couldn’t reach the game server</div>
-            Trying again every few seconds.
+            <div className="big">Não foi possível conectar ao servidor de jogo</div>
+            Tentando de novo a cada poucos segundos.
           </div>
         ) : rooms === null ? (
-          <div className="ds-loading">Loading live matches…</div>
+          <div className="ds-loading">Carregando partidas ao vivo…</div>
         ) : rooms.length === 0 ? (
           <div className="ds-empty">
-            <div className="big">Nothing live right now</div>
-            Ranked matches and record runs show up here while they are being played.
+            <div className="big">Nada ao vivo agora</div>
+            Partidas ranqueadas e corridas de recorde aparecem aqui enquanto estão sendo jogadas.
           </div>
         ) : (
           // `.ds-panel-body` supplies the padding `.ds-empty`/`.ds-loading` carry
@@ -118,7 +118,7 @@ export function WatchLive({
                 <span className="od">
                   {[
                     seasonFor(r.game).name,
-                    `${r.kind === 'record' ? 'Record' : 'Ranked'} ${r.mode}`,
+                    `${r.kind === 'record' ? 'Recorde' : 'Ranqueada'} ${r.mode}`,
                     r.timeLeft > 0 ? `${phaseLabel(r.phase)} ${fmtTime(r.timeLeft)}` : phaseLabel(r.phase),
                     r.spectators > 0 ? `${r.spectators} watching` : null,
                   ]
@@ -166,13 +166,13 @@ function WatchByCode({ onWatch }: { onWatch: (roomCode: string, region?: string)
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Watch a custom room</h2>
+        <h2 className="ds-panel-title">Assistir a uma sala personalizada</h2>
       </div>
       <div className="ds-panel-body stack">
         {/* "Enter the room code to watch one" was the heading, the input's placeholder
             and its aria-label said a third time. The sentence that stays answers a real
             question — why isn't my friend's room in the list above? */}
-        <p className="ds-hint">Custom rooms aren’t listed publicly.</p>
+        <p className="ds-hint">As salas personalizadas não ficam listadas publicamente.</p>
         <div className="ds-watchcode">
           <input
             className="ds-input"
@@ -186,7 +186,7 @@ function WatchByCode({ onWatch }: { onWatch: (roomCode: string, region?: string)
             maxLength={ROOM_CODE_LENGTH}
             spellCheck={false}
             autoCapitalize="characters"
-            aria-label="Room code"
+            aria-label="Código da sala"
           />
           {/* ONE label: a busy "Looking…" was wider than "Watch" and resized the code field
               beside it. The lookup shows as disabled + aria-busy instead. */}
@@ -196,12 +196,12 @@ function WatchByCode({ onWatch }: { onWatch: (roomCode: string, region?: string)
             aria-busy={status === 'looking'}
             onClick={go}
           >
-            Watch
+            Assistir
           </button>
         </div>
         {status === 'missing' && (
           <p className="ds-hint">
-            No live match under that code. It may have finished, or not started yet.
+            Nenhuma partida ao vivo com esse código. Ela pode ter acabado, ou ainda não ter começado.
           </p>
         )}
       </div>
@@ -212,7 +212,7 @@ function WatchByCode({ onWatch }: { onWatch: (roomCode: string, region?: string)
 /** the card's headline: "red vs blue" for a match, just the runners for a record
  *  run — a solo attempt has no opponent, and "… vs BLUE" would invent one. */
 function title(r: LiveRoom): React.ReactNode {
-  if (r.kind === 'record') return r.players.map(driverLabel).join(' + ') || 'Record run';
+  if (r.kind === 'record') return r.players.map(driverLabel).join(' + ') || 'Corrida de recorde';
   return (
     <>
       {teamLabel(r, 'red')} <span className="ds-muted">vs</span> {teamLabel(r, 'blue')}
@@ -234,17 +234,17 @@ function driverLabel(p: LiveRoom['players'][number]): string {
 /** the drivers on one alliance, "Name (Team)", joined — or the alliance colour if empty */
 function teamLabel(r: LiveRoom, alliance: 'red' | 'blue'): string {
   const names = r.players.filter((p) => p.alliance === alliance).map(driverLabel);
-  return names.length ? names.join(' + ') : alliance.toUpperCase();
+  return names.length ? names.join(' + ') : alliance === 'red' ? 'VERMELHA' : 'AZUL';
 }
 
 function phaseLabel(phase: string): string {
   switch (phase) {
-    case 'auto': return 'Autonomous';
-    case 'transition': return 'Transition';
-    case 'teleop': return 'Driver-Controlled';
+    case 'auto': return 'Autônomo';
+    case 'transition': return 'Transição';
+    case 'teleop': return 'Controlado pelo piloto';
     case 'post': return 'Final';
-    case 'pre': return 'Pre-match';
-    case 'freeplay': return 'Free drive';
+    case 'pre': return 'Pré-partida';
+    case 'freeplay': return 'Pilotagem livre';
     default: return phase;
   }
 }

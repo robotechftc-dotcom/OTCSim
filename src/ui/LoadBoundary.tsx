@@ -27,9 +27,9 @@ class Boundary extends Component<{ what: string; children: ReactNode }, { failed
     if (!this.state.failed) return this.props.children;
     return (
       <div className="ds-loading" role="alert">
-        <p>Couldn’t load {this.props.what}. Check your connection, then reload the page.</p>
+        <p>Não foi possível carregar {this.props.what}. Confira sua conexão e recarregue a página.</p>
         <button type="button" className="ds-btn small" onClick={() => location.reload()}>
-          Reload
+          Recarregar
         </button>
       </div>
     );

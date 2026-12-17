@@ -23,12 +23,12 @@ import { MarkdownInline } from './markdown';
  */
 
 const KINDS: { value: BannerDraft['kind']; label: string }[] = [
-  { value: 'known-bug', label: 'Known bug' },
-  { value: 'info', label: 'Notice' },
-  { value: 'warning', label: 'Warning' },
+  { value: 'known-bug', label: 'Bug conhecido' },
+  { value: 'info', label: 'Comunicado' },
+  { value: 'warning', label: 'Aviso' },
 ];
 const MAX = 280;
-const KIND_NAME: Record<AdminBannerRow['kind'], string> = { 'known-bug': 'Known bug', info: 'Notice', warning: 'Warning', restart: 'Restart' };
+const KIND_NAME: Record<AdminBannerRow['kind'], string> = { 'known-bug': 'Bug conhecido', info: 'Comunicado', warning: 'Aviso', restart: 'Reinício' };
 
 /** datetime-local ⇄ ms. The input speaks the admin's local time, which is what they typed. */
 const toLocal = (ms: number | null): string => {
@@ -63,10 +63,10 @@ export function AdminBanners() {
     const r = await adminSaveBanner(draft, editing ?? undefined);
     setBusy(false);
     if (!r.ok) {
-      setStatus(r.error || adminFail('save the banner'));
+      setStatus(r.error || adminFail('salvar o aviso'));
       return;
     }
-    setStatus(editing ? `Updated (revision ${r.banner.revision}). Players who closed it see it again.` : 'Posted.');
+    setStatus(editing ? `Atualizado (revisão ${r.banner.revision}). Quem fechou vê de novo.` : 'Publicado.');
     setDraft(EMPTY);
     setEditing(null);
     reload();
@@ -79,13 +79,13 @@ export function AdminBanners() {
   };
   const end = async (b: AdminBannerRow): Promise<void> => {
     const r = await adminEndBanner(b.id);
-    setStatus(r.ok ? 'Ended.' : r.error);
+    setStatus(r.ok ? 'Encerrado.' : r.error);
     reload();
   };
   const del = async (b: AdminBannerRow): Promise<void> => {
-    if (!confirmed('Delete', 'this banner', 'It disappears for everyone and from this list. End it instead to keep the history.')) return;
+    if (!confirmed('Apagar', 'este aviso', 'Ele some para todos e desta lista. Encerre em vez disso para manter o histórico.')) return;
     const r = await adminDeleteBanner(b.id);
-    setStatus(r.ok ? 'Deleted.' : r.error);
+    setStatus(r.ok ? 'Apagado.' : r.error);
     if (editing === b.id) {
       setEditing(null);
       setDraft(EMPTY);
@@ -94,7 +94,7 @@ export function AdminBanners() {
   };
 
   const now = Date.now();
-  const preview = { id: 0, revision: 0, ...draft, message: draft.message || 'Your message' };
+  const preview = { id: 0, revision: 0, ...draft, message: draft.message || 'Sua mensagem' };
   const tooLong = draft.message.length > MAX;
   const badWindow = !!(draft.startsAt && draft.endsAt && draft.endsAt <= draft.startsAt);
   const open = (data ?? []).filter((b) => !b.endsAt || b.endsAt > now);
@@ -102,11 +102,11 @@ export function AdminBanners() {
 
   return (
     <>
-      <h2 className="ds-h2 adm-sec">Banners</h2>
+      <h2 className="ds-h2 adm-sec">Avisos</h2>
       <div className="admin-card">
         <div className="adm-pair">
           <label className="admin-field col">
-            <span>Type</span>
+            <span>Tipo</span>
             <select className="ds-select" value={draft.kind} onChange={(e) => put({ kind: e.target.value as BannerDraft['kind'] })}>
               {KINDS.map((k) => (
                 <option key={k.value} value={k.value}>
@@ -116,9 +116,9 @@ export function AdminBanners() {
             </select>
           </label>
           <label className="admin-field col">
-            <span>Game</span>
+            <span>Jogo</span>
             <select className="ds-select" value={draft.game ?? ''} onChange={(e) => put({ game: e.target.value || null })}>
-              <option value="">Every game</option>
+              <option value="">Todos os jogos</option>
               {SEASONS.map((s) => (
                 <option key={s.key} value={s.key}>
                   {s.name}
@@ -129,34 +129,34 @@ export function AdminBanners() {
           <label className="admin-field col">
             <span>Site</span>
             <select className="ds-select" value={draft.channel ?? ''} onChange={(e) => put({ channel: e.target.value || null })}>
-              <option value="">Every site</option>
-              <option value="stable">Production</option>
-              <option value="alpha">Alpha</option>
+              <option value="">Todos os sites</option>
+              <option value="stable">Produção</option>
+              <option value="alpha">Alfa</option>
             </select>
           </label>
         </div>
         <label className="admin-field col">
           <span>
-            Message ({draft.message.length}/{MAX}). Links: [label](https://…)
+            Mensagem ({draft.message.length}/{MAX}). Links: [texto](https://…)
           </span>
           <textarea className="ds-input admin-textarea" rows={2} value={draft.message} aria-invalid={tooLong} onChange={(e) => put({ message: e.target.value })} />
         </label>
         <div className="adm-pair">
           <label className="admin-field col">
-            <span>Starts (blank: now)</span>
+            <span>Começa (vazio: agora)</span>
             <input type="datetime-local" className="ds-input" value={toLocal(draft.startsAt)} onChange={(e) => put({ startsAt: fromLocal(e.target.value) })} />
           </label>
           <label className="admin-field col">
-            <span>Ends (blank: until ended)</span>
+            <span>Termina (vazio: até encerrar)</span>
             <input type="datetime-local" className="ds-input" value={toLocal(draft.endsAt)} aria-invalid={badWindow} onChange={(e) => put({ endsAt: fromLocal(e.target.value) })} />
           </label>
         </div>
-        <div className="adm-preview" aria-label="Preview">
+        <div className="adm-preview" aria-label="Pré-visualização">
           <BannerRow b={preview} now={now} onDismiss={() => {}} />
         </div>
         <div className="admin-buttons">
           <button className="ds-btn primary" disabled={busy || !draft.message.trim() || tooLong || badWindow} onClick={() => void save()}>
-            {editing ? 'Update banner' : 'Post banner'}
+            {editing ? 'Atualizar aviso' : 'Publicar aviso'}
           </button>
           {editing && (
             <button
@@ -166,24 +166,24 @@ export function AdminBanners() {
                 setDraft(EMPTY);
               }}
             >
-              Cancel edit
+              Cancelar edição
             </button>
           )}
         </div>
         {status && <p className="ds-hint" role="status">{status}</p>}
       </div>
 
-      <h3 className="adm-h3">Live and scheduled</h3>
+      <h3 className="adm-h3">Ativos e programados</h3>
       {open.length === 0 ? (
-        <ListState loading={!data && !err ? 'Loading banners…' : undefined} error={err && !data ? 'load the banners' : undefined} empty="No banners">
-          Post one above.
+        <ListState loading={!data && !err ? 'Loading banners…' : undefined} error={err && !data ? 'carregar os avisos' : undefined} empty="Nenhum aviso">
+          Publique um acima.
         </ListState>
       ) : (
         <BannerTable rows={open} onEdit={edit} onEnd={(b) => void end(b)} onDelete={(b) => void del(b)} />
       )}
       {ended.length > 0 && (
         <>
-          <h3 className="adm-h3">Ended</h3>
+          <h3 className="adm-h3">Encerrado</h3>
           <BannerTable rows={ended.slice(0, 20)} onDelete={(b) => void del(b)} />
         </>
       )}
@@ -202,15 +202,15 @@ function BannerTable({
   onEnd?: (b: AdminBannerRow) => void;
   onDelete: (b: AdminBannerRow) => void;
 }) {
-  const game = (g: string | null) => (g ? (SEASONS.find((s) => s.key === g)?.name ?? g) : 'Every game');
+  const game = (g: string | null) => (g ? (SEASONS.find((s) => s.key === g)?.name ?? g) : 'Todos os jogos');
   return (
     <div className="ds-table-scroll">
       <table className="ds-table adm-table">
         <thead>
           <tr>
-            <th>Banner</th>
-            <th>Shown to</th>
-            <th>Window</th>
+            <th>Aviso</th>
+            <th>Mostrado para</th>
+            <th>Período</th>
             <th />
           </tr>
         </thead>
@@ -223,25 +223,25 @@ function BannerTable({
               </td>
               <td className="ds-muted">
                 {game(b.game)}
-                {b.channel ? ` · ${b.channel === 'alpha' ? 'Alpha' : 'Production'}` : ''}
+                {b.channel ? ` · ${b.channel === 'alpha' ? 'Alfa' : 'Produção'}` : ''}
               </td>
               <td className="ds-muted">
-                {b.startsAt ? fmt(b.startsAt) : <When at={b.createdAt} />} → {b.endsAt ? fmt(b.endsAt) : 'until ended'}
+                {b.startsAt ? fmt(b.startsAt) : <When at={b.createdAt} />} → {b.endsAt ? fmt(b.endsAt) : 'até encerrar'}
               </td>
               <td>
                 <span className="adm-rowacts">
                 {onEdit && b.kind !== 'restart' && (
                   <button className="ds-btn ghost small" onClick={() => onEdit(b)}>
-                    Edit
+                    Editar
                   </button>
                 )}
                 {onEnd && (
                   <button className="ds-btn ghost small" onClick={() => onEnd(b)}>
-                    End
+                    Encerrar
                   </button>
                 )}
                 <button className="ds-btn ghost small danger" onClick={() => onDelete(b)}>
-                  Delete
+                  Apagar
                 </button>
                 </span>
               </td>

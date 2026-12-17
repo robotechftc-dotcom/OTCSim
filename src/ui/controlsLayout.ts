@@ -44,32 +44,32 @@ import {
  * the scope it is listed under already says that.
  */
 export const ACTION_LABELS: Record<KeyAction, string> = {
-  driveUp: 'Forward (Tank: left side)',
-  driveDown: 'Back (Tank: left side)',
-  tankRightUp: 'Tank: right side forward',
-  tankRightDown: 'Tank: right side back',
-  driveLeft: 'Strafe left',
-  driveRight: 'Strafe right',
-  rotateCCW: 'Turn left',
-  rotateCW: 'Turn right',
-  intake: 'Intake (hold)',
-  fire: 'Shoot (hold)',
-  catalyst: 'Catalyst pick up / place',
-  fling: 'Catapult throw',
-  bbPlaceNectar: 'Place NECTAR',
-  bbPlace: 'Place POLLEN',
-  bbNectar: 'Human player: enter NECTAR',
-  bbRamp: 'Deploy ramp',
-  bbPass: 'Pass to partner',
-  viewToggle: 'Switch 2D / 3D view',
-  cameraCycle: 'Next camera',
-  eyeUp: 'Camera higher',
-  eyeDown: 'Camera lower',
-  driveMode: 'Swap wheel set (Butterfly)',
-  flipFront: 'Flip front',
-  park: 'Park mode',
-  start: 'Start match',
-  restart: 'Restart',
+  driveUp: 'Frente (Tanque: lado esquerdo)',
+  driveDown: 'Ré (Tanque: lado esquerdo)',
+  tankRightUp: 'Tanque: lado direito para frente',
+  tankRightDown: 'Tanque: lado direito para trás',
+  driveLeft: 'Andar de lado para a esquerda',
+  driveRight: 'Andar de lado para a direita',
+  rotateCCW: 'Girar para a esquerda',
+  rotateCW: 'Girar para a direita',
+  intake: 'Intake (segurar)',
+  fire: 'Lançar (segurar)',
+  catalyst: 'Pegar / colocar catalisador',
+  fling: 'Arremesso da catapulta',
+  bbPlaceNectar: 'Colocar NECTAR',
+  bbPlace: 'Colocar POLLEN',
+  bbNectar: 'Jogador humano: entregar NECTAR',
+  bbRamp: 'Abrir rampa',
+  bbPass: 'Passar para o parceiro',
+  viewToggle: 'Trocar visão 2D / 3D',
+  cameraCycle: 'Próxima câmera',
+  eyeUp: 'Câmera mais alta',
+  eyeDown: 'Câmera mais baixa',
+  driveMode: 'Trocar conjunto de rodas (Butterfly)',
+  flipFront: 'Inverter frente',
+  park: 'Modo estacionar',
+  start: 'Começar partida',
+  restart: 'Reiniciar',
 };
 
 export interface BindPanel {
@@ -96,7 +96,7 @@ const inKeyOrder = (list: readonly PadAction[]): PadAction[] =>
 export const ALL_GAMES_PANELS: readonly BindPanel[] = [
   {
     id: 'driving',
-    title: 'Driving',
+    title: 'Pilotagem',
     keys: [
       'driveUp',
       'driveDown',
@@ -114,13 +114,13 @@ export const ALL_GAMES_PANELS: readonly BindPanel[] = [
   },
   {
     id: 'mechanisms',
-    title: 'Mechanisms',
+    title: 'Mecanismos',
     keys: KEY_ACTIONS.filter(actionOverridable),
     pads: inKeyOrder(PAD_ACTIONS.filter(actionOverridable)),
   },
   {
     id: 'match',
-    title: 'Match',
+    title: 'Partida',
     keys: ['start', 'restart'],
     pads: ['start', 'restart'],
   },
@@ -136,12 +136,12 @@ const isView = (a: KeyAction): boolean => (VIEW_ACTIONS as readonly KeyAction[])
 export function seasonPanels(game: GameId): BindPanel[] {
   const mech: BindPanel = {
     id: 'mechanisms',
-    title: 'Mechanisms',
+    title: 'Mecanismos',
     keys: seasonKeyActions(game).filter((a) => !isView(a)),
     pads: inKeyOrder(seasonPadActions(game)),
   };
   const view = seasonKeyActions(game).filter(isView);
-  return view.length ? [mech, { id: 'view', title: '3D view', keys: view, pads: [] }] : [mech];
+  return view.length ? [mech, { id: 'view', title: 'Visão 3D', keys: view, pads: [] }] : [mech];
 }
 
 /**
@@ -158,7 +158,7 @@ export function allGamesPanels(active: GameId | null): BindPanel[] {
     .map(
       (p): BindPanel => ({
         id: p.id === 'mechanisms' ? 'season' : p.id,
-        title: `${name} ${p.title === 'Mechanisms' ? 'mechanisms' : p.title}`,
+        title: `${p.title} do ${name}`,
         keys: p.keys.filter(actionIsSeasonOnly),
         pads: p.pads.filter(actionIsSeasonOnly),
       }),

@@ -66,7 +66,7 @@ export function StandingEditor({
     const out = await adminEditStanding(userId, { ...opts, note: note.trim() || opts.note });
     setBusy(false);
     if (!out) {
-      setStatus(adminFail('update the standing'));
+      setStatus(adminFail('atualizar a reputação'));
       return;
     }
     setStatus(said(out));
@@ -74,7 +74,7 @@ export function StandingEditor({
     load();
   };
 
-  if (err && !data) return <ListState error="load the standing" />;
+  if (err && !data) return <ListState error="carregar a reputação" />;
   if (!data) return <ListState loading="Loading standing…" />;
 
   const current = data.standing?.score ?? STANDING_MAX;
@@ -96,7 +96,7 @@ export function StandingEditor({
           <em>/{STANDING_MAX}</em>
         </span>
         {locked && (
-          <span className="as-lock">Ranked locked · {lockRemaining(until as number, Date.now())}</span>
+          <span className="as-lock">Ranqueado bloqueado · {lockRemaining(until as number, Date.now())}</span>
         )}
       </div>
       <p className="as-blurb">{tier.blurb}</p>
@@ -105,13 +105,13 @@ export function StandingEditor({
           rather than inside one action's form: the player reads it on the ledger row, and a
           pardon with no reason recorded is the kind that gets re-litigated in six weeks */}
       <label className="as-field">
-        <span className="as-cap">Reason (recorded, and shown to the player)</span>
+        <span className="as-cap">Motivo (registrado e mostrado ao jogador)</span>
         <input
           type="text"
           className="ds-input"
           value={note}
           maxLength={120}
-          placeholder="Why this is being changed"
+          placeholder="Por que isto está sendo alterado"
           onChange={(e) => setNote(e.target.value)}
         />
       </label>
@@ -125,31 +125,31 @@ export function StandingEditor({
           onClick={() => {
             if (
               !confirmed(
-                'Clear every infraction on',
+                'Limpar todas as infrações de',
                 name,
-                `Their standing goes back to ${STANDING_MAX}, any ranked lock is lifted, and none of it counts toward escalation again.`,
+                `A reputação volta para ${STANDING_MAX}, qualquer bloqueio no ranqueado é retirado, e nada disso conta para agravar de novo.`,
               )
             )
               return;
             void run({ pardonAll: true, score: STANDING_MAX, lock: false }, (o) =>
-              `Cleared. ${o.pardoned} infraction${o.pardoned === 1 ? '' : 's'} voided, standing ${o.scoreBefore} → ${o.scoreAfter}.`,
+              `Limpo. ${o.pardoned} infração${o.pardoned === 1 ? '' : 'ões'} anulada${o.pardoned === 1 ? '' : 's'}, reputação ${o.scoreBefore} → ${o.scoreAfter}.`,
             );
           }}
         >
-          Clear all infractions
+          Limpar todas as infrações
         </button>
         <button
           className="ds-btn ghost small"
           disabled={busy || !locked}
-          onClick={() => void run({ lock: false }, () => 'Ranked lock lifted.')}
+          onClick={() => void run({ lock: false }, () => 'Bloqueio do ranqueado retirado.')}
         >
-          Lift ranked lock
+          Retirar bloqueio do ranqueado
         </button>
       </div>
 
       <div className="as-set">
         <label className="as-field">
-          <span className="as-cap">Set score</span>
+          <span className="as-cap">Definir pontuação</span>
           <input
             type="number"
             className="ds-input"
@@ -164,28 +164,27 @@ export function StandingEditor({
           className="ds-btn small"
           disabled={busy || !scoreChanged}
           onClick={() =>
-            void run({ score: target }, (o) => `Standing ${o.scoreBefore} → ${o.scoreAfter}.`)
+            void run({ score: target }, (o) => `Reputação ${o.scoreBefore} → ${o.scoreAfter}.`)
           }
         >
-          Apply
+          Aplicar
         </button>
         {/* SETTING A SCORE IS NOT A PARDON, and saying so here is cheaper than a moderator
             finding out from the next escalation. The offences still count: the player gets
             their points back and the following dodge is still priced as their third. */}
         <p className="as-hint">
-          Points only. The offences below keep counting toward escalation until they are
-          pardoned.
+          Só os pontos. As infrações abaixo continuam contando para agravar até serem perdoadas.
         </p>
       </div>
 
       {status && <p className="as-status">{status}</p>}
 
       <h4 className="as-h4">
-        Infractions
-        {live.length > 0 && <span className="ds-muted"> · {live.length} still counting</span>}
+        Infrações
+        {live.length > 0 && <span className="ds-muted"> · {live.length} ainda contando</span>}
       </h4>
       {data.events.length === 0 ? (
-        <ListState empty="Nothing on the record" />
+        <ListState empty="Nada no registro" />
       ) : (
         <ul className="as-log">
           {data.events.map((e) => (
@@ -193,11 +192,11 @@ export function StandingEditor({
               <span className="as-what">{standingEventLabel(e.kind, e.points)}</span>
               <span className="as-cost ds-muted">
                 {standingDelta(e.points)}
-                {e.cooldownMin > 0 && ` · ${e.cooldownMin}min lock`}
+                {e.cooldownMin > 0 && ` · ${e.cooldownMin}min de bloqueio`}
                 {e.ratingCharge > 0 && ` · −${e.ratingCharge} rating`}
                 {' · '}
                 {new Date(e.at).toLocaleString()}
-                {e.voidedAt && ' · pardoned'}
+                {e.voidedAt && ' · perdoada'}
               </span>
               {e.note && <span className="as-note">{e.note}</span>}
               {/* an ADJUSTMENT is a moderator's own act, not an offence — there is nothing to
@@ -207,10 +206,10 @@ export function StandingEditor({
                   className="ds-btn ghost small"
                   disabled={busy}
                   onClick={() =>
-                    void run({ pardonIds: [e.id] }, () => 'Pardoned. It no longer escalates.')
+                    void run({ pardonIds: [e.id] }, () => 'Perdoada. Não agrava mais.')
                   }
                 >
-                  Pardon
+                  Perdoar
                 </button>
               )}
             </li>

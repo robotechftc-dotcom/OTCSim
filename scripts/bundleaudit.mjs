@@ -113,12 +113,12 @@ const MARKERS = {
    * The graphics-settings chunks. STRING LITERALS, not identifiers: these chunks are minified
    * and every name in them is mangled, but a string constant is not.
    *   `decodesim.graphics` — the localStorage key (`graphics/settings.ts`)
-   *   `Reset to Auto`      — the button (`ui/GraphicsSection.tsx`)
+   *   `Sombras dos elementos` — a label (`ui/GraphicsSection.tsx`; was "Reset to Auto" before pt-BR)
    *   `swiftshader`        — the software-renderer pattern (`graphics/auto.ts`)
    * Measured against the build that introduced the split: one of the three is present in each
    * of the three chunks, and none of them is in `index-*` or `hostWorker-*`.
    */
-  graphics: ['decodesim.graphics', 'Reset to Auto', 'swiftshader'],
+  graphics: ['decodesim.graphics', 'Sombras dos elementos', 'swiftshader'],
 };
 
 /** does `buf` contain any of `needles`, scanned as raw bytes (works for text OR wasm)? */

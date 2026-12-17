@@ -19,7 +19,7 @@ export function LanBanner({ onLeave }: { onLeave?: () => void }) {
     <div className="ds-maint-wrap">
       <div className="ds-lan-banner" role="status">
         <span>
-          <b>LAN game</b> · {lanServerUrl().replace(/^wss?:\/\//, '')} · not ranked
+          <b>Jogo em LAN</b> · {lanServerUrl().replace(/^wss?:\/\//, '')} · não ranqueado
         </span>
         <button
           className="ds-lan-leave"
@@ -28,7 +28,7 @@ export function LanBanner({ onLeave }: { onLeave?: () => void }) {
             onLeave?.();
           }}
         >
-          Leave
+          Sair
         </button>
       </div>
     </div>

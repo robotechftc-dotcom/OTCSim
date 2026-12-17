@@ -194,7 +194,7 @@ function TournamentList({ onOpen, onBack }: { onOpen: (id: string) => void; onBa
         <div className="ds-panel">
           <div className="ds-empty">
             <div className="big">Entre na conta da sua equipe</div>
-            Para se inscrever e jogar, entre em Profile com a conta da equipe.
+            Para se inscrever e jogar, entre em Perfil com a conta da equipe.
           </div>
         </div>
       )}

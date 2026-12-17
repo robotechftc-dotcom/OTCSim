@@ -280,8 +280,8 @@ const steps: TutorialStep[] = [
   // meets is not a collision.
   {
     id: 'drive',
-    title: 'Drive to your garden',
-    hint: (c) => say`${driveHint(c)}. Your garden is the taped strip in the far corner.`,
+    title: 'Vá até o seu garden',
+    hint: (c) => say`${driveHint(c)}. Seu garden é a faixa marcada no canto do outro lado.`,
     stage: (w, id) => place(w, id, 40, -10, Math.PI / 2),
     done: (w, id) => {
       const r = me(w, id);
@@ -295,9 +295,9 @@ const steps: TutorialStep[] = [
   // thing to drive at rather than a hole in the field.
   {
     id: 'capture',
-    title: 'Pick up a pollen',
+    title: 'Pegue um pollen',
     hint: (c) =>
-      say`Drive onto a pollen with ${control(c, 'intake', 'intake')} held.`,
+      say`Passe por cima de um pollen segurando ${control(c, 'intake', 'intake')}.`,
     stage: (w, id) => {
       place(w, id, 58, 50, Math.PI / 2);
       const r = me(w, id);
@@ -319,9 +319,9 @@ const steps: TutorialStep[] = [
   // needs undoing: three NECTAR tips at three POLLEN, and this step is done on the first one.
   {
     id: 'shoot',
-    title: 'Shoot into your hive',
+    title: 'Lance na sua hive',
     hint: (c) =>
-      say`Line up on the open side of the up cell and hold ${control(c, 'fire', 'fire')}. The turret aims for you.`,
+      say`Alinhe com o lado aberto da cell de cima e segure ${control(c, 'fire', 'fire')}. A torreta mira para você.`,
     stage: (w, id) => place(w, id, BB_HIVE_X + 6, BB_HIVE_CELL_DY + 38, Math.PI / 2),
     done: (w, id) => {
       const r = me(w, id);
@@ -337,9 +337,9 @@ const steps: TutorialStep[] = [
   // not a lesson you can teach by asking somebody to land eight.
   {
     id: 'tip',
-    title: 'Tip the hive',
+    title: 'Incline a hive',
     hint: (c) =>
-      say`One more pollen tips it. Hold ${control(c, 'fire', 'fire')}.`,
+      say`Mais um pollen inclina ela. Segure ${control(c, 'fire', 'fire')}.`,
     stage: (w, id) => {
       const r = me(w, id);
       if (r) loadCell(w, r.alliance, 2);
@@ -358,10 +358,10 @@ const steps: TutorialStep[] = [
   // FLOWER to everybody else.
   {
     id: 'nectar',
-    title: 'Place a nectar in a flower',
+    title: 'Coloque um nectar numa flower',
     applies: canPlaceNectar,
     hint: (c) =>
-      say`Drive up to the flower and press ${control(c, 'bbPlaceNectar', 'bbPlaceNectar')}.`,
+      say`Chegue perto da flower e aperte ${control(c, 'bbPlaceNectar', 'bbPlaceNectar')}.`,
     stage: (w, id) => {
       const r = me(w, id);
       if (!r) return;
@@ -381,14 +381,14 @@ const steps: TutorialStep[] = [
   // FLOWER, so it is the step a build with no Box Tube gets instead.
   {
     id: 'retrieve',
-    title: 'Take a pollen from a flower',
+    title: 'Tire um pollen de uma flower',
     applies: (spec: RobotSpec) => !canPlaceNectar(spec),
     // the lesson lends a sweeper-only build SIDE ROLLERS (see `stage`), and says so: the robot on
     // screen grows a pair for this step, and the driver should know why their own build cannot.
     // ≤ 25 WORDS, like every hint (design review 12-05): this one was 55, and on a phone the
     // bottom-anchored card grew up across the joysticks. The smoke lane holds the cap.
     hint: (c) =>
-      say`This lesson lends you side rollers. Line one end of the intake up on the flower’s opening and drive in with ${control(c, 'intake', 'intake')} held.`,
+      say`Nesta lição você ganha roletes laterais. Alinhe uma ponta do intake com a abertura da flower e entre segurando ${control(c, 'intake', 'intake')}.`,
     stage: (w, id) => {
       const r = me(w, id);
       if (!r) return;
@@ -414,11 +414,11 @@ const steps: TutorialStep[] = [
   // the zone so the step is a drive rather than a fact.
   {
     id: 'park',
-    title: 'Park in your loading zone',
+    title: 'Estacione na sua loading zone',
     hint: (c) =>
       // the PARK key has no on-screen button, so the clause that names it is dropped on touch
       // rather than naming a key a phone does not have.
-      say`${driveHint(c)}. Get any part of the robot over the tape.${c.touch ? '' : say` ${control(c, 'park', 'park')} caps your speed near the tape.`}`,
+      say`${driveHint(c)}. Coloque qualquer parte do robô sobre a fita.${c.touch ? '' : say` ${control(c, 'park', 'park')} limita sua velocidade perto da fita.`}`,
     stage: (w, id) => place(w, id, 0, -40, Math.PI),
     done: (w, id) => {
       const r = me(w, id);

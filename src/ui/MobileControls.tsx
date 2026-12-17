@@ -86,14 +86,14 @@ function ActionButton({
   // POSITION AND SIZE ONLY — the type scale is `.mobile-btn` / `.mobile-btn.shoot`
   // in the sheet, where the colours already live (`.mb-ico`/`.mb-lbl` size off it in em).
   const style: React.CSSProperties = { left, top, width: size, height: size };
-  const full = idle ? `${aria} (not available now)` : aria;
+  const full = idle ? `${aria} (indisponível agora)` : aria;
   if (editing) {
     // A button with no `mobileLayout` key of its own arranges itself, so it is drawn but not
     // grabbable: the solid edge against the draggable ones' dashed edge is what says which is
     // which, and the ARIA label says it in words.
     if (!draggable) {
       return (
-        <div className={`mobile-btn ${cls} fixed`} style={style} role="img" aria-label={`${full} (fixed position)`}>
+        <div className={`mobile-btn ${cls} fixed`} style={style} role="img" aria-label={`${full} (posição fixa)`}>
           <span className="mb-ico" aria-hidden>
             {glyph}
           </span>
@@ -120,7 +120,7 @@ function ActionButton({
           (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
           onDragEnd();
         }}
-        aria-label={`${full} (drag to move)`}
+        aria-label={`${full} (arraste para mover)`}
       >
         <span className="mb-ico" aria-hidden>
           {glyph}
@@ -344,7 +344,7 @@ export function MobileControls({
         style={{ left: cx, top: cy, width: r * 2, height: r * 2 }}
         {...dragHandlers}
       >
-        <div className="mobile-joystick-label">{which === 'drive' ? 'DRIVE' : 'TURN'}</div>
+        <div className="mobile-joystick-label">{which === 'drive' ? 'ANDAR' : 'GIRAR'}</div>
         <div
           className="mobile-joystick-handle"
           style={{

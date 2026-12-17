@@ -39,15 +39,15 @@ type AdminTab = 'live' | 'users' | 'moderation' | 'content' | 'server' | 'audit'
    and the deliberate, unhurried jobs follow. Audit sits last because it is read after the
    fact. A new tab goes on the end. */
 const TABS: { id: AdminTab; label: string }[] = [
-  { id: 'live', label: 'Live' },
-  { id: 'users', label: 'Users' },
-  { id: 'moderation', label: 'Moderation' },
-  { id: 'content', label: 'Content' },
-  { id: 'server', label: 'Server' },
-  { id: 'audit', label: 'Audit' },
-  { id: 'analytics', label: 'Analytics' },
+  { id: 'live', label: 'Ao vivo' },
+  { id: 'users', label: 'Usuários' },
+  { id: 'moderation', label: 'Moderação' },
+  { id: 'content', label: 'Conteúdo' },
+  { id: 'server', label: 'Servidor' },
+  { id: 'audit', label: 'Auditoria' },
+  { id: 'analytics', label: 'Estatísticas' },
   // lockdown access groups (0051): beta testers, developers, contributors
-  { id: 'access', label: 'Access' },
+  { id: 'access', label: 'Acesso' },
 ];
 const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
 
@@ -83,7 +83,7 @@ function AdminHeader({ tab, setTab }: { tab: AdminTab; setTab: (t: AdminTab) => 
     <>
       {/* "Control Panel" is a deliberate title-case exception (user request) to the
           house sentence-case rule for headings. */}
-      <h1 className="ds-h1">Control Panel</h1>
+      <h1 className="ds-h1">Painel de controle</h1>
       {/* Visual style matches Records' .ds-tabs/.ds-tab; role/aria-selected stay
           (unlike Records' nav+aria-current) because these tabs switch content
           in place with no URL change — the real ARIA-tablist case. */}
@@ -107,9 +107,9 @@ function AdminHeader({ tab, setTab }: { tab: AdminTab; setTab: (t: AdminTab) => 
 type RecMode = 'solo' | 'duo';
 const DRIVETRAINS = ['overall', 'mecanum', 'tank', 'swerve', 'xdrive', 'butterfly'] as const;
 const ANN_KINDS: { value: AnnouncementKind; label: string }[] = [
-  { value: 'patch', label: 'Patch notes / bug fixes' },
-  { value: 'season', label: 'New season (cinematic)' },
-  { value: 'act', label: 'New act (cinematic)' },
+  { value: 'patch', label: 'Notas de atualização / correções' },
+  { value: 'season', label: 'Nova temporada (cinemática)' },
+  { value: 'act', label: 'Novo ato (cinemática)' },
 ];
 
 /** admin console — only reachable by the account(s) in the server's ADMIN_USER_IDS.
@@ -161,7 +161,7 @@ export function Admin({
   }, []);
 
   const [minutes, setMinutes] = useState(5);
-  const [message, setMessage] = useState('Scheduled server update');
+  const [message, setMessage] = useState('Atualização programada do servidor');
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -202,15 +202,15 @@ export function Admin({
     setRecBusy(false);
     setRecords(rows);
     const gameName = SEASONS.find((s) => s.key === recGame)?.name ?? recGame;
-    setRecStatus(rows.length ? `${rows.length} entr${rows.length === 1 ? 'y' : 'ies'} · ${gameName}.` : 'No records in this bucket. If you expected some, check that you are still signed in as an admin.');
+    setRecStatus(rows.length ? `${rows.length} registro${rows.length === 1 ? '' : 's'} · ${gameName}.` : 'Nenhum recorde neste grupo. Se esperava algum, confira se ainda está logado como admin.');
   };
 
   const deleteRecord = async (row: AdminRecordRow): Promise<void> => {
     if (
       !confirmed(
-        'Delete the',
-        `${row.score}-pt ${row.drivetrain} run by ${row.handle}`,
-        'The run and its replay go. This cannot be undone.',
+        'Apagar a',
+        `corrida de ${row.score} pts (${row.drivetrain}) de ${row.handle}`,
+        'A corrida e o replay dela somem. Não dá para desfazer.',
       )
     )
       return;
@@ -218,15 +218,15 @@ export function Admin({
     const ok = await adminDeleteRecord(row.recordId);
     setRecBusy(false);
     if (ok) setRecords((rs) => rs.filter((r) => r.recordId !== row.recordId));
-    setRecStatus(ok ? `Deleted ${row.handle}’s run.` : adminFail('delete the run'));
+    setRecStatus(ok ? `Corrida de ${row.handle} apagada.` : adminFail('apagar a corrida'));
   };
 
   const clearUser = async (row: AdminRecordRow): Promise<void> => {
     if (
       !confirmed(
-        'Delete every record run by',
+        'Apagar todas as corridas de recorde de',
         row.handle,
-        'Every mode and drivetrain, plus their replays. For a confirmed cheater. This cannot be undone.',
+        'Todos os modos e trações, mais os replays. Para trapaceiro confirmado. Não dá para desfazer.',
       )
     )
       return;
@@ -236,8 +236,8 @@ export function Admin({
     if (removed != null) setRecords((rs) => rs.filter((r) => r.userId !== row.userId));
     setRecStatus(
       removed != null
-        ? `Cleared ${removed} run${removed === 1 ? '' : 's'} by ${row.handle}.`
-        : adminFail('clear the runs'),
+        ? `${removed} corrida${removed === 1 ? '' : 's'} de ${row.handle} limpa${removed === 1 ? '' : 's'}.`
+        : adminFail('limpar as corridas'),
     );
   };
 
@@ -257,8 +257,8 @@ export function Admin({
     const total = next + found.users.length;
     setUserStatus(
       total
-        ? `${total} match${total === 1 ? '' : 'es'}${found.more ? ', more available' : ''}.`
-        : 'No matches. If you expected some, check that you are still signed in as an admin.',
+        ? `${total} partida${total === 1 ? '' : 's'}${found.more ? ', há mais' : ''}.`
+        : 'Nenhuma partida. Se esperava alguma, confira se ainda está logado como admin.',
     );
   };
 
@@ -266,11 +266,11 @@ export function Admin({
     setBusy(true);
     const ok = await fn();
     setBusy(false);
-    setStatus(ok ? okMsg : adminFail('apply that change'));
+    setStatus(ok ? okMsg : adminFail('aplicar essa mudança'));
   };
 
   const startSeason = async (newAct: boolean): Promise<void> => {
-    const what = newAct ? 'ACT' : 'season';
+    const what = newAct ? 'ATO' : 'season';
     // NAME THE PERIOD THIS CREATES, so the moderator is not confirming blind: the next
     // Act/Season number off the live one, plus the custom title if one was typed. If the
     // season list will not load, the sentence still carries the title and the kind.
@@ -278,15 +278,15 @@ export function Admin({
     const list = await fetchSeasons().catch(() => null);
     const live = list?.seasons.find((s) => s.season === list.current);
     const target = live
-      ? `Act ${newAct ? live.act + 1 : live.act} · Season ${newAct ? 1 : live.seasonNo + 1}` +
+      ? `Ato ${newAct ? live.act + 1 : live.act} · Temporada ${newAct ? 1 : live.seasonNo + 1}` +
         (title ? ` “${title}”` : '')
-      : `a fresh ${what.toLowerCase()}${title ? ` “${title}”` : ''}`;
+      : `${what === 'ATO' ? 'um novo ato' : 'uma nova temporada'}${title ? ` “${title}”` : ''}`;
     if (
       !confirmed(
-        'Start',
+        'Começar',
         target,
-        'The live leaderboards are archived; old boards stay viewable.' +
-          (newAct ? ' A new act resets the season count to 1.' : ''),
+        'Os rankings ao vivo são arquivados; os quadros antigos continuam visíveis.' +
+          (newAct ? ' Um novo ato reinicia a contagem de temporadas em 1.' : ''),
       )
     )
       return;
@@ -295,17 +295,17 @@ export function Admin({
     setSeasonBusy(false);
     setSeasonStatus(
       season != null
-        ? `Started a new ${what}. New runs now score onto it; older periods are archived but still viewable.`
-        : adminFail(`start the new ${what.toLowerCase()}`),
+        ? `Começou ${what === 'ATO' ? 'um novo ato' : 'uma nova temporada'}. As novas corridas pontuam nele; os períodos antigos são arquivados, mas continuam visíveis.`
+        : adminFail(`começar ${what === 'ATO' ? 'o novo ato' : 'a nova temporada'}`),
     );
   };
 
   const purgeReplays = async (): Promise<void> => {
     if (
       !confirmed(
-        'Delete the replays of',
-        'every ARCHIVED season',
-        'Boards stay; those runs stop being watchable. This frees storage and cannot be undone.',
+        'Apagar os replays de',
+        'todas as temporadas ARQUIVADAS',
+        'Os quadros ficam; essas corridas deixam de poder ser assistidas. Isso libera espaço e não dá para desfazer.',
       )
     )
       return;
@@ -314,8 +314,8 @@ export function Admin({
     setSeasonBusy(false);
     setSeasonStatus(
       freed != null
-        ? `Purged ${freed} archived-season replay${freed === 1 ? '' : 's'}.`
-        : adminFail('purge the replays'),
+        ? `${freed} replay${freed === 1 ? '' : 's'} de temporadas arquivadas apagado${freed === 1 ? '' : 's'}.`
+        : adminFail('apagar os replays'),
     );
   };
 
@@ -331,7 +331,7 @@ export function Admin({
   const publishAnnouncement = async (): Promise<void> => {
     const title = annTitle.trim();
     if (title.length < 2) {
-      setAnnStatus('Give it a title (2+ characters).');
+      setAnnStatus('Dê um título (2+ caracteres).');
       return;
     }
     setAnnBusy(true);
@@ -347,19 +347,19 @@ export function Admin({
       setAnnTitle('');
       setAnnTagline('');
       setAnnBody('');
-      setAnnStatus(`Published. Players see it on their next load. ${created.kind === 'patch' ? '' : 'It plays a cinematic reveal.'}`);
+      setAnnStatus(`Publicado. Os jogadores veem na próxima vez que carregarem. ${created.kind === 'patch' ? '' : 'Ele toca uma revelação cinemática.'}`);
     } else {
-      setAnnStatus(adminFail('publish the announcement'));
+      setAnnStatus(adminFail('publicar o comunicado'));
     }
   };
 
   const retireAnnouncement = async (a: Announcement): Promise<void> => {
-    if (!confirmed('Retire', `“${a.title}”`, 'It stops appearing for anyone who hasn’t seen it yet.')) return;
+    if (!confirmed('Retirar', `“${a.title}”`, 'Ele deixa de aparecer para quem ainda não viu.')) return;
     setAnnBusy(true);
     const ok = await adminDeleteAnnouncement(a.id);
     setAnnBusy(false);
     if (ok) setAnnouncements((rows) => rows.filter((r) => r.id !== a.id));
-    setAnnStatus(ok ? `Retired "${a.title}".` : adminFail('retire the announcement'));
+    setAnnStatus(ok ? `"${a.title}" retirado.` : adminFail('retirar o comunicado'));
   };
 
   const isCinematic = annKind !== 'patch';
@@ -373,7 +373,7 @@ export function Admin({
       <div className="ds-section adm-wide">
         <AdminHeader tab={tab} setTab={setTab} />
         {/* every tab opens on an h2 under the page h1, so AdminLive's section h3s nest */}
-        <h2 className="ds-h2">Live</h2>
+        <h2 className="ds-h2">Ao vivo</h2>
         <AdminLive onWatch={onWatch} onWatchReplay={onWatchReplay} onOpenUser={openAccount} />
       </div>
     );
@@ -392,19 +392,19 @@ export function Admin({
             <AdminUser userId={openUser} onClose={() => setOpenUser(null)} onWatchReplay={onWatchReplay} />
           ) : (
             <>
-              <h2 className="ds-h2">Find an account</h2>
+              <h2 className="ds-h2">Encontrar uma conta</h2>
               <div className="adm-toolbar">
                 <input
                   type="search"
                   className="ds-input adm-grow"
-                  aria-label="Search accounts"
+                  aria-label="Buscar contas"
                   value={userQuery}
-                  placeholder="Name, @username or account id"
+                  placeholder="Nome, @usuário ou ID da conta"
                   onChange={(e) => setUserQuery(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && void searchUsers(0)}
                 />
                 <button className="ds-btn small" disabled={userBusy || !userQuery.trim()} onClick={() => void searchUsers(0)}>
-                  Search
+                  Buscar
                 </button>
                 {users.length > 0 && (
                   <button
@@ -424,22 +424,22 @@ export function Admin({
                       )
                     }
                   >
-                    Export CSV
+                    Exportar CSV
                   </button>
                 )}
               </div>
               {users.length === 0 ? (
                 <div className="ds-empty">
-                  <div className="big">No account open</div>
-                  {userStatus ?? 'Search above, or open a name from the Live, Moderation or Audit tab.'}
+                  <div className="big">Nenhuma conta aberta</div>
+                  {userStatus ?? 'Busque acima, ou abra um nome pelas abas Ao vivo, Moderação ou Auditoria.'}
                 </div>
               ) : (
                 <div className="ds-table-scroll">
                   <table className="ds-table adm-table">
                     <thead>
                       <tr>
-                        <th>Account</th>
-                        <th>Membership</th>
+                        <th>Conta</th>
+                        <th>Assinatura</th>
                         <th />
                       </tr>
                     </thead>
@@ -459,19 +459,19 @@ export function Admin({
                           <td className="ds-muted">
                             {u.supporter ? (
                               <>
-                                Supporter until{' '}
+                                Apoiador até{' '}
                                 {u.supporterUntil ? new Date(u.supporterUntil).toLocaleDateString() : '—'}
-                                {u.autoRenews ? ' · auto-renews' : ''}
+                                {u.autoRenews ? ' · renova sozinha' : ''}
                               </>
                             ) : u.role ? (
-                              'Perks by role'
+                              'Benefícios pelo cargo'
                             ) : (
-                              <>No paid membership{u.autoRenews ? ' · Ko-fi linked (lapsed)' : ''}</>
+                              <>Sem assinatura paga{u.autoRenews ? ' · Ko-fi ligado (vencido)' : ''}</>
                             )}
                           </td>
                           <td>
                             <button className="ds-btn ghost small" onClick={() => openAccount(u.userId)}>
-                              Open
+                              Abrir
                             </button>
                           </td>
                         </tr>
@@ -488,7 +488,7 @@ export function Admin({
                     disabled={userBusy}
                     onClick={() => void searchUsers(users.length)}
                   >
-                    Load more
+                    Carregar mais
                   </button>
                 </div>
               )}
@@ -507,18 +507,18 @@ export function Admin({
           opens this tab will ever look at, and the client bundle is meant to stay React +
           Rapier 2D. One extra request behind the `.ds-loading` line every list already has. */}
       {tab === 'analytics' && (
-        <LoadBoundary what="analytics" fallback={<p className="ds-loading">Loading analytics…</p>}>
+        <LoadBoundary what="as estatísticas" fallback={<p className="ds-loading">Carregando estatísticas…</p>}>
           <AdminAnalytics />
         </LoadBoundary>
       )}
 
       {tab === 'server' && (
         <>
-      <h2 className="ds-h2">Server restart</h2>
+      <h2 className="ds-h2">Reinício do servidor</h2>
 
       <div className="admin-card">
         <label className="admin-field">
-          <span>Restart in</span>
+          <span>Reiniciar em</span>
           <input
             type="number"
             className="ds-input"
@@ -527,10 +527,10 @@ export function Admin({
             value={minutes}
             onChange={(e) => setMinutes(Math.max(0, Math.min(60, Number(e.target.value) || 0)))}
           />
-          <span>minutes</span>
+          <span>minutos</span>
         </label>
         <label className="admin-field col">
-          <span>Message</span>
+          <span>Mensagem</span>
           <input type="text" className="ds-input" value={message} maxLength={90} onChange={(e) => setMessage(e.target.value)} />
         </label>
         <div className="admin-buttons">
@@ -541,27 +541,26 @@ export function Admin({
               // a banner on EVERY connected player's screen, so it is asked about like the
               // other console actions that reach past this one account
               confirmed(
-                'Announce a restart to',
-                'every connected player',
-                `They see “${message}” with a ${minutes}-minute countdown. It only warns; it doesn’t restart anything.`,
-              ) && run(() => adminAnnounce(minutes * 60, message), `Announced. Restart in ${minutes} min.`)
+                'Anunciar um reinício para',
+                ' todos os jogadores conectados',
+                `Eles veem “${message}” com uma contagem de ${minutes} minutos. Só avisa; não reinicia nada.`,
+              ) && run(() => adminAnnounce(minutes * 60, message), `Anunciado. Reinício em ${minutes} min.`)
             }
           >
-            ANNOUNCE RESTART
+            ANUNCIAR REINÍCIO
           </button>
           <button
             className="ds-btn ghost"
             disabled={busy}
-            onClick={() => run(() => adminCancelNotice(), 'Notice cleared.')}
+            onClick={() => run(() => adminCancelNotice(), 'Aviso removido.')}
           >
-            CANCEL NOTICE
+            CANCELAR AVISO
           </button>
         </div>
         {status && <p className="ds-hint">{status}</p>}
       </div>
       <p className="ds-hint adm-gap">
-        This only warns players. It doesn’t restart the server. Run your deploy when the
-        countdown reaches 0.
+        Isto só avisa os jogadores. Não reinicia o servidor. Faça o deploy quando a contagem chegar a 0.
       </p>
       <AdminBanners />
         </>
@@ -569,10 +568,10 @@ export function Admin({
 
       {tab === 'content' && (
         <>
-      <h2 className="ds-h2">Announcements</h2>
+      <h2 className="ds-h2">Comunicados</h2>
       <div className="admin-card">
         <label className="admin-field col">
-          <span>Type</span>
+          <span>Tipo</span>
           <select className="ds-select" value={annKind} onChange={(e) => setAnnKind(e.target.value as AnnouncementKind)}>
             {ANN_KINDS.map((k) => (
               <option key={k.value} value={k.value}>{k.label}</option>
@@ -580,31 +579,31 @@ export function Admin({
           </select>
         </label>
         <label className="admin-field col">
-          <span>{isCinematic ? 'Title (the big reveal headline)' : 'Title'}</span>
+          <span>{isCinematic ? 'Título (a manchete da revelação)' : 'Título'}</span>
           <input
             type="text"
             className="ds-input"
             value={annTitle}
             maxLength={80}
-            placeholder={isCinematic ? 'e.g. Act II - The Rising Tide' : 'e.g. Build 42 - gate + intake fixes'}
+            placeholder={isCinematic ? 'ex.: Ato II - A Maré Crescente' : 'ex.: Versão 42 - correções de portão + intake'}
             onChange={(e) => setAnnTitle(e.target.value)}
           />
         </label>
         {isCinematic && (
           <label className="admin-field col">
-            <span>Tagline (optional subtitle under the reveal)</span>
+            <span>Chamada (subtítulo opcional embaixo da revelação)</span>
             <input
               type="text"
               className="ds-input"
               value={annTagline}
               maxLength={80}
-              placeholder="e.g. A NEW SEASON BEGINS"
+              placeholder="ex.: UMA NOVA TEMPORADA COMEÇA"
               onChange={(e) => setAnnTagline(e.target.value)}
             />
           </label>
         )}
         <label className="admin-field col">
-          <span>{isCinematic ? 'Details (shown in “What’s new”) · Markdown' : 'Notes · Markdown'}</span>
+          <span>{isCinematic ? 'Detalhes (aparecem em “Novidades”) · Markdown' : 'Notas · Markdown'}</span>
           <textarea
             className="ds-input admin-textarea"
             value={annBody}
@@ -614,13 +613,13 @@ export function Admin({
             onChange={(e) => setAnnBody(e.target.value)}
           />
           <span className="ds-hint">
-            Supports Markdown: <code>## headings</code>, <code>**bold**</code>, <code>- bullets</code>{' '}
-            (indent to nest), <code>[links](url)</code>, <code>---</code> rules.
+            Aceita Markdown: <code>## títulos</code>, <code>**negrito**</code>, <code>- tópicos</code>{' '}
+            (recue para aninhar), <code>[links](url)</code>, <code>---</code> linhas.
           </span>
         </label>
         {annBody.trim() && (
           <div className="admin-field col">
-            <span className="ds-hint">Preview</span>
+            <span className="ds-hint">Pré-visualização</span>
             <div className="ann-item ann-preview">
               <Markdown text={annBody} className="ann-md" />
             </div>
@@ -628,7 +627,7 @@ export function Admin({
         )}
         <div className="admin-buttons">
           <button className="ds-btn" disabled={annBusy} onClick={publishAnnouncement}>
-            PUBLISH
+            PUBLICAR
           </button>
         </div>
         {annStatus && <p className="ds-hint">{annStatus}</p>}
@@ -642,7 +641,7 @@ export function Admin({
                   <span className="ds-hint"> · {new Date(a.publishedAt).toLocaleDateString()}</span>
                 </span>
                 <button className="ds-btn danger small" disabled={annBusy} onClick={() => retireAnnouncement(a)}>
-                  RETIRE
+                  RETIRAR
                 </button>
               </div>
             ))}
@@ -652,16 +651,16 @@ export function Admin({
 
       {/* the season/act difference lives on the two buttons' titles, and the confirm names the
           period each one creates (design review 10-15) */}
-      <h2 className="ds-h2 adm-sec">Acts and seasons</h2>
+      <h2 className="ds-h2 adm-sec">Atos e temporadas</h2>
       <div className="admin-card">
         <label className="admin-field col">
-          <span>Custom title (optional)</span>
+          <span>Título personalizado (opcional)</span>
           <input
             type="text"
             className="ds-input"
             value={seasonName}
             maxLength={40}
-            placeholder="e.g. Spring Showdown · blank ⇒ Act X · Season Y"
+            placeholder="ex.: Desafio de Primavera · vazio ⇒ Ato X · Temporada Y"
             onChange={(e) => setSeasonName(e.target.value)}
           />
         </label>
@@ -669,23 +668,23 @@ export function Admin({
           <button
             className="ds-btn"
             disabled={seasonBusy}
-            title="Resets the boards within the current act. Past periods stay viewable in the leaderboard’s picker."
+            title="Reinicia os quadros dentro do ato atual. Os períodos antigos continuam visíveis no seletor do ranking."
             onClick={() => startSeason(false)}
           >
-            START NEW SEASON
+            COMEÇAR NOVA TEMPORADA
           </button>
           <button
             className="ds-btn"
             disabled={seasonBusy}
-            title="Rolls the act, restarts the season count at 1 and plays the “A NEW ACT” cinematic."
+            title="Avança o ato, reinicia a contagem de temporadas em 1 e toca a cinemática “UM NOVO ATO”."
             onClick={() => startSeason(true)}
           >
-            START NEW ACT
+            COMEÇAR NOVO ATO
           </button>
           {/* irreversible, unlike the two beside it: a new period archives the old one, a
               purge deletes its replays for good */}
           <button className="ds-btn danger" disabled={seasonBusy} onClick={purgeReplays}>
-            PURGE ARCHIVED REPLAYS
+            APAGAR REPLAYS ARQUIVADOS
           </button>
         </div>
         {seasonStatus && <p className="ds-hint">{seasonStatus}</p>}
@@ -700,31 +699,29 @@ export function Admin({
           the report queue is the thing that arrives on its own and has people waiting on it. */}
       <AdminReports onWatchReplay={onWatchReplay} onOpenUser={openAccount} />
       <hr className="adm-sep" />
-      <h2 className="ds-h2">Moderation · records</h2>
+      <h2 className="ds-h2">Moderação · recordes</h2>
       <p className="ds-sub adm-sub">
-        Inspect a leaderboard bucket (live season) and remove cheated or invalid runs. Deleting a
-        run also deletes its replay. “Clear all” wipes every run by that player, for confirmed
-        cheaters. Both are written to the audit log.
+        Inspecione um grupo do ranking (temporada ao vivo) e remova corridas trapaceadas ou inválidas. Apagar uma corrida também apaga o replay. “Limpar tudo” apaga todas as corridas daquele jogador, para trapaceiros confirmados. Os dois ficam registrados na auditoria.
       </p>
       <div className="admin-card">
         <div className="admin-field">
-          <span>Board</span>
-          <select className="ds-select" aria-label="Game" value={recGame} onChange={(e) => setRecGame(e.target.value as GameId)}>
+          <span>Quadro</span>
+          <select className="ds-select" aria-label="Jogo" value={recGame} onChange={(e) => setRecGame(e.target.value as GameId)}>
             {SEASONS.map((g) => (
               <option key={g.key} value={g.key}>{g.name}</option>
             ))}
           </select>
-          <select className="ds-select" aria-label="Mode" value={recMode} onChange={(e) => setRecMode(e.target.value as RecMode)}>
+          <select className="ds-select" aria-label="Modo" value={recMode} onChange={(e) => setRecMode(e.target.value as RecMode)}>
             <option value="solo">Solo</option>
-            <option value="duo">Duo</option>
+            <option value="duo">Dupla</option>
           </select>
-          <select className="ds-select" aria-label="Drivetrain" value={recDt} onChange={(e) => setRecDt(e.target.value)}>
+          <select className="ds-select" aria-label="Tração" value={recDt} onChange={(e) => setRecDt(e.target.value)}>
             {DRIVETRAINS.map((d) => (
               <option key={d} value={d}>{d}</option>
             ))}
           </select>
           <button className="ds-btn small" disabled={recBusy} onClick={loadRecords}>
-            LOAD
+            CARREGAR
           </button>
           {records.length > 0 && (
             <button
@@ -739,7 +736,7 @@ export function Admin({
                 )
               }
             >
-              Export CSV
+              Exportar CSV
             </button>
           )}
         </div>
@@ -757,14 +754,14 @@ export function Admin({
                 </span>
                 {r.replayId && onWatchReplay && (
                   <button className="ds-btn ghost small" onClick={() => onWatchReplay(r.replayId as string)}>
-                    WATCH
+                    ASSISTIR
                   </button>
                 )}
                 <button className="ds-btn danger small" disabled={recBusy} onClick={() => deleteRecord(r)}>
-                  DELETE
+                  APAGAR
                 </button>
                 <button className="ds-btn danger small" disabled={recBusy} onClick={() => clearUser(r)}>
-                  CLEAR ALL
+                  LIMPAR TUDO
                 </button>
               </div>
             ))}

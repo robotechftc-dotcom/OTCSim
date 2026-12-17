@@ -66,10 +66,10 @@ const Ctx = createContext<FriendsCtx | null>(null);
  * admin console uses, kept here because non-admin code does not import adminBits). Block
  * also says what it DOES, because nothing else on screen does any more. */
 export const confirmUnfriend = (username: string): boolean =>
-  window.confirm(`Unfriend @${username}? You can send them a request again later.`);
+  window.confirm(`Desfazer amizade com @${username}? Você pode mandar um pedido de novo depois.`);
 export const confirmBlock = (username: string): boolean =>
   window.confirm(
-    `Block @${username}? They can no longer challenge you or see you online, and any friendship between you ends.`,
+    `Bloquear @${username}? Ele não vai mais poder desafiar você nem ver você on-line, e qualquer amizade entre vocês termina.`,
   );
 
 /** the number of toasts kept on screen at once — a challenge storm shouldn't
@@ -352,7 +352,7 @@ export function FriendToasts({
     <div
       className="fr-toasts"
       role="region"
-      aria-label="Friend notifications"
+      aria-label="Notificações de amigos"
       aria-live="polite"
       onMouseEnter={() => pauseToasts(true)}
       onMouseLeave={() => pauseToasts(false)}
@@ -375,8 +375,8 @@ export function FriendToasts({
               {t.kind === 'invite'
                 ? challengeLine(t.invite?.format ?? null)
                 : t.kind === 'declined'
-                  ? `declined your ${formatLabel(t.format ?? null)}`
-                  : 'sent you a friend request'}
+                  ? `recusou seu ${formatLabel(t.format ?? null)}`
+                  : 'mandou um pedido de amizade'}
             </span>
           </button>
           <span className="fr-actions">
@@ -392,7 +392,7 @@ export function FriendToasts({
                     dismissToast(t.id);
                   }}
                 >
-                  Accept
+                  Aceitar
                 </button>
                 {/* GHOST, as in the panel and the flyout. Bordered, it read as a
                     second competing action where the other two places read as one
@@ -404,7 +404,7 @@ export function FriendToasts({
                     dismissToast(t.id);
                   }}
                 >
-                  Decline
+                  Recusar
                 </button>
               </>
             )}
@@ -416,10 +416,10 @@ export function FriendToasts({
                   dismissToast(t.id);
                 }}
               >
-                Accept
+                Aceitar
               </button>
             )}
-            <button className="ds-btn small ghost" aria-label="Dismiss" onClick={() => dismissToast(t.id)}>
+            <button className="ds-btn small ghost" aria-label="Dispensar" onClick={() => dismissToast(t.id)}>
               ✕
             </button>
           </span>

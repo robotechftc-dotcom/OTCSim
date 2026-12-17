@@ -30,7 +30,7 @@ import { practiceSeatsFor } from '../settings';
 export const botLabel = (tier: string): string => tier.charAt(0).toUpperCase() + tier.slice(1);
 
 /** the seats beside the player, in `PracticeSeats` order */
-const SEAT_LABELS = ['Partner', 'Opponent 1', 'Opponent 2'] as const;
+const SEAT_LABELS = ['Parceiro', 'Adversário 1', 'Adversário 2'] as const;
 /** `.ds-opts`'s column modifiers by tile count, so a tier row lines up with the seat row */
 const COLS = { 2: 'two', 3: 'three', 4: 'four', 5: 'five' } as const;
 
@@ -109,12 +109,12 @@ export function MatchSetup({
     const file = event.target.files?.[0];
     if (!file) return;
     if (!file.name.endsWith('.pp')) {
-      setImportNotice('Pick a .pp file.', 'error');
+      setImportNotice('Escolha um arquivo .pp.', 'error');
       event.target.value = '';
       return;
     }
     if (settings.savedAutos.length >= MAX_SAVED_AUTOS) {
-      setImportNotice(`You can save up to ${MAX_SAVED_AUTOS} autos. Delete one first.`, 'warning');
+      setImportNotice(`Você pode salvar até ${MAX_SAVED_AUTOS} autônomos. Apague um primeiro.`, 'warning');
       event.target.value = '';
       return;
     }
@@ -124,7 +124,7 @@ export function MatchSetup({
         const content = e.target?.result as string;
         const data = JSON.parse(content);
         if (!data.startPoint || !data.lines) {
-          throw new Error('Invalid file format: missing required fields (startPoint or lines)');
+          throw new Error('Formato inválido: faltam campos obrigatórios (startPoint ou lines)');
         }
         const transformedStartPoint = transformPathPoint(data.startPoint);
         const normalizedLines = normalizeLines(data.lines || []);
@@ -142,19 +142,19 @@ export function MatchSetup({
           autoPath: autoPathData,
           autoPathEnabled: true,
         });
-        setImportNotice(`Saved ${file.name}.`, 'success');
+        setImportNotice(`${file.name} salvo.`, 'success');
       } catch (error) {
         const errMsg = getErrorMessage(error);
-        const message = errMsg.includes('Invalid file format')
-          ? 'That isn’t a Pedro Pathing file.'
-          : `Couldn’t read that file. ${errMsg}`;
+        const message = errMsg.includes('Formato de arquivo inválido')
+          ? 'Isso não é um arquivo do Pedro Pathing.'
+          : `Não foi possível ler esse arquivo. ${errMsg}`;
         setImportNotice(message, 'error');
       } finally {
         event.target.value = '';
       }
     };
     reader.onerror = () => {
-      setImportNotice('Couldn’t read that file.', 'error');
+      setImportNotice('Não foi possível ler esse arquivo.', 'error');
       event.target.value = '';
     };
     reader.readAsText(file);
@@ -202,12 +202,12 @@ export function MatchSetup({
     <>
     <section className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Match setup</h2>
+        <h2 className="ds-panel-title">Configuração da partida</h2>
       </div>
 
       <div className="ds-panel-body stack">
         <section className="ds-sec">
-          <h2>Alliance</h2>
+          <h2>Aliança</h2>
           {/* ALL CAPS here is the deliberate one `docs/area/ui.md` records: an alliance reads
               RED and BLUE on the FTC scoring display and in this app's own HUD chips, and a
               sentence-case alliance would be the only place in DSIM that disagrees. */}
@@ -217,20 +217,20 @@ export function MatchSetup({
               aria-pressed={settings.alliance === 'red'}
               onClick={() => setAlliance('red')}
             >
-              <span className="ot">RED</span>
+              <span className="ot">VERMELHA</span>
             </button>
             <button
               className={`ds-opt blue ${settings.alliance === 'blue' ? 'on' : ''}`}
               aria-pressed={settings.alliance === 'blue'}
               onClick={() => setAlliance('blue')}
             >
-              <span className="ot">BLUE</span>
+              <span className="ot">AZUL</span>
             </button>
           </div>
         </section>
 
         <section className="ds-sec">
-          <h2>Start position</h2>
+          <h2>Posição inicial</h2>
           {StartEd ? (
             <StartEd
               maxSaved={maxSaved}
@@ -280,7 +280,7 @@ export function MatchSetup({
         {runsAutoPaths && (
         <section className="ds-sec">
           <h2>
-            Auto path{' '}
+            Trajeto do autônomo{' '}
             <span className="ds-count">
               {settings.savedAutos.length}/{MAX_SAVED_AUTOS}
             </span>
@@ -299,13 +299,13 @@ export function MatchSetup({
                   >
                     <span className="ot">{a.fileName}</span>
                     <span className="od">
-                      {a.lines?.length ?? 0} segments
+                      {a.lines?.length ?? 0} segmentos
                     </span>
                   </button>
                   <button
                     className="ds-opt-del"
-                    title="Delete this auto"
-                    aria-label={`Delete ${a.fileName}`}
+                    title="Apagar este autônomo"
+                    aria-label={`Apagar ${a.fileName}`}
                     onClick={() => deleteAuto(i)}
                   >
                     ✕
@@ -315,7 +315,7 @@ export function MatchSetup({
             })}
             {settings.savedAutos.length < MAX_SAVED_AUTOS && (
               <label className="ds-opt ds-opt-add">
-                <span className="ot">Import a .pp file</span>
+                <span className="ot">Importar um arquivo .pp</span>
                 <input type="file" accept=".pp" onChange={handleFileChange} style={{ display: 'none' }} />
               </label>
             )}
@@ -325,7 +325,7 @@ export function MatchSetup({
               the off state cannot otherwise tell you was demoted to a sub-line. */}
           {settings.autoPath && (
             <ToggleRow
-              label={`Run ${settings.autoPath.fileName}`}
+              label={`Rodar ${settings.autoPath.fileName}`}
               value={settings.autoPathEnabled}
               onPick={(autoPathEnabled) => set({ autoPathEnabled })}
             />
@@ -336,7 +336,7 @@ export function MatchSetup({
             </p>
           )}
           <p className="ds-hint">
-            Build a <code>.pp</code> path at{' '}
+            Monte um trajeto <code>.pp</code> em{' '}
             <a href="https://visualizer.pedropathing.com" target="_blank" rel="noreferrer">
               visualizer.pedropathing.com
             </a>
@@ -353,7 +353,7 @@ export function MatchSetup({
         for themselves. */}
     <section className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Practice</h2>
+        <h2 className="ds-panel-title">Treino</h2>
       </div>
       <div className="ds-panel-body stack">
         {/* BIOBUZZ 3D SEAM: which physics a SOLO practice steps on — absent reads '3d',
@@ -364,14 +364,14 @@ export function MatchSetup({
             setting on two screens. */}
         {physicsOptions?.includes('3d') && (
           <section className="ds-sec">
-            <h2>Practice physics</h2>
+            <h2>Física do treino</h2>
             <OptRow<'2d' | '3d'>
               value={settings.practicePhysics ?? '3d'}
               cols="two"
               onPick={(practicePhysics) => set({ practicePhysics })}
               options={[
-                { v: '2d', t: '2D', d: 'Lighter on a slow machine' },
-                { v: '3d', t: '3D', d: 'What ranked and record rooms run' },
+                { v: '2d', t: '2D', d: 'Mais leve em máquinas lentas' },
+                { v: '3d', t: '3D', d: 'O que as salas ranqueadas e de recorde usam' },
               ]}
             />
           </section>
@@ -382,7 +382,7 @@ export function MatchSetup({
             while the seat is not AI, so picking AI moves nothing below it. A Dummy is an inert
             robot to be bumped into; it never drives. */}
         <section className="ds-sec">
-          <h2>Robots</h2>
+          <h2>Robôs</h2>
           {SEAT_LABELS.map((label, i) => (
             <div className="ds-seat" key={label}>
               <OptRow<PracticeSeatKind>
@@ -392,8 +392,8 @@ export function MatchSetup({
                 mini
                 onPick={(kind) => setSeat(i, { kind })}
                 options={[
-                  { v: 'none', t: 'None' },
-                  { v: 'dummy', t: 'Dummy' },
+                  { v: 'none', t: 'Nenhum' },
+                  { v: 'dummy', t: 'Boneco' },
                   ...(botDriver ? [{ v: 'ai' as const, t: 'AI' }] : []),
                 ]}
               />

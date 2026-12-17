@@ -20,10 +20,10 @@ const TITLE_ID = 'ds-auth-title';
 const UNAME_HINT_ID = 'ds-auth-uname-hint';
 
 const TITLES: Record<AuthMode, string> = {
-  in: 'Sign in',
-  up: 'Create account',
-  forgot: 'Reset your password',
-  verify: 'Verify your email',
+  in: 'Entrar',
+  up: 'Criar conta',
+  forgot: 'Redefinir sua senha',
+  verify: 'Confirmar seu e-mail',
 };
 
 /** Sign-in / sign-up modal (email+password and Google), styled to Direction A.
@@ -67,7 +67,7 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
-      setError('Couldn’t copy. Long-press the address bar to copy this link.');
+      setError('Não foi possível copiar. Segure na barra de endereço para copiar este link.');
     }
   };
 
@@ -91,7 +91,7 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
      */
     if (mode === 'up' && !agreed) {
       setError(
-        'Accept the Terms of Use and Privacy Policy to create an account.',
+        'Aceite os Termos de Uso e a Política de Privacidade para criar uma conta.',
       );
       return;
     }
@@ -153,8 +153,8 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
         describeAuthError(
           err,
           mode === 'up'
-            ? 'Couldn’t create the account. Try again.'
-            : 'Couldn’t sign in. Check your email and password, then try again.',
+            ? 'Não foi possível criar a conta. Tente de novo.'
+            : 'Não foi possível entrar. Confira seu e-mail e senha e tente de novo.',
         ),
       );
     } finally {
@@ -192,7 +192,7 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
       await client.signIn.social({ provider: 'google', callbackURL: window.location.href });
     } catch (err) {
       // same reason as `submit` — the raw SDK message is not this app's voice
-      setError(describeAuthError(err, 'Couldn’t start Google sign-in. Try again in a moment.'));
+      setError(describeAuthError(err, 'Não foi possível iniciar o login com o Google. Tente de novo em instantes.'));
     }
   };
 
@@ -219,14 +219,14 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
       const got = await oauth(url, callbackURL);
       if (got.cancelled) return; // they closed the window: nothing to say
       if (!got.verifier) {
-        setError('Google sign-in didn’t finish. Try again.');
+        setError('O login com o Google não terminou. Tente de novo.');
         return;
       }
       const back = new URL(window.location.href);
       back.searchParams.set('neon_auth_session_verifier', got.verifier);
       window.location.href = back.toString();
     } catch (err) {
-      setError(describeAuthError(err, 'Couldn’t start Google sign-in. Try again in a moment.'));
+      setError(describeAuthError(err, 'Não foi possível iniciar o login com o Google. Tente de novo em instantes.'));
     }
   };
 
@@ -245,29 +245,28 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
       >
         <div className="ds-modal-h">
           <h2 className="ds-dialog-title" id={TITLE_ID}>{TITLES[mode]}</h2>
-          <button className="ds-btn ghost small" onClick={onClose} aria-label="Close"><CloseGlyph /></button>
+          <button className="ds-btn ghost small" onClick={onClose} aria-label="Fechar"><CloseGlyph /></button>
         </div>
         {mode === 'verify' ? (
           <>
             <p className="ds-hint">
-              We sent a code to {email.trim()}. Enter it here, or later from your Profile page.
+              Enviamos um código para {email.trim()}. Digite aqui, ou depois pela sua página de Perfil.
             </p>
             <VerifyCodeForm email={email} onVerified={onClose} id="ds-auth-code" />
             <div className="ds-form-switch">
-              <button className="ds-btn ghost" onClick={onClose}>Later</button>
+              <button className="ds-btn ghost" onClick={onClose}>Depois</button>
             </div>
           </>
         ) : mode === 'forgot' ? (
           <>
             {resetSent ? (
               <p className="ds-hint">
-                If an account exists for {email.trim()}, a reset link is on its way. It works once
-                and expires an hour after it is sent.
+                Se existir uma conta para {email.trim()}, um link de redefinição está a caminho. Ele funciona uma vez e expira uma hora depois de enviado.
               </p>
             ) : (
               <form className="ds-form" onSubmit={sendReset}>
                 <label>
-                  <span>Email</span>
+                  <span>E-mail</span>
                   <input
                     className="ds-input"
                     type="email"
@@ -280,12 +279,12 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
                 {/* the reserved status line (ui-standard §1.4): a failed attempt does not grow the form */}
                 <div className={`ds-form-hint${error ? ' err' : ''}`} role="alert">{error}</div>
                 <button className="ds-btn primary" type="submit" disabled={busy}>
-                  {busy ? 'Sending…' : 'Send reset link'}
+                  {busy ? 'Enviando…' : 'Enviar link de redefinição'}
                 </button>
               </form>
             )}
             <div className="ds-form-switch">
-              <button className="ds-btn ghost" onClick={() => go('in')}>Back to sign in</button>
+              <button className="ds-btn ghost" onClick={() => go('in')}>Voltar para entrar</button>
             </div>
           </>
         ) : (
@@ -296,7 +295,7 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
                   {/* the hint sits OUTSIDE the label, as on the username gate: inside, its
                       text would be read into the input's name as well as its description */}
                   <label>
-                    <span>Username</span>
+                    <span>Nome de usuário</span>
                     <UsernameInput value={username} onChange={setUsername} hintId={UNAME_HINT_ID} status={uname.status} />
                   </label>
                   <span
@@ -309,11 +308,11 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
                 </>
               )}
               <label>
-                <span>Email</span>
+                <span>E-mail</span>
                 <input className="ds-input" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>
               <label>
-                <span>Password</span>
+                <span>Senha</span>
                 <input
                   className="ds-input"
                   type="password"
@@ -329,7 +328,7 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
               {mode === 'in' && (
                 <div className="ds-form-aside">
                   <button type="button" className="ds-linkbtn" onClick={() => go('forgot')}>
-                    Forgot password?
+                    Esqueceu a senha?
                   </button>
                 </div>
               )}
@@ -360,30 +359,29 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
                 disabled={busy || (mode === 'up' && !uname.ok)}
               >
                 {busy
-                  ? mode === 'in' ? 'Signing in…' : 'Creating account…'
-                  : mode === 'in' ? 'Sign in' : 'Create account'}
+                  ? mode === 'in' ? 'Entrando…' : 'Criando conta…'
+                  : mode === 'in' ? 'Entrar' : 'Criar conta'}
               </button>
             </form>
             {embedded ? (
               <div className="ds-form-hint">
-                Google sign-in doesn’t work in this app’s in-app browser. Open this page in
-                Safari or Chrome to continue with Google, or use email above.
+                O login com o Google não funciona no navegador interno deste app. Abra esta página no Safari ou no Chrome para continuar com o Google, ou use o e-mail acima.
                 <button
                   type="button"
                   className="ds-btn ds-form-alt"
                   onClick={copyLink}
                 >
-                  {copied ? 'Link copied. Paste it in your browser' : 'Copy link'}
+                  {copied ? 'Link copiado. Cole no seu navegador' : 'Copiar link'}
                 </button>
               </div>
             ) : (
-              <button className="ds-btn ds-form-alt" onClick={google}>Continue with Google</button>
+              <button className="ds-btn ds-form-alt" onClick={google}>Continuar com o Google</button>
             )}
             <div className="ds-form-switch">
               {mode === 'in' ? (
-                <>New here? <button className="ds-btn ghost" onClick={() => go('up')}>Create an account</button></>
+                <>Primeira vez aqui? <button className="ds-btn ghost" onClick={() => go('up')}>Criar uma conta</button></>
               ) : (
-                <>Have an account? <button className="ds-btn ghost" onClick={() => go('in')}>Sign in</button></>
+                <>Já tem conta? <button className="ds-btn ghost" onClick={() => go('in')}>Entrar</button></>
               )}
             </div>
           </>

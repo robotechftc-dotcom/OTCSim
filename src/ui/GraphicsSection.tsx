@@ -198,7 +198,7 @@ function MaxFpsRow({ value, onPick }: { value: MaxFps; onPick: (v: MaxFps) => vo
   // the one word this row ever shows for "no cap" — "Display rate" everywhere the web can see
   // it (the honest name for rAF paced by the compositor), "VSync"/"Unlimited" only once the
   // desktop shell can tell them apart.
-  const capWord = !isDesktop ? 'Display rate' : unlimited ? 'Unlimited' : 'VSync';
+  const capWord = !isDesktop ? 'Taxa de exibição' : unlimited ? 'Ilimitada' : 'VSync';
   const ariaValueText = uncapped ? capWord : `${value} fps`;
   const sliderPos = sliderPosFromFps(value);
 
@@ -208,7 +208,7 @@ function MaxFpsRow({ value, onPick }: { value: MaxFps; onPick: (v: MaxFps) => vo
     <>
       <label className="ds-field">
         <span className="cap">
-          Max frame rate <span className="val">{ariaValueText}</span>
+          Taxa máxima de quadros <span className="val">{ariaValueText}</span>
         </span>
         <input
           className="ds-range"
@@ -219,7 +219,7 @@ function MaxFpsRow({ value, onPick }: { value: MaxFps; onPick: (v: MaxFps) => vo
           list={ticksId}
           value={sliderPos}
           style={rangeFill(sliderPos, GFX_FPS_MIN, GFX_FPS_SLIDER_NO_CAP)}
-          aria-label="Max frame rate"
+          aria-label="Taxa máxima de quadros"
           aria-valuetext={ariaValueText}
           onChange={(e) => {
             setDismissed(false);
@@ -238,7 +238,7 @@ function MaxFpsRow({ value, onPick }: { value: MaxFps; onPick: (v: MaxFps) => vo
 
       <label className="ds-field">
         <span className="cap">
-          Type a rate{' '}
+          Digite uma taxa{' '}
           <span className="val">
             {GFX_FPS_MIN}–{GFX_FPS_MAX} fps
           </span>
@@ -251,7 +251,7 @@ function MaxFpsRow({ value, onPick }: { value: MaxFps; onPick: (v: MaxFps) => vo
           step={1}
           inputMode="numeric"
           placeholder={capWord}
-          aria-label="Max frame rate, typed"
+          aria-label="Taxa máxima de quadros, digitada"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commitDraft}
@@ -270,7 +270,7 @@ function MaxFpsRow({ value, onPick }: { value: MaxFps; onPick: (v: MaxFps) => vo
           either word. */}
       {isDesktop && uncapped && (
         <OptRow
-          label="At the top of the range"
+          label="No topo da faixa"
           value={unlimited}
           cols="two"
           onPick={(v: boolean) => {
@@ -278,8 +278,8 @@ function MaxFpsRow({ value, onPick }: { value: MaxFps; onPick: (v: MaxFps) => vo
             onPick(v ? MAX_FPS_UNLIMITED : MAX_FPS_VSYNC);
           }}
           options={[
-            { v: false, t: 'VSync', d: 'Paced by your display' },
-            { v: true, t: 'Unlimited', d: 'Needs a restart' },
+            { v: false, t: 'VSync', d: 'No ritmo da sua tela' },
+            { v: true, t: 'Ilimitada', d: 'Precisa reiniciar' },
           ]}
         />
       )}
@@ -287,26 +287,25 @@ function MaxFpsRow({ value, onPick }: { value: MaxFps; onPick: (v: MaxFps) => vo
       {/* THE TRUTHS ABOUT UNLIMITED, one per situation, desktop only. */}
       {unlimited && shellTooOld && (
         <p className="ds-hint warn">
-          This copy of the desktop app is older than the setting. Update it from the download
-          page to draw past your display’s refresh.
+          Esta cópia do app para computador é mais antiga que a configuração. Atualize pela página de download para passar da taxa da sua tela.
         </p>
       )}
       {unlimited && !!perf && !needsRestart && perf.active && (
-        <p className="ds-hint ok">The frame-rate limit is off in this session.</p>
+        <p className="ds-hint ok">O limite de quadros está desligado nesta sessão.</p>
       )}
       {needsRestart && !dismissed && (
         <>
           <p className="ds-hint warn">
             {perf?.unlimitedFps
-              ? 'DSIM is still running with your display’s frame-rate limit on. The switch is set for the next launch.'
-              : 'DSIM is still running with the frame-rate limit off. Restarting puts it back.'}
+              ? 'O OTC Simulator ainda está rodando com o limite de quadros da tela ligado. A mudança vale na próxima vez que abrir.'
+              : 'O OTC Simulator ainda está rodando com o limite de quadros desligado. Reiniciar volta ao normal.'}
           </p>
           <div className="ds-field-row">
             <button className="ds-btn small" onClick={() => void bridge?.perf?.relaunch()}>
-              Restart DSIM
+              Reiniciar o OTC Simulator
             </button>
             <button className="ds-btn small ghost" onClick={() => setDismissed(true)}>
-              Not now
+              Agora não
             </button>
           </div>
         </>
@@ -371,7 +370,7 @@ function DriverHeightRow({ value, onChange }: { value: number | null; onChange: 
   return (
     <div className="ds-field">
       <span className="cap">
-        Your height <span className="val">{value != null ? `${value.toFixed(1)} in eye level` : 'Not set'}</span>
+        Sua altura <span className="val">{value != null ? `${value.toFixed(1)} pol na altura dos olhos` : 'Não definida'}</span>
       </span>
       <OptRow<'ftin' | 'cm'>
         value={unit}
@@ -379,7 +378,7 @@ function DriverHeightRow({ value, onChange }: { value: number | null; onChange: 
         mini
         onPick={setUnit}
         options={[
-          { v: 'ftin', t: 'ft / in' },
+          { v: 'ftin', t: 'pés / pol' },
           { v: 'cm', t: 'cm' },
         ]}
       />
@@ -392,7 +391,7 @@ function DriverHeightRow({ value, onChange }: { value: number | null; onChange: 
             min={Math.floor(DRIVER_HEIGHT_MIN_IN / 12)}
             max={Math.floor(DRIVER_HEIGHT_MAX_IN / 12)}
             placeholder="ft"
-            aria-label="Height, feet"
+            aria-label="Altura, pés"
             value={draftFeet}
             onChange={(e) => setDraftFeet(e.target.value)}
             onBlur={commitFtIn}
@@ -405,7 +404,7 @@ function DriverHeightRow({ value, onChange }: { value: number | null; onChange: 
             min={0}
             max={11}
             placeholder="in"
-            aria-label="Height, inches"
+            aria-label="Altura, polegadas"
             value={draftInches}
             onChange={(e) => setDraftInches(e.target.value)}
             onBlur={commitFtIn}
@@ -420,7 +419,7 @@ function DriverHeightRow({ value, onChange }: { value: number | null; onChange: 
           min={Math.round(cmFromIn(DRIVER_HEIGHT_MIN_IN))}
           max={Math.round(cmFromIn(DRIVER_HEIGHT_MAX_IN))}
           placeholder="cm"
-          aria-label="Height, centimetres"
+          aria-label="Altura, centímetros"
           value={draftCm}
           onChange={(e) => setDraftCm(e.target.value)}
           onBlur={commitCm}
@@ -429,13 +428,13 @@ function DriverHeightRow({ value, onChange }: { value: number | null; onChange: 
       )}
       {value != null && (
         <button className="ds-btn small ghost" onClick={() => onChange(null)}>
-          Clear
+          Limpar
         </button>
       )}
       {/* the one thing the label cannot say: WHICH camera this moves, and that the answer is
           only ever that one. Everything about "your real eye level" is already in the label
           and in the value beside it. */}
-      <p className="ds-hint">Used by the driver camera only.</p>
+      <p className="ds-hint">Usada só pela câmera do piloto.</p>
     </div>
   );
 }
@@ -458,42 +457,42 @@ function FreeCamRows({ nav }: { nav: FreeCamNav }) {
   return (
     <>
       <OptRow
-        label="Free camera mouse"
+        label="Mouse da câmera livre"
         value={nav.preset}
         cols="three"
         onPick={(preset: FreeCamPreset) => set({ preset })}
         options={FREE_CAM_PRESETS.map((v) => ({ v, t: FREE_CAM_PRESET_LABEL[v] }))}
       />
-      <p className="ds-hint">{FREE_CAM_PRESET_HINT[nav.preset]} · double-click to reset</p>
+      <p className="ds-hint">{FREE_CAM_PRESET_HINT[nav.preset]} · clique duas vezes para resetar</p>
       {nav.preset === 'custom' && <FreeCamCustomRows nav={nav} />}
       <details className="ds-fold inset">
-        <summary>Free camera options</summary>
+        <summary>Opções da câmera livre</summary>
         <div className="ds-fold-body">
           <OptRow
-            label="Scroll zoom"
+            label="Zoom na rolagem"
             value={nav.wheel}
             cols="three"
             onPick={(wheel: 'preset' | 'in' | 'out') => set({ wheel })}
             options={[
-              { v: 'preset' as const, t: 'Preset default' },
-              { v: 'in' as const, t: 'Forward zooms in' },
-              { v: 'out' as const, t: 'Forward zooms out' },
+              { v: 'preset' as const, t: 'Padrão da predefinição' },
+              { v: 'in' as const, t: 'Para frente aproxima' },
+              { v: 'out' as const, t: 'Para frente afasta' },
             ]}
           />
-          <ToggleRow label="Zoom to cursor" value={nav.zoomToCursor} onPick={(zoomToCursor) => set({ zoomToCursor })} />
-          <ToggleRow label="Smoothing" value={nav.smoothing} onPick={(smoothing) => set({ smoothing })} />
-          <ToggleRow label="Invert orbit left and right" value={nav.invertOrbitX} onPick={(invertOrbitX) => set({ invertOrbitX })} />
-          <ToggleRow label="Invert orbit up and down" value={nav.invertOrbitY} onPick={(invertOrbitY) => set({ invertOrbitY })} />
-          <ToggleRow label="Invert pan" value={nav.invertPan} onPick={(invertPan) => set({ invertPan })} />
-          <SpeedRow label="Orbit speed" value={nav.orbitSpeed} onPick={(orbitSpeed) => set({ orbitSpeed })} />
-          <SpeedRow label="Pan speed" value={nav.panSpeed} onPick={(panSpeed) => set({ panSpeed })} />
-          <SpeedRow label="Zoom speed" value={nav.zoomSpeed} onPick={(zoomSpeed) => set({ zoomSpeed })} />
+          <ToggleRow label="Zoom no cursor" value={nav.zoomToCursor} onPick={(zoomToCursor) => set({ zoomToCursor })} />
+          <ToggleRow label="Suavização" value={nav.smoothing} onPick={(smoothing) => set({ smoothing })} />
+          <ToggleRow label="Inverter órbita esquerda e direita" value={nav.invertOrbitX} onPick={(invertOrbitX) => set({ invertOrbitX })} />
+          <ToggleRow label="Inverter órbita cima e baixo" value={nav.invertOrbitY} onPick={(invertOrbitY) => set({ invertOrbitY })} />
+          <ToggleRow label="Inverter arraste" value={nav.invertPan} onPick={(invertPan) => set({ invertPan })} />
+          <SpeedRow label="Velocidade da órbita" value={nav.orbitSpeed} onPick={(orbitSpeed) => set({ orbitSpeed })} />
+          <SpeedRow label="Velocidade do arraste" value={nav.panSpeed} onPick={(panSpeed) => set({ panSpeed })} />
+          <SpeedRow label="Velocidade do zoom" value={nav.zoomSpeed} onPick={(zoomSpeed) => set({ zoomSpeed })} />
           <div className="ds-actions">
             <button
               className="ds-btn small"
               onClick={() => setFreeCamNav({ ...FREE_CAM_NAV_DEFAULT, preset: nav.preset, custom: { ...FREE_CAM_NAV_DEFAULT.custom } })}
             >
-              Reset camera options
+              Resetar opções da câmera
             </button>
           </div>
         </div>
@@ -527,9 +526,9 @@ function SpeedRow({ label, value, onPick }: { label: string; value: number; onPi
 }
 
 const CUSTOM_GESTURES: readonly { g: FreeCamGesture; label: string }[] = [
-  { g: 'orbit', label: 'Orbit' },
-  { g: 'pan', label: 'Pan' },
-  { g: 'zoom', label: 'Zoom by dragging' },
+  { g: 'orbit', label: 'Órbita' },
+  { g: 'pan', label: 'Arrastar' },
+  { g: 'zoom', label: 'Zoom arrastando' },
 ];
 
 /**
@@ -612,7 +611,7 @@ function FreeCamCustomRows({ nav }: { nav: FreeCamNav }) {
 
   return (
     <div className="ds-field">
-      <span className="cap">Custom buttons</span>
+      <span className="cap">Botões personalizados</span>
       <div className="ds-opts three">
         {CUSTOM_GESTURES.map(({ g, label }) => (
           // ARMED IS NOT CHOSEN: `.on` + `aria-pressed` made a tile waiting for a mouse button look
@@ -623,7 +622,7 @@ function FreeCamCustomRows({ nav }: { nav: FreeCamNav }) {
             onClick={() => setCapture(capture === g ? null : g)}
           >
             <span className="ot">{label}</span>
-            <span className="od">{capture === g ? 'Press a mouse button' : freeCamBindLabel(nav.custom[g])}</span>
+            <span className="od">{capture === g ? 'Aperte um botão do mouse' : freeCamBindLabel(nav.custom[g])}</span>
           </button>
         ))}
       </div>
@@ -679,34 +678,34 @@ export function GraphicsSection() {
     <>
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <h2 className="ds-panel-title">View</h2>
+          <h2 className="ds-panel-title">Visão</h2>
         </div>
         <div className="ds-panel-body stack">
           <OptRow
-            label="Field view"
+            label="Visão do campo"
             value={view}
             cols="two"
             onPick={setViewPref}
             options={[
-              { v: '2d' as const, t: '2D', d: 'Top-down. No GPU needed' },
+              { v: '2d' as const, t: '2D', d: 'De cima. Não precisa de placa de vídeo' },
               {
                 v: '3d' as const,
                 t: '3D',
                 // the player's own bind (Controls ▸ BIOBUZZ ▸ 3D view), not a literal T
                 d: viewKeyName('viewToggle')
-                  ? `BIOBUZZ only. Press ${viewKeyName('viewToggle')} in a match to switch`
-                  : 'BIOBUZZ only. Bind a key under Controls to switch in a match',
+                  ? `Só BIOBUZZ. Aperte ${viewKeyName('viewToggle')} na partida para trocar`
+                  : 'Só BIOBUZZ. Defina uma tecla em Controles para trocar na partida',
               },
             ]}
           />
           <OptRow
-            label="Camera"
+            label="Câmera"
             value={camera}
             cols="three"
             onPick={setCameraPref}
             options={cameraOptions.map((c) => ({
               v: c,
-              t: c === 'auto' ? 'Auto' : c[0].toUpperCase() + c.slice(1),
+              t: c === 'auto' ? 'Automática' : c[0].toUpperCase() + c.slice(1),
             }))}
           />
           {/* the free camera's mouse layout — only while it is the pick, and never on touch (the
@@ -719,29 +718,29 @@ export function GraphicsSection() {
 
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <h2 className="ds-panel-title">Quality</h2>
+          <h2 className="ds-panel-title">Qualidade</h2>
           <button className="ds-btn small" onClick={resetToAuto}>
-            Reset to Auto
+            Voltar para Automática
           </button>
         </div>
         <div className="ds-panel-body stack">
           <OptRow
-            label="Preset"
+            label="Predefinição"
             value={gfx.preset}
             cols="three"
-            hint={gfx.preset === 'custom' ? `based on ${GFX_PRESET_LABEL[gfx.tier]}` : undefined}
+            hint={gfx.preset === 'custom' ? `baseada em ${GFX_PRESET_LABEL[gfx.tier]}` : undefined}
             onPick={(p: GraphicsPreset) => setGraphicsPreset(p)}
             options={[
               ...PRESETS.map((p) => ({ v: p, t: GFX_PRESET_LABEL[p] })),
               // CUSTOM IS SHOWN BUT NOT PICKABLE-TO: it is what the picker says after you change
               // any single setting below, never a thing you choose. Rendered as a disabled-
               // looking `.static` tile so the row still reads as a complete set of states.
-              ...(gfx.preset === 'custom' ? [{ v: 'custom' as GraphicsPreset, t: 'Custom' }] : []),
+              ...(gfx.preset === 'custom' ? [{ v: 'custom' as GraphicsPreset, t: 'Personalizada' }] : []),
             ]}
           />
           {/* the ONE thing the preset row cannot say for itself: Auto measures rather than
               guesses, and it keeps measuring. */}
-          <p className="ds-hint">Auto measures two seconds of real frames, and lowers itself a step if a match keeps dropping under 40 fps.</p>
+          <p className="ds-hint">A Automática mede dois segundos de quadros reais e desce um nível se a partida ficar abaixo de 40 fps.</p>
         </div>
       </section>
 
@@ -757,16 +756,16 @@ export function GraphicsSection() {
           `.panels`: `.ds-panel + .ds-panel` already owns the gap between them, so the fold body
           must not add a second one. */}
       <details className="ds-fold">
-        <summary>Advanced</summary>
+        <summary>Avançado</summary>
         <div className="ds-fold-body panels">
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <h2 className="ds-panel-title">Resolution</h2>
+          <h2 className="ds-panel-title">Resolução</h2>
         </div>
         <div className="ds-panel-body stack">
           <label className="ds-field">
             <span className="cap">
-              Render scale <span className="val">{s.renderScale}% · capped at {mp(GFX_PIXEL_BUDGET[gfx.tier])}</span>
+              Escala de renderização <span className="val">{s.renderScale}% · limitado a {mp(GFX_PIXEL_BUDGET[gfx.tier])}</span>
             </span>
             <input
               className="ds-range"
@@ -776,7 +775,7 @@ export function GraphicsSection() {
               step={5}
               value={s.renderScale}
               style={rangeFill(s.renderScale, GFX_RENDER_SCALE_MIN, GFX_RENDER_SCALE_MAX)}
-              aria-label="Render scale"
+              aria-label="Escala de renderização"
               aria-valuetext={`${s.renderScale} percent`}
               onChange={(e) => setGraphicsSetting('renderScale', Number(e.target.value))}
             />
@@ -787,12 +786,12 @@ export function GraphicsSection() {
               screen whose effect lives outside the page — see `MaxFpsRow`. */}
           <MaxFpsRow value={s.maxFps} onPick={set('maxFps')} />
           <OptRow
-            label="Anti-aliasing"
+            label="Anti-serrilhado"
             value={s.aa}
             cols="three"
             onPick={set('aa')}
             options={[
-              { v: 'off' as const, t: 'Off' },
+              { v: 'off' as const, t: 'Desligado' },
               { v: 'msaa2' as const, t: 'MSAA 2×' },
               { v: 'msaa4' as const, t: 'MSAA 4×' },
             ]}
@@ -802,36 +801,36 @@ export function GraphicsSection() {
 
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <h2 className="ds-panel-title">Lighting</h2>
+          <h2 className="ds-panel-title">Iluminação</h2>
         </div>
         <div className="ds-panel-body stack">
           <OptRow
-            label="Shadows"
+            label="Sombras"
             value={s.shadows}
             cols="four"
             onPick={set('shadows')}
             options={[
-              { v: 'off' as const, t: 'Off' },
-              { v: 'low' as const, t: 'Low' },
-              { v: 'high' as const, t: 'High' },
-              { v: 'soft' as const, t: 'Soft' },
+              { v: 'off' as const, t: 'Desligadas' },
+              { v: 'low' as const, t: 'Baixas' },
+              { v: 'high' as const, t: 'Altas' },
+              { v: 'soft' as const, t: 'Suaves' },
             ]}
           />
           <OptRow
-            label="Element shadows"
+            label="Sombras dos elementos"
             value={s.elementShadows}
             cols="three"
             onPick={set('elementShadows')}
             options={[
-              { v: 'none' as const, t: 'None' },
-              { v: 'blob' as const, t: 'Blob', d: 'A disc under each one' },
-              { v: 'real' as const, t: 'Real', d: '56 more shadow casters' },
+              { v: 'none' as const, t: 'Nenhuma' },
+              { v: 'blob' as const, t: 'Mancha', d: 'Um disco embaixo de cada um' },
+              { v: 'real' as const, t: 'Real', d: '56 objetos a mais projetando sombra' },
             ]}
           />
           {/* THE ENVIRONMENT PICKER (§4.5). Each HDRI states its download size, because picking
               one is the only control in this whole screen that costs bytes. */}
           <OptRow
-            label="Environment"
+            label="Ambiente"
             value={s.environment}
             cols="three"
             onPick={set('environment')}
@@ -845,24 +844,24 @@ export function GraphicsSection() {
               environments arrive as DATA (`graphics/environments.ts`), so a sentence saying
               "the two with a size" goes stale the day a third lands. A size on a tile means a
               download; no size means generated. Credits are on the Contributors page. */}
-          <p className="ds-hint">A choice with a size downloads once, the first time you pick it.</p>
-          <ToggleRow label="Environment lighting" value={s.envLighting} onPick={set('envLighting')} />
+          <p className="ds-hint">Uma opção com tamanho é baixada uma vez, na primeira vez que você escolhe.</p>
+          <ToggleRow label="Iluminação do ambiente" value={s.envLighting} onPick={set('envLighting')} />
           <ToggleRow
-            label="Reflections"
+            label="Reflexos"
             value={s.reflections}
             onPick={set('reflections')}
-            onDesc="Metal parts pick up the room"
+            onDesc="As peças de metal refletem o ambiente"
           />
         </div>
       </section>
 
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <h2 className="ds-panel-title">Detail</h2>
+          <h2 className="ds-panel-title">Detalhe</h2>
         </div>
         <div className="ds-panel-body stack">
           <OptRow
-            label="Texture filtering"
+            label="Filtragem de textura"
             value={s.anisotropy}
             cols="four"
             onPick={set('anisotropy')}
@@ -874,14 +873,14 @@ export function GraphicsSection() {
             ]}
           />
           <OptRow
-            label="Mesh detail"
+            label="Detalhe das malhas"
             value={s.meshDetail}
             cols="two"
             onPick={set('meshDetail')}
-            hint="applies next time you open the 3D view"
+            hint="vale na próxima vez que abrir a visão 3D"
             options={[
-              { v: 'low' as const, t: 'Low' },
-              { v: 'high' as const, t: 'High' },
+              { v: 'low' as const, t: 'Baixo' },
+              { v: 'high' as const, t: 'Alto' },
             ]}
           />
           {/* THE SCORING ELEMENTS. Both options name what they draw, and the CAD one states its
@@ -890,24 +889,24 @@ export function GraphicsSection() {
               needs no "applies next time" hint: the asset is fetched once and both geometries
               are kept, so the pick lands on the frame it is made. */}
           <OptRow
-            label="Element detail"
+            label="Detalhe dos elementos"
             value={s.elementDetail}
             cols="two"
             onPick={set('elementDetail')}
             options={[
-              { v: 'sphere' as const, t: 'Smooth' },
-              { v: 'cad' as const, t: 'Perforated', d: '2,300 triangles each' },
+              { v: 'sphere' as const, t: 'Liso' },
+              { v: 'cad' as const, t: 'Perfurado', d: '2.300 triângulos cada' },
             ]}
           />
           <OptRow
-            label="Effects"
+            label="Efeitos"
             value={s.effects}
             cols="three"
             onPick={set('effects')}
             options={[
-              { v: 'minimal' as const, t: 'Minimal' },
-              { v: 'standard' as const, t: 'Standard' },
-              { v: 'full' as const, t: 'Full' },
+              { v: 'minimal' as const, t: 'Mínimos' },
+              { v: 'standard' as const, t: 'Padrão' },
+              { v: 'full' as const, t: 'Completos' },
             ]}
           />
         </div>
@@ -915,12 +914,12 @@ export function GraphicsSection() {
 
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <h2 className="ds-panel-title">Camera</h2>
+          <h2 className="ds-panel-title">Câmera</h2>
         </div>
         <div className="ds-panel-body stack">
           <label className="ds-field">
             <span className="cap">
-              Field of view <span className="val">{s.hfov}° wide</span>
+              Campo de visão <span className="val">{s.hfov}° de abertura</span>
             </span>
             <input
               className="ds-range"
@@ -930,28 +929,28 @@ export function GraphicsSection() {
               step={1}
               value={s.hfov}
               style={rangeFill(s.hfov, GFX_FOV_MIN, GFX_FOV_MAX)}
-              aria-label="Field of view"
-              aria-valuetext={`${s.hfov} degrees wide`}
+              aria-label="Campo de visão"
+              aria-valuetext={`${s.hfov} graus de abertura`}
               onChange={(e) => setGraphicsSetting('hfov', Number(e.target.value))}
             />
           </label>
           {/* the one fact the number needs: what a person sees, which is also where the slider stops */}
-          <p className="ds-hint">Measured across the screen. Both of your eyes together see about {GFX_FOV_MAX}°.</p>
+          <p className="ds-hint">Medido de lado a lado da tela. Seus dois olhos juntos veem cerca de {GFX_FOV_MAX}°.</p>
           <OptRow
-            label="Camera motion"
+            label="Movimento da câmera"
             value={s.cameraMotion}
             cols="two"
             onPick={set('cameraMotion')}
             options={[
-              { v: 'reduced' as const, t: 'Reduced' },
-              { v: 'full' as const, t: 'Full' },
+              { v: 'reduced' as const, t: 'Reduzido' },
+              { v: 'full' as const, t: 'Completo' },
             ]}
           />
           <ToggleRow
-            label="Minimap"
+            label="Minimapa"
             value={s.minimap}
             onPick={set('minimap')}
-            onDesc="A second pass over the field"
+            onDesc="Uma segunda passada sobre o campo"
           />
           {/* THE PERFORMANCE OVERLAY ROW IS GONE FROM HERE. It was 3D-only, and it drew its
               own corner div on top of the event log; the read-out is one display for all
@@ -965,7 +964,7 @@ export function GraphicsSection() {
               a disabled switch, which reads as a bug, and beats silence, which reads as an
               oversight to anyone holding the plan doc. */}
           <p className="ds-hint">
-            Not on this build:{' '}
+            Não disponível nesta versão:{' '}
             {GFX_NOT_OFFERED.map((n, i) => (
               <span key={n.label}>
                 {i > 0 && '; '}

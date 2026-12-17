@@ -257,15 +257,15 @@ const LAN_REFUSALS: Record<
   'badcode' | 'taken' | 'busy' | 'auth' | 'nohost' | 'full' | 'toobig' | 'nopeer' | 'closed',
   string
 > = {
-  closed: 'Hosting in a browser tab is not switched on for this server yet.',
-  badcode: "That isn't a valid room code.",
-  taken: 'That code is already in use — try another.',
-  busy: 'This server is holding as many LAN rooms as it can right now. Try again shortly.',
-  auth: 'Sign in to host a LAN game — the match is saved to your account afterwards.',
-  nohost: "Nobody is hosting that code. Check it with the host and try again.",
-  full: 'That LAN room is full.',
-  toobig: 'That connection request was too large.',
-  nopeer: 'That player is no longer connected.',
+  closed: 'Hospedar numa aba do navegador ainda não está ligado neste servidor.',
+  badcode: "Esse não é um código de sala válido.",
+  taken: 'Esse código já está em uso — tente outro.',
+  busy: 'Este servidor está com o máximo de salas de LAN que aguenta agora. Tente de novo em instantes.',
+  auth: 'Entre para hospedar um jogo em LAN — a partida fica salva na sua conta depois.',
+  nohost: "Ninguém está hospedando esse código. Confira com o anfitrião e tente de novo.",
+  full: 'Essa sala de LAN está cheia.',
+  toobig: 'Esse pedido de conexão era grande demais.',
+  nopeer: 'Esse jogador não está mais conectado.',
 };
 
 // Has this machine staged a ranked match whose row might still be sitting in
@@ -1799,7 +1799,7 @@ const httpServer = createServer((req, res) => {
           return;
         }
         const seconds = Math.min(24 * 3600, Math.max(0, Number(u.searchParams.get('seconds') ?? 300) || 0));
-        const message = (u.searchParams.get('msg') || 'Server restarting for an update').slice(0, 200);
+        const message = (u.searchParams.get('msg') || 'O servidor vai reiniciar para uma atualização').slice(0, 200);
         const row = await announceRestart(message, seconds, actor);
         const until = row.endsAt ?? Date.now();
         const notified = broadcastAll({ t: 'serverNotice', kind: 'restart', message, until });
@@ -2003,8 +2003,8 @@ const httpServer = createServer((req, res) => {
             await createAnnouncement({
               kind: bumpAct ? 'act' : 'season',
               title: label,
-              tagline: bumpAct ? 'A NEW ACT BEGINS' : 'A NEW SEASON BEGINS',
-              body: 'Fresh leaderboards and ranked ratings are live. Set a new record and climb from the top.',
+              tagline: bumpAct ? 'UM NOVO ATO COMEÇA' : 'UMA NOVA TEMPORADA COMEÇA',
+              body: 'Rankings e ratings ranqueados novos estão valendo. Marque um novo recorde e suba desde o começo.',
             }).catch((e) => console.error('[admin] announcement failed:', e));
           }
           res.writeHead(200, { ...cors, 'content-type': 'application/json' });
@@ -3318,8 +3318,8 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         code: 'region_full',
         message:
           wantGroup ?
-            'Every server for the Discord activity is busy right now. Try again in a minute.'
-          : 'This region is busy. Pick a different region and try again.',
+            'Todos os servidores da atividade do Discord estão ocupados agora. Tente de novo em um minuto.'
+          : 'Esta região está ocupada. Escolha outra região e tente de novo.',
       });
       return;
     }
@@ -3348,7 +3348,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
      */
     if (r && r.group && r.group !== wantGroup) {
       console.warn(`[admit] refused room ${code}: grouped room, group mismatch`);
-      send({ t: 'error', message: 'That code belongs to a Discord activity. Open it from the activity to join.' });
+      send({ t: 'error', message: 'Esse código é de uma atividade do Discord. Abra pela atividade para entrar.' });
       return;
     }
     if (!r) {
@@ -3439,7 +3439,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         return; // unreachable for a just-created room — its config IS the joiner's
       }
       if (r.config.kind !== want.kind || r.config.record !== want.record || theirGame !== ourGame) {
-        send({ t: 'error', message: 'That code is for a different game mode.' });
+        send({ t: 'error', message: 'Esse código é de outro modo de jogo.' });
         return; // unreachable for a just-created room — its config IS the joiner's
       }
     }
@@ -3628,8 +3628,8 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         ...(busy ? { code: 'in_progress' as const } : {}),
         message:
           busy ?
-            'A match is already running in this room. You can join when it finishes.'
-          : 'This room is full.',
+            'Já tem uma partida rolando nesta sala. Você pode entrar quando ela acabar.'
+          : 'Esta sala está cheia.',
       });
       abandon(); // don't leave an empty just-created room behind
       return;
@@ -3656,7 +3656,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         send({
           t: 'error',
           message:
-            'Verify your email to save a record run. Enter the code we emailed you on your Profile page.',
+            'Confirme seu e-mail para salvar uma corrida de recorde. Digite o código que mandamos por e-mail na sua página de Perfil.',
           code: 'email_unverified',
         });
         abandon();
@@ -3688,7 +3688,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         // sentence stays self-sufficient for every build that predates the code.
         send({
           t: 'error',
-          message: 'You already have a game in progress - rejoin or leave it first.',
+          message: 'Você já tem uma partida em andamento - volte para ela ou saia primeiro.',
           code: 'active_game',
         });
         abandon();
@@ -3782,7 +3782,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
     if (room) return;
     const r = rooms.get(msg.room.toLowerCase());
     if (!r) {
-      send({ t: 'error', message: 'That match is no longer live.' });
+      send({ t: 'error', message: 'Essa partida não está mais ao vivo.' });
       return;
     }
     // ADMISSION CONTROL FOR WATCHERS. A spectator costs the same 30 Hz snapshot stream
@@ -3796,7 +3796,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
     // exactly wrong here — the room is on THIS machine and exists nowhere else. This is
     // the plain-message refusal every client since the first build already renders.
     if (r.spectatorCount() >= MAX_SPECTATORS_PER_ROOM || spectatorTotal >= MAX_SPECTATORS) {
-      send({ t: 'error', message: 'This match already has as many spectators as it can carry. Try again in a moment.' });
+      send({ t: 'error', message: 'Esta partida já tem o máximo de espectadores que aguenta. Tente de novo em instantes.' });
       return;
     }
     // A WATCHER STEPS THE WORLD TOO. A spectator session has no robot to predict, but it
@@ -4065,7 +4065,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         verifyAuthToken(msg.authToken).then(async (u) => {
           if (stale()) return;
           if (!u) {
-            send({ t: 'error', message: 'Sign in to play ranked.' });
+            send({ t: 'error', message: 'Entre para jogar ranqueado.' });
             return;
           }
           /**
@@ -4113,12 +4113,12 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
            * for this user, and that is checked directly.
            */
           if (stagedElsewhere(u.userId)) {
-            send({ t: 'error', message: 'You are already in a ranked match - go back and load into it.' });
+            send({ t: 'error', message: 'Você já está numa partida ranqueada - volte e carregue nela.' });
             return;
           }
           // one live game per user: can't queue ranked while another game is live
           if (activeElsewhere(u.userId, '')) {
-            send({ t: 'error', message: 'You already have a game in progress - rejoin or leave it first.' });
+            send({ t: 'error', message: 'Você já tem uma partida em andamento - volte para ela ou saia primeiro.' });
             return;
           }
           markAuthed(u.userId);
@@ -4130,7 +4130,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
               // Never silently fall back to the OPEN queue here. The player asked
               // to play one specific person; quietly matching them against a
               // stranger for rating is worse than saying it didn't work.
-              send({ t: 'error', message: 'That challenge expired - send a new one.' });
+              send({ t: 'error', message: 'Esse desafio expirou - mande um novo.' });
               return;
             }
             // Same rule as the join path above: the roster name is `profiles.handle`,

@@ -240,48 +240,48 @@ export function BiobuzzStartEditor({
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           role="group"
-          aria-label="Start position field editor"
+          aria-label="Editor de posição inicial no campo"
         />
       </div>
 
       <div className="ds-startpos-side">
         <div className={`ds-startpos-status ${legality.legal ? 'ok' : 'bad'}`}>
-          {legality.legal ? 'Legal setup ✓' : `Not legal: ${legality.reason}. Won’t save.`}
+          {legality.legal ? 'Posição válida ✓' : `Inválida: ${legality.reason}. Não será salva.`}
         </div>
 
         <div className="ds-startpos-inputs">
           <label>
-            <span>X <small>(right +)</small></span>
+            <span>X <small>(direita +)</small></span>
             <input type="number" value={Math.round(pose.x * 10) / 10} step={0.5} onChange={(e) => setField('x', parseFloat(e.target.value))} />
           </label>
           <label>
-            <span>Y <small>(far +)</small></span>
+            <span>Y <small>(longe +)</small></span>
             <input type="number" value={Math.round(pose.y * 10) / 10} step={0.5} onChange={(e) => setField('y', parseFloat(e.target.value))} />
           </label>
           <label>
-            <span>Heading°</span>
+            <span>Direção°</span>
             <input type="number" value={Math.round(pose.headingDeg)} step={5} onChange={(e) => setField('headingDeg', norm360(parseFloat(e.target.value)))} />
           </label>
         </div>
 
         <div className="ds-startpos-tools">
-          <label className="ds-startpos-toggle" title="When on, the robot follows your cursor along the legal band as you drag. Off = free placement (illegal poses aren't saved).">
+          <label className="ds-startpos-toggle" title="Ligado, o robô segue o cursor pela faixa válida enquanto você arrasta. Desligado = posição livre (posições inválidas não são salvas).">
             <input type="checkbox" checked={snapOn} onChange={(e) => setSnapOn(e.target.checked)} />
-            <span>Snap to legal</span>
+            <span>Ajustar à posição válida</span>
           </label>
           {!legality.legal && (
             <button type="button" className="ds-btn ghost small" onClick={() => snapTo(pose)}>
-              Snap now
+              Ajustar agora
             </button>
           )}
         </div>
 
         {lockedCategory ? (
-          <div className="ds-startpos-role">{bbRoleLabel(lockedCategory, alliance)} robot</div>
+          <div className="ds-startpos-role">{bbRoleLabel(lockedCategory, alliance)} robô</div>
         ) : (
-          <div className="ds-segs" role="group" aria-label="Start position">
+          <div className="ds-segs" role="group" aria-label="Posição inicial">
             {/* TOP first for either alliance — which slot that is flips on this point-symmetric field */}
-            {((bbRoleLabel('close', alliance) === 'TOP' ? ['close', 'far'] : ['far', 'close']) as StartCat[]).map((c) => (
+            {((bbRoleLabel('close', alliance) === 'TOPO' ? ['close', 'far'] : ['far', 'close']) as StartCat[]).map((c) => (
               <button
                 key={c}
                 type="button"
@@ -323,13 +323,13 @@ export function BiobuzzStartEditor({
                   setDraft(null);
                   onChange({ x: sp.x, y: sp.y, headingDeg: sp.headingDeg });
                 }}
-                title="Your saved position"
+                title="Sua posição salva"
               >
                 <span className="ot">★ {i + 1}</span>
                 <span
                   className="ds-startpos-del"
                   role="button"
-                  aria-label="Delete saved position"
+                  aria-label="Apagar posição salva"
                   onClick={(e) => {
                     e.stopPropagation();
                     onDeleteSaved(cat, i);
@@ -345,10 +345,10 @@ export function BiobuzzStartEditor({
               type="button"
               className="ds-opt mini add"
               disabled={!legality.legal}
-              title={legality.legal ? 'Save this position' : 'Make the position legal first'}
+              title={legality.legal ? 'Salvar esta posição' : 'Deixe a posição válida primeiro'}
               onClick={() => onSave(canon)}
             >
-              <span className="ot">＋ Save</span>
+              <span className="ot">＋ Salvar</span>
             </button>
           )}
         </div>

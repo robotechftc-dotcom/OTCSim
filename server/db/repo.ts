@@ -2399,13 +2399,13 @@ function versusReleased(mode: string | null, stored: number, unanimous: boolean)
 export function replayRefusalMessage(kind: ReplayOwnerKind | null): string {
   switch (kind) {
     case 'versus':
-      return 'This replay is private. Everyone who played in the match has to allow it.';
+      return 'Este replay é privado. Todos que jogaram na partida precisam permitir.';
     case 'practice':
-      return 'That is somebody else’s solo practice run.';
+      return 'Essa é a corrida de treino solo de outra pessoa.';
     case 'lan':
-      return 'This match was played on a self-hosted server. Only the host who uploaded it can watch it back.';
+      return 'Esta partida foi jogada num servidor auto-hospedado. Só o anfitrião que enviou pode assistir.';
     default:
-      return 'This replay is private.';
+      return 'Este replay é privado.';
   }
 }
 
@@ -3542,10 +3542,10 @@ export async function exportAccount(userId: string): Promise<AccountExport | nul
     exportedAt: new Date().toISOString(),
     userId,
     notes: [
-      'Only rows belonging to this account are included. Other players in a match you played are deliberately absent — their names, ids and ratings are theirs, not yours.',
-      'Replays are listed by id and metadata. The input log itself is tens of kilobytes per match and is downloadable one at a time from the app.',
-      'Your sign-in identity (email address and password) lives with the authentication provider, not in this database, so it is not in this file.',
-      'Settings, theme and other on-device values are in your browser, not here. The privacy page lists every key and your browser can show you their contents.',
+      'Só entram linhas desta conta. Os outros jogadores de uma partida que você jogou ficam de fora de propósito — os nomes, IDs e ratings são deles, não seus.',
+      'Os replays aparecem por ID e metadados. O registro de entradas tem dezenas de kilobytes por partida e pode ser baixado um de cada vez pelo app.',
+      'Sua identidade de login (e-mail e senha) fica com o provedor de autenticação, não neste banco de dados, então não está neste arquivo.',
+      'Configurações, tema e outros valores do dispositivo ficam no seu navegador, não aqui. A página de privacidade lista cada chave, e seu navegador pode mostrar o conteúdo delas.',
     ],
     account: {
       handle: p.handle,
@@ -6523,7 +6523,7 @@ export type TagResolution =
   | { ok: false; error: string };
 export async function resolvePlayerTag(tag: string): Promise<TagResolution> {
   const t = tag.trim();
-  if (!t) return { ok: false, error: 'Empty tag.' };
+  if (!t) return { ok: false, error: 'Tag vazia.' };
   const bare = t.replace(/^@/, '');
   type Row = { user_id: string; handle: string; username: string | null };
   const byId = await q<Row>(`select user_id, handle, username from profiles where user_id = $1`, [t]);

@@ -46,13 +46,13 @@ export function isConfigureSection(s: string | null): s is ConfigureSection {
  * as unfinished. The narrow layouts hide `.sh` with the rail's `.rh`.
  */
 const LABELS: Record<ConfigureSection, { label: string; hint: string }> = {
-  robot: { label: 'Robot', hint: 'Presets, build, intake' },
-  controls: { label: 'Controls', hint: 'Keyboard & gamepad' },
-  match: { label: 'Match', hint: 'Alliance, start, autos' },
+  robot: { label: 'Robô', hint: 'Pré-montados, montagem, intake' },
+  controls: { label: 'Controles', hint: 'Teclado e controle' },
+  match: { label: 'Partida', hint: 'Aliança, início, autônomos' },
   // route key stays 'audio' — /configure/audio is deep-linkable and already shipped
-  audio: { label: 'Audio and visual', hint: 'Sounds, voice & theme' },
-  graphics: { label: 'Graphics', hint: '3D view quality' },
-  network: { label: 'Network', hint: 'Client prediction' },
+  audio: { label: 'Áudio e visual', hint: 'Sons, voz e tema' },
+  graphics: { label: 'Gráficos', hint: 'Qualidade da visão 3D' },
+  network: { label: 'Rede', hint: 'Previsão no cliente' },
 };
 
 /**
@@ -91,13 +91,13 @@ export function Configure({
   if (!sections.includes(section)) section = 'robot';
   return (
     <>
-      <h1 className="ds-h1">Configure</h1>
+      <h1 className="ds-h1">Configurar</h1>
 
       <div className="ds-subnav-layout">
         {/* LINKS, not buttons: each section is a real route, so it can be middle-clicked,
             opened in a tab or copied. A plain left click routes in-app, the same as the
             footer's `FootLink` (AppShell.tsx); a modified click is left to the browser. */}
-        <nav className="ds-subnav" aria-label="Configure sections">
+        <nav className="ds-subnav" aria-label="Seções de configuração">
           {sections.map((s) => (
             <a
               key={s}
@@ -130,7 +130,7 @@ export function Configure({
           )}
           {section === 'audio' && <AudioSection settings={settings} onChange={onChange} />}
           {section === 'graphics' && (
-            <LoadBoundary what="the graphics settings" fallback={<div className="ds-loading">Loading graphics settings…</div>}>
+            <LoadBoundary what="as configurações de gráficos" fallback={<div className="ds-loading">Carregando configurações de gráficos…</div>}>
               <GraphicsSection />
             </LoadBoundary>
           )}

@@ -113,7 +113,7 @@ export function AdSlot({ unit, className }: { unit: AdUnit; className?: string }
       style={{ width: w, height: h + LABEL_H }}
     >
       {/* the label is required by AdSense: ads must be distinguishable from content */}
-      <span className="ad-slot-label">Advertisement</span>
+      <span className="ad-slot-label">Anúncio</span>
       <ins
         ref={ref}
         className="adsbygoogle"

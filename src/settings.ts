@@ -163,7 +163,7 @@ export function practiceSetups(
       setups.push({
         id,
         alliance,
-        spec: { ...DEFAULT_SPEC, name: `Dummy ${id}`, teamName: 'Practice', teamNumber: 0 },
+        spec: { ...DEFAULT_SPEC, name: `Boneco ${id}`, teamName: 'Treino', teamNumber: 0 },
         assists: { ...DEFAULT_ASSISTS, autoIntake: false, autoFire: false },
         startIndex,
         passive: true,

@@ -503,7 +503,7 @@ export function App() {
     // straight onto a season it must not name. Measured before the guard: the
     // home eyebrow read "BIOBUZZ presented by RTX" and the URL canonicalized to
     // /biobuzz, on a build whose picker does not list it.
-    const visible = gameVisible(s.game) ? s : switchGame(s, 'decode');
+    const visible = gameVisible(s.game) ? s : switchGame(s, 'biobuzz');
     if (isWebHistory) {
       const g = parsePath(window.location.pathname, visible.game).game;
       if (g !== visible.game) return switchGame(visible, g);
@@ -1446,7 +1446,7 @@ export function App() {
     // server — it has no accounts at all — so the roster is what the match itself carries.
     // The cloud re-sanitizes every field of this; see `server/api.ts`.
     const participants: LanParticipant[] = sess.setups.map((su) => ({
-      name: su.spec.name || `Driver ${su.id}`,
+      name: su.spec.name || `Piloto ${su.id}`,
       teamName: su.spec.teamName || undefined,
       teamNumber: su.spec.teamNumber || undefined,
       alliance: su.alliance,
@@ -2271,11 +2271,9 @@ export function App() {
       )}
       {/* one-time "this sim isn't realistic" disclaimer for Chain Reaction */}
       {showChainDisclaimer && (
-        <OverlayDialog title="Chain Reaction in DSIM" onClose={dismissChainDisclaimer}>
+        <OverlayDialog title="Chain Reaction no OTC Simulator" onClose={dismissChainDisclaimer}>
           <p className="ds-sub overlay-sub">
-            Chain Reaction is the <b>Unofficial FTC Discord’s CAD Competition</b> game.
-            DSIM’s version is a rough, for-fun approximation: <b>robots here don’t drive,
-            shoot or score like the real ones will</b>, so don’t base CAD decisions on it.
+            Chain Reaction é o jogo da <b>Competição de CAD do Discord Unofficial FTC</b> . A versão daqui é uma aproximação grosseira, só por diversão: <b>os robôs não andam, lançam nem pontuam como os reais</b>, então não baseie decisões de CAD nela.
           </p>
           {/* SENTENCE CASE, and `.ds-dialog-actions` to drop the all-caps
               tracking with it. These five are SHELL dialogs — the same surface
@@ -2284,7 +2282,7 @@ export function App() {
               on. Shipping `GOT IT` here beside `Got it` there was one word in
               two casings in one shell. */}
           <div className="overlay-buttons ds-dialog-actions">
-            <button onClick={dismissChainDisclaimer}>Got it</button>
+            <button onClick={dismissChainDisclaimer}>Entendi</button>
           </div>
         </OverlayDialog>
       )}
@@ -2294,19 +2292,19 @@ export function App() {
           all the forfeit. The body names the game and what leaving it costs (design review
           19-06): a ranked seat left mid-match is still rated, as a loss (`room.ts` `departed`). */}
       {blockedByActive && (
-        <OverlayDialog title="You’re already in a game">
+        <OverlayDialog title="Você já está em uma partida">
           <p className="ds-sub overlay-sub">
             {blockedKind === 'ranked'
-              ? 'Your ranked match is still running. Leaving it counts as a loss.'
+              ? 'Sua partida ranqueada ainda está rolando. Sair conta como derrota.'
               : blockedKind === 'record'
-                ? 'Your record run is still running. Leaving it ends the run.'
-                : 'Your custom room match is still running.'}
+                ? 'Sua corrida de recorde ainda está rolando. Sair encerra a corrida.'
+                : 'A partida da sua sala personalizada ainda está rolando.'}
           </p>
           {/* PRIMARY RIGHTMOST (ui-standard §6), in every dialog below, and `autoFocus` on it:
               `useDialog` otherwise focuses the FIRST control, which is now the forfeit */}
           <div className="overlay-buttons ds-dialog-actions">
             <button className="secondary" onClick={abandonActiveGame}>
-              {blockedKind === 'ranked' ? 'Forfeit match' : blockedKind === 'record' ? 'Leave run' : 'Leave match'}
+              {blockedKind === 'ranked' ? 'Desistir da partida' : blockedKind === 'record' ? 'Sair da corrida' : 'Sair da partida'}
             </button>
             <button
               autoFocus
@@ -2317,7 +2315,7 @@ export function App() {
                 else setActiveGame(null);
               }}
             >
-              Rejoin match
+              Voltar à partida
             </button>
           </div>
         </OverlayDialog>
@@ -2326,24 +2324,23 @@ export function App() {
           One sentence on the menu, instead of the "connection lost" panel on a game screen
           for a match that no longer exists. */}
       {rejoinGone && (
-        <OverlayDialog title="That match is over" onClose={() => setRejoinGone(false)}>
+        <OverlayDialog title="Essa partida acabou" onClose={() => setRejoinGone(false)}>
           <p className="ds-sub overlay-sub">
-            It finished, or it was held open too long for you to get back into.
+            Ela terminou, ou ficou aberta tempo demais para você voltar.
           </p>
           <div className="overlay-buttons ds-dialog-actions">
-            <button onClick={() => setRejoinGone(false)}>Back to menu</button>
+            <button onClick={() => setRejoinGone(false)}>Voltar ao menu</button>
           </div>
         </OverlayDialog>
       )}
       {badStart && (
-        <OverlayDialog title="Start position doesn’t fit this robot" onClose={() => setBadStart(false)}>
+        <OverlayDialog title="A posição inicial não serve para este robô" onClose={() => setBadStart(false)}>
           <p className="ds-sub overlay-sub">
-            Your saved start position isn’t legal for this build. Move it, or pick a preset
-            position.
+            Sua posição inicial salva não é válida para esta montagem. Mova-a ou escolha uma posição pronta.
           </p>
           <div className="overlay-buttons ds-dialog-actions">
             <button className="secondary" onClick={() => setBadStart(false)}>
-              Cancel
+              Cancelar
             </button>
             <button
               autoFocus
@@ -2352,38 +2349,38 @@ export function App() {
                 navigate('configure', { sub: 'match' });
               }}
             >
-              Fix start position
+              Corrigir posição inicial
             </button>
           </div>
         </OverlayDialog>
       )}
       {startBlocked && (
         <OverlayDialog
-          title={lockedOut ? 'Down for maintenance' : 'Server restarting soon'}
+          title={lockedOut ? 'Em manutenção' : 'O servidor vai reiniciar em breve'}
           onClose={() => setStartBlocked(false)}
         >
           <p className="ds-sub overlay-sub">
             {lockedOut
               ? maintenanceLine(maintenance) ??
-                'DSIM is down for maintenance. New games are paused.'
-              : 'Server is restarting shortly. New games are paused for a moment.'}
+                'O OTC Simulator está em manutenção. Novas partidas estão pausadas.'
+              : 'O servidor vai reiniciar em instantes. Novas partidas estão pausadas por um momento.'}
           </p>
           <div className="overlay-buttons ds-dialog-actions">
-            <button onClick={() => setStartBlocked(false)}>Back to menu</button>
+            <button onClick={() => setStartBlocked(false)}>Voltar ao menu</button>
           </div>
         </OverlayDialog>
       )}
       {pendingStart && (
-        <OverlayDialog title="Update required" onClose={() => setPendingStart(null)}>
+        <OverlayDialog title="Atualização necessária" onClose={() => setPendingStart(null)}>
           <p className="ds-sub overlay-sub">
-            A newer version has shipped. Refresh to update before starting.
+            Uma versão nova foi publicada. Recarregue para atualizar antes de começar.
           </p>
           <div className="overlay-buttons ds-dialog-actions">
             <button className="secondary" onClick={() => setPendingStart(null)}>
-              Not now
+              Agora não
             </button>
             <button autoFocus onClick={() => window.location.reload()}>
-              Refresh and update
+              Recarregar e atualizar
             </button>
           </div>
         </OverlayDialog>
@@ -2459,7 +2456,7 @@ export function App() {
       {screen === 'accountreset' && <AccountReset onAccount={() => navigate('account')} />}
       {screen === 'accountverify' && <AccountVerify onAccount={() => navigate('account')} />}
       {screen === 'admin' && isAdmin && (
-        <LoadBoundary what="the console" fallback={<p className="ds-loading">Loading the console…</p>}>
+        <LoadBoundary what="o console" fallback={<p className="ds-loading">Carregando o console…</p>}>
           <Admin onWatch={spectateRoom} onWatchReplay={watchReplay} />
         </LoadBoundary>
       )}

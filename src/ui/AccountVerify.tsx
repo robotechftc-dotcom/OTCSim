@@ -31,7 +31,7 @@ import { VerifyCodeForm } from './VerifyCodeForm';
 export function AccountVerify({ onAccount }: { onAccount: () => void }) {
   return (
     <>
-      <h1 className="ds-h1">Verify your email</h1>
+      <h1 className="ds-h1">Confirme seu e-mail</h1>
       {!authEnabled ? <AuthDisabled /> : <Verify onAccount={onAccount} />}
     </>
   );
@@ -75,27 +75,27 @@ function Verify({ onAccount }: { onAccount: () => void }) {
       disabled={resend === 'sending'}
       aria-busy={resend === 'sending'}
     >
-      Send a new code
+      Enviar um novo código
     </button>
   );
   const resendStatus = (
     <>
-      {resend === 'sent' && <p className="ds-hint ok">A new code is on its way to {email}.</p>}
+      {resend === 'sent' && <p className="ds-hint ok">Um novo código está a caminho de {email}.</p>}
       {resend === 'error' && <p className="ds-hint err">{resendError}</p>}
     </>
   );
 
   // no token: the code path, which is the one Neon Auth actually sends
   if (!ENTRY_TOKEN && !coded) {
-    if (session.isPending) return <div className="ds-loading">Loading…</div>;
+    if (session.isPending) return <div className="ds-loading">Carregando…</div>;
     if (!email) {
       return (
         <div className="ds-panel">
           <div className="ds-panel-h">
-            <span className="ds-panel-title">Sign in to verify</span>
+            <span className="ds-panel-title">Entre para confirmar</span>
           </div>
           <div className="ds-panel-body stack start">
-            <p className="ds-hint">Sign in, then enter the code from the verification email.</p>
+            <p className="ds-hint">Entre e depois digite o código do e-mail de confirmação.</p>
           </div>
         </div>
       );
@@ -104,10 +104,10 @@ function Verify({ onAccount }: { onAccount: () => void }) {
     return (
       <div className="ds-panel">
         <div className="ds-panel-h">
-          <span className="ds-panel-title">Enter your code</span>
+          <span className="ds-panel-title">Digite seu código</span>
         </div>
         <div className="ds-panel-body stack start">
-          <p className="ds-hint">We sent a code to {email}.</p>
+          <p className="ds-hint">Enviamos um código para {email}.</p>
           <VerifyCodeForm email={email} onVerified={() => setCoded(true)} />
           {sendAgainButton}
           {resendStatus}
@@ -121,9 +121,9 @@ function Verify({ onAccount }: { onAccount: () => void }) {
     return (
       <div className="ds-panel">
         <div className="ds-panel-h">
-          <span className="ds-panel-title">Verifying</span>
+          <span className="ds-panel-title">Confirmando</span>
         </div>
-        <div className="ds-loading">Checking your link…</div>
+        <div className="ds-loading">Verificando seu link…</div>
       </div>
     );
   }
@@ -133,21 +133,20 @@ function Verify({ onAccount }: { onAccount: () => void }) {
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <span className="ds-panel-title">Couldn’t verify that link</span>
+        <span className="ds-panel-title">Não foi possível confirmar esse link</span>
       </div>
       <div className="ds-panel-body stack start">
         <p className="ds-hint err">{result.message}</p>
         {result.reason === 'invalid-token' && (
           <p className="ds-hint">
-            Verification links work once. If you have already followed this one, your address is
-            verified.
+            Os links de confirmação funcionam uma vez. Se você já abriu este, seu endereço está confirmado.
           </p>
         )}
         {email && <VerifyCodeForm email={email} onVerified={() => setCoded(true)} />}
         {sendAgainButton}
         {resendStatus}
         <button className="ds-btn ghost" onClick={onAccount}>
-          Go to Profile
+          Ir para o Perfil
         </button>
       </div>
     </div>
@@ -158,12 +157,12 @@ function Verified({ email, onAccount }: { email: string; onAccount: () => void }
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <span className="ds-panel-title">Email verified</span>
+        <span className="ds-panel-title">E-mail confirmado</span>
       </div>
       <div className="ds-panel-body stack start">
-        <p className="ds-hint">{email ? `${email} is verified.` : 'Your address is verified.'}</p>
+        <p className="ds-hint">{email ? `${email} está confirmado.` : 'Seu endereço está confirmado.'}</p>
         <button className="ds-btn primary" onClick={onAccount}>
-          Go to Profile
+          Ir para o Perfil
         </button>
       </div>
     </div>

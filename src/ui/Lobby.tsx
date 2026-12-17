@@ -112,8 +112,8 @@ type Phase = 'entry' | 'connecting' | 'room' | 'error';
  * filled in. They are PLACEHOLDERS now: the box starts empty, and the fallback is applied
  * where it belongs, on the frame that advertises the seat.
  */
-const DEFAULT_DRIVER_NAME = 'Player';
-const DEFAULT_ROBOT_NAME = 'My Robot';
+const DEFAULT_DRIVER_NAME = 'Jogador';
+const DEFAULT_ROBOT_NAME = 'Meu robô';
 
 /** how long a connect may take before this screen says it is still trying. `LobbyClient`
  *  reports nothing between "socket opened" and "retry budget exhausted" (~48 s), so
@@ -423,7 +423,7 @@ export function Lobby({
   function joinWithCode(): void {
     const c = normalizeRoomCode(code);
     if (!isValidRoomCode(c)) {
-      setError(`Enter a valid ${ROOM_CODE_LENGTH}-character room code.`);
+      setError(`Digite um código de sala válido com ${ROOM_CODE_LENGTH} caracteres.`);
       setPhase('error');
       return;
     }
@@ -464,7 +464,7 @@ export function Lobby({
      */
     const adopted = takePendingLanRoom();
     if (!adopted && !roomServerUrl()) {
-      setError('Couldn’t open a custom room: this build has no game server.');
+      setError('Não foi possível abrir uma sala personalizada: esta versão não tem servidor de jogo.');
       setPhase('error');
       return;
     }
@@ -494,7 +494,7 @@ export function Lobby({
       try {
         transport = new WebSocketTransport(url);
       } catch {
-        setError('Couldn’t reach the game server.');
+        setError('Não foi possível conectar ao servidor de jogo.');
         setPhase('error');
         return;
       }
@@ -625,7 +625,7 @@ export function Lobby({
          network. The cloud keeps its socket open after a refusal, which is why it never
          showed. The first thing said stands. */
       if (!startedRef.current && !refusedRef.current) {
-        setError('Lost connection to the game server.');
+        setError('Conexão com o servidor de jogo perdida.');
         setPhase('error');
       }
     });
@@ -872,13 +872,13 @@ export function Lobby({
    */
   const youSection = discordActivity ? (
     <section className="ds-sec">
-      <h2>You</h2>
+      <h2>Você</h2>
       {/* not a restatement of the two labels: it says where the names GO, which is the
           reason to fill them in and the one thing the labels cannot say. */}
-      {idFirst && <p className="ds-sub">Everyone else sees these on the roster and over your robot.</p>}
+      {idFirst && <p className="ds-sub">Todo mundo vê isso na lista e em cima do seu robô.</p>}
       <div className="ds-idedit">
         <label className="ds-field">
-          <span className="cap">Your name</span>
+          <span className="cap">Seu nome</span>
           <input
             className="ds-input"
             value={name}
@@ -888,7 +888,7 @@ export function Lobby({
           />
         </label>
         <label className="ds-field">
-          <span className="cap">Robot name</span>
+          <span className="cap">Nome do robô</span>
           <input
             className="ds-input"
             value={robotName}
@@ -974,7 +974,7 @@ export function Lobby({
       >
         <div className="ds-console">
           <div className="ds-console-in narrow">
-            <ConsoleHead onBack={onCancel} title={joiningGroup ? 'Discord lobby' : 'Custom room'} />
+            <ConsoleHead onBack={onCancel} title={joiningGroup ? 'Lobby do Discord' : 'Sala personalizada'} />
             <div className="ds-panel ds-panel-body stack">
               {phase === 'error' && errorCode === 'in_progress' ? (
                 /* NOT AN ERROR, A QUEUE. The room is running a match and will open again on
@@ -982,11 +982,11 @@ export function Lobby({
                    is done for them (see the retry effect). The button is what somebody who
                    just watched the match end presses instead of sitting through the timer. */
                 <>
-                  <p className="ds-loading">A match is running in this lobby.</p>
+                  <p className="ds-loading">Há uma partida rolando neste lobby.</p>
                   <p className="ds-hint">
                     {/* the countdown runs only inside the activity (the retry effect); on the
                         web an invite has no timer, and "Trying again in 0s." would sit forever */}
-                    You’ll be able to join when it finishes.{joiningGroup && ` Trying again in ${retryIn}s.`}
+                    Você vai poder entrar quando ela acabar.{joiningGroup && ` Tentando de novo em ${retryIn}s.`}
                   </p>
                   <div className="ds-actions">
                     <button
@@ -996,7 +996,7 @@ export function Lobby({
                         join(code, autoJoinRegion);
                       }}
                     >
-                      TRY NOW
+                      TENTAR AGORA
                     </button>
                   </div>
                 </>
@@ -1008,8 +1008,7 @@ export function Lobby({
                       each room's season and switch to it on the way in. ← Back is that door. */}
                   {errorCode === 'game_mismatch' && joiningGroup && (
                     <p className="ds-hint warn">
-                      Go back and open this lobby from the list. It switches you to the season the
-                      room is playing.
+                      Volte e abra este lobby pela lista. Isso troca você para a temporada que a sala está jogando.
                     </p>
                   )}
                   <div className="ds-actions">
@@ -1020,16 +1019,16 @@ export function Lobby({
                         join(code, autoJoinRegion);
                       }}
                     >
-                      TRY AGAIN
+                      TENTAR DE NOVO
                     </button>
                   </div>
                 </>
               ) : (
                 <>
-                  <p className="ds-loading">{joiningGroup ? 'Joining the lobby…' : 'Joining the room…'}</p>
+                  <p className="ds-loading">{joiningGroup ? 'Entrando no lobby…' : 'Entrando na sala…'}</p>
                   {slowConnect && (
                     <p className="ds-hint">
-                      Still connecting to the game server. It keeps trying for about a minute.
+                      Ainda conectando ao servidor de jogo. Ele tenta por cerca de um minuto.
                     </p>
                   )}
                 </>
@@ -1052,17 +1051,17 @@ export function Lobby({
       >
       <div className="ds-console">
         <div className="ds-console-in narrow">
-          <ConsoleHead onBack={onCancel} title={isRecord ? 'Duo record run' : 'Custom room'} />
+          <ConsoleHead onBack={onCancel} title={isRecord ? 'Corrida de recorde em dupla' : 'Sala personalizada'} />
           <div className="ds-panel ds-panel-body stack">
             {/* THE ROOM LOOKS IDENTICAL EITHER WAY, so this screen has to say which it is.
                 It is the last point before a socket is opened, and the consequence — the
                 match will not be rated and will not reach a board — is the sort of thing
                 that has to be said before, not discovered after. */}
             {lanActive() && (
-              <p className="ds-hint warn">This room runs on your LAN server and isn’t ranked.</p>
+              <p className="ds-hint warn">Esta sala roda no seu servidor de LAN e não é ranqueada.</p>
             )}
             <label className="ds-field">
-              <span className="cap">Your name</span>
+              <span className="cap">Seu nome</span>
               <input
                 className="ds-input"
                 value={name}
@@ -1079,7 +1078,7 @@ export function Lobby({
                 exist. */}
             {multiServer() && !lanActive() && (
               <label className="ds-field">
-                <span className="cap">Region</span>
+                <span className="cap">Região</span>
                 <select
                   className="ds-input"
                   value={region}
@@ -1099,14 +1098,14 @@ export function Lobby({
                 aria-pressed={entryMode === 'create'}
                 onClick={() => setEntryMode('create')}
               >
-                <span className="ot">New room</span>
+                <span className="ot">Nova sala</span>
               </button>
               <button
                 className={`ds-opt ${entryMode === 'join' ? 'on' : ''}`}
                 aria-pressed={entryMode === 'join'}
                 onClick={() => setEntryMode('join')}
               >
-                <span className="ot">Have a code</span>
+                <span className="ot">Tenho um código</span>
               </button>
             </div>
             {/* WHAT IS LEFT OF THE PICKER: a statement, not a control. Every room runs the 3D
@@ -1115,13 +1114,12 @@ export function Lobby({
                 create side only; a joiner is not choosing anything. */}
             {entryMode === 'create' && physicsOffered && (
               <p className="ds-hint">
-                Online rooms run on the 3D physics, so everyone in the room loads it. Practice
-                can still run on the 2D physics.
+                As salas on-line rodam na física 3D, então todos na sala carregam ela. O treino ainda pode rodar na física 2D.
               </p>
             )}
             {entryMode === 'join' && (
               <label className="ds-field">
-                <span className="cap">Room code</span>
+                <span className="cap">Código da sala</span>
                 <input
                   className="ds-input"
                   value={code}
@@ -1148,15 +1146,14 @@ export function Lobby({
                     an impossible one. The server's own sentence already covers that case. */}
                 {errorCode === 'region_full' && multiServer() && (
                   <p className="ds-hint warn">
-                    Nothing is wrong with your connection. Choose another region above,
-                    then try again. Whoever you are playing with needs to pick the same one.
+                    Não há nada de errado com a sua conexão. Escolha outra região acima e tente de novo. Quem for jogar com você precisa escolher a mesma.
                   </p>
                 )}
                 {/* the season is a home-page setting, not a room one, so this screen can only
                     say where it lives — retrying the code in place refuses identically. */}
                 {errorCode === 'game_mismatch' && (
                   <p className="ds-hint warn">
-                    Change the season on the home page, then join this code again.
+                    Troque a temporada na página inicial e entre neste código de novo.
                   </p>
                 )}
               </>
@@ -1165,13 +1162,13 @@ export function Lobby({
                 disabled CTA for the whole retry budget too. */}
             {phase === 'connecting' && slowConnect && (
               <p className="ds-hint">
-                Still connecting to the game server. It keeps trying for about a minute.
+                Ainda conectando ao servidor de jogo. Ele tenta por cerca de um minuto.
               </p>
             )}
             <div className="ds-actions">
               {entryMode === 'create' ? (
                 <button className="ds-cta" disabled={phase === 'connecting'} onClick={createRoom}>
-                  {phase === 'connecting' ? 'CREATING…' : 'CREATE ROOM'}
+                  {phase === 'connecting' ? 'CRIANDO…' : 'CRIAR SALA'}
                 </button>
               ) : (
                 <button
@@ -1179,15 +1176,15 @@ export function Lobby({
                   disabled={phase === 'connecting' || code.length !== ROOM_CODE_LENGTH}
                   onClick={joinWithCode}
                 >
-                  {phase === 'connecting' ? 'JOINING…' : 'JOIN ROOM'}
+                  {phase === 'connecting' ? 'ENTRANDO…' : 'ENTRAR NA SALA'}
                 </button>
               )}
             </div>
             {multiServer() && !regionLocked && (
               <p className="ds-hint">
                 {isRecord
-                  ? 'Your partner must pick the same region.'
-                  : 'Everyone in the room must pick the same region.'}
+                  ? 'Seu parceiro precisa escolher a mesma região.'
+                  : 'Todos na sala precisam escolher a mesma região.'}
               </p>
             )}
           </div>
@@ -1213,11 +1210,11 @@ export function Lobby({
       >
       <div className="ds-console">
         <div className="ds-console-in">
-          <ConsoleHead onBack={() => setBuilding(false)} backLabel="← Done" />
+          <ConsoleHead onBack={() => setBuilding(false)} backLabel="← Pronto" />
           <Menu settings={settings} onChange={onBuilderChange} />
           <div className="ds-actions">
             <button className="ds-cta" onClick={() => setBuilding(false)}>
-              DONE
+              PRONTO
             </button>
           </div>
         </div>
@@ -1237,10 +1234,10 @@ export function Lobby({
     >
     <div className="ds-console">
       <div className="ds-console-in">
-        <ConsoleHead onBack={onCancel} backLabel="← Leave" />
+        <ConsoleHead onBack={onCancel} backLabel="← Sair" />
         <div className="ds-title">
           <h1>
-            {isRecord ? 'Duo' : 'Room'} {code}
+            {isRecord ? 'Dupla' : 'Sala'} {code}
           </h1>
         {/* NOT centred: `.ds-console` is left-aligned throughout — the title, every
             `<h2>`, the roster and the action row all start at x=0 of the column — and
@@ -1248,8 +1245,8 @@ export function Lobby({
             landed about a quarter of the way across and lined up with nothing. */}
         <p className="ds-sub ds-sub-row">
           <span>
-            {isHost ? 'You are the host' : 'Waiting for the host to start'} · {players.length}/
-            {capacity} drivers
+            {isHost ? 'Você é o anfitrião' : 'Esperando o anfitrião começar'} · {players.length}/
+            {capacity} pilotos
           </span>
           <button
             className="ds-chip"
@@ -1267,7 +1264,7 @@ export function Lobby({
               })
             }
           >
-            {copied ? '✓ Copied' : 'Copy code'}
+            {copied ? '✓ Copiado' : 'Copiar código'}
           </button>
         </p>
         </div>
@@ -1275,7 +1272,7 @@ export function Lobby({
         {idFirst && youSection}
 
         <section className="ds-sec">
-          <h2>Drivers</h2>
+          <h2>Pilotos</h2>
           <div className="ds-players">
             {players.map((p) => {
               const isMe = p.clientId === myId;
@@ -1287,7 +1284,7 @@ export function Lobby({
                       suffix it read as "Alice ♥ (you)". */}
                   <span className="pnm">
                     {p.name}
-                    {isMe ? ' (you)' : ''}
+                    {isMe ? ' (você)' : ''}
                     <SupporterBadge supporter={p.supporter} role={p.role} />
                     <BadgeMarks badges={p.badges} />
                   </span>
@@ -1300,12 +1297,12 @@ export function Lobby({
                       name, and the difference is whether the match rates. */}
                   {p.bot && <span className="ds-chip">BOT</span>}
                   {p.clientId === hostId && (
-                    <span className="ds-chip on">HOST</span>
+                    <span className="ds-chip on">ANFITRIÃO</span>
                   )}
-                  <span className={`ds-chip ${p.alliance}`}>{p.alliance.toUpperCase()}</span>
+                  <span className={`ds-chip ${p.alliance}`}>{p.alliance === 'red' ? 'VERMELHA' : 'AZUL'}</span>
                   <span className="ds-chip">
                     {p.startPose
-                      ? 'CUSTOM'
+                      ? 'PERSONALIZADO'
                       : settings.game === 'chain'
                         ? (CHAIN_START_POSES[p.startIndex]?.name ?? '—')
                         : (moduleFor(settings.game).startAnchorName?.(p.startIndex, p.alliance) ??
@@ -1313,7 +1310,7 @@ export function Lobby({
                           '—')}
                   </span>
                   <span className={`ds-chip ${p.ready ? 'on' : 'off'}`}>
-                    {p.ready ? 'READY' : 'NOT READY'}
+                    {p.ready ? 'PRONTO' : 'NÃO PRONTO'}
                   </span>
                 </div>
               );
@@ -1340,7 +1337,7 @@ export function Lobby({
                   disabled={players.length >= capacity}
                   onClick={() => lobbyRef.current?.addBot(botTier)}
                 >
-                  <span className="ot">Add a bot</span>
+                  <span className="ot">Adicionar um bot</span>
                 </button>
                 {players.some((p) => p.bot) && (
                   <button
@@ -1352,12 +1349,12 @@ export function Lobby({
                       if (last) lobbyRef.current?.removeBot(last.clientId);
                     }}
                   >
-                    <span className="ot">Remove a bot</span>
+                    <span className="ot">Remover um bot</span>
                   </button>
                 )}
               </div>
               <p className="ds-hint">
-                A room with a bot in it is unrated. It is still saved to Match history.
+                Uma sala com bot não vale rating. Ela ainda fica salva no histórico de partidas.
               </p>
             </>
           )}
@@ -1367,21 +1364,21 @@ export function Lobby({
 
         {!isRecord && (
           <section className="ds-sec">
-            <h2>Your alliance</h2>
+            <h2>Sua aliança</h2>
             <div className="ds-opts two">
               <button
                 className={`ds-opt red ${me?.alliance === 'red' ? 'on' : ''}`}
                 aria-pressed={me?.alliance === 'red'}
                 onClick={() => setAlliance('red')}
               >
-                <span className="ot">RED</span>
+                <span className="ot">VERMELHA</span>
               </button>
               <button
                 className={`ds-opt blue ${me?.alliance === 'blue' ? 'on' : ''}`}
                 aria-pressed={me?.alliance === 'blue'}
                 onClick={() => setAlliance('blue')}
               >
-                <span className="ot">BLUE</span>
+                <span className="ot">AZUL</span>
               </button>
             </div>
           </section>
@@ -1389,11 +1386,11 @@ export function Lobby({
 
         {me && (
           <section className="ds-sec">
-            <h2>Start position</h2>
+            <h2>Posição inicial</h2>
             {rs.canSwap && (
               <RoleSwapBar
                 role={startRole}
-                partnerName={rs.partner?.name ?? 'Partner'}
+                partnerName={rs.partner?.name ?? 'Parceiro'}
                 rs={rs}
                 dismissed={swapDismissed}
                 onDismiss={dismissSwap}
@@ -1463,7 +1460,7 @@ export function Lobby({
             two pre-match screens and a driver should not have to learn each one. */}
         {me && (
           <section className="ds-sec">
-            <h2>Your robot</h2>
+            <h2>Seu robô</h2>
             {/* WHAT YOU ARE BRINGING, said once. When it is one of your saved robots, the lit
                 card below says it; this line is for a build that is not saved, which no card
                 can show. It used to print over the lit card too, in a second vocabulary. */}
@@ -1486,7 +1483,7 @@ export function Lobby({
                 />
               ))}
               <button className="ds-opt mini" onClick={() => setBuilding(true)}>
-                <span className="ot">Edit build</span>
+                <span className="ot">Editar montagem</span>
               </button>
             </div>
           </section>
@@ -1498,11 +1495,11 @@ export function Lobby({
             disabled={!startLegal && !me?.ready}
             onClick={toggleReady}
           >
-            {me?.ready ? '✓ READY' : 'READY UP'}
+            {me?.ready ? '✓ PRONTO' : 'FICAR PRONTO'}
           </button>
           {isHost && (
             <button className="ds-cta" disabled={!canStart} onClick={() => lobbyRef.current?.start()}>
-              {isRecord ? 'START RUN' : 'START MATCH'}
+              {isRecord ? 'COMEÇAR CORRIDA' : 'COMEÇAR PARTIDA'}
             </button>
           )}
         </div>
@@ -1511,18 +1508,17 @@ export function Lobby({
         {error && <p className="ds-form-err">⚠ {error}</p>}
         {!startLegal && (
           <p className="ds-hint">
-            ⚠ Your start position isn’t legal for this chassis. Fix it above, or pick a preset, to
-            ready up.
+            ⚠ Sua posição inicial não é válida para este chassi. Corrija acima, ou escolha uma pronta, para ficar pronto.
           </p>
         )}
         {isHost && !enoughPlayers && (
-          <p className="ds-hint">Waiting for your partner to join with the code…</p>
+          <p className="ds-hint">Esperando seu parceiro entrar com o código…</p>
         )}
         {isHost && enoughPlayers && !allReady && (
-          <p className="ds-hint">START unlocks when everyone is ready.</p>
+          <p className="ds-hint">COMEÇAR libera quando todos estiverem prontos.</p>
         )}
         {isHost && restartPending && (
-          <p className="ds-hint">Server is restarting shortly. Starting is paused for a moment.</p>
+          <p className="ds-hint">O servidor vai reiniciar em instantes. Começar está pausado por um momento.</p>
         )}
       </div>
     </div>

@@ -82,7 +82,7 @@ export function QueueCounts({
     const byGame = queuedGames(p, visibleGameIds());
     if (byGame.length === 0) return null;
     return (
-      <span className={`ds-qcount ${className}`.trim()} aria-label="players waiting in ranked">
+      <span className={`ds-qcount ${className}`.trim()} aria-label="jogadores esperando no ranqueado">
         {byGame.map((g, gi) => (
           <span key={g.game}>
             {gi > 0 && <span className="ds-qcount-sep"> · </span>}
@@ -103,7 +103,7 @@ export function QueueCounts({
   const q = queuesFor(p, scope);
   if (!q || live.length === 0) return null;
   return (
-    <span className={`ds-qcount ${className}`.trim()} aria-label="players waiting in ranked">
+    <span className={`ds-qcount ${className}`.trim()} aria-label="jogadores esperando no ranqueado">
       {live.map((m, i) => (
         <span key={m}>
           {i > 0 && <span className="ds-qcount-sep"> · </span>}

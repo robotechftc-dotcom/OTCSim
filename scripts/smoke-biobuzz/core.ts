@@ -102,7 +102,7 @@ export function coreChecks(check: Check): void {
   {
     const bb = simModuleFor('biobuzz');
     check('biobuzz: the module brings its own start editor (not CR\'s or DECODE\'s)', !!moduleFor('biobuzz').startEditor);
-    check('biobuzz: roles are TOP / BOTTOM', bb.startRoleLabel?.('close') === 'TOP' && bb.startRoleLabel?.('far') === 'BOTTOM');
+    check('biobuzz: roles are TOP / BOTTOM', bb.startRoleLabel?.('close') === 'TOPO' && bb.startRoleLabel?.('far') === 'BASE');
     const n = bb.startPoseCount;
     const tops = Array.from({ length: n }, (_, i) => i).filter((i) => indexCategory(i, 'biobuzz') === 'close');
     const bottoms = Array.from({ length: n }, (_, i) => i).filter((i) => indexCategory(i, 'biobuzz') === 'far');
@@ -113,7 +113,7 @@ export function coreChecks(check: Check): void {
       indexCategory(categoryDefaultIndex('close', 'biobuzz'), 'biobuzz') === 'close' &&
         indexCategory(categoryDefaultIndex('far', 'biobuzz'), 'biobuzz') === 'far',
     );
-    check('biobuzz: anchors are named for their role', Array.from({ length: n }, (_, i) => bb.startAnchorName?.(i) ?? '').every((s, i) => s.startsWith(indexCategory(i, 'biobuzz') === 'close' ? 'TOP' : 'BOTTOM')));
+    check('biobuzz: anchors are named for their role', Array.from({ length: n }, (_, i) => bb.startAnchorName?.(i) ?? '').every((s, i) => s.startsWith(indexCategory(i, 'biobuzz') === 'close' ? 'TOPO' : 'BASE')));
     // THE WORDS FOLLOW THE SCREEN ON A POINT-SYMMETRIC FIELD: for each alliance, a TOP anchor is
     // drawn at the top (actual y >= 0) and is named for the wall it is really on. Red's anchors are
     // the canonical ones rotated 180°, so red's TOP role is the canonical BOTTOM slot.
@@ -124,8 +124,8 @@ export function coreChecks(check: Check): void {
         const actualY = alliance === 'blue' ? p.pos.y : -p.pos.y;
         const label = bb.startRoleLabel?.(indexCategory(i, 'biobuzz'), alliance) ?? '';
         const name = bb.startAnchorName?.(i, alliance) ?? '';
-        const wall = p.wall === 'side' ? 'SIDE' : (actualY >= 0) ? 'REAR' : 'AUDIENCE';
-        if ((actualY >= 0) !== (label === 'TOP') || name !== `${label} · ${wall} WALL`) {
+        const wall = p.wall === 'side' ? 'LATERAL' : (actualY >= 0) ? 'DO FUNDO' : 'DA PLATEIA';
+        if ((actualY >= 0) !== (label === 'TOPO') || name !== `${label} · PAREDE ${wall}`) {
           if (!bad) bad = `anchor ${i}: y=${actualY} label=${label} name=${name}`;
         }
       }
@@ -195,10 +195,12 @@ export function coreChecks(check: Check): void {
   section('season channel visibility');
   const stable = visibleGameIdsOn('stable');
   const alpha = visibleGameIdsOn('alpha');
-  check('decode is visible on stable', stable.includes('decode'));
-  check('chain is visible on stable', stable.includes('chain'));
-  check('decode is visible on alpha too', alpha.includes('decode'));
-  check('chain is visible on alpha too', alpha.includes('chain'));
+  // OTC: DECODE e Chain Reaction ficam ocultos em todos os canais; só o BIOBUZZ aparece.
+  check('decode is hidden on stable (OTC)', !stable.includes('decode'));
+  check('chain is hidden on stable (OTC)', !stable.includes('chain'));
+  check('decode is hidden on alpha too (OTC)', !alpha.includes('decode'));
+  check('chain is hidden on alpha too (OTC)', !alpha.includes('chain'));
+  check('biobuzz is the only visible season (OTC)', stable.join() === 'biobuzz' && alpha.join() === 'biobuzz');
   for (const s of SEASONS) {
     const on = (c: string): boolean => !s.channels || (s.channels as readonly string[]).includes(c);
     check(
@@ -244,8 +246,8 @@ export function coreChecks(check: Check): void {
       name: 'single turret',
       mech: { launcher: { kind: 'turret', mount: 'center', hoodDeg: BB_HOOD_DEFAULT_DEG }, lift: null },
       // a TURRET solves its own elevation per shot, so it has no hood to report
-      tiles: ['Single turret / launcher / CENTER', 'No box tube / flower scoring'],
-      line: 'Single turret · FRONT sweeper · CENTER launcher · 4 pollen',
+      tiles: ['Torreta simples / lançador / CENTRO', 'Sem box tube / pontuação nas FLOWERS'],
+      line: 'Torreta simples · FRENTE sweeper · CENTRO lançador · 4 pollen',
     },
     {
       name: 'single turret + Box Tube',
@@ -253,8 +255,8 @@ export function coreChecks(check: Check): void {
         launcher: { kind: 'turret', mount: 'center', hoodDeg: BB_HOOD_DEFAULT_DEG },
         lift: { kind: 'vslide', mount: 'back' },
       },
-      tiles: ['Single turret / launcher / CENTER', `${TUBE} / flower scoring / BACK`],
-      line: `Single turret · FRONT sweeper · CENTER launcher · ${TUBE} · BACK · 4 pollen`,
+      tiles: ['Torreta simples / lançador / CENTRO', `${TUBE} / pontuação nas FLOWERS / TRÁS`],
+      line: `Torreta simples · FRENTE sweeper · CENTRO lançador · ${TUBE} · TRÁS · 4 pollen`,
     },
     {
       name: 'double turret',
@@ -262,8 +264,8 @@ export function coreChecks(check: Check): void {
         launcher: { kind: 'twinturret', mount: 'right', mount2: 'left', hoodDeg: BB_HOOD_DEFAULT_DEG },
         lift: null,
       },
-      tiles: ['Double turret / launcher / RIGHT + LEFT', 'No box tube / flower scoring'],
-      line: 'Double turret · FRONT sweeper · RIGHT + LEFT launcher · 4 pollen',
+      tiles: ['Torreta dupla / lançador / DIREITA + ESQUERDA', 'Sem box tube / pontuação nas FLOWERS'],
+      line: 'Torreta dupla · FRENTE sweeper · DIREITA + ESQUERDA lançador · 4 pollen',
     },
     {
       name: 'dumper + Box Tube',
@@ -271,8 +273,8 @@ export function coreChecks(check: Check): void {
         launcher: { kind: 'dumper', mount: 'front', hoodDeg: 80 },
         lift: { kind: 'vslide', mount: 'back' },
       },
-      tiles: ['Dumper / launcher / FRONT', `${TUBE} / flower scoring / BACK`],
-      line: `Dumper · FRONT sweeper · FRONT launcher · ${TUBE} · BACK · 4 pollen`,
+      tiles: ['Caçamba / lançador / FRENTE', `${TUBE} / pontuação nas FLOWERS / TRÁS`],
+      line: `Caçamba · FRENTE sweeper · FRENTE lançador · ${TUBE} · TRÁS · 4 pollen`,
     },
   ];
   /** the raw build for a loadout — the flat mirror is set to agree with the container, the way
@@ -320,7 +322,7 @@ export function coreChecks(check: Check): void {
     const titles = (rows?.({ alliance: 'red' } as unknown as HudSnapshot) ?? []).map(([t]) => t);
     check(
       'END OF MATCH reads immediately above PENALTIES, and RANKING POINTS is gone',
-      titles.join(' | ') === 'AUTONOMOUS | HIVE | FLOWER | GARDEN | END OF MATCH | PENALTIES',
+      titles.join(' | ') === 'AUTÔNOMO | HIVE | FLOWER | GARDEN | FIM DA PARTIDA | PENALIDADES',
       titles.join(' | '),
     );
     // ---- POINTS ONLY, and the COUNT is what the row budget pays with ------
@@ -340,7 +342,7 @@ export function coreChecks(check: Check): void {
     check(
       'the nine rows, in order',
       labels.join(' | ') ===
-        'LEAVE | PARK | TIPS | Up CELL contents | OWNED FLOWER | Bottom NECTAR Bonus | GARDEN | PARK | Fouls awarded',
+        'SAÍDA | ESTACIONAR | INCLINAÇÕES | Conteúdo da CELL de cima | FLOWER CONQUISTADA | Bônus de NECTAR embaixo | GARDEN | ESTACIONAR | Faltas recebidas',
       labels.join(' | '),
     );
     // `label` is the React key and PARK appears in TWO sections, so uniqueness is only ever
@@ -373,16 +375,16 @@ export function coreChecks(check: Check): void {
     const plain = recordBanner(info({}), false);
     const pending = recordBanner(null, false);
     const practice = recordBanner(null, true);
-    check('WORLD RECORD takes the gold fill', wr.text === 'WORLD RECORD' && wr.tone === 'gold', `${wr.text} / ${wr.tone}`);
+    check('WORLD RECORD takes the gold fill', wr.text === 'RECORDE MUNDIAL' && wr.tone === 'gold', `${wr.text} / ${wr.tone}`);
     // a world record is ALWAYS also a personal best, so the order of those two tests is
     // itself the behaviour — read the other way round, a WR would announce itself as a PB.
     check('a world record outranks the personal best it also is', wr.text !== pb.text, `${wr.text} vs ${pb.text}`);
-    check('PERSONAL BEST keeps the ordinary banner', pb.text === 'PERSONAL BEST' && pb.tone === undefined, `${pb.text} / ${pb.tone}`);
-    check('a plain placing IS its own banner', plain.text === '#9 OF 128' && plain.tone === 'quiet', `${plain.text} / ${plain.tone}`);
+    check('PERSONAL BEST keeps the ordinary banner', pb.text === 'MELHOR MARCA PESSOAL' && pb.tone === undefined, `${pb.text} / ${pb.tone}`);
+    check('a plain placing IS its own banner', plain.text === '#9 DE 128' && plain.tone === 'quiet', `${plain.text} / ${plain.tone}`);
     // blank is RESERVED, not absent: the slot holds its height or the driver row under it
     // jumps when the rank lands. Signed out, alpha and still-computing are all this one.
     check('no rank yet prints nothing at all', pending.text === '', JSON.stringify(pending));
-    check('practice says what it is', practice.text === 'PRACTICE' && practice.tone === 'quiet', `${practice.text} / ${practice.tone}`);
+    check('practice says what it is', practice.text === 'TREINO' && practice.tone === 'quiet', `${practice.text} / ${practice.tone}`);
     const shown = [wr, pb, plain, practice].map((b) => `${b.text}/${b.tone ?? '-'}`);
     check('no two VISIBLE states print the same banner', new Set(shown).size === shown.length, shown.join(' | '));
   }
@@ -430,7 +432,7 @@ export function coreChecks(check: Check): void {
   const captions = new Set(everyBuild.flatMap((s) => (bbTiles ? bbTiles(bbCoerce(s)).map((t) => t.label) : [])));
   check(
     'the captions are launcher + flower scoring (not CR’s scoring + catalyst)',
-    captions.size === 2 && captions.has('launcher') && captions.has('flower scoring'),
+    captions.size === 2 && captions.has('lançador') && captions.has('pontuação nas FLOWERS'),
     [...captions].join(', '),
   );
 
@@ -483,7 +485,7 @@ export function coreChecks(check: Check): void {
     // Customize section, and BIOBUZZ lost the drivetrain picker (and name, team, RPM) with it.
     // The picker must render BEFORE the Builder ternary opens, i.e. outside it.
     {
-      const drive = menu.indexOf('<h3 className="ds-subh">Drivetrain</h3>');
+      const drive = menu.indexOf('<h3 className="ds-subh">Tração</h3>');
       const slot = menu.indexOf('{Builder ? (');
       check(
         'Menu.tsx renders the Drivetrain picker outside the Builder slot (before its ternary)',
@@ -569,7 +571,7 @@ export function coreChecks(check: Check): void {
     const decodeWords = buildWords({ ...DEFAULT_SPEC, intake: 'vector', canSort: true, flywheelInertia: 0.9 }, 'decode');
     check(
       'DECODE card line: drivetrain, intake, sorter, shot range',
-      decodeWords.join(' · ') === `${decodeWords[0]} · Vector intake · sorter · ${shotRange(0.9)}`,
+      decodeWords.join(' · ') === `${decodeWords[0]} · Vetorial intake · sorter · ${shotRange(0.9)}`,
       decodeWords.join(' · '),
     );
     const chainWords = buildWords({ ...DEFAULT_SPEC }, 'chain').join(' · ').toLowerCase();
@@ -671,7 +673,7 @@ export function coreChecks(check: Check): void {
     // G410 KEEPS ITS OWN CHIP, and it is a different rule about a different act — a NECTAR
     // entering a FLOWER, not a human player's entry. The NECTAR column returning must not fold
     // the two together.
-    check('...and G410 keeps its own separate chip', hudSrc.includes('NECTAR LOCKED'));
+    check('...and G410 keeps its own separate chip', hudSrc.includes('NECTAR BLOQUEADO'));
 
     /**
      * THE RAMP UP / RAMP DOWN CHIP IS GONE (owner, 2026-09-22: "Fix the 'Ramp up' thing top
@@ -802,7 +804,7 @@ export function coreChecks(check: Check): void {
     );
     check(
       'BIOBUZZ announces DRIVER-CONTROLLED, the word the HUD and the overlay use',
-      w.events.includes('DRIVER-CONTROLLED'),
+      w.events.includes('CONTROLADO PELO PILOTO'),
       JSON.stringify(w.events),
     );
     check(

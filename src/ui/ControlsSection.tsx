@@ -112,7 +112,7 @@ interface Conflict {
 const holderScope = (c: BindConflict): Scope =>
   actionIsSeasonOnly(c.action) ? ACTION_GAMES[c.action][0] : actionIsShared(c.action) ? 'all' : (c.game ?? 'all');
 
-const scopeName = (s: Scope): string => (s === 'all' ? 'All games' : seasonFor(s).name);
+const scopeName = (s: Scope): string => (s === 'all' ? 'Todos os jogos' : seasonFor(s).name);
 
 /** does the screen for `here` list the holder of `c`? Its own scope always does, and All games
  *  also lists the active season's own actions (`allGamesPanels`). */
@@ -122,8 +122,8 @@ const holderListed = (c: Conflict, here: Scope, active: GameId): boolean =>
 /** "C is taken by Place POLLEN (BIOBUZZ). Press another key, or Esc." — the scope is named only
  *  when the holder is not on the screen being edited */
 const conflictText = (c: Conflict, here: Scope, active: GameId): string =>
-  `${c.label} is taken by ${ACTION_LABELS[c.action]}${holderListed(c, here, active) ? '' : ` (${scopeName(c.scope)})`}. ` +
-  `Press another ${c.device === 'key' ? 'key' : 'button'}, or Esc.`;
+  `${c.label} já é usado por ${ACTION_LABELS[c.action]}${holderListed(c, here, active) ? '' : ` (${scopeName(c.scope)})`}. ` +
+  `Aperte ${c.device === 'key' ? 'outra tecla' : 'outro botão'}, ou Esc.`;
 
 /** a message and the card whose TITLE it stands in for — the card holding the row it is about */
 interface Notice {
@@ -149,7 +149,7 @@ const panelFor = (action: KeyAction, game: GameId | null, active: GameId): BindP
   )?.id ?? 'mechanisms';
 
 /** how a paused trigger bind explains itself (`PadBindings.turnWith`) */
-const PAUSED_TITLE = 'Paused while the triggers turn';
+const PAUSED_TITLE = 'Pausado enquanto os gatilhos giram';
 
 /** one pad slider row, the `.ds-field` shape Audio and Graphics use */
 function PadSlider({
@@ -323,7 +323,7 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
           ? removePadBindInGame(b, g, c.action, c.slot)
           : removePadBind(b, c.action, c.slot),
     );
-    setNotice({ text: `${ACTION_LABELS[c.action]}: bind removed`, panel: panelFor(c.action, g, activeRef.current) });
+    setNotice({ text: `${ACTION_LABELS[c.action]}: atalho removido`, panel: panelFor(c.action, g, activeRef.current) });
     setCapture(null);
   };
 
@@ -470,8 +470,8 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
         active
           ? undefined
           : unbound
-            ? 'Unbound, press to bind'
-            : `${spoken}${paused ? `, ${PAUSED_TITLE.toLowerCase()}` : ''}, press to rebind`
+            ? 'Sem atalho, aperte para definir'
+            : `${spoken}${paused ? `, ${PAUSED_TITLE.toLowerCase()}` : ''}, aperte para redefinir`
       }
       title={paused ? PAUSED_TITLE : undefined}
       onClick={onClick}
@@ -485,8 +485,8 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
     <button
       key="add"
       className={`ds-key add ${active ? 'capturing' : ''}`}
-      aria-label={`Add another ${what}`}
-      title={`Add another ${what}`}
+      aria-label={`Adicionar outro ${what}`}
+      title={`Adicionar outro ${what}`}
       onClick={onClick}
     >
       +
@@ -500,8 +500,8 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
     <button
       key="remove"
       className="ds-key remove"
-      aria-label={`Remove ${what}`}
-      title={`Remove ${what}`}
+      aria-label={`Remover ${what}`}
+      title={`Remover ${what}`}
       onClick={() => removeSlot(c)}
     >
       ×
@@ -519,8 +519,8 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
    * edit has already changed the row's keycaps — the row was never going to hold still through it.
    */
   const syncBtn = (label: string, onClick: () => void) => (
-    <button key="sync" className="ds-btn small" title={`Use the All games bind for ${label}`} onClick={onClick}>
-      Sync
+    <button key="sync" className="ds-btn small" title={`Usar o atalho de Todos os jogos para ${label}`} onClick={onClick}>
+      Sincronizar
     </button>
   );
 
@@ -567,7 +567,7 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
   const live: Notice | null = capture && holding
     ? {
         panel: panelFor(capture.action, game, activeGame),
-        text: armedBind ? `Release to remove ${armedBind} from ${ACTION_LABELS[capture.action]}.` : 'Release to cancel.',
+        text: armedBind ? `Solte para remover ${armedBind} de ${ACTION_LABELS[capture.action]}.` : 'Solte para cancelar.',
       }
     : capture && conflict
     ? { panel: panelFor(capture.action, game, activeGame), text: conflictText(conflict, scope, activeGame), error: true }
@@ -578,11 +578,11 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
           capture.kind === 'pad' && chordSoFar.length > 0
             ? `${ACTION_LABELS[capture.action]}: ${padBindLabel([...chordSoFar].sort((x, y) => x - y))} + …`
             : capture.kind === 'key'
-              ? `Press a key for ${ACTION_LABELS[capture.action]}. Esc cancels${armedFilled ? ', Backspace removes' : ''}.`
-              : `Press a button or combo for ${ACTION_LABELS[capture.action]}. Hold one to ${armedFilled ? 'remove' : 'cancel'}, or Esc.`,
+              ? `Aperte uma tecla para ${ACTION_LABELS[capture.action]}. Esc cancela${armedFilled ? ', Backspace remove' : ''}.`
+              : `Aperte um botão ou combinação para ${ACTION_LABELS[capture.action]}. Segure um para ${armedFilled ? 'remover' : 'cancelar'}, ou Esc.`,
       }
     : menuCapture
-      ? { panel: 'match', text: 'Press a gamepad button for Menu. Esc cancels.' }
+      ? { panel: 'match', text: 'Aperte um botão do controle para Menu. Esc cancela.' }
       : notice;
 
   const pad = bindings.pad;
@@ -627,9 +627,9 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
             ),
           )}
           {list.length === 0
-            ? keycap('UNBOUND', !!armed, true, () => begin({ kind: 'key', action: a, slot: 0, game }))
+            ? keycap('SEM ATALHO', !!armed, true, () => begin({ kind: 'key', action: a, slot: 0, game }))
             : armed && armed.slot < list.length
-              ? removecap(armed, `${keyName(list[armed.slot])} from ${ACTION_LABELS[a]}`)
+              ? removecap(armed, `${keyName(list[armed.slot])} de ${ACTION_LABELS[a]}`)
               : list.length < BIND_SLOTS_MAX &&
               addcap(!!armed && armed.slot >= list.length, () => begin({ kind: 'key', action: a, slot: list.length, game }), 'key')}
         </span>
@@ -660,14 +660,14 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
             ),
           )}
           {binds.length === 0
-            ? keycap('UNBOUND', !!armed, true, () => begin({ kind: 'pad', action: a, slot: 0, game }))
+            ? keycap('SEM ATALHO', !!armed, true, () => begin({ kind: 'pad', action: a, slot: 0, game }))
             : armed && armed.slot < binds.length
-              ? removecap(armed, `${padBindLabel(binds[armed.slot])} from ${ACTION_LABELS[a]}`)
+              ? removecap(armed, `${padBindLabel(binds[armed.slot])} de ${ACTION_LABELS[a]}`)
               : binds.length < BIND_SLOTS_MAX &&
                 addcap(
                   !!armed && armed.slot >= binds.length,
                   () => begin({ kind: 'pad', action: a, slot: binds.length, game }),
-                  'button or combo',
+                  'botão ou combinação',
                 )}
         </span>
       </div>
@@ -692,7 +692,7 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
       <div className="ds-panel-body">
         <div className="ds-binds">
           <div className="ds-bind-col">
-            <h3>Keyboard</h3>
+            <h3>Teclado</h3>
             {p.keys.map(keyRow)}
             {p.id === 'match' && (
               <div className="ds-bind-row">
@@ -706,29 +706,29 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
           {/* the 3D view card is keyboard-only: a camera key has no pad action (`VIEW_ACTIONS`) */}
           {p.id !== 'view' && (
             <div className="ds-bind-col">
-              <h3>Gamepad</h3>
+              <h3>Controle</h3>
               {/* HOW A PAD DRIVES, at the head of its column, level with the drive keys: the stick
                   role and the two settings that shape it are the pad's half of this panel, and they
                   left the right-hand column two-thirds empty while they lived a panel further down. */}
               {p.id === 'driving' && (
                 <>
                   <OptRow<PadBindings['driveStick']>
-                    label="Drive stick"
+                    label="Stick de andar"
                     value={pad.driveStick}
                     cols="two"
                     mini
                     onPick={(driveStick) => setPad({ driveStick })}
                     options={[
-                      { v: 'left', t: 'Left' },
-                      { v: 'right', t: 'Right' },
+                      { v: 'left', t: 'Esquerdo' },
+                      { v: 'right', t: 'Direito' },
                     ]}
                   />
                   {/* TURN WITH TRIGGERS. A bind on LT or RT is PAUSED while it is on, not removed
                       (`PadBindings.turnWith`), and the title says so on the switch, because the
                       default map has Shoot and Intake there. */}
                   <OptRow<PadBindings['turnWith']>
-                    label="Turn with"
-                    hint={pad.turnWith === 'triggers' ? 'LT left, RT right' : undefined}
+                    label="Girar com"
+                    hint={pad.turnWith === 'triggers' ? 'LT esquerda, RT direita' : undefined}
                     value={pad.turnWith}
                     cols="two"
                     mini
@@ -736,18 +736,18 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
                       if (turnWith === pad.turnWith) return;
                       setPad({ turnWith });
                       if (turnWith === 'triggers' && triggerBound) {
-                        setNotice({ text: 'LT and RT turn now. Their other binds are paused.', panel: 'driving' });
+                        setNotice({ text: 'LT e RT giram agora. Os outros atalhos deles estão pausados.', panel: 'driving' });
                       } else if (turnWith === 'stick' && triggerBound) {
-                        setNotice({ text: 'Binds on LT and RT are back on.', panel: 'driving' });
+                        setNotice({ text: 'Os atalhos em LT e RT voltaram.', panel: 'driving' });
                       }
                     }}
                     options={[
-                      { v: 'stick', t: `${pad.driveStick === 'left' ? 'Right' : 'Left'} stick` },
-                      { v: 'triggers', t: 'Triggers' },
+                      { v: 'stick', t: `${pad.driveStick === 'left' ? 'Direito' : 'Esquerdo'} stick` },
+                      { v: 'triggers', t: 'Gatilhos' },
                     ]}
                   />
                   <PadSlider
-                    label="Stick deadzone"
+                    label="Zona morta do stick"
                     shown={`${Math.round(pad.deadzone * 100)}%`}
                     value={pad.deadzone}
                     min={0}
@@ -756,7 +756,7 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
                     onChange={(deadzone) => setPad({ deadzone })}
                   />
                   <PadSlider
-                    label="Sensitivity curve"
+                    label="Curva de sensibilidade"
                     shown={pad.curve === 1 ? '1.0 · linear' : pad.curve.toFixed(1)}
                     value={pad.curve}
                     min={1}
@@ -773,7 +773,7 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
                   <span className="ds-keys">
                     <button
                       className={`ds-key${menuCapture ? ' capturing' : ''}`}
-                      aria-label={`Menu button, ${padButtonLabel(bindings.pad.menuButton)}. Press to rebind`}
+                      aria-label={`Botão de menu, ${padButtonLabel(bindings.pad.menuButton)}. Aperte para redefinir`}
                       onClick={() => {
                         setNotice(null);
                         setMenuCapture(true);
@@ -802,16 +802,16 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
     <section className="ds-panel">
       <div className="ds-panel-body">
         <div className="ds-ctl-row">
-          <h2 className="ds-panel-title">Touch controls</h2>
+          <h2 className="ds-panel-title">Controles de toque</h2>
           <button className="ds-btn small" onClick={onEditTouchControls}>
-            Customize
+            Personalizar
           </button>
         </div>
         {onTutorial && (
           <div className="ds-ctl-row">
             <h2 className="ds-panel-title">{`${seasonFor(activeGame).name} tutorial`}</h2>
             <button className="ds-btn small" onClick={onTutorial}>
-              Start
+              Começar
             </button>
           </div>
         )}
@@ -825,13 +825,13 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
           button carries a mark while one of its own rows has no bind (a Reset, or a stored map
           older than one of its actions), and a RED ring while it holds the bind the armed slot
           was refused (`conflict`). */}
-      <div className="ds-bind-scope ds-segs" role="group" aria-label="Which games these binds are for">
+      <div className="ds-bind-scope ds-segs" role="group" aria-label="Para quais jogos são estes atalhos">
         <button
           className={`ds-seg ${scope === 'all' ? 'on' : ''} ${conflict?.scope === 'all' && !listsHolder(conflict, scope) ? 'conflict' : ''}`}
           aria-pressed={scope === 'all'}
           onClick={() => switchScope('all')}
         >
-          All games
+          Todos os jogos
         </button>
         {seasons.map((s) => {
           const unbound = seasonUnbound(bindings, s.key).length;
@@ -840,7 +840,7 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
               key={s.key}
               className={`ds-seg ${scope === s.key ? 'on' : ''} ${conflict?.scope === s.key && !listsHolder(conflict, scope) ? 'conflict' : ''}`}
               aria-pressed={scope === s.key}
-              aria-label={unbound ? `${s.name}, ${unbound} without a bind` : undefined}
+              aria-label={unbound ? `${s.name}, ${unbound} sem atalho` : undefined}
               onClick={() => switchScope(s.key)}
             >
               {s.name}
@@ -863,11 +863,11 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
             these were the only sliders in Configure drawn a different way. */}
         <section className="ds-panel">
           <div className="ds-panel-h">
-            <h2 className="ds-panel-title">Gamepad</h2>
+            <h2 className="ds-panel-title">Controle</h2>
           </div>
           <div className="ds-panel-body stack">
             <PadSlider
-              label="Trigger threshold"
+              label="Limite do gatilho"
               shown={`${Math.round(pad.triggerThreshold * 100)}%`}
               value={pad.triggerThreshold}
               min={0.1}
@@ -879,7 +879,7 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
                 nothing then, and a row that appears when the first combo lands would move every
                 row under it (§1.4 of the UI standard), whereas a greyed slider says it exists. */}
             <PadSlider
-              label="Combo wait"
+              label="Espera da combinação"
               shown={`${Math.round(pad.chordGraceMs)} ms`}
               value={pad.chordGraceMs}
               min={PAD_CHORD_GRACE_MIN_MS}
@@ -891,11 +891,10 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
             {/* the one rule a player cannot work out from the keycaps: how to make a combo, and
                 that it beats its own buttons at a price */}
             <p className="ds-hint">
-              Hold two or three buttons together while binding to make a combo. It wins over the
-              buttons it is made of, which then fire on their own only after the combo wait.
+              Segure dois ou três botões juntos ao definir para criar uma combinação. Ela tem prioridade sobre os botões que a formam, que só disparam sozinhos depois da espera da combinação.
             </p>
             <ToggleRow
-              label="Controller menu navigation"
+              label="Navegar no menu com o controle"
               value={pad.navEnabled}
               onPick={(navEnabled) => setPad({ navEnabled })}
             />
@@ -916,7 +915,7 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
         <>
           {startPanel}
           <details className="ds-fold ds-bind-fold">
-            <summary>Keyboard &amp; gamepad bindings</summary>
+            <summary>Atalhos de teclado e controle</summary>
             <div className="ds-fold-body">
               {scopeSwitch}
               {panels}
@@ -938,7 +937,7 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
             onClick={() => {
               if (
                 !window.confirm(
-                  'Reset all controls? Every keyboard and gamepad bind, in every game, goes back to its default.',
+                  'Resetar todos os controles? Todos os atalhos de teclado e controle, em todos os jogos, voltam ao padrão.',
                 )
               )
                 return;
@@ -946,21 +945,21 @@ export function ControlsSection({ bindings, onChange, onEditTouchControls, onTut
               onChange(cloneBindings(DEFAULT_BINDINGS));
             }}
           >
-            Reset to defaults
+            Voltar ao padrão
           </button>
         ) : (
           <button
             className="ds-btn"
-            title={`${seasonFor(game).name}’s own binds back to their defaults, and Intake and Shoot back on All games`}
+            title={`Os atalhos próprios do ${seasonFor(game).name} voltam ao padrão, e Intake e Lançar voltam para Todos os jogos`}
             onClick={() => {
               const name = seasonFor(game).name;
-              if (!window.confirm(`Reset ${name} controls? Its own binds go back to their defaults, and Intake and Shoot back to All games.`))
+              if (!window.confirm(`Resetar os controles do ${name}? Os atalhos próprios voltam ao padrão, e Intake e Lançar voltam para Todos os jogos.`))
                 return;
               setNotice(null);
               onChange(resetGame(bindings, game));
             }}
           >
-            Reset {seasonFor(game).name}
+            Resetar {seasonFor(game).name}
           </button>
         )}
       </div>

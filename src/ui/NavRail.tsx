@@ -10,10 +10,10 @@ import { QueueCounts } from './QueueCounts';
  * horizontal). The rail's hints were cut on 2026-09-22 and restored on 2026-09-23
  * (owner). */
 export const RAIL_ITEMS: ReadonlyArray<{ id: ShellNav; label: string; hint: string }> = [
-  { id: 'play', label: 'Play', hint: 'Practice & compete' },
-  { id: 'configure', label: 'Configure', hint: 'Robot & match setup' },
-  { id: 'records', label: 'Records', hint: 'Leaderboard & career' },
-  { id: 'profile', label: 'Profile', hint: 'Appearance & account' },
+  { id: 'play', label: 'Jogar', hint: 'Treinar e competir' },
+  { id: 'configure', label: 'Configurar', hint: 'Robô e partida' },
+  { id: 'records', label: 'Recordes', hint: 'Ranking e carreira' },
+  { id: 'profile', label: 'Perfil', hint: 'Aparência e conta' },
 ];
 
 /**
@@ -55,13 +55,13 @@ export function NavRail({
   showAdmin?: boolean;
 }) {
   return (
-    <nav className="ds-rail" aria-label="Main">
+    <nav className="ds-rail" aria-label="Principal">
       <div className="ds-rail-items">
         {/* a PEER item, not a breadcrumb: the arrow-glyph "← Home" at 13px sat above 15px
             items like a second component (design review 01-22) */}
         <button className="ds-rail-btn home" onClick={() => onNav('home')}>
-          <span className="rl">Home</span>
-          <span className="rh">Main menu</span>
+          <span className="rl">Início</span>
+          <span className="rh">Menu principal</span>
         </button>
         {railItems(inDiscordActivity()).map((it) => (
           <button
@@ -84,7 +84,7 @@ export function NavRail({
             onClick={() => onNav('admin')}
           >
             <span className="rl">Admin</span>
-            <span className="rh">Server control</span>
+            <span className="rh">Controle do servidor</span>
           </button>
         )}
       </div>

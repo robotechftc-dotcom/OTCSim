@@ -44,7 +44,7 @@ export interface Contributor {
 export const CORE_TEAM: Contributor[] = [
   {
     fallbackName: 'Dohun Kim',
-    role: 'Project owner',
+    role: 'Dono do projeto (DSIM)',
     inGameUsername: 'ace',
     githubUrl: 'https://github.com/genius0412',
   },
@@ -160,21 +160,21 @@ const RAPIER_CREDITS: ThirdPartyAsset[] = [
   {
     name: 'Rapier 2D',
     version: PKG_VERSIONS.rapier2d,
-    credits: [{ name: 'Dimforge', role: 'Author' }],
+    credits: [{ name: 'Dimforge', role: 'Autor' }],
     license: 'Apache-2.0',
     licenseUrl: APACHE_2,
     page: 'https://github.com/dimforge/rapier.js',
-    use: 'Authoritative physics for every match',
+    use: 'Física autoritativa de todas as partidas',
     source: 'npm',
   },
   {
     name: 'Rapier 3D (deterministic)',
     version: PKG_VERSIONS.rapier3d,
-    credits: [{ name: 'Dimforge', role: 'Author' }],
+    credits: [{ name: 'Dimforge', role: 'Autor' }],
     license: 'Apache-2.0',
     licenseUrl: APACHE_2,
     page: 'https://github.com/dimforge/rapier',
-    use: 'BIOBUZZ 3D physics',
+    use: 'Física 3D do BIOBUZZ',
     source: 'npm',
   },
 ];
@@ -184,7 +184,7 @@ const CODE_CREDITS: ThirdPartyAsset[] = [
   {
     name: 'Three.js',
     version: PKG_VERSIONS.three,
-    credits: [{ name: 'mrdoob and the three.js authors', role: 'Author' }],
+    credits: [{ name: 'mrdoob and the three.js authors', role: 'Autor' }],
     license: 'MIT',
     licenseUrl: MIT,
     page: 'https://github.com/mrdoob/three.js',
@@ -194,11 +194,11 @@ const CODE_CREDITS: ThirdPartyAsset[] = [
   {
     name: 'React',
     version: PKG_VERSIONS.react,
-    credits: [{ name: 'Meta Platforms, Inc. and contributors', role: 'Author' }],
+    credits: [{ name: 'Meta Platforms, Inc. and contributors', role: 'Autor' }],
     license: 'MIT',
     licenseUrl: MIT,
     page: 'https://github.com/facebook/react',
-    use: "The app's UI",
+    use: "A interface do app",
     source: 'npm',
   },
 ];
@@ -209,21 +209,21 @@ const FONT_CREDITS: ThirdPartyAsset[] = [
   {
     name: 'Plus Jakarta Sans',
     version: PKG_VERSIONS.plusJakartaSans,
-    credits: [{ name: 'Tokotype', role: 'Type design' }],
+    credits: [{ name: 'Tokotype', role: 'Design de tipos' }],
     license: 'OFL-1.1',
     licenseUrl: OFL,
     page: 'https://fontsource.org/fonts/plus-jakarta-sans',
-    use: 'UI typeface (--ds-font-ui)',
+    use: 'Fonte da interface (--ds-font-ui)',
     source: 'Fontsource',
   },
   {
     name: 'Space Grotesk',
     version: PKG_VERSIONS.spaceGrotesk,
-    credits: [{ name: 'Florian Karsten', role: 'Type design' }],
+    credits: [{ name: 'Florian Karsten', role: 'Design de tipos' }],
     license: 'OFL-1.1',
     licenseUrl: OFL,
     page: 'https://fontsource.org/fonts/space-grotesk',
-    use: 'Mono/HUD typeface (--ds-font-mono)',
+    use: 'Fonte mono/HUD (--ds-font-mono)',
     source: 'Fontsource',
   },
 ];
@@ -237,14 +237,14 @@ const FONT_CREDITS: ThirdPartyAsset[] = [
  * dressing it up as a licence grant.
  */
 const FIELD_CAD_CREDIT: ThirdPartyAsset = {
-  name: 'BIOBUZZ field CAD',
+  name: 'CAD do campo do BIOBUZZ',
   credits: [
-    { name: 'FIRST (For Inspiration and Recognition of Science and Technology)', role: 'Field design' },
+    { name: 'FIRST (For Inspiration and Recognition of Science and Technology)', role: 'Design do campo' },
   ],
-  license: 'FIRST website terms of use',
+  license: 'Termos de uso do site da FIRST',
   licenseUrl: 'https://www.firstinspires.org/website-terms-of-use',
   page: 'https://ftc-resources.firstinspires.org/ftc/archive/2027/field/field-cad-step',
-  use: 'Derived 3D field mesh and dimensions',
+  use: 'Malha 3D e dimensões do campo derivadas',
   source: 'FIRST',
 };
 
@@ -265,7 +265,7 @@ const HDRI_CREDITS: ThirdPartyAsset[] = hdriEnvironments().map((e) => ({
   license: e.hdri!.license,
   licenseUrl: e.hdri!.licenseUrl,
   page: e.hdri!.page,
-  use: 'BIOBUZZ 3D environment lighting',
+  use: 'Iluminação do ambiente 3D do BIOBUZZ',
   source: 'Poly Haven',
 }));
 

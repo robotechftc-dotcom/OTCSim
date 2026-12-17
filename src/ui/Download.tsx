@@ -65,12 +65,12 @@ export function Download() {
 
   return (
     <>
-      <h1 className="ds-h1">{mobile ? 'Play on your phone' : 'Download for desktop'}</h1>
+      <h1 className="ds-h1">{mobile ? 'Jogue no celular' : 'Baixar para computador'}</h1>
       {mobile ? (
         // no inline margin: `.ds-main > .ds-panel` owns the panel stack now.
         <div className="ds-panel">
           <div className="ds-panel-h">
-            <h2 className="ds-panel-title">{embedded ? 'Runs inside Discord' : 'Runs in your browser'}</h2>
+            <h2 className="ds-panel-title">{embedded ? 'Roda dentro do Discord' : 'Roda no navegador'}</h2>
           </div>
           <div className="ds-panel-body">
             {/* one sentence — the one the reader can act on. "No download needed.
@@ -80,18 +80,18 @@ export function Download() {
                 by its own platform labels. */}
             {embedded ? (
               <p className="ds-hint">
-                To run full-screen, open <b>playdsim.com</b> in your phone’s browser.
+                Para rodar em tela cheia, abra <b>playdsim.com</b> no navegador do celular.
               </p>
             ) : (
               <p className="ds-hint">
-                To run full-screen, open your browser’s <b>Share</b> menu and tap{' '}
-                <b>Add to Home Screen</b>.
+                Para rodar em tela cheia, abra o menu <b>Compartilhar</b> do navegador e toque em{' '}
+                <b>Adicionar à Tela de Início</b>.
               </p>
             )}
           </div>
         </div>
       ) : (
-        <p className="ds-sub">DSIM in its own window. Plays offline when you have no connection.</p>
+        <p className="ds-sub">O simulador na sua própria janela. Joga off-line quando você está sem conexão.</p>
       )}
 
       {/* `.ds-dl` owns the gaps: these cards cast hard offset shadows, and headings are
@@ -110,7 +110,7 @@ export function Download() {
             {/* "Installer or portable" was a caption restating the labels of the
                 cards 40px below it ("Windows · Installer", "Windows · Portable"). */}
             <span>≈120 MB</span>
-            <span>{version ? version : 'latest release'}</span>
+            <span>{version ? version : 'versão mais recente'}</span>
           </div>
           {featured && (
             <a
@@ -119,7 +119,7 @@ export function Download() {
               download
               onClick={taken(featured)}
             >
-              Download for {osName} ↓
+              Baixar para {osName} ↓
             </a>
           )}
         </div>
@@ -134,7 +134,7 @@ export function Download() {
         </div>
 
         <a className="ds-btn ghost" href={releasesUrl()} target="_blank" rel="noreferrer">
-          All releases →
+          Todas as versões →
         </a>
 
         {/* BELOW the builds, not above them. The visitor came here for a binary and

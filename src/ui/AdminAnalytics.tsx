@@ -149,15 +149,15 @@ const isSuperseded = (e: unknown): boolean => e instanceof Superseded || (e inst
 async function adminGet<T>(path: string, params: URLSearchParams, signal?: AbortSignal): Promise<T> {
   const base = gameServerHttpUrl();
   const token = await getAuthToken();
-  if (!base || !token) throw new Error('Not signed in, or this build has no game server configured.');
+  if (!base || !token) throw new Error('Não está logado, ou esta versão não tem servidor de jogo configurado.');
   const res = await fetch(`${base}${path}?${params.toString()}`, {
     headers: { authorization: `Bearer ${token}` },
     cache: 'no-store',
     signal,
   });
   if (res.status === 409) throw new Superseded();
-  if (res.status === 403) throw new Error('This account is not an admin on this server.');
-  if (!res.ok) throw new Error(`Server returned ${res.status}.`);
+  if (res.status === 403) throw new Error('Esta conta não é admin neste servidor.');
+  if (!res.ok) throw new Error(`O servidor respondeu ${res.status}.`);
   return (await res.json()) as T;
 }
 
@@ -171,13 +171,13 @@ const newLane = (kind: string): string => `${kind}-${Math.random().toString(36).
 // ---- ranges -----------------------------------------------------------------
 
 const RANGES = [
-  { id: '24h', label: '24 hours', hours: 24, grain: 'hour' as const },
-  { id: '7d', label: '7 days', hours: 24 * 7, grain: 'day' as const },
-  { id: '30d', label: '30 days', hours: 24 * 30, grain: 'day' as const },
-  { id: '90d', label: '90 days', hours: 24 * 90, grain: 'day' as const },
+  { id: '24h', label: '24 horas', hours: 24, grain: 'hour' as const },
+  { id: '7d', label: '7 dias', hours: 24 * 7, grain: 'day' as const },
+  { id: '30d', label: '30 dias', hours: 24 * 30, grain: 'day' as const },
+  { id: '90d', label: '90 dias', hours: 24 * 90, grain: 'day' as const },
   // the previous UTC calendar month; the sponsor PDF has its own 12th-to-11th periods
-  { id: 'month', label: 'Last month', hours: 0, grain: 'day' as const },
-  { id: 'custom', label: 'Custom', hours: 0, grain: 'day' as const },
+  { id: 'month', label: 'Mês passado', hours: 0, grain: 'day' as const },
+  { id: 'custom', label: 'Personalizado', hours: 0, grain: 'day' as const },
 ] as const;
 type RangeId = (typeof RANGES)[number]['id'];
 
@@ -192,21 +192,21 @@ function spanFor(rangeId: RangeId, fromDay: string, toDay: string, now = Date.no
 const stamp = (): string => utcDay(Date.now());
 
 const DIM_LABELS: Record<string, string> = {
-  path: 'Pages',
-  entry: 'Entry pages',
-  ref: 'Referrers',
-  utm_source: 'UTM source',
-  utm_medium: 'UTM medium',
-  utm_campaign: 'UTM campaign',
-  country: 'Countries',
-  device: 'Devices',
-  os: 'Operating systems',
-  browser: 'Browsers',
-  screen: 'Screen sizes',
-  lang: 'Languages',
-  surface: 'Surface',
-  channel: 'Build channel',
-  build: 'Client build',
+  path: 'Páginas',
+  entry: 'Páginas de entrada',
+  ref: 'Origens',
+  utm_source: 'Fonte UTM',
+  utm_medium: 'Mídia UTM',
+  utm_campaign: 'Campanha UTM',
+  country: 'Países',
+  device: 'Dispositivos',
+  os: 'Sistemas operacionais',
+  browser: 'Navegadores',
+  screen: 'Tamanhos de tela',
+  lang: 'Idiomas',
+  surface: 'Superfície',
+  channel: 'Canal da versão',
+  build: 'Versão do cliente',
 };
 
 /** the dimensions a chip can be raised on. `entry` is a session fact with no row to filter. */
@@ -220,33 +220,33 @@ const FILTERABLE = new Set(Object.keys(DIM_LABELS).filter((d) => d !== 'entry'))
  * the table look like a bug.
  */
 const BLANK_LABEL: Record<string, string> = {
-  ref: 'Direct / none',
-  country: 'Unknown',
-  os: 'Unknown',
-  browser: 'Unknown',
-  lang: 'Unknown',
-  screen: 'Unknown',
-  device: 'Unknown',
-  utm_source: 'None',
-  utm_medium: 'None',
-  utm_campaign: 'None',
-  build: 'Unknown',
-  game: 'No game',
+  ref: 'Direto / nenhum',
+  country: 'Desconhecido',
+  os: 'Desconhecido',
+  browser: 'Desconhecido',
+  lang: 'Desconhecido',
+  screen: 'Desconhecido',
+  device: 'Desconhecido',
+  utm_source: 'Nenhum',
+  utm_medium: 'Nenhum',
+  utm_campaign: 'Nenhum',
+  build: 'Desconhecido',
+  game: 'Sem jogo',
 };
 
 const SCREEN_LABEL: Record<string, string> = {
-  sm: 'Phone (under 480)',
-  md: 'Small (480–767)',
-  lg: 'Laptop (768–1279)',
-  xl: 'Large (1280+)',
+  sm: 'Celular (abaixo de 480)',
+  md: 'Pequena (480–767)',
+  lg: 'Notebook (768–1279)',
+  xl: 'Grande (1280+)',
 };
 
 function labelFor(dim: string, val: string): string {
   if (!val) return BLANK_LABEL[dim] ?? '—';
   // the host's remainder past its top 100 values, on the imported days
-  if (val === 'Others') return 'Other';
+  if (val === 'Others') return 'Outro';
   if (dim === 'screen') return SCREEN_LABEL[val] ?? val;
-  if (dim === 'surface') return val === 'electron' ? 'Desktop app' : 'Web';
+  if (dim === 'surface') return val === 'electron' ? 'App para computador' : 'Web';
   return val;
 }
 
@@ -345,11 +345,11 @@ export function AdminAnalytics() {
       if (p.status === 'rejected') console.warn('[analytics] product', p.reason);
       const what =
         r.status === 'rejected' && p.status === 'rejected'
-          ? 'load the analytics'
+          ? 'carregar as estatísticas'
           : r.status === 'rejected'
-            ? 'load the traffic numbers'
-            : 'load the product numbers';
-      setErr(`${adminFail(what)} Press Refresh to try again.`);
+            ? 'carregar os números de tráfego'
+            : 'carregar os números do produto';
+      setErr(`${adminFail(what)} Aperte Atualizar para tentar de novo.`);
     },
     [key, rangeId, fromDay, toDay, game, filters, lane],
   );
@@ -401,7 +401,7 @@ export function AdminAnalytics() {
   // pages, screens) then covers fewer days than the page views beside it, and says from when.
   const h = report?.history ?? null;
   const mixed = !!h && h.inRange && h.traffic !== 'none' && !!h.ownFrom;
-  const ownOnly = mixed && h?.ownFrom ? `from ${dayLabel(h.ownFrom)}` : undefined;
+  const ownOnly = mixed && h?.ownFrom ? `de ${dayLabel(h.ownFrom)}` : undefined;
   /** the first chart bucket that is ours, when the chart shows both sources */
   const split = mixed && h?.ownFrom ? `${h.ownFrom}T00:00:00.000Z` : undefined;
   const shownGrain = report?.grain ?? span.grain;
@@ -427,15 +427,15 @@ export function AdminAnalytics() {
         onRefresh={() => void load(true)}
       />
       <p className="ds-hint" role="status">
-        {stale ? 'Loading ' : ''}
+        {stale ? 'Carregando ' : ''}
         {spanLabel(spanFor(rangeId, fromDay, toDay))}
-        {stale ? '…' : '.'} All times on this page are UTC
-        {rangeId === 'month' || rangeId === 'custom' ? `; it is ${instantLabel(Date.now())} now.` : '.'}
+        {stale ? '…' : '.'} Todos os horários desta página estão em UTC
+        {rangeId === 'month' || rangeId === 'custom' ? `; agora são ${instantLabel(Date.now())}.` : '.'}
       </p>
 
       {filters.length > 0 && (
         <div className="an-filters">
-          <span className="an-filters-label">Filtered by</span>
+          <span className="an-filters-label">Filtrado por</span>
           {filters.map((f) => (
             <button
               key={f.dim}
@@ -444,11 +444,11 @@ export function AdminAnalytics() {
               onClick={() => setFilters((xs) => xs.filter((x) => x.dim !== f.dim))}
             >
               {DIM_LABELS[f.dim] ?? f.dim}: <b>{labelFor(f.dim, f.val)}</b> <span aria-hidden="true">✕</span>
-              <span className="ds-sr">Remove this filter</span>
+              <span className="ds-sr">Remover este filtro</span>
             </button>
           ))}
           <button type="button" className="ds-btn ghost small" onClick={() => setFilters([])}>
-            Clear all
+            Limpar tudo
           </button>
         </div>
       )}
@@ -458,7 +458,7 @@ export function AdminAnalytics() {
           {err}
         </p>
       )}
-      {busy && !view && <p className="ds-loading">Loading analytics…</p>}
+      {busy && !view && <p className="ds-loading">Carregando estatísticas…</p>}
 
       {report && (
         <>
@@ -472,15 +472,11 @@ export function AdminAnalytics() {
             <p className="ds-hint warn" role="status">
               {t && t.views === 0 ? (
                 <>
-                  This range reaches past the 30 days of raw data, and the daily rollups hold
-                  nothing for it. The service is younger than the range. Pick a shorter one to
-                  read it exactly.
+                  Este período passa dos 30 dias de dados brutos, e os resumos diários não têm nada dele. O serviço é mais novo que o período. Escolha um menor para ler com exatidão.
                 </>
               ) : (
                 <>
-                  This range reaches further back than the 30 days of raw data, so it is read from
-                  the daily rollups. Breakdowns and events still work; the filter chips do not, and
-                  visitor counts are sums of daily uniques.
+                  Este período vai além dos 30 dias de dados brutos, então é lido dos resumos diários. Detalhamentos e eventos continuam funcionando; os filtros não, e a contagem de visitantes é a soma dos únicos por dia.
                 </>
               )}
             </p>
@@ -488,17 +484,17 @@ export function AdminAnalytics() {
 
           <HistoryNote history={h} historyStart={report.historyStart ?? null} />
           <div className="an-tiles">
-            <Tile label="Visitors" value={fmt(t?.visitors ?? 0)} change={delta(t?.visitors ?? 0, prev?.visitors ?? 0)} sub="sum of daily uniques" />
-            <Tile label="Page views" value={fmt(t?.views ?? 0)} change={delta(t?.views ?? 0, prev?.views ?? 0)} />
-            <Tile label="Sessions" value={fmt(t?.sessions ?? 0)} change={delta(t?.sessions ?? 0, prev?.sessions ?? 0)} sub={ownOnly} />
-            <Tile label="Bounce rate" value={fmtPct(bounceRate)} change={delta(bounceRate, prevBounce)} good="down" sub={ownOnly} />
-            <Tile label="Avg. session" value={fmtDuration(avgSession)} change={delta(avgSession, prevAvg)} sub={ownOnly} />
-            <Tile label="Online now" value={fmtExact(report.online)} good="none" sub="live sockets, every region" />
+            <Tile label="Visitantes" value={fmt(t?.visitors ?? 0)} change={delta(t?.visitors ?? 0, prev?.visitors ?? 0)} sub="soma dos únicos por dia" />
+            <Tile label="Visualizações" value={fmt(t?.views ?? 0)} change={delta(t?.views ?? 0, prev?.views ?? 0)} />
+            <Tile label="Sessões" value={fmt(t?.sessions ?? 0)} change={delta(t?.sessions ?? 0, prev?.sessions ?? 0)} sub={ownOnly} />
+            <Tile label="Taxa de rejeição" value={fmtPct(bounceRate)} change={delta(bounceRate, prevBounce)} good="down" sub={ownOnly} />
+            <Tile label="Sessão média" value={fmtDuration(avgSession)} change={delta(avgSession, prevAvg)} sub={ownOnly} />
+            <Tile label="On-line agora" value={fmtExact(report.online)} good="none" sub="sockets ativos, todas as regiões" />
           </div>
 
           <section className="ds-panel">
             <div className="ds-panel-h">
-              <h2 className="ds-panel-title">Traffic</h2>
+              <h2 className="ds-panel-title">Tráfego</h2>
               <button
                 type="button"
                 className="ds-btn ghost small"
@@ -510,7 +506,7 @@ export function AdminAnalytics() {
                   )
                 }
               >
-                Export CSV
+                Exportar CSV
               </button>
             </div>
             <div className="ds-panel-body">
@@ -543,7 +539,7 @@ export function AdminAnalytics() {
                     onPick={report.source === 'raw' && FILTERABLE.has(dim) ? (val) => addFilter(dim, val) : undefined}
                     active={activeVal(dim)}
                     labelOf={(v) => labelFor(dim, v)}
-                    empty="No rows in this range."
+                    empty="Nenhuma linha neste período."
                   />
                 </div>
               </section>
@@ -559,10 +555,7 @@ export function AdminAnalytics() {
       {product && <ProductSection data={product} span={span} />}
 
       <p className="ds-hint an-foot">
-        Cookieless and identifier-free by construction. A visitor is a salted hash of the
-        request that is thrown away with the salt every night, so nobody can be followed from one
-        day to the next and a range total is a sum of daily uniques. Raw rows are kept 30 days;
-        the aggregates behind longer ranges are kept indefinitely.
+        Sem cookies e sem identificadores, por construção. Um visitante é um hash com sal do pedido, descartado junto com o sal toda noite, então ninguém pode ser seguido de um dia para o outro e o total de um período é a soma dos únicos por dia. As linhas brutas ficam 30 dias; os agregados por trás de períodos maiores
       </p>
     </div>
   );
@@ -586,7 +579,7 @@ function Toolbar(props: {
 }) {
   return (
     <div className="an-bar">
-      <div className="ds-segs" role="group" aria-label="Date range">
+      <div className="ds-segs" role="group" aria-label="Período">
         {RANGES.map((r) => (
           <button
             key={r.id}
@@ -603,21 +596,21 @@ function Toolbar(props: {
       {props.rangeId === 'custom' && (
         <div className="an-dates">
           <label className="an-date">
-            <span className="ds-sr">From</span>
+            <span className="ds-sr">De</span>
             <input type="date" className="ds-input" value={props.fromDay} max={props.toDay} onChange={(e) => props.setFromDay(e.target.value)} />
           </label>
           <span className="an-dash" aria-hidden="true">→</span>
           <label className="an-date">
-            <span className="ds-sr">To</span>
+            <span className="ds-sr">Até</span>
             <input type="date" className="ds-input" value={props.toDay} min={props.fromDay} onChange={(e) => props.setToDay(e.target.value)} />
           </label>
         </div>
       )}
 
       <label className="an-date">
-        <span className="ds-sr">Game</span>
+        <span className="ds-sr">Jogo</span>
         <select className="ds-select" value={props.game} onChange={(e) => props.setGame(e.target.value)}>
-          <option value="*">All games</option>
+          <option value="*">Todos os jogos</option>
           {GAME_IDS.map((g) => (
             <option key={g} value={g}>
               {SEASONS.find((s) => s.key === g)?.name ?? g}
@@ -630,7 +623,7 @@ function Toolbar(props: {
 
       <label className="ds-checkline">
         <input type="checkbox" checked={props.auto} onChange={(e) => props.setAuto(e.target.checked)} />
-        <span>Auto-refresh</span>
+        <span>Atualizar sozinho</span>
       </label>
       <button
         type="button"
@@ -639,7 +632,7 @@ function Toolbar(props: {
         disabled={props.busy}
         onClick={props.onRefresh}
       >
-        Refresh
+        Atualizar
       </button>
     </div>
   );
@@ -661,20 +654,20 @@ function EventsPanel({ events, props }: { events: EventRow[]; props: EventPropRo
   return (
     <section className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Events</h2>
+        <h2 className="ds-panel-title">Eventos</h2>
         <button
           type="button"
           className="ds-btn ghost small"
           onClick={() => downloadCsv(`dsim-events-${stamp()}.csv`, ['event', 'count', 'visitors'], events.map((e) => [e.name, e.views, e.visitors]))}
         >
-          Export CSV
+          Exportar CSV
         </button>
       </div>
       {events.length === 0 ? (
         <div className="ds-panel-body">
           <div className="ds-empty an-empty">
-            <div className="big">No events yet</div>
-            Nothing named was fired in this range.
+            <div className="big">Nenhum evento ainda</div>
+            Nenhum evento nomeado disparou neste período.
           </div>
         </div>
       ) : (
@@ -682,9 +675,9 @@ function EventsPanel({ events, props }: { events: EventRow[]; props: EventPropRo
           <table className="ds-table an-table">
             <thead>
               <tr>
-                <th>Event</th>
-                <th className="num">Count</th>
-                <th className="num">Visitors</th>
+                <th>Evento</th>
+                <th className="num">Contagem</th>
+                <th className="num">Visitantes</th>
                 <th />
               </tr>
             </thead>
@@ -705,7 +698,7 @@ function EventsPanel({ events, props }: { events: EventRow[]; props: EventPropRo
                       <td className="an-cell-act">
                         {detail.length > 0 && (
                           <button type="button" className="ds-btn ghost small" onClick={() => setOpen(isOpen ? null : e.name)}>
-                            {isOpen ? 'Hide' : `${detail.length} properties`}
+                            {isOpen ? 'Esconder' : `${detail.length} properties`}
                           </button>
                         )}
                       </td>
@@ -739,24 +732,24 @@ function EventsPanel({ events, props }: { events: EventRow[]; props: EventPropRo
  * imported days, anything they could not be counted into.
  */
 function HistoryNote({ history: h, historyStart }: { history: History | null; historyStart: string | null }) {
-  if (!h) return historyStart ? <p className="ds-hint">First-party history starts {historyStart}.</p> : null;
-  if (!h.start) return <p className="ds-hint">No traffic recorded yet.</p>;
+  if (!h) return historyStart ? <p className="ds-hint">O histórico próprio começa {historyStart}.</p> : null;
+  if (!h.start) return <p className="ds-hint">Nenhum tráfego registrado ainda.</p>;
   let left = '';
   if (h.imported && h.inRange && h.traffic === 'none') {
     left =
       h.why === 'game'
-        ? ' Those days are left out here: Vercel did not split traffic by game.'
-        : ' Those days are left out of the traffic numbers: Vercel’s counts can’t be filtered this way. Events still include them.';
+        ? ' Esses dias ficam de fora aqui: a Vercel não separava o tráfego por jogo.'
+        : ' Esses dias ficam fora dos números de tráfego: as contagens da Vercel não podem ser filtradas assim. Os eventos ainda incluem esses dias.';
   } else if (h.imported && h.inRange && h.traffic === 'marginal' && h.dims[0]) {
-    left = ` With this filter, those days count in the totals, the chart and the ${DIM_LABELS[h.dims[0]] ?? h.dims[0]} panel.`;
+    left = ` Com este filtro, esses dias contam nos totais, no gráfico e no painel ${DIM_LABELS[h.dims[0]] ?? h.dims[0]}.`;
   }
   return (
     <p className="ds-hint">
-      History starts {dayLabel(h.start)}.
+      O histórico começa {dayLabel(h.start)}.
       {h.imported &&
         (h.ownFrom
-          ? ` Before ${dayLabel(h.ownFrom)} the numbers are Vercel Web Analytics counts.`
-          : ' These are Vercel Web Analytics counts.')}
+          ? ` Antes de ${dayLabel(h.ownFrom)} os números são contagens do Vercel Web Analytics.`
+          : ' Estas são contagens do Vercel Web Analytics.')}
       {left}
     </p>
   );
@@ -811,31 +804,31 @@ function SponsorReport({
     ['impressions', 'all', count('sponsor_shown')],
     ...placements.map((p): [string, string, number] => ['clicks', p, clicks.get(p) ?? 0]),
     ['clicks', 'all', count('sponsor_click')],
-    ...dwell.map((d): [string, string, number] => ['time on screen', d.val, d.views]),
-    ...formats.map((f): [string, string, number] => ['videos with the mark', f.val, f.views]),
-    ...oses.map((o): [string, string, number] => ['desktop downloads', o.val, o.views]),
+    ...dwell.map((d): [string, string, number] => ['tempo na tela', d.val, d.views]),
+    ...formats.map((f): [string, string, number] => ['vídeos com a marca', f.val, f.views]),
+    ...oses.map((o): [string, string, number] => ['downloads para computador', o.val, o.views]),
     ['sessions', sessionsFrom ? `site, ${sessionsFrom}` : 'site', sessions],
-    ['new players', 'player_joined', count('player_joined')],
+    ['novos jogadores', 'player_joined', count('player_joined')],
   ];
 
   return (
     <section className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Sponsor report</h2>
+        <h2 className="ds-panel-title">Relatório do patrocinador</h2>
         <button
           type="button"
           className="ds-btn ghost small"
           onClick={() => downloadCsv(`dsim-sponsor-${stamp()}.csv`, ['line', 'breakdown', 'value'], lines)}
         >
-          Export CSV
+          Exportar CSV
         </button>
       </div>
       <MonthlyReport />
       {count('sponsor_shown') === 0 && count('sponsor_click') === 0 ? (
         <div className="ds-panel-body">
           <div className="ds-empty an-empty">
-            <div className="big">No sponsor events</div>
-            Nothing from a sponsor placement was recorded in this range.
+            <div className="big">Nenhum evento do patrocinador</div>
+            Nada de um espaço do patrocinador foi registrado neste período.
           </div>
         </div>
       ) : (
@@ -844,10 +837,10 @@ function SponsorReport({
             <table className="ds-table an-table">
               <thead>
                 <tr>
-                  <th>Placement</th>
-                  <th className="num">Impressions</th>
-                  <th className="num">Clicks</th>
-                  <th className="num">Click-through</th>
+                  <th>Espaço</th>
+                  <th className="num">Impressões</th>
+                  <th className="num">Cliques</th>
+                  <th className="num">Taxa de cliques</th>
                 </tr>
               </thead>
               <tbody>
@@ -861,7 +854,7 @@ function SponsorReport({
                 ))}
                 <tr>
                   <td>
-                    <b>All placements</b>
+                    <b>Todos os espaços</b>
                   </td>
                   <td className="num">{fmtExact(count('sponsor_shown'))}</td>
                   <td className="num">{fmtExact(count('sponsor_click'))}</td>
@@ -873,23 +866,22 @@ function SponsorReport({
           <div className="ds-panel-body">
             <div className="an-grid">
               <div>
-                <h3 className="ds-panel-title">Time on screen</h3>
-                <BarList rows={dwell} total={dwell.reduce((s, r) => s + r.views, 0)} empty="No dwell recorded." />
+                <h3 className="ds-panel-title">Tempo na tela</h3>
+                <BarList rows={dwell} total={dwell.reduce((s, r) => s + r.views, 0)} empty="Nenhuma permanência registrada." />
               </div>
               <div>
-                <h3 className="ds-panel-title">Videos with the mark</h3>
-                <BarList rows={formats} total={formats.reduce((s, r) => s + r.views, 0)} empty="No exports in this range." />
+                <h3 className="ds-panel-title">Vídeos com a marca</h3>
+                <BarList rows={formats} total={formats.reduce((s, r) => s + r.views, 0)} empty="Nenhuma exportação neste período." />
               </div>
               <div>
-                <h3 className="ds-panel-title">Desktop downloads</h3>
-                <BarList rows={oses} total={oses.reduce((s, r) => s + r.views, 0)} empty="No downloads in this range." />
+                <h3 className="ds-panel-title">Downloads para computador</h3>
+                <BarList rows={oses} total={oses.reduce((s, r) => s + r.views, 0)} empty="Nenhum download neste período." />
               </div>
             </div>
             <p className="ds-hint">
-              Sessions: {fmtExact(sessions)}
+              Sessões: {fmtExact(sessions)}
               {sessionsFrom && ` (${sessionsFrom})`}.{' '}
-              New players: {fmtExact(count('player_joined'))}. An impression is a view of at least half the mark
-              for one second; videos are files exported, not views of them.
+              Novos jogadores: {fmtExact(count('player_joined'))}. Uma impressão é ver pelo menos metade da marca por um segundo; vídeos são arquivos exportados, não visualizações deles.
             </p>
           </div>
         </>
@@ -922,14 +914,14 @@ function MonthlyReport() {
 
   const build = async (): Promise<void> => {
     setWorking(true);
-    setNote({ text: `Building the ${period.label} report…`, err: false });
+    setNote({ text: `Gerando o relatório de ${period.label}…`, err: false });
     try {
       const bytes = await sponsorReportBytes(period);
       saveBlob(new Blob([bytes], { type: 'application/pdf' }), `dsim-sponsor-report-${period.id}.pdf`);
-      setNote({ text: `Saved dsim-sponsor-report-${period.id}.pdf.`, err: false });
+      setNote({ text: `dsim-sponsor-report-${period.id}.pdf salvo.`, err: false });
     } catch (e) {
       console.warn('[analytics] sponsor report', e);
-      setNote({ text: `${adminFail('build the report')} ${e instanceof Error ? e.message : ''}`.trim(), err: true });
+      setNote({ text: `${adminFail('gerar o relatório')} ${e instanceof Error ? e.message : ''}`.trim(), err: true });
     } finally {
       setWorking(false);
     }
@@ -938,18 +930,18 @@ function MonthlyReport() {
   return (
     <div className="ds-panel-body an-bar">
       <label className="an-date">
-        <span>Monthly report</span>
+        <span>Relatório mensal</span>
         <select className="ds-select" value={period.id} onChange={(e) => setId(e.target.value)} disabled={working}>
           {periods.map((p) => (
             <option key={p.id} value={p.id}>
               {p.label}
-              {p.inProgress ? ' (so far)' : ''}
+              {p.inProgress ? ' (até agora)' : ''}
             </option>
           ))}
         </select>
       </label>
       <button type="button" className={`ds-btn small${working ? ' busy' : ''}`} aria-busy={working} disabled={working} onClick={() => void build()}>
-        Download PDF
+        Baixar PDF
       </button>
       {note && (
         <span className={`ds-hint${note.err ? ' err' : ''}`} role="status">
@@ -1073,17 +1065,15 @@ function ProductSection({ data, span }: { data: ProductReport; span: Span }) {
 
   return (
     <>
-      <h2 className="ds-h2 an-h2">Product</h2>
+      <h2 className="ds-h2 an-h2">Produto</h2>
       <p className="ds-sub an-sub">
-        Read off the tables the game already writes. No extra column is recorded for any of it.
-        Queue wait times, graphics tier and disconnect rates are missing because nothing stores
-        them.
+        Lido das tabelas que o jogo já grava. Nenhuma coluna extra é registrada para isso. Tempo de espera na fila, nível gráfico e taxa de desconexão faltam porque nada os guarda.
       </p>
 
       <div className="an-grid two">
         <section className="ds-panel an-panel">
           <div className="ds-panel-h">
-            <h3 className="ds-panel-title">Matches played</h3>
+            <h3 className="ds-panel-title">Partidas jogadas</h3>
             <span className="ds-count">{fmtExact(totalMatches)}</span>
           </div>
           <div className="ds-panel-body">
@@ -1094,38 +1084,38 @@ function ProductSection({ data, span }: { data: ProductReport; span: Span }) {
 
         <section className="ds-panel an-panel">
           <div className="ds-panel-h">
-            <h3 className="ds-panel-title">Matches by game</h3>
+            <h3 className="ds-panel-title">Partidas por jogo</h3>
           </div>
           <div className="ds-panel-body">
-            <BarList rows={perGame} total={totalMatches} empty="No matches in this range." />
+            <BarList rows={perGame} total={totalMatches} empty="Nenhuma partida neste período." />
           </div>
         </section>
 
         <section className="ds-panel an-panel">
           <div className="ds-panel-h">
-            <h3 className="ds-panel-title">Physics</h3>
+            <h3 className="ds-panel-title">Física</h3>
           </div>
           <div className="ds-panel-body">
-            <BarList rows={physics} total={totalMatches} empty="No matches in this range." />
+            <BarList rows={physics} total={totalMatches} empty="Nenhuma partida neste período." />
           </div>
         </section>
 
         <section className="ds-panel an-panel">
           <div className="ds-panel-h">
-            <h3 className="ds-panel-title">Practice view</h3>
+            <h3 className="ds-panel-title">Visão no treino</h3>
           </div>
           <div className="ds-panel-body">
             <BarList
-              rows={data.view.map((v) => ({ val: v.view === '3d' ? '3D scene' : v.view === '2d' ? '2D canvas' : 'Not recorded', views: v.n, visitors: v.n }))}
+              rows={data.view.map((v) => ({ val: v.view === '3d' ? 'Cena 3D' : v.view === '2d' ? 'Canvas 2D' : 'Não registrado', views: v.n, visitors: v.n }))}
               total={data.view.reduce((s, v) => s + v.n, 0)}
-              empty="No practice runs in this range."
+              empty="Nenhuma corrida de treino neste período."
             />
           </div>
         </section>
 
         <section className="ds-panel an-panel">
           <div className="ds-panel-h">
-            <h3 className="ds-panel-title">Signups</h3>
+            <h3 className="ds-panel-title">Cadastros</h3>
             <span className="ds-count">{fmtExact(totalSignups)}</span>
           </div>
           <div className="ds-panel-body">
@@ -1135,7 +1125,7 @@ function ProductSection({ data, span }: { data: ProductReport; span: Span }) {
 
         <section className="ds-panel an-panel">
           <div className="ds-panel-h">
-            <h3 className="ds-panel-title">Accounts that played</h3>
+            <h3 className="ds-panel-title">Contas que jogaram</h3>
           </div>
           <div className="ds-panel-body">
             <Legend keys={['returning', 'new']} />
@@ -1157,32 +1147,32 @@ function ProductSection({ data, span }: { data: ProductReport; span: Span }) {
 
         <section className="ds-panel an-panel">
           <div className="ds-panel-h">
-            <h3 className="ds-panel-title">Ranked distribution</h3>
+            <h3 className="ds-panel-title">Distribuição do ranqueado</h3>
             <span className="ds-count">{fmtExact(rankedTotal)}</span>
           </div>
           <div className="ds-panel-body">
             <Legend keys={ranked.games} />
             <Columns cols={ranked.cols} keys={ranked.games} />
-            <p className="ds-hint">Players per 100 rating points, live act only. A rating carries across a season reset and is wiped by an act reset.</p>
+            <p className="ds-hint">Jogadores a cada 100 pontos de rating, só o ato atual. O rating passa de uma temporada para outra e é zerado num novo ato.</p>
           </div>
         </section>
 
         <section className="ds-panel an-panel">
           <div className="ds-panel-h">
-            <h3 className="ds-panel-title">Replays stored</h3>
+            <h3 className="ds-panel-title">Replays guardados</h3>
             <span className="ds-count">
               {fmtExact(totalReplays)} · {fmtBytes(data.replayBytes)}
             </span>
           </div>
           <div className="ds-panel-body">
             <Columns cols={days.map((d) => ({ label: dayLabel(d), parts: [{ key: 'replays', value: replays.get(d)?.n ?? 0 }] }))} keys={['replays']} />
-            <p className="ds-hint">Replays written per day. The size is the whole archive.</p>
+            <p className="ds-hint">Replays gravados por dia. O tamanho é o arquivo inteiro.</p>
           </div>
         </section>
 
         <section className="ds-panel an-panel">
           <div className="ds-panel-h">
-            <h3 className="ds-panel-title">Reports</h3>
+            <h3 className="ds-panel-title">Denúncias</h3>
             <span className="ds-count">{fmtExact(totalReports)}</span>
           </div>
           <div className="ds-panel-body">
@@ -1205,7 +1195,7 @@ function ProductSection({ data, span }: { data: ProductReport; span: Span }) {
 
         <section className="ds-panel an-panel">
           <div className="ds-panel-h">
-            <h3 className="ds-panel-title">Supporters</h3>
+            <h3 className="ds-panel-title">Apoiadores</h3>
             <span className="ds-count">{fmtExact(totalSupport)}</span>
           </div>
           <div className="ds-panel-body">
@@ -1229,7 +1219,7 @@ function ProductSection({ data, span }: { data: ProductReport; span: Span }) {
 
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <h3 className="ds-panel-title">Concurrency</h3>
+          <h3 className="ds-panel-title">Simultâneos</h3>
           <button
             type="button"
             className="ds-btn ghost small"
@@ -1237,15 +1227,14 @@ function ProductSection({ data, span }: { data: ProductReport; span: Span }) {
               downloadCsv(`dsim-concurrency-${stamp()}.csv`, ['day_utc', 'region', 'peak', 'mean'], data.concurrency.map((c) => [c.day, c.region, c.peak, c.mean]))
             }
           >
-            Export CSV
+            Exportar CSV
           </button>
         </div>
         {data.concurrency.length === 0 ? (
           <div className="ds-panel-body">
             <div className="ds-empty an-empty">
-              <div className="big">Nothing sampled</div>
-              Concurrency is sampled every five minutes while the service is busy, and an idle one
-              writes nothing at all.
+              <div className="big">Nada amostrado</div>
+              Os simultâneos são amostrados a cada cinco minutos enquanto o serviço está ocupado, e um ocioso não grava nada.
             </div>
           </div>
         ) : data.concurrencyTotal ? (
@@ -1262,13 +1251,13 @@ function ProductSection({ data, span }: { data: ProductReport; span: Span }) {
               keys={['peak']}
             />
             <p className="ds-hint">
-              The most people online at one moment each day, every region together
-              {totalPeak != null ? `; ${fmtExact(totalPeak)} at the busiest` : ''}. Sampled every five minutes.
+              O máximo de pessoas on-line num mesmo momento a cada dia, todas as regiões juntas
+              {totalPeak != null ? `; ${fmtExact(totalPeak)} no pico` : ''}. Amostrado a cada cinco minutos.
             </p>
           </div>
           <div className="ds-panel-body">
-            <h4 className="ds-panel-title">Busiest moment per region</h4>
-            <BarList rows={regionPeaks} total={0} empty="No regions sampled." />
+            <h4 className="ds-panel-title">Momento de pico por região</h4>
+            <BarList rows={regionPeaks} total={0} empty="Nenhuma região amostrada." />
           </div>
           </>
         ) : (
@@ -1281,14 +1270,14 @@ function ProductSection({ data, span }: { data: ProductReport; span: Span }) {
               }))}
               keys={regions}
             />
-            <p className="ds-hint">Each region’s own peak per day, stacked. This server is too old to add the regions at the same moment.</p>
+            <p className="ds-hint">O pico de cada região por dia, empilhado. Este servidor é antigo demais para somar as regiões no mesmo momento.</p>
           </div>
         )}
       </section>
 
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <h3 className="ds-panel-title">Retention</h3>
+          <h3 className="ds-panel-title">Retenção</h3>
           <button
             type="button"
             className="ds-btn ghost small"
@@ -1296,14 +1285,14 @@ function ProductSection({ data, span }: { data: ProductReport; span: Span }) {
               downloadCsv(`dsim-retention-${stamp()}.csv`, ['cohort_utc', 'size', 'd1', 'd7', 'd30'], data.retention.map((r) => [r.cohort, r.size, r.d1, r.d7, r.d30]))
             }
           >
-            Export CSV
+            Exportar CSV
           </button>
         </div>
         {data.retention.length === 0 ? (
           <div className="ds-panel-body">
             <div className="ds-empty an-empty">
-              <div className="big">No cohorts</div>
-              Nobody signed up in this range.
+              <div className="big">Nenhuma coorte</div>
+              Ninguém se cadastrou neste período.
             </div>
           </div>
         ) : (
@@ -1312,8 +1301,8 @@ function ProductSection({ data, span }: { data: ProductReport; span: Span }) {
               <table className="ds-table an-table">
                 <thead>
                   <tr>
-                    <th>Signed up</th>
-                    <th className="num">Accounts</th>
+                    <th>Cadastrou em</th>
+                    <th className="num">Contas</th>
                     <th className="num">D1</th>
                     <th className="num">D7</th>
                     <th className="num">D30</th>
@@ -1335,7 +1324,7 @@ function ProductSection({ data, span }: { data: ProductReport; span: Span }) {
               </table>
             </div>
             <div className="ds-panel-body">
-              <p className="ds-hint">Played again on or after that day. A dash is a cohort not that old yet.</p>
+              <p className="ds-hint">Jogou de novo naquele dia ou depois. Um traço é uma coorte que ainda não tem essa idade.</p>
             </div>
           </>
         )}

@@ -36,12 +36,12 @@ export interface PenaltyEntry {
  *  way. It said AUTO and POST-MATCH until design review 09-07 — the drift this list exists to
  *  prevent. The row wraps instead. */
 const PHASE_LABEL: Record<MatchPhase, string> = {
-  pre: 'PRE-MATCH',
-  auto: 'AUTONOMOUS',
-  transition: 'TRANSITION',
-  teleop: 'DRIVER-CONTROLLED',
-  post: 'MATCH OVER',
-  freeplay: 'FREE DRIVE',
+  pre: 'PRÉ-PARTIDA',
+  auto: 'AUTÔNOMO',
+  transition: 'TRANSIÇÃO',
+  teleop: 'CONTROLADO PELO PILOTO',
+  post: 'PARTIDA ENCERRADA',
+  freeplay: 'PILOTAGEM LIVRE',
 };
 
 /** `AUTONOMOUS 0:12` — the phase and its remaining clock, which is how a match is actually
@@ -49,7 +49,7 @@ const PHASE_LABEL: Record<MatchPhase, string> = {
 function whenLabel(e: PenaltyEntry): string {
   const m = Math.floor(e.timeLeft / 60);
   const s = String(e.timeLeft % 60).padStart(2, '0');
-  const phase = e.phase === 'teleop' && e.timeLeft <= ENDGAME_START ? 'END GAME' : PHASE_LABEL[e.phase] ?? e.phase;
+  const phase = e.phase === 'teleop' && e.timeLeft <= ENDGAME_START ? 'FINAL DA PARTIDA' : PHASE_LABEL[e.phase] ?? e.phase;
   return `${phase} ${m}:${s}`;
 }
 
@@ -83,14 +83,14 @@ export function PenaltyLog({
 }) {
   return (
     <section className="rr-sec">
-      <h2 className="rr-h">Penalties</h2>
+      <h2 className="rr-h">Penalidades</h2>
       {entries.length === 0 ? (
-        <p className="rr-none">{done ? 'No fouls in this match.' : 'No fouls yet.'}</p>
+        <p className="rr-none">{done ? 'Sem faltas nesta partida.' : 'Sem faltas ainda.'}</p>
       ) : (
         <ol className="rr-pen">
           {entries.map((e, i) => (
             <li key={`${e.tick}-${i}`}>
-              <button className="rr-pen-row" onClick={() => onSeek(e.tick)} title="Jump to this call">
+              <button className="rr-pen-row" onClick={() => onSeek(e.tick)} title="Ir para esta marcação">
                 <span className="rr-when">{whenLabel(e)}</span>
                 {e.line.kind === 'foul' ? (
                   <>
@@ -98,25 +98,25 @@ export function PenaltyLog({
                         GAINED the points, which is the scoring truth and the wrong half of it
                         to lead with: a watcher asking about a foul is asking who committed it. */}
                     <span className={`rr-side ${e.line.offender}`}>
-                      {e.line.offender === 'red' ? 'RED' : 'BLUE'}
+                      {e.line.offender === 'red' ? 'VERMELHA' : 'AZUL'}
                     </span>
                     <span className={`rr-sev ${e.line.severity}`}>
-                      {e.line.severity === 'major' ? 'MAJOR' : 'MINOR'}
+                      {e.line.severity === 'major' ? 'GRAVE' : 'LEVE'}
                     </span>
                     <span className="rr-rule">{e.line.rule}</span>
                     <span className="rr-pts">
                       {solo
                         ? `\u2212${e.line.points}`
-                        : `${e.line.awardedTo === 'red' ? 'RED' : 'BLUE'} +${e.line.points}`}
+                        : `${e.line.awardedTo === 'red' ? 'VERMELHA' : 'AZUL'} +${e.line.points}`}
                     </span>
                   </>
                 ) : e.line.kind === 'card' ? (
                   <>
                     <span className={`rr-side ${e.line.alliance}`}>
-                      {e.line.alliance === 'red' ? 'RED' : 'BLUE'}
+                      {e.line.alliance === 'red' ? 'VERMELHA' : 'AZUL'}
                     </span>
                     <span className={`rr-sev card-${e.line.colour}`}>
-                      {e.line.colour === 'red' ? 'RED CARD' : 'YELLOW CARD'}
+                      {e.line.colour === 'red' ? 'CARTÃO VERMELHO' : 'CARTÃO AMARELO'}
                     </span>
                     <span className="rr-rule">
                       {e.line.who} · {e.line.rule}
@@ -126,9 +126,9 @@ export function PenaltyLog({
                 ) : (
                   <>
                     <span className={`rr-side ${e.line.alliance}`}>
-                      {e.line.alliance === 'red' ? 'RED' : 'BLUE'}
+                      {e.line.alliance === 'red' ? 'VERMELHA' : 'AZUL'}
                     </span>
-                    <span className="rr-sev warning">WARNING</span>
+                    <span className="rr-sev warning">ADVERTÊNCIA</span>
                     <span className="rr-rule">{e.line.rule}</span>
                     <span className="rr-pts" />
                   </>
@@ -198,21 +198,21 @@ export function ScoreEditor({
   if (missing) {
     return (
       <section className="rr-sec">
-        <h2 className="rr-h">Score</h2>
+        <h2 className="rr-h">Placar</h2>
         <p className="rr-none">
-          This replay isn’t attached to a stored match, so there is no result to correct.
+          Este replay não está ligado a uma partida salva, então não há resultado para corrigir.
         </p>
       </section>
     );
   }
-  if (!match) return <div className="ds-loading">Loading the result…</div>;
+  if (!match) return <div className="ds-loading">Carregando o resultado…</div>;
 
   const nextRed = Math.max(0, Math.round(Number(red) || 0));
   const nextBlue = Math.max(0, Math.round(Number(blue) || 0));
   const valid = red.trim() !== '' && blue.trim() !== '' && Number.isFinite(Number(red)) && Number.isFinite(Number(blue));
   const changed = valid && (nextRed !== match.red || nextBlue !== match.blue);
-  const winner = nextRed === nextBlue ? 'Tie' : nextRed > nextBlue ? 'Red wins' : 'Blue wins';
-  const storedWinner = match.red === match.blue ? 'Tie' : match.red > match.blue ? 'Red wins' : 'Blue wins';
+  const winner = nextRed === nextBlue ? 'Empate' : nextRed > nextBlue ? 'Vermelha vence' : 'Azul vence';
+  const storedWinner = match.red === match.blue ? 'Empate' : match.red > match.blue ? 'Vermelha vence' : 'Azul vence';
 
   /* WHO WOULD GET RATING BACK — judged against what the match was FIRST recorded as (the rating
      came from that), never against an earlier correction, and never twice for one player. The
@@ -230,11 +230,11 @@ export function ScoreEditor({
   const save = async (): Promise<void> => {
     if (
       !window.confirm(
-        `Record this match as RED ${nextRed} — BLUE ${nextBlue}? ` +
-          `It changes ${match.participants.length === 1 ? 'the player’s' : 'every player’s'} match history, and they are told. ` +
+        `Registrar esta partida como VERMELHA ${nextRed} — AZUL ${nextBlue}? ` +
+          `Isso muda o histórico de partidas ${match.participants.length === 1 ? 'do jogador' : 'de todos os jogadores'}, e eles são avisados. ` +
           (refundOn
-            ? `Rating given back: ${owed.map((x) => `${nameOf(x.p)} +${x.points}`).join(', ')}.`
-            : 'No rating changes.'),
+            ? `Rating devolvido: ${owed.map((x) => `${nameOf(x.p)} +${x.points}`).join(', ')}.`
+            : 'Sem mudanças de rating.'),
       )
     )
       return;
@@ -242,15 +242,15 @@ export function ScoreEditor({
     const done = await adminCorrectMatchScore(matchId, nextRed, nextBlue, note.trim() || undefined, refundOn);
     setBusy(false);
     if (!done) {
-      setStatus({ ok: false, text: adminFail('correct the score') });
+      setStatus({ ok: false, text: adminFail('corrigir o placar') });
       return;
     }
     const back = done.refunds ?? [];
     setStatus({
       ok: true,
       text:
-        `Saved. Red ${done.redBefore} → ${done.redAfter}, blue ${done.blueBefore} → ${done.blueAfter}.` +
-        (back.length ? ` Rating given back to ${back.length} player${back.length === 1 ? '' : 's'}.` : '') +
+        `Salvo. Vermelha ${done.redBefore} → ${done.redAfter}, azul ${done.blueBefore} → ${done.blueAfter}.` +
+        (back.length ? ` Rating devolvido a ${back.length} jogador${back.length === 1 ? '' : 'es'}.` : '') +
         (typeof done.notified === 'number' ? ` ${done.notified} told.` : ''),
     });
     setNote('');
@@ -260,24 +260,24 @@ export function ScoreEditor({
 
   return (
     <section className="rr-sec">
-      <h2 className="rr-h">Score</h2>
+      <h2 className="rr-h">Placar</h2>
 
       {/* THE TWO NUMBERS, side by side, because the whole judgement is the comparison. */}
       <div className="rr-cmp">
         <div className="rr-cmp-col">
-          <span className="rr-cap">Recorded</span>
+          <span className="rr-cap">Registrado</span>
           <span className="rr-cmp-num">
             <b className="red">{match.red}</b> — <b className="blue">{match.blue}</b>
           </span>
           <span className="rr-cmp-sub">{storedWinner}</span>
         </div>
         <div className="rr-cmp-col">
-          <span className="rr-cap">Replay now</span>
+          <span className="rr-cap">Replay agora</span>
           <span className="rr-cmp-num">
             <b className="red">{live.red}</b> — <b className="blue">{live.blue}</b>
           </span>
           <button className="ds-btn ghost small" onClick={onSeekEnd}>
-            Play to the end
+            Jogar até o fim
           </button>
         </div>
       </div>
@@ -290,7 +290,7 @@ export function ScoreEditor({
             setBlue(String(live.blue));
           }}
         >
-          Take from replay
+          Pegar do replay
         </button>
         <button
           className="ds-btn ghost small"
@@ -300,13 +300,13 @@ export function ScoreEditor({
             setBlue(String(match.blue));
           }}
         >
-          Reset
+          Resetar
         </button>
       </div>
 
       <div className="rr-edit">
         <label className="rr-field red">
-          <span className="rr-cap">Red</span>
+          <span className="rr-cap">Vermelha</span>
           <input
             type="number"
             min={0}
@@ -317,7 +317,7 @@ export function ScoreEditor({
           />
         </label>
         <label className="rr-field blue">
-          <span className="rr-cap">Blue</span>
+          <span className="rr-cap">Azul</span>
           <input
             type="number"
             min={0}
@@ -330,20 +330,20 @@ export function ScoreEditor({
       </div>
 
       <p className={`rr-outcome${changed ? ' changed' : ''}`}>
-        {valid ? winner : 'Both scores are required.'}
-        {changed && storedWinner !== winner && '. This changes the result.'}
+        {valid ? winner : 'Os dois placares são obrigatórios.'}
+        {changed && storedWinner !== winner && '. Isso muda o resultado.'}
       </p>
 
       {/* SHOWN TO THE PLAYERS (0057), quoted as the moderator's note on the notice every player
           in the match gets. It is also the correction's audit reason. */}
       <label className="rr-field wide">
-        <span className="rr-cap">Why (the players see this)</span>
+        <span className="rr-cap">Motivo (os jogadores veem isto)</span>
         <textarea
           className="ds-input"
           rows={2}
           value={note}
           maxLength={NOTICE_MESSAGE_MAX}
-          placeholder="What the replay shows"
+          placeholder="O que o replay mostra"
           onChange={(e) => setNote(e.target.value)}
         />
       </label>
@@ -354,12 +354,12 @@ export function ScoreEditor({
       {changed && match.liveBoard === true && owed.length > 0 && (
         <label className="ds-checkline rr-refund">
           <input type="checkbox" checked={!noRefund} onChange={(e) => setNoRefund(!e.target.checked)} />
-          Give back rating: {owed.map((x) => `${nameOf(x.p)} +${x.points}`).join(', ')}
+          Devolver rating: {owed.map((x) => `${nameOf(x.p)} +${x.points}`).join(', ')}
         </label>
       )}
 
       <button className="ds-btn primary" disabled={!changed || busy} onClick={() => void save()}>
-        {busy ? 'Saving…' : 'Save score'}
+        {busy ? 'Salvando…' : 'Salvar placar'}
       </button>
 
       {/* SAID OUT LOUD, every time. Glicko-2 is sequential — every match since this one was
@@ -367,8 +367,7 @@ export function ScoreEditor({
           re-rate it without re-rating everything after it for everyone involved. What it CAN
           do is give a wrongly-recorded loss back, which is what VALORANT and lichess do. */}
       <p className="rr-note">
-        Ratings are not recalculated. A player whose result gets better can be given back the
-        rating this match cost them, once. Nobody loses rating. Every player is told.
+        Os ratings não são recalculados. Um jogador cujo resultado melhora pode receber de volta o rating que esta partida custou, uma vez. Ninguém perde rating. Todos os jogadores são avisados.
       </p>
 
       {/* a failed save in the error colour, not the success one (design review 09-11) */}
@@ -378,18 +377,18 @@ export function ScoreEditor({
         </p>
       )}
 
-      <h3 className="rr-h4">Who played</h3>
+      <h3 className="rr-h4">Quem jogou</h3>
       <ul className="rr-players">
         {match.participants.map((p) => (
           <li key={p.userId}>
-            <span className={`rr-side ${p.alliance}`}>{p.alliance === 'red' ? 'RED' : 'BLUE'}</span>
+            <span className={`rr-side ${p.alliance}`}>{p.alliance === 'red' ? 'VERMELHA' : 'AZUL'}</span>
             <span className="rr-name">{p.username ? `@${p.username}` : p.handle}</span>
             <span className="rr-dt ds-muted">{p.drivetrain}</span>
             {p.ratingAfter !== null && (
               <span className="rr-elo ds-muted">
                 {p.ratingBefore} → {p.ratingAfter}
                 {already.has(p.userId) &&
-                  ` · +${match.refunds!.find((r) => r.userId === p.userId)!.points} given back`}
+                  ` · +${match.refunds!.find((r) => r.userId === p.userId)!.points} devolvidos`}
               </span>
             )}
           </li>
@@ -398,7 +397,7 @@ export function ScoreEditor({
 
       {match.corrections.length > 0 && (
         <>
-          <h3 className="rr-h4">Already corrected</h3>
+          <h3 className="rr-h4">Já corrigido</h3>
           <ul className="rr-hist">
             {match.corrections.map((c) => (
               <li key={c.id}>

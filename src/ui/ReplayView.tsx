@@ -83,22 +83,22 @@ const mmss = (sec: number): string => {
  * leaderboard period, and in the replays table it is the `balance_version` COLUMN that holds
  * it while `sim_version` holds this (see repo.ts + migration 0031).
  */
-const DIFFERENT_MATCH = 'so the same inputs would play back as a different match.';
+const DIFFERENT_MATCH = 'então as mesmas entradas seriam reproduzidas como outra partida.';
 
 const REFUSAL_TEXT: Record<ReplayRefusal, (r: Replay) => string> = {
-  future: () => 'Recorded by a newer version of DSIM. Refresh the page, then open it again.',
+  future: () => 'Gravado por uma versão mais nova do simulador. Recarregue a página e abra de novo.',
   balance: (r) =>
-    `Played on balance v${r.balanceVersion}; this build runs v${BALANCE_VERSION}. ` +
-    `Robots drive and score differently now, ${DIFFERENT_MATCH}`,
+    `Jogado no balanceamento v${r.balanceVersion}; esta versão roda v${BALANCE_VERSION}. ` +
+    `Os robôs andam e pontuam diferente agora, ${DIFFERENT_MATCH}`,
   behaviour: (r) =>
-    `Played on sim v${r.sim}; this build runs v${SIM_VERSION}. The physics or the rules have ` +
-    `changed, ${DIFFERENT_MATCH}`,
+    `Jogado na sim v${r.sim}; esta versão roda v${SIM_VERSION}. A física ou as regras ` +
+    `mudaram, ${DIFFERENT_MATCH}`,
   unstamped: () =>
-    'Recorded before DSIM tracked which sim version produced a replay, so there is no way to ' +
-    'tell whether it would play back correctly.',
+    'Gravado antes de o simulador registrar qual versão da sim produziu o replay, então não há como ' +
+    'saber se ele seria reproduzido corretamente.',
   tank: () =>
-    'Recorded in an early format that had nowhere to store tank drive input, so the robot ' +
-    'would not move.',
+    'Gravado num formato antigo que não guardava a entrada da tração tanque, então o robô ' +
+    'não se moveria.',
 };
 
 /**
@@ -110,11 +110,11 @@ const REFUSAL_TEXT: Record<ReplayRefusal, (r: Replay) => string> = {
  */
 const DRIFT_TEXT: Record<'behaviour' | 'unstamped', (r: Replay) => string> = {
   behaviour: (r) =>
-    `Recorded on sim v${r.sim}; this build runs v${SIM_VERSION}. It plays, but the ending may ` +
-    'not land on exactly the saved score. The leaderboard figure is the real one.',
+    `Gravado na sim v${r.sim}; esta versão roda v${SIM_VERSION}. Ele roda, mas o final pode ` +
+    'não bater exatamente com o placar salvo. O número do ranking é o verdadeiro.',
   unstamped: () =>
-    'Recorded before DSIM tracked which sim version produced a replay. It plays, but the ' +
-    'ending may not land on exactly the saved score. The leaderboard figure is the real one.',
+    'Gravado antes de o simulador registrar qual versão da sim produziu o replay. Ele roda, mas o ' +
+    'final pode não bater exatamente com o placar salvo. O número do ranking é o verdadeiro.',
 };
 
 /**
@@ -180,7 +180,7 @@ export function ReplayView({
   const [score, setScore] = useState({ red: 0, blue: 0 });
   /** the middle of the scoreboard, in the HUD's own words — `hudLabels` is what the burned-in
    *  video draws too, so the screen and the file cannot name a phase two ways (09-07) */
-  const [labels, setLabels] = useState<HudLabels>({ phase: 'PRE-MATCH', clock: null, result: null });
+  const [labels, setLabels] = useState<HudLabels>({ phase: 'PRÉ-PARTIDA', clock: null, result: null });
   const [speed, setSpeed] = useState<number>(1);
   const speedRef = useRef(1);
   /**
@@ -322,8 +322,8 @@ export function ReplayView({
           if (dead) return;
           setError(
             e instanceof Error
-              ? `Couldn’t load the 3D physics this replay needs. ${e.message}`
-              : 'Couldn’t load the 3D physics this replay needs. Check your connection and try again.',
+              ? `Não foi possível carregar a física 3D que este replay precisa. ${e.message}`
+              : 'Não foi possível carregar a física 3D que este replay precisa. Confira sua conexão e tente de novo.',
           );
           setStatus('error');
         },
@@ -338,7 +338,7 @@ export function ReplayView({
       };
     }
     if (!replayId) {
-      setError('No replay specified.');
+      setError('Nenhum replay especificado.');
       setStatus('error');
       return;
     }
@@ -1251,7 +1251,7 @@ export function ReplayView({
   return (
     <div className="ds-replay">
       <div className="ds-replay-top">
-        <button className="ds-btn ghost" onClick={onClose}><span aria-hidden="true">←</span> Back</button>
+        <button className="ds-btn ghost" onClick={onClose}><span aria-hidden="true">←</span> Voltar</button>
         {/* THE SAVE STATUS LIVES IN THE HEADER, and that is not a cosmetic choice: a strip of
             its own above the transport row steals height from the canvas, which then re-fits
             to a shorter box and SQUASHES the field halfway through a recording. A background
@@ -1261,12 +1261,12 @@ export function ReplayView({
           <div className="ds-replay-saving">
             <span className="rec-dot" aria-hidden="true" />
             <span className="rec-label">
-              {finishing ? 'Finishing' : `Saving ${videoFormat(capturing!).label}`}
+              {finishing ? 'Finalizando' : `Salvando ${videoFormat(capturing!).label}`}
             </span>
             <div
               className="rec-track"
               role="progressbar"
-              aria-label="Save progress"
+              aria-label="Progresso do salvamento"
               aria-valuenow={savePct}
               aria-valuemin={0}
               aria-valuemax={100}
@@ -1274,7 +1274,7 @@ export function ReplayView({
               <div className="rec-fill" style={{ width: `${Math.max(savePct, 2)}%` }} />
             </div>
             <span className="rec-eta">{savePct}%</span>
-            <button className="ds-btn ghost" onClick={cancelRecording}>Cancel</button>
+            <button className="ds-btn ghost" onClick={cancelRecording}>Cancelar</button>
           </div>
         ) : (
           <h1 className="ds-panel-title">Replay</h1>
@@ -1293,14 +1293,14 @@ export function ReplayView({
             {replay.current && moduleFor(replay.current.game).scene && (
               // BOTH choices on screen, not one button whose label is the current state: that
               // said "2D, toggle button, not pressed" to a screen reader while showing 2D.
-              <div className="ds-segs" role="group" aria-label="View">
+              <div className="ds-segs" role="group" aria-label="Visão">
                 {(['2d', '3d'] as const).map((v) => (
                   <button
                     key={v}
                     className={`ds-seg${view === v ? ' on' : ''}`}
                     aria-pressed={view === v}
                     disabled={recording}
-                    title={viewKeyName('viewToggle') ? `Press ${viewKeyName('viewToggle')} to switch` : undefined}
+                    title={viewKeyName('viewToggle') ? `Aperte ${viewKeyName('viewToggle')} para trocar` : undefined}
                     onClick={() => {
                       if (view !== v) toggleViewPref();
                     }}
@@ -1319,10 +1319,10 @@ export function ReplayView({
                 aria-expanded={menuOpen}
                 aria-controls="ds-dl-pop"
               >
-                <span aria-hidden="true">↓</span> Download
+                <span aria-hidden="true">↓</span> Baixar
               </button>
               {menuOpen && (
-                <div className="ds-dl-pop" id="ds-dl-pop" role="group" aria-label="Download options">
+                <div className="ds-dl-pop" id="ds-dl-pop" role="group" aria-label="Opções de download">
                   {/* Each option states its COST as well as its name — the formats differ by how
                       long they take and where they will play, and a menu of bare nouns hides
                       exactly the difference that decides which you want. */}
@@ -1334,8 +1334,8 @@ export function ReplayView({
                       renderer" and "this browser has no WebGL2" want different answers from the
                       person reading it. */}
                   <div className="ds-dl-row">
-                    <span className="rl">View</span>
-                    <div className="ds-segs" role="group" aria-label="View">
+                    <span className="rl">Visão</span>
+                    <div className="ds-segs" role="group" aria-label="Visão">
                       <button
                         className={`ds-seg${exportView === '2d' ? ' on' : ''}`}
                         aria-pressed={exportView === '2d'}
@@ -1351,8 +1351,8 @@ export function ReplayView({
                           can3d
                             ? undefined
                             : replay.current && moduleFor(replay.current.game).scene
-                              ? 'This browser has no WebGL2.'
-                              : 'This season has no 3D renderer.'
+                              ? 'Este navegador não tem WebGL2.'
+                              : 'Esta temporada não tem renderizador 3D.'
                         }
                         onClick={() => setExportView('3d')}
                       >
@@ -1362,8 +1362,8 @@ export function ReplayView({
                   </div>
                   {exportView === '3d' && (
                     <div className="ds-dl-row">
-                      <span className="rl">Camera</span>
-                      <div className="ds-segs" role="group" aria-label="Camera">
+                      <span className="rl">Câmera</span>
+                      <div className="ds-segs" role="group" aria-label="Câmera">
                         {(['driver', 'chase', 'orbit', 'free'] as const).map((c) => (
                           <button
                             key={c}
@@ -1377,7 +1377,7 @@ export function ReplayView({
                       </div>
                     </div>
                   )}
-                  {formats.length === 0 && <p className="ds-dl-note">This browser can’t save video.</p>}
+                  {formats.length === 0 && <p className="ds-dl-note">Este navegador não consegue salvar vídeo.</p>}
                   {formats.map((f) => (
                     <button
                       key={f.id}
@@ -1393,16 +1393,16 @@ export function ReplayView({
                   ))}
                   <button className="ds-dl-opt" onClick={() => pick(downloadData)}>
                     <span className="dl-h">
-                      Replay data
+                      Dados do replay
                       <em>{dataBytes ? `${Math.max(1, Math.round(dataBytes / 1024))} KB` : '.json'}</em>
                     </span>
                     <span className="dl-d">
-                      The input log. Plays in DSIM on balance v{BALANCE_VERSION}, sim v
+                      O registro de entradas. Roda no simulador no balanceamento v{BALANCE_VERSION}, sim v
                       {SIM_VERSION}.
                     </span>
                   </button>
                   <p className="ds-dl-note">
-                    Replays only play on the version that recorded them. Videos always play.
+                    Replays só rodam na versão que os gravou. Vídeos sempre rodam.
                   </p>
                 </div>
               )}
@@ -1411,30 +1411,30 @@ export function ReplayView({
         )}
       </div>
 
-      {status === 'loading' && <div className="ds-loading">Loading replay…</div>}
+      {status === 'loading' && <div className="ds-loading">Carregando replay…</div>}
       {status === 'error' && (
         <div className="ds-empty">
-          <div className="big">Couldn’t load the replay</div>
+          <div className="big">Não foi possível carregar o replay</div>
           {error}
         </div>
       )}
       {status === 'private' && (
         <div className="ds-empty">
-          <div className="big">This replay is private</div>
+          <div className="big">Este replay é privado</div>
           {error}
           {/* only the MATCH case has a setting behind it, so only that one points at it */}
-          {error.includes('played in the match') &&
-            ' A replay shows both alliances’ strategy, so it stays with the people who played' +
-              ' it. You can publish your own from Profile › Privacy.'}
+          {error.includes('jogou na partida') &&
+            ' Um replay mostra a estratégia das duas alianças, então ele fica com quem jogou.' +
+              ' Você pode publicar os seus em Perfil › Privacidade.'}
         </div>
       )}
       {status === 'stale' && (
         <div className="ds-empty">
-          <div className="big">Replay unavailable</div>
+          <div className="big">Replay indisponível</div>
           {refusal && replay.current ? REFUSAL_TEXT[refusal](replay.current) : ''}
           {/* a FUTURE container is not a retired one — the score line would read as consolation
               for something a refresh fixes */}
-          {refusal !== 'future' && ' The score on the leaderboard still stands.'}
+          {refusal !== 'future' && ' O placar no ranking continua valendo.'}
         </div>
       )}
       {status === 'ready' && drift && replay.current && (
@@ -1444,16 +1444,16 @@ export function ReplayView({
         <div className={`ds-replay-score${done ? ' final' : ''}`}>
           {solo ? (
             <>
-              <span className={`rs-side ${soloSide}`}>{soloSide === 'red' ? 'RED' : 'BLUE'}</span>
+              <span className={`rs-side ${soloSide}`}>{soloSide === 'red' ? 'VERMELHA' : 'AZUL'}</span>
               <b className="rs-num">{soloSide === 'red' ? score.red : score.blue}</b>
             </>
           ) : (
             <>
-              <span className="rs-side red">RED</span>
+              <span className="rs-side red">VERMELHA</span>
               <b className="rs-num">{score.red}</b>
               {mid}
               <b className="rs-num">{score.blue}</b>
-              <span className="rs-side blue">BLUE</span>
+              <span className="rs-side blue">AZUL</span>
             </>
           )}
           {solo && mid}
@@ -1484,7 +1484,7 @@ export function ReplayView({
             onClick={() => setRailOpen((v) => !v)}
             aria-expanded={railOpen}
           >
-            {railOpen ? 'Hide details' : 'Details'}
+            {railOpen ? 'Esconder detalhes' : 'Detalhes'}
             {penalties.length > 0 && ` (${penalties.length})`}
           </button>
           {!solo && <FoulChip side="blue" t={fouls.blue} />}
@@ -1520,23 +1520,21 @@ export function ReplayView({
       {status === 'ready' && recording && (
         <div className="ds-replay-rec">
           <span className="rec-dot" aria-hidden="true" />
-          <span className="rec-label">Recording video</span>
+          <span className="rec-label">Gravando vídeo</span>
           <div
             className="rec-track"
             role="progressbar"
-            aria-label="Recording progress"
+            aria-label="Progresso da gravação"
             aria-valuenow={pct}
             aria-valuemin={0}
             aria-valuemax={100}
           >
             <div className="rec-fill" style={{ width: `${pct}%` }} />
           </div>
-          <span className="rec-eta">{mmss(remaining)} left</span>
-          <button className="ds-btn ghost" onClick={cancelRecording}>Cancel</button>
+          <span className="rec-eta">{mmss(remaining)} restantes</span>
+          <button className="ds-btn ghost" onClick={cancelRecording}>Cancelar</button>
           <p className="rec-note">
-            This browser can only film the match in real time, so playback is locked until it
-            finishes. Keep this tab in front: a hidden tab stops drawing and the recording
-            pauses with it.
+            Este navegador só consegue filmar a partida em tempo real, então a reprodução fica travada até terminar. Deixe esta aba na frente: uma aba escondida para de desenhar e a gravação pausa junto.
           </p>
         </div>
       )}
@@ -1549,15 +1547,15 @@ export function ReplayView({
               the end restarts (`setPlay`), so it needs no "again" of its own. */}
           <button className="ds-btn primary ds-replay-play" onClick={() => setPlay(!playing)}>
             <span className={playing ? undefined : 'off'}>
-              <span aria-hidden="true">❚❚</span> Pause
+              <span aria-hidden="true">❚❚</span> Pausar
             </span>
             <span className={playing ? 'off' : undefined}>
-              <span aria-hidden="true">▶</span> Play
+              <span aria-hidden="true">▶</span> Reproduzir
             </span>
           </button>
-          <button className="ds-btn" onClick={rebuild}><span aria-hidden="true">⟲</span> Restart</button>
+          <button className="ds-btn" onClick={rebuild}><span aria-hidden="true">⟲</span> Reiniciar</button>
           {/* the segmented idiom the header's 2D/3D uses: every rate on screen, the live one on */}
-          <div className="ds-segs" role="group" aria-label="Playback speed">
+          <div className="ds-segs" role="group" aria-label="Velocidade de reprodução">
             {SPEEDS.map((v) => (
               <button
                 key={v}
@@ -1591,9 +1589,9 @@ export function ReplayView({
               e.currentTarget.setPointerCapture(e.pointerId);
             }}
             onLostPointerCapture={commitScrub}
-            aria-label="Seek"
+            aria-label="Avançar"
             aria-valuetext={timeText}
-            title="Space plays or pauses. ← and → jump 5 seconds."
+            title="Espaço reproduz ou pausa. ← e → pulam 5 segundos."
           />
           <span className="ds-replay-time">{timeText}</span>
         </div>
@@ -1618,22 +1616,22 @@ function FoulChip({ side, t, cost }: { side: 'red' | 'blue'; t: FoulTally; cost?
     t.minor === 0 && t.major === 0 && t.yellow === 0 && t.red === 0 && t.awarded === 0 && !cost;
   return (
     <span className="pen-chip">
-      <span className={`pen-side ${side}`}>{side === 'red' ? 'RED' : 'BLUE'}</span>
+      <span className={`pen-side ${side}`}>{side === 'red' ? 'VERMELHA' : 'AZUL'}</span>
       {clean ? (
-        <span className="pen-clean">No fouls</span>
+        <span className="pen-clean">Sem faltas</span>
       ) : (
         <>
           {(t.minor > 0 || t.major > 0) && (
             <span className="pen-count ds-num">
-              {t.minor} MIN · {t.major} MAJ
+              {t.minor} LEV · {t.major} GRV
             </span>
           )}
           {solo
-            ? (cost as number) > 0 && <span className="pen-awarded"><span className="ds-num">−{cost}</span> from the score</span>
-            : t.awarded > 0 && <span className="pen-awarded"><span className="ds-num">+{t.awarded}</span> awarded</span>}
+            ? (cost as number) > 0 && <span className="pen-awarded"><span className="ds-num">−{cost}</span> do placar</span>
+            : t.awarded > 0 && <span className="pen-awarded"><span className="ds-num">+{t.awarded}</span> recebidos</span>}
           {/* the card's NAME is on the chip, not just its colour (design review 09-02, WCAG 1.4.1) */}
-          {t.yellow > 0 && <span className="pen-card yellow"><span aria-hidden="true">■ {t.yellow} YC</span><span className="ds-sr">{t.yellow} yellow card{t.yellow > 1 ? 's' : ''}</span></span>}
-          {t.red > 0 && <span className="pen-card red"><span aria-hidden="true">■ {t.red} RC</span><span className="ds-sr">{t.red} red card{t.red > 1 ? 's' : ''}</span></span>}
+          {t.yellow > 0 && <span className="pen-card yellow"><span aria-hidden="true">■ {t.yellow} CA</span><span className="ds-sr">{t.yellow} cartão amarelo{t.yellow > 1 ? 's' : ''}</span></span>}
+          {t.red > 0 && <span className="pen-card red"><span aria-hidden="true">■ {t.red} CV</span><span className="ds-sr">{t.red} cartão vermelho{t.red > 1 ? 's' : ''}</span></span>}
         </>
       )}
     </span>

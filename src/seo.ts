@@ -32,10 +32,10 @@ const indexable = (game: GameId): boolean => INDEXABLE.some((s) => s.key === gam
 /** the deployed origin — canonical/og:url must be absolute for scrapers */
 export const SITE_URL = 'https://www.playdsim.com';
 
-const HOME_TITLE = 'DSIM: Online FTC Driving Simulator';
+const HOME_TITLE = 'OTC Simulator: simulador de pilotagem FTC on-line';
 /** the browser tab reads this on EVERY route — the per-route titles below only
  *  feed og:title / twitter:title (link previews). Keep in sync with `index.html`. */
-export const TAB_TITLE = 'DSIM presented by Offset Robotics';
+export const TAB_TITLE = 'OTC Simulator';
 // the on-page sentence plus what you can do here. Descriptions are what shows
 // under the link in a search result — say what the page IS, don't sell it.
 // "DECODE or Chain Reaction" — named from the registry, so a hidden season cannot
@@ -48,11 +48,11 @@ const gameList = (names: readonly string[]): string =>
   names.length <= 1
     ? (names[0] ?? '')
     : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
-export const HOME_DESC = `${APP_BLURB} Build a robot, drive ${gameList(INDEXABLE.map((s) => s.name))}, and play solo or ranked.`;
+export const HOME_DESC = `${APP_BLURB} Monte um robô, pilote no ${gameList(INDEXABLE.map((s) => s.name))} e jogue torneios, treinos e partidas on-line.`;
 
 /** title + description for a route, keyed by the App's `Screen` union. */
 interface RouteMeta {
-  /** full <title>; the home route is the bare brand title (no ` · DSIM` suffix) */
+  /** full <title>; the home route is the bare brand title (no ` · OTC Simulator` suffix) */
   title: string;
   description: string;
 }
@@ -60,40 +60,40 @@ interface RouteMeta {
 const ROUTE_META: Record<string, RouteMeta> = {
   home: { title: HOME_TITLE, description: HOME_DESC },
   modes: {
-    title: 'Game modes',
+    title: 'Modos de jogo',
     description:
-      'Free drive, solo match, record runs, ranked 1v1 and 2v2, custom rooms and spectating.',
+      'Pilotagem livre, treino solo, corridas de recorde, ranqueado 1v1 e 2v2, salas personalizadas, torneios e transmissão.',
   },
   configure: {
-    title: 'Configure your robot',
+    title: 'Configure seu robô',
     description:
-      'Set drivetrain, mass, motor RPM, flywheel inertia, intake and starting position, and rebind your controls.',
+      'Defina tração, massa, RPM dos motores, intake e posição inicial, e mude seus controles.',
   },
   records: {
-    title: 'Leaderboards & records',
+    title: 'Ranking e recordes',
     description:
-      'DSIM leaderboards, personal bests, world records and career stats, by mode and drivetrain.',
+      'Ranking, melhores marcas, recordes e estatísticas de carreira, por modo e tração.',
   },
   lan: {
-    title: 'LAN play',
+    title: 'Jogo em LAN',
     description:
-      'Host a DSIM match on your own computer and play with everyone on the same network.',
+      'Hospede uma partida no seu computador e jogue com todos na mesma rede.',
   },
   download: {
-    title: 'Download the desktop app',
-    description: 'DSIM for Windows, macOS and Linux.',
+    title: 'Baixe o app para computador',
+    description: 'O simulador para Windows, macOS e Linux.',
   },
   contributors: {
-    title: 'Contributors',
-    description: 'The people, sponsor and open-source projects behind DSIM.',
+    title: 'Colaboradores',
+    description: 'As pessoas e os projetos de código aberto por trás do OTC Simulator e do DSIM.',
   },
   changelogs: {
-    title: 'Changelog',
-    description: 'Patch notes and release history for DSIM.',
+    title: 'Novidades',
+    description: 'Notas de atualização e histórico de versões.',
   },
   profile: {
-    title: 'Player profile',
-    description: 'A DSIM player’s rating, records and recent matches.',
+    title: 'Perfil do jogador',
+    description: 'Rating, recordes e partidas recentes de um jogador.',
   },
 };
 
@@ -161,16 +161,16 @@ export function applyRouteMeta(
   // game before this module existed) without burying the brand on the one page
   // search engines actually rank.
   const title = !meta
-    ? `${season} · DSIM`
+    ? `${season} · OTC Simulator`
     : screen === 'home'
       ? gameHome
-        ? `${fullNameOf(s)} · DSIM`
+        ? `${fullNameOf(s)} · OTC Simulator`
         : meta.title
-      : `${meta.title} · ${season} · DSIM`;
+      : `${meta.title} · ${season} · OTC Simulator`;
   document.title = TAB_TITLE;
   if (meta) {
     const description = gameHome
-      ? `${s.blurb} Drive it in DSIM, ${APP_BLURB[0].toLowerCase()}${APP_BLURB.slice(1, -1)}.`
+      ? `${s.blurb} Pilote no OTC Simulator, ${APP_BLURB[0].toLowerCase()}${APP_BLURB.slice(1, -1)}.`
       : meta.description;
     setMeta('name', 'description', description);
     setMeta('property', 'og:description', description);

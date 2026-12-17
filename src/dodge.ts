@@ -33,9 +33,9 @@ import type { StandingVerdict } from './standing';
 export type DodgeKind = 'noshow' | 'bail' | 'unready';
 
 export const DODGE_REASON: Record<DodgeKind, string> = {
-  noshow: 'did not connect in time',
-  bail: 'left before the match started',
-  unready: 'did not ready up in time',
+  noshow: 'não conectou a tempo',
+  bail: 'saiu antes de a partida começar',
+  unready: 'não ficou pronto a tempo',
 };
 
 /** what one player is told after a cancelled ranked pairing */

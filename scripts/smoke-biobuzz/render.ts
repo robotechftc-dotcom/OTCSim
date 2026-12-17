@@ -3047,7 +3047,7 @@ function freeCamChecks(check: Check): void {
     // player's own bindings would be indistinguishable.
     const withAlt = { ...nav, custom: bindFreeCamCustom(nav.custom, 'zoom', b(0, false, false, true)) };
     check('freeCam/custom: alt+left is a gesture, and plain left is not', freeCamGesture(withAlt, 0, { shift: false, ctrl: false, alt: true }) === 'zoom' && freeCamGesture(withAlt, 0, { shift: false, ctrl: false, alt: false }) === null);
-    check('freeCam/custom: the keycap label spells the whole chord', freeCamBindLabel(b(1, true, true, true)) === 'Ctrl+Shift+Alt+Middle' && freeCamBindLabel(null) === 'Unbound');
+    check('freeCam/custom: the keycap label spells the whole chord', freeCamBindLabel(b(1, true, true, true)) === 'Ctrl+Shift+Alt+Meio' && freeCamBindLabel(null) === 'Sem atalho');
     const ui = readFileSync(join(root, 'src', 'ui', 'GraphicsSection.tsx'), 'utf8');
     check('freeCam/custom: the capture effect depends on `capture` alone, with the nav in a ref', ui.includes('navRef.current') && /\}, \[capture\]\);/.test(ui));
     check('freeCam/custom: Escape cancels a capture rather than binding anything', ui.includes("if (e.key === 'Escape')"));
@@ -3309,8 +3309,8 @@ function driverEyeChecks(check: Check): void {
     robot.pos = { x: 10, y: -5 };
     cams.update(frameFor({ localRobotId: robot.id, localStartCat: 'close' }), world, 'driver');
     const role = bbRoleLabel('close', robot.alliance);
-    check('driverEye/wiring: bbRoleLabel resolves close+blue to TOP (sanity for the expectation below)', role === 'TOP', role);
-    const expected = driverEyePoint(robot.alliance, role as DriverRole, 68);
+    check('driverEye/wiring: bbRoleLabel resolves close+blue to TOP (sanity for the expectation below)', role === 'TOPO', role);
+    const expected = driverEyePoint(robot.alliance, 'TOP' as DriverRole, 68);
     const got = cams.driver.position;
     check(
       "driverEye/wiring: with a height set, the driver camera stands at the player's own height and role, straight back from their wall",
@@ -3658,7 +3658,7 @@ function graphicsChecks(check: Check, allFiles: string[]): void {
       const once = getGraphics().tier;
       drive(gov, clock, 600, 60);
       check('slip: and it fires ONCE, however bad it gets after', getGraphics().tier === once, getGraphics().tier);
-      check('slip: it writes exactly one line, and the line says what happened', lines.filter((l) => /lowered/i.test(l)).length === 1, lines.join(' | '));
+      check('slip: it writes exactly one line, and the line says what happened', lines.filter((l) => /reduzidos/i.test(l)).length === 1, lines.join(' | '));
     }
 
     // A BACKGROUNDED TAB IS NOT A SLOW MACHINE (the stall guard)

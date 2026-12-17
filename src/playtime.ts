@@ -56,9 +56,9 @@ export function playtimeLong(a: Activity): string {
   const unit = (n: number, word: string, plural = `${word}s`): string => `${n} ${n === 1 ? word : plural}`;
   const time =
     mins < 60
-      ? unit(mins, 'minute')
-      : `${unit(Math.floor(mins / 60), 'hour')}${mins % 60 ? ` ${unit(mins % 60, 'minute')}` : ''}`;
-  return `${time} across ${unit(a.games, 'match', 'matches')}`;
+      ? unit(mins, 'minuto')
+      : `${unit(Math.floor(mins / 60), 'hora')}${mins % 60 ? ` ${unit(mins % 60, 'minuto')}` : ''}`;
+  return `${time} em ${unit(a.games, 'partida', 'partidas')}`;
 }
 
 /** average match length, in seconds (0 with no games — never NaN on a fresh account) */

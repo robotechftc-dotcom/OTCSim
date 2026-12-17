@@ -164,7 +164,7 @@ self.addEventListener('message', (e: MessageEvent) => {
        answer — capacity, mid-match, the strategy window, and the seat this room's host has
        reserved but not yet taken (they join last; see `reserveHost`). */
     if (!room.canSeat(m.id)) {
-      post({ k: 'refused', id: m.id, message: 'Room is full or a match is already in progress.' });
+      post({ k: 'refused', id: m.id, message: 'A sala está cheia ou já tem uma partida em andamento.' });
       return;
     }
     /* THE SAME GAME, OR NOT SEATED — the cloud's rule (`joinRoom`, server/index.ts), with the
@@ -173,7 +173,7 @@ self.addEventListener('message', (e: MessageEvent) => {
        runs put a BIOBUZZ lobby in front of a DECODE room: the room judged every start pose
        by DECODE's rules, cleared `ready` each time it was pressed, and nothing said why. */
     if (m.config && coerceGameId(m.config.game) !== room.gameId) {
-      post({ k: 'refused', id: m.id, message: 'That code is for a different game mode.' });
+      post({ k: 'refused', id: m.id, message: 'Esse código é de outro modo de jogo.' });
       return;
     }
     room.add(seat(m.id, m));

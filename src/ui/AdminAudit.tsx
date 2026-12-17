@@ -64,20 +64,19 @@ export function AdminAudit({ onOpenUser }: { onOpenUser?: (userId: string) => vo
 
   return (
     <>
-      <h2 className="ds-h2">Audit log</h2>
+      <h2 className="ds-h2">Registro de auditoria</h2>
       <p className="ds-sub adm-sub">
-        Every action taken from this console, with who took it, what it was taken against, and
-        why. Nothing here can be edited or deleted, and a row outlives the account it names.
+        Toda ação feita neste console, com quem fez, contra o quê, e por quê. Nada aqui pode ser editado ou apagado, e uma linha sobrevive à conta que ela cita.
       </p>
 
       <div className="adm-toolbar">
         <select
           className="ds-select"
           value={action}
-          aria-label="Filter by action"
+          aria-label="Filtrar por ação"
           onChange={(e) => refilter(e.target.value, applied)}
         >
-          <option value="">Every action</option>
+          <option value="">Todas as ações</option>
           {actions.map((a) => (
             <option key={a} value={a}>
               {a}
@@ -87,14 +86,14 @@ export function AdminAudit({ onOpenUser }: { onOpenUser?: (userId: string) => vo
         <input
           type="search"
           className="ds-input adm-grow"
-          aria-label="Search the audit log"
+          aria-label="Buscar no registro de auditoria"
           value={query}
-          placeholder="Search a name, a reason, an id…"
+          placeholder="Busque um nome, um motivo, um ID…"
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && refilter(action, query.trim())}
         />
         <button className="ds-btn small" disabled={busy} onClick={() => refilter(action, query.trim())}>
-          Search
+          Buscar
         </button>
         {(applied || action) && (
           <button
@@ -105,7 +104,7 @@ export function AdminAudit({ onOpenUser }: { onOpenUser?: (userId: string) => vo
               refilter('', '');
             }}
           >
-            Clear
+            Limpar
           </button>
         )}
         <button
@@ -128,30 +127,30 @@ export function AdminAudit({ onOpenUser }: { onOpenUser?: (userId: string) => vo
             )
           }
         >
-          Export CSV
+          Exportar CSV
         </button>
       </div>
 
       {err && !rows ? (
-        <ListState error="load the audit log" />
+        <ListState error="carregar o registro de auditoria" />
       ) : !rows ? (
         <ListState loading="Reading the audit log…" />
       ) : rows.length === 0 ? (
-        <ListState empty="Nothing here">
+        <ListState empty="Nada aqui">
           {applied || action
-            ? 'No action matches that filter. Clear it to see everything.'
-            : 'No admin action has been recorded yet.'}
+            ? 'Nenhuma ação corresponde a esse filtro. Limpe para ver tudo.'
+            : 'Nenhuma ação de admin foi registrada ainda.'}
         </ListState>
       ) : (
         <div className="ds-table-scroll">
           <table className="ds-table adm-table">
             <thead>
               <tr>
-                <th>When</th>
-                <th>Action</th>
-                <th>Target</th>
-                <th>By</th>
-                <th>Detail</th>
+                <th>Quando</th>
+                <th>Ação</th>
+                <th>Alvo</th>
+                <th>Por</th>
+                <th>Detalhe</th>
               </tr>
             </thead>
             <tbody>
@@ -177,13 +176,13 @@ export function AdminAudit({ onOpenUser }: { onOpenUser?: (userId: string) => vo
                         <CopyId id={r.targetId} label="id" />
                       </span>
                     ) : (
-                      <span className="ds-muted">the service</span>
+                      <span className="ds-muted">o serviço</span>
                     )}
                   </td>
                   <td>
                     <span className="adm-who">
-                      <code className="adm-guest-id">{r.adminId === 'secret' ? 'deploy script' : r.adminId.slice(0, 8)}</code>
-                      {r.adminId !== 'secret' && <CopyId id={r.adminId} label="admin id" />}
+                      <code className="adm-guest-id">{r.adminId === 'secret' ? 'script de deploy' : r.adminId.slice(0, 8)}</code>
+                      {r.adminId !== 'secret' && <CopyId id={r.adminId} label="ID do admin" />}
                     </span>
                   </td>
                   <td>
@@ -212,7 +211,7 @@ export function AdminAudit({ onOpenUser }: { onOpenUser?: (userId: string) => vo
             disabled={busy}
             onClick={() => void load(offset + PAGE, applied, action, true)}
           >
-            Load more
+            Carregar mais
           </button>
         </div>
       )}

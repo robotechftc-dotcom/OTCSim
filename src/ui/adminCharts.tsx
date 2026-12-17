@@ -107,7 +107,7 @@ export function Tile({
   good?: 'up' | 'down' | 'none';
 }) {
   const dir = change == null || Math.abs(change) < 0.05 ? 'flat' : change > 0 ? 'up' : 'down';
-  const tone = good === 'none' || dir === 'flat' ? '' : dir === good ? ' up' : ' down';
+  const tone = good === 'none' || dir === 'flat' ? '' : dir === good ? ' subiu' : ' caiu';
   return (
     <div className="an-tile">
       <span className="an-tile-label">{label}</span>
@@ -209,7 +209,7 @@ export function TimeSeries({
     return newDay ? `${dayLabel(iso)} ${hourLabel(iso)}` : hourLabel(iso);
   };
 
-  if (!data.length) return <div className="ds-empty an-empty"><div className="big">No traffic yet</div>Nothing was recorded in this range.</div>;
+  if (!data.length) return <div className="ds-empty an-empty"><div className="big">Nenhum tráfego ainda</div>Nada foi registrado neste período.</div>;
 
   const active = hover != null ? data[hover] : null;
   // the source boundary: halfway between the last imported bucket and the first of ours
@@ -225,7 +225,7 @@ export function TimeSeries({
         viewBox={`0 0 ${W} ${H}`}
         role="img"
         tabIndex={0}
-        aria-label={`Page views and visitors, ${data.length} ${grain === 'hour' ? 'hours' : 'days'} (UTC), peaking at ${fmtExact(max)} views${markX != null ? `; Vercel Web Analytics counts before ${label(data[firstOwn].t, 0)}` : ''}`}
+        aria-label={`Visualizações e visitantes, ${data.length} ${grain === 'hour' ? 'horas' : 'dias'} (UTC), com pico de ${fmtExact(max)} visualizações${markX != null ? `; contagens do Vercel Web Analytics antes de ${label(data[firstOwn].t, 0)}` : ''}`}
         onMouseLeave={() => setHover(null)}
         onMouseMove={(e) => {
           const box = ref.current?.getBoundingClientRect();
@@ -283,16 +283,16 @@ export function TimeSeries({
         )}
       </svg>
       <div className="an-legend">
-        <span className="an-key views">Page views</span>
-        <span className="an-key visitors">Visitors</span>
+        <span className="an-key views">Visualizações</span>
+        <span className="an-key visitors">Visitantes</span>
       </div>
       {/* The tooltip is a normal element under the chart rather than a floating box: it never
           covers the data, it is readable at 375px, and `role="status"` means a keyboard user
           walking the buckets with the arrow keys hears each one. */}
       <p className="an-readout" role="status">
         {active
-          ? `${grain === 'hour' ? instantLabel(Date.parse(active.t)) : `${dayLabel(active.t)} (UTC)`} · ${fmtExact(active.views)} views · ${fmtExact(active.visitors)} visitors${imported(active) ? ' · Vercel' : ''}${partial && active === last ? ' · so far' : ''}`
-          : 'Hover the chart, or focus it and use the arrow keys.'}
+          ? `${grain === 'hour' ? instantLabel(Date.parse(active.t)) : `${dayLabel(active.t)} (UTC)`} · ${fmtExact(active.views)} visualizações · ${fmtExact(active.visitors)} visitantes${imported(active) ? ' · Vercel' : ''}${partial && active === last ? ' · até agora' : ''}`
+          : 'Passe o mouse no gráfico, ou foque nele e use as setas.'}
       </p>
     </div>
   );
@@ -332,7 +332,7 @@ export function BarList({
   empty: string;
   labelOf?: (val: string) => string;
 }) {
-  if (!rows.length) return <div className="ds-empty an-empty"><div className="big">Nothing here</div>{empty}</div>;
+  if (!rows.length) return <div className="ds-empty an-empty"><div className="big">Nada aqui</div>{empty}</div>;
   const top = Math.max(1, ...rows.map((r) => r.views));
   return (
     <ul className="an-bars">
@@ -348,7 +348,7 @@ export function BarList({
             <span className="an-bar-num">{fmt(r.views)}</span>
           </>
         );
-        const title = `${text} — ${fmtExact(r.views)} views, ${fmtExact(r.visitors)} visitors${total ? ` (${fmtPct(share)})` : ''}`;
+        const title = `${text} — ${fmtExact(r.views)} visualizações, ${fmtExact(r.visitors)} visitantes${total ? ` (${fmtPct(share)})` : ''}`;
         return (
           <li key={r.val} className={`an-bar${active === r.val ? ' on' : ''}`}>
             {onPick ? (
@@ -399,7 +399,7 @@ export function Columns({
 }) {
   const totals = cols.map((c) => c.parts.reduce((s, p) => s + p.value, 0));
   // every column zero is "nothing happened", said in words rather than as a flat empty frame
-  if (!totals.some((v) => v > 0)) return <div className="ds-empty an-empty"><div className="big">No data</div>Nothing was recorded in this range.</div>;
+  if (!totals.some((v) => v > 0)) return <div className="ds-empty an-empty"><div className="big">Sem dados</div>Nada foi registrado neste período.</div>;
   const top = Math.max(1, ...totals);
   // AT MOST ~8 LABELS. Thirty "Oct 12"s in a 340px panel overprinted into a grey bar; every
   // column still names itself in its title.
@@ -408,7 +408,7 @@ export function Columns({
     <div className="an-colchart">
       {/* the scale: the tallest column's value, above the plot rather than over its bars */}
       <span className="an-cols-max" aria-hidden="true">
-        max {format(top)}
+        máx. {format(top)}
       </span>
       <div className="an-cols" style={{ height: `${height}px` }}>
       {cols.map((c, i) => (

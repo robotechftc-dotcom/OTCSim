@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Markdown } from './markdown';
-import { PRIVACY_MD, TERMS_MD, LEGAL_UPDATED, LEGAL_IDENTIFIED, LEGAL_CONTACT } from '../legalText';
+import { PRIVACY_MD, TERMS_MD, LEGAL_UPDATED_PT, LEGAL_IDENTIFIED, LEGAL_CONTACT } from '../legalText';
 import { YourData } from './YourData';
 
 /**
@@ -24,7 +24,7 @@ function LegalPage({ title, sub, body }: { title: string; sub?: string; body: st
           cannot — Privacy's "how to get rid of it" does; Terms' did not. The
           "Updated" date is the part that always earns the line. */}
       <p className="ds-sub">
-        {sub ? `${sub} ` : ''}Updated {LEGAL_UPDATED}.
+        {sub ? `${sub} ` : ''}Atualizado em {LEGAL_UPDATED_PT}.
       </p>
 
       <section className="ds-panel ds-legal-card">
@@ -63,8 +63,8 @@ export function Privacy() {
   return (
     <div className="ds-legal-col">
       <LegalPage
-        title="Privacy Policy"
-        sub="What DSIM collects, why, and how to get rid of it."
+        title="Política de Privacidade"
+        sub="O que o simulador coleta, por quê, e como se livrar disso."
         body={PRIVACY_MD}
       />
       <YourData />
@@ -83,13 +83,11 @@ export function Terms() {
           most needs to see it is whoever is about to pay. */}
       {!LEGAL_IDENTIFIED && (
         <p className="legal-warn" role="alert">
-          These terms are incomplete: the operator and governing law have not been
-          filled in yet. Don’t rely on them. Email {LEGAL_CONTACT} with any question
-          about your account or a payment.
+          Estes termos estão incompletos: o operador e a lei aplicável ainda não foram preenchidos. Não confie neles. Mande um e-mail para {LEGAL_CONTACT} com qualquer dúvida sobre sua conta ou um pagamento.
         </p>
       )}
       <div className="ds-legal-col">
-        <LegalPage title="Terms of Use" body={TERMS_MD} />
+        <LegalPage title="Termos de Uso" body={TERMS_MD} />
       </div>
     </>
   );

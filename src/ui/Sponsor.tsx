@@ -224,7 +224,7 @@ function SponsorMark({
       rel="noreferrer"
       // the name is spoken whole, with the new-tab cue a sighted user gets from the browser; no
       // `title` — it only repeated the name as a hover tooltip
-      aria-label={`${SPONSOR.presents} ${SPONSOR.name} (opens in new tab)`}
+      aria-label={`${SPONSOR.presents} ${SPONSOR.name} (abre em nova aba)`}
       onClick={() => trackEvent('sponsor_click', { placement })}
     >
       {children}

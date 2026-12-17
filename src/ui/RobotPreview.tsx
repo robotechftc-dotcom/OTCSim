@@ -133,7 +133,7 @@ export function RobotPreview({
     ctx.globalAlpha = 0.75;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(`${spec.width}" wide · ${spec.length}" long`, size / 2, height - 6);
+    ctx.fillText(`${spec.width}" de largura · ${spec.length}" de comprimento`, size / 2, height - 6);
     ctx.restore();
   }, [tpl, spec, size, height, boxW, boxH, fx.front, fx.rear, caption]);
 
@@ -143,7 +143,7 @@ export function RobotPreview({
       className="ds-robot-sprite"
       style={{ width: size, height }}
       role="img"
-      aria-label={`${spec.width} by ${spec.length} inch robot, ${spec.intake} intake`}
+      aria-label={`Robô de ${spec.width} por ${spec.length} polegadas, intake ${spec.intake}`}
     />
   );
 }

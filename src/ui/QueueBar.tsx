@@ -52,7 +52,7 @@ export function QueueBar({ onOpen, overlay = false }: { onOpen: () => void; over
       <button
         className="ds-queuechip"
         onClick={onOpen}
-        aria-label={`In the ${q.mode.toUpperCase()} ranked queue`}
+        aria-label={`Na fila ranqueada ${q.mode.toUpperCase()}`}
       >
         <span className="qb-dot" aria-hidden />
         <span className="qb-txt">
@@ -70,8 +70,8 @@ export function QueueBar({ onOpen, overlay = false }: { onOpen: () => void; over
       <span className="qb-dot" aria-hidden />
       <span className="qb-txt">
         <span role="status">
-          <b>{found ? 'Match found' : q.mode.toUpperCase()}</b>
-          {!found && ' queue'}
+          <b>{found ? 'Partida encontrada' : q.mode.toUpperCase()}</b>
+          {!found && ' fila'}
         </span>
         {!found && (
           <>
@@ -87,11 +87,11 @@ export function QueueBar({ onOpen, overlay = false }: { onOpen: () => void; over
         </span>
       )}
       <button className="ds-btn small primary" onClick={onOpen}>
-        {found ? 'Play →' : 'View'}
+        {found ? 'Jogar →' : 'Ver'}
       </button>
       {!found && (
         <button className="ds-btn small ghost" onClick={dropQueue}>
-          Cancel
+          Cancelar
         </button>
       )}
     </div>

@@ -7886,7 +7886,7 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
     // it must never claim to be searching "your region" — the queue opens wide
     // enough for a same-continent match on the first attempt (see RADIUS_BASE_MS)
     check('expand: the ramp reaches "worldwide", and never says region-only',
-      widenHint(0, 20).includes('worldwide') && ![0, 4, 20].some((s) => widenHint(0, s).includes('your region')));
+      widenHint(0, 20).includes('mundo todo') && ![0, 4, 20].some((s) => widenHint(0, s).includes('sua região')));
     check('expand: a manual press outranks the automatic line',
       widenHint(3, 99).includes('3×'));
   }
@@ -8336,8 +8336,8 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
        address`, `hostErr`). `indexOf` finds the FIRST occurrence of each, which is the web
        build's tab-hosted path — the desktop bridge's own button reuses the same label further
        down, after the guard, which is fine: it sliding ABOVE the guard would be the bug. */
-    const hostTab = lan.indexOf('<span className="ot">Host room</span>');
-    const hostCta = lan.indexOf("'HOST ROOM'");
+    const hostTab = lan.indexOf('<span className="ot">Hospedar sala</span>');
+    const hostCta = lan.indexOf("'HOSPEDAR SALA'");
     const bridgeGuard = lan.indexOf('{bridge?.lan && (');
     check(
       'lan guide: the Host tab renders without the desktop bridge',
@@ -8368,7 +8368,7 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
        directly above it. */
     check(
       'lan guide: the page says guests install nothing (the half people assume wrong)',
-      /Players don’t install anything\./.test(lanText),
+      /Os jogadores não instalam nada\./.test(lanText),
     );
 
     // the four commands, and that the clone URL is not a second copy of the repo address
@@ -9307,8 +9307,8 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
     const lpText = lp.replace(/\s+/g, ' ');
     check(
       'lan tab: the copy states the one internet dependency up front',
-      /Needs internet for a moment at the start so players can find each other\./.test(lpText) &&
-        /After that the match stays on your network\./.test(lpText),
+      /Precisa de internet por um momento no começo para os jogadores se encontrarem\./.test(lpText) &&
+        /Depois disso a partida fica na sua rede\./.test(lpText),
     );
     check(
       'lan tab: joining by code normalizes it, so a host reading letters out is enough',
@@ -9358,7 +9358,7 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
     check(
       "lan tab: the Worker refuses a joiner set to a DIFFERENT game, with the cloud's sentence",
       /coerceGameId\(m\.config\.game\) !== room\.gameId/.test(hw) &&
-        /That code is for a different game mode\./.test(hw),
+        /Esse código é de outro modo de jogo\./.test(hw),
     );
     check(
       'lan tab: the join frame carries its config to the Worker, so there is something to refuse on',
@@ -14410,8 +14410,8 @@ function pinScene(
   check('playtime: the average is the total over the count',
     Math.abs(averageMatch({ games: 4, seconds: 600 }) - 150) < 1e-9);
   check('playtime: the long form pluralises and counts matches',
-    playtimeLong({ games: 1, seconds: 60 }) === '1 minute across 1 match' &&
-      playtimeLong({ games: 128, seconds: 3600 * 3 + 60 * 24 }) === '3 hours 24 minutes across 128 matches',
+    playtimeLong({ games: 1, seconds: 60 }) === '1 minuto em 1 partida' &&
+      playtimeLong({ games: 128, seconds: 3600 * 3 + 60 * 24 }) === '3 horas 24 minutos em 128 partidas',
     playtimeLong({ games: 1, seconds: 60 }));
 
   // AND the number that feeds it: a match's credited time is its real length, from the tick
@@ -14956,10 +14956,10 @@ function pinScene(
         };
         check(
           'replay HUD: END GAME is split out of teleop, on the same 20s the live HUD uses',
-          at('teleop', ENDGAME_START + 1).phase === 'DRIVER-CONTROLLED' &&
-            at('teleop', ENDGAME_START).phase === 'END GAME' &&
-            at('auto', 30).phase === 'AUTONOMOUS' &&
-            at('pre', 30).phase === 'PRE-MATCH',
+          at('teleop', ENDGAME_START + 1).phase === 'CONTROLADO PELO PILOTO' &&
+            at('teleop', ENDGAME_START).phase === 'FINAL DA PARTIDA' &&
+            at('auto', 30).phase === 'AUTÔNOMO' &&
+            at('pre', 30).phase === 'PRÉ-PARTIDA',
         );
         /**
          * THE BURNED-IN BAR MUST SAY WHAT THE SCREEN SAYS. The overlay is the only
@@ -14971,8 +14971,8 @@ function pinScene(
          */
         check(
           'replay HUD: the phase words are the live HUD’s words, not its own',
-          at('teleop', ENDGAME_START + 1).phase === 'DRIVER-CONTROLLED' &&
-            at('freeplay', 30).phase === 'FREE DRIVE',
+          at('teleop', ENDGAME_START + 1).phase === 'CONTROLADO PELO PILOTO' &&
+            at('freeplay', 30).phase === 'PILOTAGEM LIVRE',
           `${at('teleop', ENDGAME_START + 1).phase} / ${at('freeplay', 30).phase}`,
         );
         /** the clock CEILS, so it reads 0:00 only when the phase is genuinely over — a
@@ -14986,9 +14986,9 @@ function pinScene(
         );
         check(
           'replay HUD: the final frame states the RESULT, and a tie says so',
-          at('post', 0, 142, 118).result === 'RED WINS' &&
-            at('post', 0, 118, 142).result === 'BLUE WINS' &&
-            at('post', 0, 90, 90).result === 'TIE' &&
+          at('post', 0, 142, 118).result === 'VERMELHA VENCE' &&
+            at('post', 0, 118, 142).result === 'AZUL VENCE' &&
+            at('post', 0, 90, 90).result === 'EMPATE' &&
             at('post', 0, 142, 118).clock === null &&
             at('post', 0, 142, 118).phase === 'FINAL',
         );
@@ -15003,10 +15003,10 @@ function pinScene(
         hw.match.scores.blue.total = 118;
         check(
           'replay HUD: after the buzzer but before the score is FINALIZED it says MATCH OVER and names nobody',
-          hudLabels(hw, null, false).phase === 'MATCH OVER' &&
+          hudLabels(hw, null, false).phase === 'PARTIDA ENCERRADA' &&
             hudLabels(hw, null, false).result === null &&
             hudLabels(hw, null, false).clock === null &&
-            hudLabels(hw, null, true).result === 'RED WINS',
+            hudLabels(hw, null, true).result === 'VERMELHA VENCE',
           `${hudLabels(hw, null, false).phase} / ${hudLabels(hw, null, false).result}`,
         );
       }
@@ -16601,9 +16601,9 @@ for (const game of ['decode', 'chain', 'biobuzz'] as const) {
   const line = (over: Record<string, unknown>, now: number) =>
     maintenanceLine({ startsAt: null, endsAt: null, message: 'Season reset', biting: false, ...over } as never, now);
   check('maintenance: a live window says new games are paused',
-    (line({ biting: true }, T) ?? '').includes('paused'));
+    (line({ biting: true }, T) ?? '').includes('pausadas'));
   check('maintenance: a scheduled one counts down instead of claiming to be live',
-    (line({ startsAt: T + 5 * 60_000 }, T) ?? '').includes('5 minutes'));
+    (line({ startsAt: T + 5 * 60_000 }, T) ?? '').includes('5 minutos'));
   check('maintenance: nothing scheduled renders nothing at all', line({}, T) === null);
   check('maintenance: the operator message is carried through to players',
     (line({ biting: true }, T) ?? '').includes('Season reset'));
@@ -16636,11 +16636,11 @@ for (const game of ['decode', 'chain', 'biobuzz'] as const) {
   check('site gate: ...but not for a signed-in stranger', siteIsClosed({ lockdown: null, access: acc() }, true));
 
   check('site gate: an admin let through a closed alpha is TOLD so',
-    (siteBypassLine({ lockdown: lock(), access: acc({ admin: true, passes: true }) }, true, 'alpha') ?? '').includes('Alpha is closed to players'));
+    (siteBypassLine({ lockdown: lock(), access: acc({ admin: true, passes: true }) }, true, 'alpha') ?? '').includes('O alfa está fechado para jogadores'));
   check('site gate: a tester sees which group let them in',
-    (siteBypassLine({ lockdown: lock(), access: acc({ groups: ['beta'], passes: true }) }, false, 'stable') ?? '').includes('beta tester'));
+    (siteBypassLine({ lockdown: lock(), access: acc({ groups: ['beta'], passes: true }) }, false, 'stable') ?? '').includes('testador beta'));
   check('site gate: a matches lockdown tells an admin they can still start matches',
-    (siteBypassLine({ lockdown: lock({ scope: 'matches' }), access: acc({ admin: true, passes: true }) }, false, 'stable') ?? '').includes('still start'));
+    (siteBypassLine({ lockdown: lock({ scope: 'matches' }), access: acc({ admin: true, passes: true }) }, false, 'stable') ?? '').includes('ainda pode começar'));
   check('site gate: nothing to bypass, no line', siteBypassLine({ lockdown: null, access: acc({ admin: true, passes: true }) }, false, 'stable') === null);
 
   // the server's rule, the same shape: admins always, listed groups only
@@ -16677,7 +16677,7 @@ for (const game of ['decode', 'chain', 'biobuzz'] as const) {
     maintenanceLine({ startsAt: null, endsAt: null, message: '', biting: false, scope: 'site', ...over } as never, T);
   check('maintenance: a biting SITE lockdown leaves the strip empty (the banner stack says it)', siteLine({ biting: true }) === null);
   check('maintenance: a scheduled SITE lockdown says the site closes, not that games pause',
-    (siteLine({ startsAt: T + 10 * 60_000 }) ?? '').includes('site closes in 10 minutes'));
+    (siteLine({ startsAt: T + 10 * 60_000 }) ?? '').includes('site fecha em 10 minutos'));
 }
 
 // ---- SOURCE GUARD: no engine-defined math anywhere the sim can reach --------
@@ -18929,7 +18929,7 @@ const recordDrive: CommandSource = (tick) => {
         !queueLocked({ score: 45, restrictedUntil: long }, long + 1) &&
         !queueLocked({ score: 5, restrictedUntil: null }, T0));
     check('standing: the remaining lock reads in human units',
-      lockRemaining(T0 + 30 * 60_000, T0) === '30 minutes' && lockRemaining(T0 + 7_200_000, T0) === '2 hours');
+      lockRemaining(T0 + 30 * 60_000, T0) === '30 minutos' && lockRemaining(T0 + 7_200_000, T0) === '2 horas');
   }
 
   // 15. WHO SAT IT OUT vs WHO WALKED AWAY, judged from what the server actually counted.
@@ -19374,7 +19374,7 @@ const recordDrive: CommandSource = (tick) => {
   check('two tabs: the second tab takes the seat over', nc !== null);
   check(
     'two tabs: …and the first is TOLD, rather than left on a silently unplugged session',
-    rec.a.some((m) => m.t === 'error' && /another tab/i.test(m.message)),
+    rec.a.some((m) => m.t === 'error' && /outra aba/i.test(m.message)),
   );
   check('two tabs: one account is still exactly one seat', room.seatFor('u-1') === 'tab-a');
 }
@@ -24230,7 +24230,7 @@ const dumperSetup = (): RobotSetup => {
     ]);
     check(
       "⚠️ authFlows: a wrong, expired or over-tried CODE is 'invalid-code', never the link sentence",
-      codes.every((r) => !r.ok && r.reason === 'invalid-code' && /code/i.test(r.message) && !/link/i.test(r.message)),
+      codes.every((r) => !r.ok && r.reason === 'invalid-code' && /código/i.test(r.message) && !/link/i.test(r.message)),
       codes.map((r) => (r.ok ? 'ok' : r.reason)).join(','),
     );
   }
@@ -24608,7 +24608,7 @@ const dumperSetup = (): RobotSetup => {
     );
     check(
       'privacy page: the policy points at the live table instead of listing keys',
-      PRIVACY_MD.includes('Every key is listed on this page') && !PRIVACY_MD.includes(KEY_PREFIX),
+      PRIVACY_MD.includes('Cada chave está listada nesta página') && !PRIVACY_MD.includes(KEY_PREFIX),
     );
   }
 
@@ -24815,7 +24815,7 @@ const dumperSetup = (): RobotSetup => {
     normalizeChord(['a', 7]) === null && normalizeChord([7, 40]) === null && normalizeChord([7, 1.5]) === null && normalizeChord('7+12') === null,
   );
   check('combos: chordKey is the canonical join', chordKey([7, 12]) === '7+12');
-  check('combos: padBindLabel names every button', padBindLabel([7, 12]) === 'RT + D-UP' && padBindLabel([0]) === 'A');
+  check('combos: padBindLabel names every button', padBindLabel([7, 12]) === 'RT + D-CIMA' && padBindLabel([0]) === 'A');
 
   // PERSISTED BLOBS: one written before combos existed loads with none (not undefined), a
   // bad entry inside a list is dropped without taking the list with it, and a list that is
@@ -26463,12 +26463,12 @@ const dumperSetup = (): RobotSetup => {
 
   check(
     'awards: the full sentence is season · act/season · board rank',
-    awardSentence(row()) === 'DECODE · Act 2 Season 3 · 1v1 Champion',
+    awardSentence(row()) === 'DECODE · Ato 2 Temporada 3 · 1v1 Campeão',
     awardSentence(row()),
   );
   check(
     'awards: ranks 1..3 are Champion / Finalist / Semifinalist (owner, 2026-09-21)',
-    awardRankWord('ranked', 1) === 'Champion' && awardRankWord('ranked', 2) === 'Finalist' && awardRankWord('ranked', 3) === 'Semifinalist',
+    awardRankWord('ranked', 1) === 'Campeão' && awardRankWord('ranked', 2) === 'Finalista' && awardRankWord('ranked', 3) === 'Semifinalista',
   );
   /**
    * ⚠️ A PER-DRIVETRAIN AWARD IS ALWAYS `Champion`, WHATEVER ITS RANK SAYS. That board's
@@ -26478,23 +26478,23 @@ const dumperSetup = (): RobotSetup => {
    */
   check(
     '⚠️ awards: a per-drivetrain award is Champion even at a rank that would read Finalist',
-    awardRankWord('record_drivetrain', 2) === 'Champion' && awardRankWord('record_drivetrain', 1) === 'Champion',
+    awardRankWord('record_drivetrain', 2) === 'Campeão' && awardRankWord('record_drivetrain', 1) === 'Campeão',
   );
   check(
     'awards: the board word names the board, and a duo record says so',
     awardBoardWord({ kind: 'ranked', mode: '2v2', drivetrain: null }) === '2v2' &&
-      awardBoardWord({ kind: 'record_overall', mode: 'solo', drivetrain: null }) === 'Record' &&
-      awardBoardWord({ kind: 'record_overall', mode: 'duo', drivetrain: null }) === 'Duo Record',
+      awardBoardWord({ kind: 'record_overall', mode: 'solo', drivetrain: null }) === 'Recorde' &&
+      awardBoardWord({ kind: 'record_overall', mode: 'duo', drivetrain: null }) === 'Recorde em dupla',
     `${awardBoardWord({ kind: 'record_overall', mode: 'duo', drivetrain: null })}`,
   );
   check(
     'awards: a drivetrain award uses the SHARED label, not the raw enum',
-    awardBoardWord({ kind: 'record_drivetrain', mode: 'solo', drivetrain: 'xdrive' }) === 'X-drive Record',
+    awardBoardWord({ kind: 'record_drivetrain', mode: 'solo', drivetrain: 'xdrive' }) === 'Recorde X-drive',
     awardBoardWord({ kind: 'record_drivetrain', mode: 'solo', drivetrain: 'xdrive' }),
   );
   check(
     'awards: an unknown drivetrain falls back to its own id rather than rendering undefined',
-    awardBoardWord({ kind: 'record_drivetrain', mode: 'solo', drivetrain: 'hovercraft' }) === 'hovercraft Record',
+    awardBoardWord({ kind: 'record_drivetrain', mode: 'solo', drivetrain: 'hovercraft' }) === 'Recorde hovercraft',
   );
   // newest season first, then the most impressive — the order you read your own trophies in
   const sorted = [
@@ -26553,7 +26553,7 @@ const dumperSetup = (): RobotSetup => {
   const act: AwardRow = { game: 'biobuzz', balanceVersion: 17, act: 2, seasonNo: 0, kind: 'ranked_act', mode: '1v1', drivetrain: null, rank: 2, score: 1843 };
   const id = awardKey(act);
   check('rewards: an act podium key carries the ACT, not a season', id === 'award:biobuzz:act2:ranked_act:1v1:2', id);
-  check('rewards: the act sentence names the act and no season', awardSentence(act) === 'BIOBUZZ · Act 2 · 1v1 Finalist', awardSentence(act));
+  check('rewards: the act sentence names the act and no season', awardSentence(act) === 'BIOBUZZ · Ato 2 · 1v1 Finalista', awardSentence(act));
 
   // badges: the registry, the counter, the equip rule
   check('⚠️ badges: every key has a label, an earn sentence AND an art tier', BADGE_KEYS.every((k) => BADGE_LABELS[k]?.length > 0 && BADGE_EARN[k]?.length > 0 && !!BADGE_TIER[k]));
@@ -26576,12 +26576,12 @@ const dumperSetup = (): RobotSetup => {
     reason: { kind: 'ranked_act', game: 'biobuzz', act: 2, mode: '1v1', rank: 2, rating: 1843 }, ...over });
   const ranked = g({});
   check('⚠️ rewards: WHY says the placement, the ladder and the period — "#2 in 1v1 ranked, BIOBUZZ Act 2."',
-    rewardWhy(ranked)[0] === '#2 in 1v1 ranked, BIOBUZZ Act 2.' && rewardWhy(ranked)[1] === 'Final rating 1843.', rewardWhy(ranked).join(' | '));
-  check('rewards: the headline is the placement in words', rewardHeadline(ranked) === '1v1 Finalist', rewardHeadline(ranked));
+    rewardWhy(ranked)[0] === '#2 no ranqueado 1v1, BIOBUZZ Ato 2.' && rewardWhy(ranked)[1] === 'Rating final 1843.', rewardWhy(ranked).join(' | '));
+  check('rewards: the headline is the placement in words', rewardHeadline(ranked) === '1v1 Finalista', rewardHeadline(ranked));
   const rec = g({ source: 'record_season', reason: { kind: 'record_season', game: 'decode', act: 1, seasonNo: 3, balanceVersion: 9,
     placements: [{ board: 'overall', rank: 1, score: 212 }, { board: 'mecanum', rank: 1, score: 212 }] } });
-  check('rewards: a record award says each board it placed on', rewardWhy(rec).length === 2 && rewardWhy(rec)[1].startsWith('#1 on the Mecanum record board, DECODE Act 1 Season 3.'), rewardWhy(rec).join(' | '));
-  check('rewards: ...and heads with its best placement', rewardHeadline(rec) === 'Record Champion', rewardHeadline(rec));
+  check('rewards: a record award says each board it placed on', rewardWhy(rec).length === 2 && rewardWhy(rec)[1].startsWith('#1 no quadro de recordes Mecanum, DECODE Ato 1 Temporada 3.'), rewardWhy(rec).join(' | '));
+  check('rewards: ...and heads with its best placement', rewardHeadline(rec) === 'Recorde Campeão', rewardHeadline(rec));
   const star = g({ source: 'stargazer', reason: { kind: 'stargazer' }, items: [{ kind: 'badge', id: 'stargazer' }, { kind: 'cosmetic', id: 'decal:star' }] });
   check('rewards: a non-competitive reward heads with its badge\'s name', rewardHeadline(star) === 'Stargazer', rewardHeadline(star));
   /* ⚠️ ONE ITEM PER CARD (owner, 2026-09-24): the star gives a badge and a decal, and one
@@ -26591,7 +26591,7 @@ const dumperSetup = (): RobotSetup => {
   check('rewards: ...a badge is carded before a cosmetic whatever order the grant lists them in',
     grantCards(g({ items: [{ kind: 'cosmetic', id: 'decal:star' }, { kind: 'badge', id: 'ranked-gold' }] }))[0].kind === 'badge');
   check('rewards: ...and an item this build does not know is not carded', grantCards(g({ items: [{ kind: 'badge', id: 'from-the-future' as never }] })).length === 0);
-  check('rewards: ...and one with no badge falls back to a plain word', rewardHeadline(g({ reason: { kind: 'other' }, items: [{ kind: 'cosmetic', id: 'decal:star' }] })) === 'Reward');
+  check('rewards: ...and one with no badge falls back to a plain word', rewardHeadline(g({ reason: { kind: 'other' }, items: [{ kind: 'cosmetic', id: 'decal:star' }] })) === 'Recompensa');
   // the queue: prestigious first, OLDEST first within a kind, so a backfilled counter counts up 1, 2, 3
   const q = [star, g({ id: 'late', reason: { kind: 'ranked_act', game: 'decode', act: 3, mode: '2v2', rank: 1, rating: 0 } }), rec, g({ id: 'early', reason: { kind: 'ranked_act', game: 'decode', act: 1, mode: '1v1', rank: 1, rating: 0 } })].sort(compareGrants);
   check('rewards: the queue shows the podium first, oldest act first, then records, then the rest',
@@ -27655,7 +27655,7 @@ const dumperSetup = (): RobotSetup => {
   );
   check(
     'lobby: the "Trying again" countdown is said only where it runs (the activity)',
-    /\{joiningGroup && ` Trying again in \$\{retryIn\}s\.`\}/.test(lobby) && !/finishes\. Trying again in \{retryIn\}s\./.test(lobby),
+    /\{joiningGroup && ` Tentando de novo em \$\{retryIn\}s\.`\}/.test(lobby) && !/acabar\. Tentando de novo em \{retryIn\}s\./.test(lobby),
     'on the web an invite has no retry timer, so it read "Trying again in 0s." forever',
   );
   check(
@@ -27834,7 +27834,7 @@ const dumperSetup = (): RobotSetup => {
   );
   check(
     'download: and a plain mobile browser still gets the Share/Add to Home Screen sentence',
-    no.includes('Share') && no.includes('Add to Home Screen') && !no.includes('playdsim.com'),
+    no.includes('Compartilhar') && no.includes('Adicionar à Tela de Início') && !no.includes('playdsim.com'),
     no.replace(/\s+/g, ' ').trim(),
   );
 }
@@ -27956,7 +27956,7 @@ const dumperSetup = (): RobotSetup => {
     /disabled=\{loading \|\| mainBusy\}/.test(list),
     'the first paint used to assert nobody had opened it before any answer arrived',
   );
-  check('lobbies: a busy row says what it is, instead of offering a join', /busy \? busyLabel\(l\) : 'Join →'/.test(list));
+  check('lobbies: a busy row says what it is, instead of offering a join', /busy \? busyLabel\(l\) : 'Entrar →'/.test(list));
   check(
     'lobbies: an older server (no `joinable`) is still treated as joinable',
     /l\.joinable === false/.test(list) && /main\.joinable === false/.test(list),
@@ -28006,8 +28006,8 @@ const dumperSetup = (): RobotSetup => {
     '⚠️ discord activity: Watch live says this activity’s lobbies are not listed, and names the code that reaches one',
     !!watchTile &&
       /\{inActivity && \(/.test(watchTile[0]) &&
-      /aren’t listed/.test(watchTile[0]) &&
-      /code \$\{activityCode\}/.test(watchTile[0]),
+      /não ficam listados/.test(watchTile[0]) &&
+      /código \$\{activityCode\}/.test(watchTile[0]),
     'the live list admits ranked and record rooms only, so the group’s own match is never in it',
   );
   check(
@@ -28153,7 +28153,7 @@ const dumperSetup = (): RobotSetup => {
   check('⚠️ start: a seat that has not readied HOLDS the match, server-side', room.worldForTest() === null);
   check(
     'start: ...and the host is told why, instead of the button doing nothing',
-    sink.h.some((m) => m.t === 'error' && /ready/i.test(m.message)),
+    sink.h.some((m) => m.t === 'error' && /prontos/i.test(m.message)),
     JSON.stringify(sink.h.filter((m) => m.t === 'error')),
   );
   check('start: ...and the newcomer is never handed a match they never saw', !sink.late.some((m) => m.t === 'matchStart'));
@@ -28299,7 +28299,7 @@ const dumperSetup = (): RobotSetup => {
       lobby.indexOf("if (autoEntry && phase !== 'room') {") <
         lobby.indexOf("if (phase === 'entry' || phase === 'connecting' || phase === 'error') {"));
   check('auto-join: it says it is joining, rather than CREATING…',
-    /Joining the lobby…/.test(panel) && /Joining the room…/.test(panel));
+    /Entrando no lobby…/.test(panel) && /Entrando na sala…/.test(panel));
   check('⚠️ auto-join: a refusal retries THE SAME CODE, and offers no CREATE ROOM',
     /join\(code, autoJoinRegion\)/.test(panel) && !/CREATE ROOM/.test(panel) && !/createRoom/.test(panel),
     'CREATE ROOM on the error screen minted a fresh room away from the group');
@@ -28315,7 +28315,7 @@ const dumperSetup = (): RobotSetup => {
   check('lobby: a first attempt that neither opens nor drops is covered by a timer too',
     /setTimeout\(\(\) => setSlowConnect\(true\), SLOW_CONNECT_MS\)/.test(lobby));
   check('lobby: the waiting copy is ONE sentence pair, said the same on both screens',
-    (lobby.match(/Still connecting to the game server\. It keeps trying for about a minute\./g) ?? []).length === 2);
+    (lobby.match(/Ainda conectando ao servidor de jogo\. Ele tenta por cerca de um minuto\./g) ?? []).length === 2);
 }
 
 /**
@@ -28348,7 +28348,7 @@ const dumperSetup = (): RobotSetup => {
     /const robot = robotName\.trim\(\) \|\| DEFAULT_ROBOT_NAME;[\s\S]{0,200}?const driver = name\.trim\(\);/.test(lobby) ||
       /const driver = name\.trim\(\);[\s\S]{0,200}?const robot = robotName\.trim\(\) \|\| DEFAULT_ROBOT_NAME;/.test(lobby));
   check('⚠️ identity: the "You" card can sit ABOVE the roster, for somebody still unnamed',
-    /\{idFirst && youSection\}[\s\S]{0,120}<h2>Drivers<\/h2>/.test(lobby),
+    /\{idFirst && youSection\}[\s\S]{0,120}<h2>Pilotos<\/h2>/.test(lobby),
     'an unprompted editor under four identical rows is not read');
   check('identity: and below it once they are named — one card, two placements',
     /\{!idFirst && youSection\}/.test(lobby) &&
@@ -28401,8 +28401,8 @@ const dumperSetup = (): RobotSetup => {
   check(
     'mid-match: full and mid-match are two different sentences now',
     !!busy &&
-      /'This room is full\.'/.test(busy[1]) &&
-      /A match is already running in this room\. You can join when it finishes\./.test(busy[1]),
+      /'Esta sala está cheia\.'/.test(busy[1]) &&
+      /Já tem uma partida rolando nesta sala\. Você pode entrar quando ela acabar\./.test(busy[1]),
   );
   const retryFx = lobby.match(
     /if \(!group \|\| !autoEntry \|\| phase !== 'error' \|\| errorCode !== 'in_progress'\) return;([\s\S]*?)\n  \}, \[group, autoEntry, phase, errorCode, code\]\);/,
@@ -28434,7 +28434,7 @@ const dumperSetup = (): RobotSetup => {
     'mid-match: it reads as a wait, not as a failure, and shows the countdown',
     !!waitPanel &&
       /ds-loading/.test(waitPanel[1]) &&
-      /You’ll be able to join when it finishes\./.test(waitPanel[1]) &&
+      /Você vai poder entrar quando ela acabar\./.test(waitPanel[1]) &&
       /\$\{retryIn\}s/.test(waitPanel[1]) &&
       !/ds-form-err/.test(waitPanel[1]),
   );
@@ -28446,11 +28446,11 @@ const dumperSetup = (): RobotSetup => {
     '⚠️ region_full: a grouped joiner is not told to pick a region the embed does not have',
     !!cap &&
       /wantGroup \?/.test(cap[1]) &&
-      /Every server for the Discord activity is busy right now\. Try again in a minute\./.test(cap[1]),
+      /Todos os servidores da atividade do Discord estão ocupados agora\. Tente de novo em um minuto\./.test(cap[1]),
   );
   check(
     'region_full: and the ordinary web sentence is unchanged for everyone else',
-    !!cap && /This region is busy\. Pick a different region and try again\./.test(cap[1]),
+    !!cap && /Esta região está ocupada\. Escolha outra região e tente de novo\./.test(cap[1]),
   );
   check(
     'region_full: the group is read BEFORE the refusal whose wording depends on it',
@@ -28479,7 +28479,7 @@ const dumperSetup = (): RobotSetup => {
   check(
     'season mismatch: it is asked BEFORE the generic kind/record refusal, which is unchanged',
     idx.indexOf("code: 'game_mismatch'") > 0 &&
-      idx.indexOf("code: 'game_mismatch'") < idx.indexOf("'That code is for a different game mode.'"),
+      idx.indexOf("code: 'game_mismatch'") < idx.indexOf("'Esse código é de outro modo de jogo.'"),
   );
   check(
     'season mismatch: the embed is pointed at the one screen that switches its season for it',
@@ -28487,7 +28487,7 @@ const dumperSetup = (): RobotSetup => {
   );
   check(
     'season mismatch: and the web entry form says where the setting lives, since retrying cannot fix it',
-    /errorCode === 'game_mismatch' && \(\n\s*<p className="ds-hint warn">\n\s*Change the season on the home page/.test(lobby),
+    /errorCode === 'game_mismatch' && \(\n\s*<p className="ds-hint warn">\n\s*Troque a temporada na página inicial/.test(lobby),
   );
 }
 
@@ -28553,9 +28553,9 @@ const dumperSetup = (): RobotSetup => {
     check(
       '⚠️ discord activity: it names the frame and where accounts DO work, and offers no sign-in',
       !!panel &&
-        /Accounts aren’t available inside Discord/.test(panel[0]) &&
-        /\{SITE_HOST\} in a browser/.test(panel[0]) &&
-        !/AuthPanel|Sign in</.test(panel[0]),
+        /Contas não ficam disponíveis dentro do Discord/.test(panel[0]) &&
+        /\{SITE_HOST\} num navegador/.test(panel[0]) &&
+        !/AuthPanel|Entrar</.test(panel[0]),
       'an address the player can type, not an anchor: a bare one navigates the activity away from itself',
     );
   }
@@ -28567,13 +28567,13 @@ const dumperSetup = (): RobotSetup => {
       '⚠️ discord activity: the friends panel stops telling the embed to sign in',
       !!empty &&
         /inDiscordActivity\(\)/.test(empty[0]) &&
-        /Friends aren’t available inside Discord\./.test(empty[0]) &&
-        /\$\{SITE_HOST\} in a browser/.test(empty[0]),
+        /Amigos não ficam disponíveis dentro do Discord\./.test(empty[0]) &&
+        /\$\{SITE_HOST\} num navegador/.test(empty[0]),
       'the panel STAYS — it is where somebody notices the list is missing, so it is where the answer belongs',
     );
     check(
       'discord activity: ...and still says it plainly on the web, where signing in works',
-      !!empty && /'Sign in to add friends and see who’s online\.'/.test(empty[0]),
+      !!empty && /'Entre para adicionar amigos e ver quem está on-line\.'/.test(empty[0]),
       'the embed branch must not cost the web its own instruction',
     );
   }
@@ -28606,7 +28606,7 @@ const dumperSetup = (): RobotSetup => {
 
   check(
     '⚠️ discord activity: a blocked sign-in no longer blames the player’s connection',
-    !/connection/i.test(embedSaid) && /inside Discord/.test(embedSaid) && embedSaid.includes(SITE_HOST),
+    !/conexão/i.test(embedSaid) && /dentro do Discord/.test(embedSaid) && embedSaid.includes(SITE_HOST),
     embedSaid,
   );
   check(
@@ -28616,7 +28616,7 @@ const dumperSetup = (): RobotSetup => {
   );
   check(
     '⚠️ discord activity: on the web the connection sentence is still the right one',
-    /Check your connection and try again\./.test(webSaid) && !/Discord/.test(webSaid),
+    /Confira sua conexão e tente de novo\./.test(webSaid) && !/Discord/.test(webSaid),
     webSaid,
   );
   check(
@@ -28648,7 +28648,7 @@ const dumperSetup = (): RobotSetup => {
   check(
     '⚠️ appearance: inside the activity it explains instead of offering a sign-in that cannot work',
     /if \(inDiscordActivity\(\)\) \{/.test(noUser) &&
-      /aren’t available inside Discord/.test(noUser),
+      /não ficam disponíveis dentro do Discord/.test(noUser),
   );
   check(
     'appearance: and that branch carries NO live auth control',
@@ -28663,7 +28663,7 @@ const dumperSetup = (): RobotSetup => {
     // pinned on the CONTROL, not on the headline: alpha reworded that copy under this check
     // during the rebase ("…titles and badges" -> "…badges"), which is a copy edit, not a
     // regression. What must survive is that the web branch still OFFERS a sign-in.
-    /Sign in to earn/.test(appear) && /setAuthOpen\(true\)/.test(appear),
+    /Entre para ganhar/.test(appear) && /setAuthOpen\(true\)/.test(appear),
   );
 }
 
@@ -29449,25 +29449,25 @@ const dumperSetup = (): RobotSetup => {
   check('notices: an unknown kind (a newer server) is skipped, not drawn blank', view('something.new', {}) === null);
   const recalc = view('rating.recalculated', samples['rating.recalculated'], 'biobuzz')!;
   check('notices: a recalculation says the board, old → new, and the new placement',
-    recalc.lines[0] === 'Your 1v1 rating: 1685 → 1491.' && recalc.meta === 'Ranked 1v1 · BIOBUZZ' &&
-      recalc.lines.some((l) => l.includes('10 1v1 matches')), JSON.stringify(recalc));
+    recalc.lines[0] === 'Seu rating 1v1: 1685 → 1491.' && recalc.meta === 'Ranqueado 1v1 · BIOBUZZ' &&
+      recalc.lines.some((l) => l.includes('10 partidas 1v1')), JSON.stringify(recalc));
   check('notices: a malformed correction is skipped rather than printing undefined', view('match.corrected', { alliance: 'red' }) === null);
 
   // ---- what each one actually says
   const fixed = view('match.corrected', samples['match.corrected'])!;
   check(
     'notices: a corrected score says old → new, the flipped result, and the exact refund',
-    fixed.lines[0] === 'Red 40, Blue 55 → Red 62, Blue 55.' &&
-      fixed.lines.includes('You’re now recorded as the winner.') &&
-      fixed.lines.includes('+20 rating given back for the loss.') &&
+    fixed.lines[0] === 'Vermelha 40, Azul 55 → Vermelha 62, Azul 55.' &&
+      fixed.lines.includes('Agora você está registrado como vencedor.') &&
+      fixed.lines.includes('+20 de rating devolvido pela derrota.') &&
       fixed.tone === 'good',
     JSON.stringify(fixed.lines),
   );
-  check('notices: ...and names the match it is about', fixed.meta === 'Ranked 1v1 · DECODE · Sep 30', String(fixed.meta));
+  check('notices: ...and names the match it is about', fixed.meta === 'Ranqueada 1v1 · DECODE · Sep 30', String(fixed.meta));
   const loser = view('match.corrected', { ...samples['match.corrected'], alliance: 'blue', refund: 0 })!;
   check(
     'notices: the other side is told it lost, and that its rating stays where it was',
-    loser.lines.includes('You’re now recorded as losing it.') && loser.lines.includes('Your rating stays where it was.'),
+    loser.lines.includes('Agora você está registrado como perdedor.') && loser.lines.includes('Seu rating fica onde estava.'),
     JSON.stringify(loser.lines),
   );
   const unranked = view('match.corrected', { ...samples['match.corrected'], ranked: false, refund: 0, alliance: 'blue' })!;
@@ -29475,17 +29475,17 @@ const dumperSetup = (): RobotSetup => {
   const upheld = view('misscore.upheld', samples['misscore.upheld'])!;
   check(
     'notices: an upheld misscore tells the filer the corrected numbers',
-    upheld.lines[0] === 'The score was corrected: Red 40, Blue 55 → Red 62, Blue 55.',
+    upheld.lines[0] === 'O placar foi corrigido: Vermelha 40, Azul 55 → Vermelha 62, Azul 55.',
     upheld.lines[0],
   );
   check(
     'notices: ...and one upheld before the correction still says the moderator agreed',
-    view('misscore.upheld', {})!.lines[0] === 'A moderator agreed the score was wrong.',
+    view('misscore.upheld', {})!.lines[0] === 'Um moderador concordou que o placar estava errado.',
   );
   const smitten = view('misscore.rejected', samples['misscore.rejected'])!;
   check(
     'notices: a smitten claim says what it cost, the tier it left, and the lock in words',
-    smitten.lines.includes('Standing −40, now 60 (Warning).') && smitten.lines.includes('Ranked is locked for 2 hours.') && smitten.tone === 'bad',
+    smitten.lines.includes('Reputação −40, agora 60 (Advertência).') && smitten.lines.includes('O ranqueado está bloqueado por 2 horas.') && smitten.tone === 'bad',
     JSON.stringify(smitten.lines),
   );
   check(
@@ -29495,34 +29495,34 @@ const dumperSetup = (): RobotSetup => {
   const actioned = view('report.actioned', samples['report.actioned'])!;
   check(
     'notices: a reporter is told action was taken, named, and NOT told the penalty',
-    /@ada/.test(actioned.lines[0]) && /Throwing the match on purpose/.test(actioned.lines[0]) &&
-      !actioned.lines.some((l) => /standing|rating|locked/i.test(l)),
+    /@ada/.test(actioned.lines[0]) && /Entregar a partida de propósito/.test(actioned.lines[0]) &&
+      !actioned.lines.some((l) => /reputação|rating|bloqueado/i.test(l)),
     JSON.stringify(actioned.lines),
   );
-  check('notices: a dismissed report says no action was taken', /took no action/.test(view('report.closed', samples['report.closed'])!.lines[0]));
+  check('notices: a dismissed report says no action was taken', /não tomou providências/.test(view('report.closed', samples['report.closed'])!.lines[0]));
   const pen = view('penalty', samples.penalty)!;
   check(
     'notices: the penalized player is told how many reported them, for what, and what it cost',
-    /from 3 players/.test(pen.lines[0]) && /Not playing \/ AFK/.test(pen.lines[0]) &&
-      pen.lines.includes('Standing −25, now 50 (Restricted).') &&
-      pen.lines.includes('Ranked is locked for 1 day.') &&
-      pen.lines.includes('−20 rating on your most recent ranked ladder.') &&
+    /de 3 jogadores/.test(pen.lines[0]) && /Não está jogando \/ ausente/.test(pen.lines[0]) &&
+      pen.lines.includes('Reputação −25, agora 50 (Restrita).') &&
+      pen.lines.includes('O ranqueado está bloqueado por 1 dia.') &&
+      pen.lines.includes('−20 de rating na sua escada ranqueada mais recente.') &&
       pen.tone === 'bad',
     JSON.stringify(pen.lines),
   );
   const edit = view('standing.edited', samples['standing.edited'])!;
   check(
     'notices: a moderator restoring standing reads as good news, with the pardons and the lifted lock',
-    edit.title === 'A moderator restored your standing' && edit.tone === 'good' &&
-      edit.lines.includes('Standing 60 → 100 (Good standing).') &&
-      edit.lines.includes('2 penalties no longer count against you.') &&
-      edit.lines.includes('Your ranked lock was lifted.'),
+    edit.title === 'Um moderador restaurou sua reputação' && edit.tone === 'good' &&
+      edit.lines.includes('Reputação 60 → 100 (Boa reputação).') &&
+      edit.lines.includes('2 penalidades não contam mais contra você.') &&
+      edit.lines.includes('Seu bloqueio no ranqueado foi retirado.'),
     JSON.stringify(edit),
   );
   const lowered = view('standing.edited', { scoreBefore: 100, scoreAfter: 70, pardoned: 0, lock: 60 })!;
   check(
     'notices: ...and lowering it reads as a penalty, with the new lock',
-    lowered.title === 'A moderator lowered your standing' && lowered.tone === 'bad' && lowered.lines.includes('Ranked is locked for 1 hour.'),
+    lowered.title === 'Um moderador reduziu sua reputação' && lowered.tone === 'bad' && lowered.lines.includes('O ranqueado está bloqueado por 1 hora.'),
     JSON.stringify(lowered),
   );
 
@@ -29534,22 +29534,22 @@ const dumperSetup = (): RobotSetup => {
   );
   check(
     'notices: a week is a week, not 168 hours',
-    durationWords(1440 * 7) === '7 days' && durationWords(30) === '30 minutes' && durationWords(120) === '2 hours' && durationWords(1) === '1 minute',
+    durationWords(1440 * 7) === '7 dias' && durationWords(30) === '30 minutos' && durationWords(120) === '2 horas' && durationWords(1) === '1 minuto',
   );
 
   // ---- "Your reports" (Epic's My reports)
-  check('notices: an open report reads as waiting, not ignored', filedStatus({ kind: 'player', status: 'open' }).label === 'Waiting for review');
+  check('notices: an open report reads as waiting, not ignored', filedStatus({ kind: 'player', status: 'open' }).label === 'Aguardando análise');
   check(
     'notices: a player report reads as action taken / no action',
-    filedStatus({ kind: 'player', status: 'reviewed' }).label === 'Action taken' && filedStatus({ kind: 'player', status: 'dismissed' }).label === 'No action',
+    filedStatus({ kind: 'player', status: 'reviewed' }).label === 'Providência tomada' && filedStatus({ kind: 'player', status: 'dismissed' }).label === 'Sem providência',
   );
   check(
     'notices: a smitten claim says the standing was charged',
-    filedStatus({ kind: 'score', status: 'rejected', smite: 25 }).tone === 'bad' && filedStatus({ kind: 'score', status: 'rejected', smite: 0 }).label === 'Rejected',
+    filedStatus({ kind: 'score', status: 'rejected', smite: 25 }).tone === 'bad' && filedStatus({ kind: 'score', status: 'rejected', smite: 0 }).label === 'Rejeitada',
   );
   check(
     'notices: a filed report names who and why; a misscore is a misscore',
-    filedWhat({ kind: 'player', subject: '@ada', reason: 'afk' }) === '@ada: Not playing / AFK' && filedWhat({ kind: 'score', subject: null, reason: null }) === 'Misscore',
+    filedWhat({ kind: 'player', subject: '@ada', reason: 'afk' }) === '@ada: Não está jogando / ausente' && filedWhat({ kind: 'score', subject: null, reason: null }) === 'Placar errado',
   );
 
   // ---- the wiring that has no other test: every admin outcome sends its notice
@@ -29667,8 +29667,8 @@ const dumperSetup = (): RobotSetup => {
     J(ids(bb)) === J(['driving', 'mechanisms', 'season', 'view', 'match']) &&
       J(bb.find((p) => p.id === 'season')!.keys) === J(seasonKeyActions('biobuzz').filter((x) => actionIsSeasonOnly(x) && !(VIEW_ACTIONS as readonly string[]).includes(x))) &&
       J(bb.find((p) => p.id === 'view')!.keys) === J(VIEW_ACTIONS) &&
-      bb.find((p) => p.id === 'season')!.title === 'BIOBUZZ mechanisms' &&
-      bb.find((p) => p.id === 'view')!.title === 'BIOBUZZ 3D view',
+      bb.find((p) => p.id === 'season')!.title === 'Mecanismos do BIOBUZZ' &&
+      bb.find((p) => p.id === 'view')!.title === 'Visão 3D do BIOBUZZ',
     J(bb.map((p) => [p.id, p.title, p.keys])),
   );
   check(

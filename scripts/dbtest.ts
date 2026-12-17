@@ -2361,15 +2361,15 @@ async function main(): Promise<void> {
     check('who: a correction tells every player in the match', told === 2);
     check(
       'who: ...the one it helped hears the new result and the refund',
-      red?.v?.lines.includes('You’re now recorded as the winner.') === true &&
-        red?.v?.lines.includes('+20 rating given back for the loss.') === true &&
+      red?.v?.lines.includes('Agora você está registrado como vencedor.') === true &&
+        red?.v?.lines.includes('+20 de rating devolvido pela derrota.') === true &&
         red?.n.message === 'two artifacts uncounted',
       JSON.stringify(red?.v),
     );
     check(
       'who: ...the other hears it lost, and keeps its rating',
-      blue?.v?.lines.includes('You’re now recorded as losing it.') === true &&
-        blue?.v?.lines.includes('Your rating stays where it was.') === true,
+      blue?.v?.lines.includes('Agora você está registrado como perdedor.') === true &&
+        blue?.v?.lines.includes('Seu rating fica onde estava.') === true,
       JSON.stringify(blue?.v),
     );
 
@@ -2379,7 +2379,7 @@ async function main(): Promise<void> {
     check(
       'who: the filer of an upheld claim is told the corrected numbers, and the moderator’s note',
       up?.n.kind === 'misscore.upheld' &&
-        up.v?.lines[0] === 'The score was corrected: Red 40, Blue 55 → Red 62, Blue 55.' &&
+        up.v?.lines[0] === 'O placar foi corrigido: Vermelha 40, Azul 55 → Vermelha 62, Azul 55.' &&
         up.n.message === 'good catch',
       JSON.stringify(up),
     );
@@ -2390,7 +2390,7 @@ async function main(): Promise<void> {
     const rej = (await words('wt-rep'))[0];
     check(
       'who: a smitten filer is told what it cost',
-      rej?.n.kind === 'misscore.rejected' && rej.v?.tone === 'bad' && rej.v?.lines.includes('Standing −40, now 60 (Warning).') === true,
+      rej?.n.kind === 'misscore.rejected' && rej.v?.tone === 'bad' && rej.v?.lines.includes('Reputação −40, agora 60 (Advertência).') === true,
       JSON.stringify(rej?.v),
     );
 
@@ -2422,8 +2422,8 @@ async function main(): Promise<void> {
     check(
       'who: the reported player hears how many, for what, what it cost, and the moderator’s words',
       pen?.n.kind === 'penalty' &&
-        /from 2 players/.test(pen.v!.lines[0]) &&
-        pen.v!.lines.includes('Ranked is locked for 1 day.') &&
+        /de 2 jogadores/.test(pen.v!.lines[0]) &&
+        pen.v!.lines.includes('O ranqueado está bloqueado por 1 dia.') &&
         pen.n.message === 'you parked in your base for two minutes',
       JSON.stringify(pen),
     );
@@ -2441,8 +2441,8 @@ async function main(): Promise<void> {
     const ed = (await words('wt-bad'))[0];
     check(
       'who: a standing edit tells the player, with the reason the moderator typed',
-      ed?.n.kind === 'standing.edited' && ed.v?.title === 'A moderator restored your standing' &&
-        ed.v.lines.includes('Your ranked lock was lifted.') && ed.n.message === 'the room crashed',
+      ed?.n.kind === 'standing.edited' && ed.v?.title === 'Um moderador restaurou sua reputação' &&
+        ed.v.lines.includes('Seu bloqueio no ranqueado foi retirado.') && ed.n.message === 'the room crashed',
       JSON.stringify(ed),
     );
   }
@@ -3166,7 +3166,7 @@ async function main(): Promise<void> {
     );
     check(
       'export: the file states what it deliberately leaves out',
-      ex.notes.length >= 3 && ex.notes.some((n) => /other players/i.test(n)),
+      ex.notes.length >= 3 && ex.notes.some((n) => /outros jogadores/i.test(n)),
     );
 
     // ...AND AFTER DELETION THERE IS NOTHING TO EXPORT. The token outlives the row, so this is
@@ -3387,7 +3387,7 @@ async function main(): Promise<void> {
       check('privacy/lan: the database still has it, and staff can see it', (await acc(lanReplay, 'rp-mod')) === 'ok');
       check(
         'privacy/lan: the refusal says it is a self-hosted match, not that a setting is off',
-        repo.replayRefusalMessage((await repo.replayAccess(lanReplay, 'rp-nosy')).kind).includes('self-hosted'),
+        repo.replayRefusalMessage((await repo.replayAccess(lanReplay, 'rp-nosy')).kind).includes('auto-hospedado'),
         repo.replayRefusalMessage('lan'),
       );
     }
@@ -3396,7 +3396,7 @@ async function main(): Promise<void> {
     // generic sentence would be wrong about two of them.
     check(
       'privacy: a private MATCH refusal points at the setting behind it',
-      repo.replayRefusalMessage('versus').includes('played in the match'),
+      repo.replayRefusalMessage('versus').includes('jogaram na partida'),
       repo.replayRefusalMessage('versus'),
     );
     check(

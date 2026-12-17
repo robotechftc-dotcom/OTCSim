@@ -29,7 +29,7 @@ export function Changelog() {
 
   return (
     <>
-      <h1 className="ds-h1">Changes</h1>
+      <h1 className="ds-h1">Novidades</h1>
 
       <section className="ds-panel cl-panel">
         {/* NO PANEL TITLE. The eyebrow says "DSIM · Changes", the h1 says
@@ -51,20 +51,19 @@ export function Changelog() {
               reach it. Say that, and point at where the releases are readable anyway. */}
           {!configured ? (
             <div className="ds-empty">
-              <div className="big">Changelog unavailable</div>
-              It loads from the game server, which this build isn’t connected to. Release notes
-              are also on{' '}
+              <div className="big">Novidades indisponíveis</div>
+              Elas carregam do servidor de jogo, ao qual esta versão não está conectada. As notas de versão também estão no{' '}
               <a href={`${LINKS.repo}/releases`} target="_blank" rel="noreferrer">
                 GitHub
               </a>
               .
             </div>
           ) : items === null ? (
-            <div className="ds-loading">Loading…</div>
+            <div className="ds-loading">Carregando…</div>
           ) : items.length === 0 ? (
             <div className="ds-empty">
-              <div className="big">Nothing published yet</div>
-              Patch notes appear here when an update ships.
+              <div className="big">Nada publicado ainda</div>
+              As notas de atualização aparecem aqui quando uma atualização sai.
             </div>
           ) : (
             <div className="cl-list">

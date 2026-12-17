@@ -42,7 +42,7 @@ import { CHAIN_DEFAULT_INTAKE_MOUNT, CHAIN_DEFAULT_TURRET_POS } from '../games/c
 // A new player starts on the TW BUILD (Turtle Walkers' archetype) but with a
 // generic identity they fill in themselves — a preset is a build, not a name.
 export const DEFAULT_SPEC: RobotSpec = {
-  name: 'My Robot',
+  name: 'Meu Robô',
   teamName: '',
   teamNumber: 0,
   length: 14.5,

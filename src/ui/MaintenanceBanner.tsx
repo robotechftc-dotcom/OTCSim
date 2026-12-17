@@ -13,8 +13,8 @@ export function windowLabel(m: MaintenanceInfo): string {
   const t = (ms: number): string =>
     new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   if (m.startsAt && m.endsAt) return `${t(m.startsAt)} – ${t(m.endsAt)}`;
-  if (m.endsAt) return `until ${t(m.endsAt)}`;
-  if (m.startsAt) return `from ${t(m.startsAt)}`;
+  if (m.endsAt) return `até ${t(m.endsAt)}`;
+  if (m.startsAt) return `a partir de ${t(m.startsAt)}`;
   return '';
 }
 
@@ -38,18 +38,18 @@ export function maintenanceLine(m: MaintenanceInfo | null | undefined, now = Dat
   if (m.scope === 'site') {
     if (m.biting || !m.startsAt || m.startsAt <= now) return null;
     const mins = Math.max(1, Math.round((m.startsAt - now) / 60000));
-    return `${base || 'DSIM is closing for maintenance'}. The site closes in ${mins} minute${mins === 1 ? '' : 's'}${
+    return `${base || 'O simulador vai fechar para manutenção'}. O site fecha em ${mins} minuto${mins === 1 ? '' : 's'}${
       win ? ` (${win})` : ''
     }.`;
   }
   if (m.biting) {
-    return `${base || 'Maintenance in progress'}. New games are paused${win ? ` (${win})` : ''}.`;
+    return `${base || 'Manutenção em andamento'}. Novas partidas estão pausadas${win ? ` (${win})` : ''}.`;
   }
   if (m.startsAt && m.startsAt > now) {
     const mins = Math.max(1, Math.round((m.startsAt - now) / 60000));
-    return `${base || 'Scheduled maintenance'}. Starts in ${mins} minute${mins === 1 ? '' : 's'}${
+    return `${base || 'Manutenção programada'}. Começa em ${mins} minuto${mins === 1 ? '' : 's'}${
       win ? ` (${win})` : ''
-    }. New games will be paused.`;
+    }. Novas partidas serão pausadas.`;
   }
   return null;
 }

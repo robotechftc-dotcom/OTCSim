@@ -63,18 +63,18 @@ export function useUsernameCheck(raw: string, ownValue?: string): UsernameCheck 
 
   const message =
     status === 'empty'
-      ? 'Lowercase letters and numbers, 4–20 characters.'
+      ? 'Letras minúsculas e números, de 4 a 20 caracteres.'
       : status === 'invalid'
-        ? 'Only lowercase letters and numbers (4–20).'
+        ? 'Só letras minúsculas e números (4–20).'
         : status === 'blocked'
-          ? 'That username isn’t allowed. Pick another.'
+          ? 'Esse nome de usuário não é permitido. Escolha outro.'
           : status === 'checking'
-            ? 'Checking…'
+            ? 'Verificando…'
             : status === 'available'
-              ? 'Available.'
+              ? 'Disponível.'
               : status === 'taken'
-                ? 'That username is taken.'
-                : 'Couldn’t check right now. Try again.';
+                ? 'Esse nome de usuário já está em uso.'
+                : 'Não foi possível verificar agora. Tente de novo.';
 
   return { normalized, status, ok: status === 'available', message };
 }

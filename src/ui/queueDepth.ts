@@ -81,9 +81,9 @@ export function queuedGames(
  * the closest available opponent is preferred at every radius.
  */
 export function widenHint(bumps: number, elapsedSec: number): string {
-  if (bumps > 0) return `Widened ${bumps}× — searching further out`;
-  if (elapsedSec < 3) return 'Searching nearby regions…';
-  return elapsedSec < 6 ? 'Widening — looking further out…' : 'Searching worldwide…';
+  if (bumps > 0) return `Ampliada ${bumps}× — buscando mais longe`;
+  if (elapsedSec < 3) return 'Buscando regiões próximas…';
+  return elapsedSec < 6 ? 'Ampliando — buscando mais longe…' : 'Buscando no mundo todo…';
 }
 
 /** anyone at all waiting — for callers decorating a control rather than printing */

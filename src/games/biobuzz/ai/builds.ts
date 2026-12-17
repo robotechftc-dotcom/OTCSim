@@ -62,7 +62,7 @@ const ROSTER: readonly Entry[] = [
     // the reference collector: a swerve turret with sweepers on both ends collects driving either
     // way and never turns round at either end of a cycle
     key: 'harvester',
-    label: 'Harvester',
+    label: 'Colheitadeira',
     over: 3,
     spec: {
       length: 15, width: 17, intake: 'sloped', drivetrain: 'swerve', driveRpm: 470,
@@ -76,7 +76,7 @@ const ROSTER: readonly Entry[] = [
     // light and quick: a mecanum turret geared up, SIDE ROLLERS on the front — the lightest
     // useful build on the list
     key: 'comet',
-    label: 'Comet',
+    label: 'Cometa',
     over: 1,
     spec: {
       length: 14.5, width: 16, intake: 'sloped', drivetrain: 'mecanum', driveRpm: 540,
@@ -90,7 +90,7 @@ const ROSTER: readonly Entry[] = [
     // the whole game: a double turret shoots POLLEN and its own NECTAR on one beat, and the Box
     // Tube on the back puts NECTAR on the FLOWERS in the last minute
     key: 'pollinator',
-    label: 'Twin Pollinator',
+    label: 'Polinizador Duplo',
     over: 2,
     spec: {
       length: 15, width: 16, intake: 'sloped', drivetrain: 'xdrive', driveRpm: 520,
@@ -108,7 +108,7 @@ const ROSTER: readonly Entry[] = [
     // a dumper that carries NECTAR and a Box Tube: both ends sweep, the throw is over the FRONT
     // edge, and the tube sits on the back for the FLOWERS
     key: 'forager',
-    label: 'Forager',
+    label: 'Coletor',
     over: 2,
     spec: {
       length: 15, width: 17, intake: 'sloped', drivetrain: 'butterfly', driveRpm: 440, tankRpm: 300,
@@ -125,7 +125,7 @@ const ROSTER: readonly Entry[] = [
   {
     // the kit robot's idea done properly: tank, front sweeper, front dumper, geared for pace
     key: 'bulldozer',
-    label: 'Bulldozer',
+    label: 'Trator',
     over: 3,
     spec: {
       length: 15, width: 17, intake: 'sloped', drivetrain: 'tank', driveRpm: 420,
@@ -138,7 +138,7 @@ const ROSTER: readonly Entry[] = [
   {
     // sweepers on both FLANKS: a mecanum turret that collects strafing along a wall or a pile
     key: 'sidewinder',
-    label: 'Sidewinder',
+    label: 'Cascavel',
     over: 2,
     spec: {
       length: 15, width: 15, intake: 'sloped', drivetrain: 'mecanum', driveRpm: 480,

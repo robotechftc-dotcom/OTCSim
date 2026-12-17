@@ -42,7 +42,7 @@ export function PeriodPicker({
       {label && <span className="ds-panel-title">{label}</span>}
       <select
         className="ds-select"
-        aria-label="Act"
+        aria-label="Ato"
         value={act}
         onChange={(e) => {
           const a = Number(e.target.value);
@@ -53,20 +53,20 @@ export function PeriodPicker({
       >
         {acts.map((a) => (
           <option key={a} value={a}>
-            {a === 0 ? 'Act 0 · Beta' : `Act ${a}`}
+            {a === 0 ? 'Ato 0 · Beta' : `Ato ${a}`}
           </option>
         ))}
       </select>
       <select
         className="ds-select"
-        aria-label="Season"
+        aria-label="Temporada"
         value={viewing ?? ''}
         onChange={(e) => pick(Number(e.target.value))}
       >
         {inAct.map((s) => (
           <option key={s.season} value={s.season}>
-            {s.name?.trim() ? s.name.trim() : `Season ${s.seasonNo}`}
-            {s.season === current ? ' (current)' : ''}
+            {s.name?.trim() ? s.name.trim() : `Temporada ${s.seasonNo}`}
+            {s.season === current ? ' (atual)' : ''}
           </option>
         ))}
       </select>

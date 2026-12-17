@@ -75,7 +75,7 @@ export function ProfileMenu({
   const user = session.data?.user;
   // `undefined` handle means the fetch is still in flight — never flash the raw
   // auth name (see AccountButton's original note on this exact bug).
-  const label = user ? (handle === undefined ? undefined : handle ?? user.name ?? user.email ?? 'Player') : null;
+  const label = user ? (handle === undefined ? undefined : handle ?? user.name ?? user.email ?? 'Jogador') : null;
   const initials = label ? initialsOf(label) : null;
 
   return (
@@ -86,8 +86,8 @@ export function ProfileMenu({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={open ? popId : undefined}
-        aria-label={user ? `Account: ${label ?? '…'}` : 'Sign in'}
-        title={user ? label ?? 'Account' : 'Sign in'}
+        aria-label={user ? `Conta: ${label ?? '…'}` : 'Entrar'}
+        title={user ? label ?? 'Conta' : 'Entrar'}
       >
         <span className="ds-avatar">{initials ?? '?'}</span>
       </button>
@@ -104,18 +104,18 @@ export function ProfileMenu({
               <span className="ds-avatar md">{initials}</span>
               <span className="ds-profile-who">
                 <span className="ds-profile-name">{label === undefined ? '…' : label}</span>
-                <span className="ds-profile-sub">{onAppearance ? 'Profile and badges' : 'Account settings'}</span>
+                <span className="ds-profile-sub">{onAppearance ? 'Perfil e emblemas' : 'Configurações da conta'}</span>
               </span>
             </button>
           ) : (
             <div className="ds-profile-guest">
-              <p className="ds-hint">Sign in to save records and rank up.</p>
+              <p className="ds-hint">Entre para salvar recordes e subir no ranking.</p>
             </div>
           )}
 
           {multiServer() && (
             <div className="ds-profile-section">
-              <span className="ds-profile-label">Server &amp; ping</span>
+              <span className="ds-profile-label">Servidor e ping</span>
               <ServerMenu value={preferredServerId} onChange={onChangeServer} />
             </div>
           )}
@@ -132,7 +132,7 @@ export function ProfileMenu({
                       onAccount();
                     }}
                   >
-                    Account settings
+                    Configurações da conta
                   </button>
                 )}
                 <button
@@ -142,7 +142,7 @@ export function ProfileMenu({
                     void client.signOut();
                   }}
                 >
-                  Sign out
+                  Sair
                 </button>
               </>
             ) : (
@@ -153,7 +153,7 @@ export function ProfileMenu({
                   setAuthOpen(true);
                 }}
               >
-                Sign in
+                Entrar
               </button>
             )}
           </div>

@@ -1449,7 +1449,7 @@ export function seasonUnbound(b: ControlBindings, game: GameId): KeyAction[] {
 /** display label for a bound key */
 export function keyLabel(k: string): string {
   const special: Record<string, string> = {
-    ' ': 'SPACE',
+    ' ': 'ESPAÇO',
     // ←→↑↓, not ◄►▲▼: the geometric triangles render at about half the cap height in the mono
     // face, visibly smaller than the letter caps beside them (design review 04-11)
     arrowleft: '←',
@@ -1470,10 +1470,10 @@ export function keyLabel(k: string): string {
  *  its Unicode name ("leftwards arrow") and BKSP as letters, so those few are spelled out. */
 export function keyName(k: string): string {
   const spoken: Record<string, string> = {
-    arrowleft: 'Left arrow',
-    arrowright: 'Right arrow',
-    arrowup: 'Up arrow',
-    arrowdown: 'Down arrow',
+    arrowleft: 'Seta para a esquerda',
+    arrowright: 'Seta para a direita',
+    arrowup: 'Seta para cima',
+    arrowdown: 'Seta para baixo',
     backspace: 'Backspace',
     control: 'Control',
   };
@@ -1493,10 +1493,10 @@ const PAD_BUTTON_LABELS = [
   'START',
   'LS',
   'RS',
-  'D-UP',
-  'D-DOWN',
-  'D-LEFT',
-  'D-RIGHT',
+  'D-CIMA',
+  'D-BAIXO',
+  'D-ESQ',
+  'D-DIR',
 ];
 
 /** display label for a standard-mapping gamepad button index */

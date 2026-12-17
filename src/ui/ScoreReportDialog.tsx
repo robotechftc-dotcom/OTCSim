@@ -45,14 +45,14 @@ export function ScoreReportDialog({
         onClose();
       }}
     >
-      <h3 className="ds-report-h" id={`${id}-h`}>Report a misscore</h3>
+      <h3 className="ds-report-h" id={`${id}-h`}>Reportar placar errado</h3>
       <p className="ds-hint">
-        Only for a score that changed the outcome. A moderator checks it against the replay.
+        Só para um placar que mudou o resultado. Um moderador confere com o replay.
       </p>
 
       <label className="ds-field col">
         <span className="cap">
-          What went wrong <b>(required)</b>
+          O que deu errado <b>(obrigatório)</b>
         </span>
         <textarea
           className="ds-input"
@@ -61,7 +61,7 @@ export function ScoreReportDialog({
           maxLength={REPORT_DETAIL_MAX}
           value={detail}
           onChange={(e) => setDetail(e.target.value)}
-          placeholder="What the score should have been, and what the sim missed"
+          placeholder="Qual deveria ter sido o placar, e o que a sim deixou passar"
         />
         <span className="ds-hint">
           {detail.length}/{REPORT_DETAIL_MAX}
@@ -73,12 +73,12 @@ export function ScoreReportDialog({
           deterrent — the point is that people do not file false claims, not that they are
           punished for it afterwards. */}
       <p className="ds-hint">
-        Filing a claim a moderator finds to be false costs account standing.
+        Fazer uma reclamação que um moderador considere falsa custa reputação da conta.
       </p>
 
       <div className="ds-report-actions">
         <button className="ds-btn ghost" onClick={onClose}>
-          CANCEL
+          CANCELAR
         </button>
         <button
           className="ds-btn"
@@ -88,7 +88,7 @@ export function ScoreReportDialog({
             onSubmit(detail.trim());
           }}
         >
-          SUBMIT
+          ENVIAR
         </button>
       </div>
     </div>

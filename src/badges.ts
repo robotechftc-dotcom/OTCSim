@@ -37,21 +37,21 @@ export function isBadgeId(id: unknown): id is BadgeId {
 
 /** what a badge is called on screen. Every key must appear here; `npm test` checks. */
 export const BADGE_LABELS: Record<BadgeId, string> = {
-  'ranked-gold': 'Ranked Champion',
-  'ranked-silver': 'Ranked Finalist',
-  'ranked-bronze': 'Ranked Semifinalist',
-  'record-holder': 'Record Holder',
+  'ranked-gold': 'Campeão do ranqueado',
+  'ranked-silver': 'Finalista do ranqueado',
+  'ranked-bronze': 'Semifinalista do ranqueado',
+  'record-holder': 'Recordista',
   stargazer: 'Stargazer',
 };
 
 /** how a badge is EARNED — the one sentence the badge picker and the dialog need, because a
  *  badge is a category and its name alone does not say what puts a count on it. */
 export const BADGE_EARN: Record<BadgeId, string> = {
-  'ranked-gold': 'Finish #1 on a ranked ladder when an act ends.',
-  'ranked-silver': 'Finish #2 on a ranked ladder when an act ends.',
-  'ranked-bronze': 'Finish #3 on a ranked ladder when an act ends.',
-  'record-holder': 'Finish top 3 overall or #1 for a drivetrain on a solo or duo record board when a season ends.',
-  stargazer: 'Star DSIM on GitHub and connect GitHub under Account. It stays while the star does.',
+  'ranked-gold': 'Termine em 1º numa escada ranqueada quando um ato acabar.',
+  'ranked-silver': 'Termine em 2º numa escada ranqueada quando um ato acabar.',
+  'ranked-bronze': 'Termine em 3º numa escada ranqueada quando um ato acabar.',
+  'record-holder': 'Termine entre os 3 primeiros no geral, ou em 1º numa tração, num quadro de recordes solo ou em dupla quando uma temporada acabar.',
+  stargazer: 'Dê uma estrela no DSIM no GitHub e conecte o GitHub em Conta. Fica enquanto a estrela ficar.',
 };
 
 /** the visual family — drives the art and the dialog's treatment. The podium is the special

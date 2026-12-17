@@ -73,21 +73,21 @@ const FORMATS: VideoFormat[] = [
   {
     id: 'mp4',
     label: 'MP4 · H.264',
-    note: 'Plays on any device. Use this one unless you need something else.',
+    note: 'Roda em qualquer dispositivo. Use este, a menos que precise de outro.',
     ext: 'mp4',
     fast: true,
   },
   {
     id: 'webm-vp9',
     label: 'WebM · VP9',
-    note: 'Smaller file, same picture. Plays in browsers.',
+    note: 'Arquivo menor, mesma imagem. Roda em navegadores.',
     ext: 'webm',
     fast: true,
   },
   {
     id: 'webm-vp8',
     label: 'WebM · VP8',
-    note: 'Older WebM, for players that will not open VP9.',
+    note: 'WebM mais antigo, para players que não abrem VP9.',
     ext: 'webm',
     fast: true,
   },
@@ -95,7 +95,7 @@ const FORMATS: VideoFormat[] = [
 
 /** what the MP4 option has to say for itself where WebCodecs has no H.264 encoder */
 const MP4_SLOW_NOTE =
-  'Plays on any device, but this browser can only film it in real time, so it takes the full match.';
+  'Roda em qualquer dispositivo, mas este navegador só consegue filmar em tempo real, então leva a partida inteira.';
 
 const VP9 = 'vp09.00.10.08';
 /**

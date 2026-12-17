@@ -108,7 +108,7 @@ export function hudLabels(
 ): HudLabels {
   const m = world.match;
   if (m.phase === 'post' && !final) {
-    return { phase: 'MATCH OVER', clock: null, result: null };
+    return { phase: 'PARTIDA ENCERRADA', clock: null, result: null };
   }
   if (m.phase === 'post') {
     const r = m.scores.red.total;
@@ -116,21 +116,21 @@ export function hudLabels(
     return {
       phase: 'FINAL',
       clock: null,
-      result: solo ? null : r === b ? 'TIE' : r > b ? 'RED WINS' : 'BLUE WINS',
+      result: solo ? null : r === b ? 'EMPATE' : r > b ? 'VERMELHA VENCE' : 'AZUL VENCE',
     };
   }
   const phase =
     m.phase === 'pre'
-      ? 'PRE-MATCH'
+      ? 'PRÉ-PARTIDA'
       : m.phase === 'auto'
-        ? 'AUTONOMOUS'
+        ? 'AUTÔNOMO'
         : m.phase === 'transition'
-          ? 'TRANSITION'
+          ? 'TRANSIÇÃO'
           : m.phase === 'teleop'
             ? m.phaseTimeLeft <= ENDGAME_START
-              ? 'END GAME'
-              : 'DRIVER-CONTROLLED'
-            : 'FREE DRIVE';
+              ? 'FINAL DA PARTIDA'
+              : 'CONTROLADO PELO PILOTO'
+            : 'PILOTAGEM LIVRE';
   return { phase, clock: mmss(m.phaseTimeLeft), result: null };
 }
 
@@ -166,7 +166,7 @@ function drawCountdown(ctx: CanvasRenderingContext2D, world: World, w: number, f
   ctx.fillStyle = COLORS.white;
   ctx.globalAlpha = 0.85;
   ctx.font = `700 ${Math.round(h * 0.035)}px ${FONT}`;
-  ctx.fillText('MATCH BEGINS IN', cx, cy - h * 0.09);
+  ctx.fillText('A PARTIDA COMEÇA EM', cx, cy - h * 0.09);
   ctx.globalAlpha = 1;
   ctx.font = `700 ${Math.round(h * 0.18)}px ${FONT}`;
   ctx.fillText(String(Math.ceil(left)), cx, cy + h * 0.02);
@@ -177,7 +177,7 @@ function drawCountdown(ctx: CanvasRenderingContext2D, world: World, w: number, f
 /** logo height in CSS pixels, and the plate that carries it */
 const MARK_H = 20;
 const MARK_PAD = 8;
-const MARK_LABEL = 'PRESENTED BY';
+const MARK_LABEL = 'APRESENTADO POR';
 const MARK_LABEL_H = 10;
 
 /**
@@ -317,7 +317,7 @@ export function drawReplayHud(
     ctx.textAlign = align;
     ctx.fillStyle = allianceInk(alliance);
     ctx.font = labelFont;
-    ctx.fillText(alliance.toUpperCase(), x, midY - BAR_H * 0.19);
+    ctx.fillText(alliance === 'red' ? 'VERMELHA' : 'AZUL', x, midY - BAR_H * 0.19);
     ctx.font = scoreFont;
     ctx.fillStyle = COLORS.white;
     ctx.fillText(String(m.scores[alliance].total), x + dir * 2, midY + BAR_H * 0.12);

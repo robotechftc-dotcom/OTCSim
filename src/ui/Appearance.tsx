@@ -44,7 +44,7 @@ export function Appearance({
 }) {
   return (
     <>
-      <h1 className="ds-h1">Profile</h1>
+      <h1 className="ds-h1">Perfil</h1>
       <ProfileTabs active="appearance" onPick={onTab} />
       {authEnabled ? (
         <SignedIn onHandleSaved={onHandleSaved} onViewProfile={onViewProfile} onRobotBuilder={onRobotBuilder} />
@@ -85,7 +85,7 @@ function SignedIn({
     };
   }, [user, configured]);
 
-  if (session.isPending) return <p className="ds-loading">Loading…</p>;
+  if (session.isPending) return <p className="ds-loading">Carregando…</p>;
   if (!user) {
     /**
      * INSIDE THE ACTIVITY THERE IS NOTHING TO OFFER, so this says so instead of asking.
@@ -101,9 +101,8 @@ function SignedIn({
       return (
         <div className="ds-panel">
           <div className="ds-empty">
-            <div className="big">Titles and badges aren’t available inside Discord</div>
-            They belong to an account, and Discord’s activity frame blocks the sign-in
-            service. Open {SITE_HOST} in a browser to use yours.
+            <div className="big">Títulos e emblemas não ficam disponíveis dentro do Discord</div>
+            Eles pertencem a uma conta, e o quadro de atividade do Discord bloqueia o serviço de login. Abra {SITE_HOST} num navegador para usar os seus.
           </div>
         </div>
       );
@@ -111,13 +110,13 @@ function SignedIn({
     return (
       <div className="ds-panel">
         <div className="ds-empty">
-          <div className="big">Sign in to earn badges</div>
-          Ranked podiums and record boards pay out to accounts when an act or season ends.
+          <div className="big">Entre para ganhar emblemas</div>
+          Pódios do ranqueado e quadros de recordes premiam contas quando um ato ou temporada termina.
         </div>
         <div className="ds-panel-body row">
           <span className="ds-head-spacer" />
           <button className="ds-btn primary" onClick={() => setAuthOpen(true)}>
-            Sign in
+            Entrar
           </button>
         </div>
         {authOpen && <AuthPanel onClose={() => setAuthOpen(false)} />}
@@ -125,7 +124,7 @@ function SignedIn({
     );
   }
 
-  const shownName = handle ?? profile?.handle ?? user.name ?? 'Player';
+  const shownName = handle ?? profile?.handle ?? user.name ?? 'Jogador';
   return (
     <>
       <Preview
@@ -136,12 +135,12 @@ function SignedIn({
       <Unclaimed />
       <div className="ds-panel">
         <div className="ds-panel-h">
-          <span className="ds-panel-title">Name</span>
+          <span className="ds-panel-title">Nome</span>
         </div>
         <div className="ds-panel-body stack">
           <DisplayName
             userId={user.id}
-            fallback={user.name ?? 'Player'}
+            fallback={user.name ?? 'Jogador'}
             onSaved={(h) => {
               setHandle(h);
               onHandleSaved?.(h);
@@ -171,11 +170,11 @@ function Preview({
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <span className="ds-panel-title">How others see you</span>
+        <span className="ds-panel-title">Como os outros veem você</span>
         <span className="ds-head-spacer" />
         {username && onViewProfile && (
           <button className="ds-btn ghost small" onClick={() => onViewProfile(username)}>
-            View public profile
+            Ver perfil público
           </button>
         )}
       </div>
@@ -199,11 +198,11 @@ function Unclaimed() {
   return (
     <div className="ds-panel appr-unclaimed">
       <div className="ds-panel-h">
-        <span className="ds-panel-title">Waiting to be claimed</span>
+        <span className="ds-panel-title">Esperando ser resgatado</span>
         <span className="ds-count">{pending.length}</span>
         <span className="ds-head-spacer" />
         <button className="ds-btn primary small" onClick={reopenRewards}>
-          Claim
+          Resgatar
         </button>
       </div>
       <ul className="appr-pending">
@@ -242,13 +241,13 @@ function BadgePicker() {
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <span className="ds-panel-title">Badges</span>
+        <span className="ds-panel-title">Emblemas</span>
         <span className="ds-count">
-          {worn.length} of {MAX_EQUIPPED_BADGES} worn
+          {worn.length} de {MAX_EQUIPPED_BADGES} em uso
         </span>
       </div>
       <div className="ds-panel-body stack start">
-        <div className="ds-opts two" role="group" aria-label="Badges">
+        <div className="ds-opts two" role="group" aria-label="Emblemas">
           {BADGE_KEYS.map((id) => {
             const n = counts[id] ?? 0;
             const on = worn.includes(id);
@@ -264,12 +263,12 @@ function BadgePicker() {
                   <BadgeArt id={id} n={Math.max(1, n)} size="lg" />
                 </span>
                 <span className="ot">{BADGE_LABELS[id]}</span>
-                <span className="od">{n > 0 ? (n > 1 ? `Earned ${n} times` : 'Earned once') : BADGE_EARN[id]}</span>
+                <span className="od">{n > 0 ? (n > 1 ? `Conquistado ${n} vezes` : 'Conquistado uma vez') : BADGE_EARN[id]}</span>
               </button>
             );
           })}
         </div>
-        {error && <p className="ds-hint warn">Couldn’t save your badges. Check your connection and try again.</p>}
+        {error && <p className="ds-hint warn">Não foi possível salvar seus emblemas. Confira sua conexão e tente de novo.</p>}
       </div>
     </div>
   );
@@ -282,11 +281,11 @@ function RobotLook({ onRobotBuilder }: { onRobotBuilder?: () => void }) {
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <span className="ds-panel-title">Robot look</span>
+        <span className="ds-panel-title">Visual do robô</span>
         <span className="ds-head-spacer" />
         {onRobotBuilder && (
           <button className="ds-btn ghost small" onClick={onRobotBuilder}>
-            Open the robot builder
+            Abrir o montador de robô
           </button>
         )}
       </div>
@@ -295,14 +294,14 @@ function RobotLook({ onRobotBuilder }: { onRobotBuilder?: () => void }) {
           {unlocked.map((id) => (
             <li key={id}>
               <DecalPreview id={id} />
-              <span>Star decal</span>
+              <span>Adesivo de estrela</span>
             </li>
           ))}
         </ul>
       ) : (
         <div className="ds-empty">
-          <div className="big">No reward decals yet</div>
-          Star DSIM on GitHub, then connect it under Account, to unlock the star decal.
+          <div className="big">Nenhum adesivo de recompensa ainda</div>
+          Dê uma estrela no DSIM no GitHub e conecte em Conta para liberar o adesivo de estrela.
         </div>
       )}
     </div>

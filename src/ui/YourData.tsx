@@ -40,11 +40,10 @@ export function YourData() {
   return (
     <>
       <h2 className="ds-h2 yd-head" id="your-data">
-        Your data
+        Seus dados
       </h2>
       <p className="ds-sub">
-        The controls behind the policy above. Everything except the last two works without an
-        account.
+        Os controles por trás da política acima. Tudo, exceto os dois últimos, funciona sem conta.
       </p>
 
       <StorageInventory />
@@ -69,14 +68,12 @@ function StorageInventory() {
   return (
     <section className="ds-panel">
       <div className="ds-panel-h">
-        <h3 className="ds-panel-title">Stored on this device</h3>
+        <h3 className="ds-panel-title">Guardado neste dispositivo</h3>
         <span className="ds-count">{STORAGE_KEYS.length}</span>
       </div>
       <div className="ds-panel-body stack">
         <p className="ds-hint">
-          DSIM sets no cookies. These are the keys it writes to your browser’s own storage.
-          Clearing your browser data for this site removes all of them; nothing here is
-          transmitted unless the row says so.
+          O simulador não usa cookies. Estas são as chaves que ele grava no armazenamento do seu próprio navegador. Limpar os dados do navegador para este site remove todas elas; nada aqui é transmitido, a menos que a linha diga.
         </p>
       </div>
       {STORAGE_CATEGORY_ORDER.map((cat) => (
@@ -96,7 +93,7 @@ function StorageGroup({ cat }: { cat: StorageCategory }) {
       </div>
       {rows.length === 0 ? (
         <div className="ds-panel-body">
-          <p className="ds-hint">None. DSIM stores nothing on your device for this purpose.</p>
+          <p className="ds-hint">Nenhuma. O simulador não guarda nada no seu dispositivo para esta finalidade.</p>
         </div>
       ) : (
         /* `.ds-panel` clips for its rounded corners, so a table wider than a phone needs its
@@ -106,9 +103,9 @@ function StorageGroup({ cat }: { cat: StorageCategory }) {
           <table className="ds-table yd-table">
             <thead>
               <tr>
-                <th>Key</th>
-                <th>What it is for</th>
-                <th>Kept until</th>
+                <th>Chave</th>
+                <th>Para que serve</th>
+                <th>Mantido até</th>
               </tr>
             </thead>
             <tbody>
@@ -117,7 +114,7 @@ function StorageGroup({ cat }: { cat: StorageCategory }) {
                   <td>
                     <code className="yd-key">{e.key}</code>
                     <span className="yd-store">
-                      {e.storage === 'session' ? 'Session storage' : 'Local storage'}
+                      {e.storage === 'session' ? 'Armazenamento da sessão' : 'Armazenamento local'}
                     </span>
                   </td>
                   <td>{e.purpose}</td>
@@ -151,7 +148,7 @@ function AnalyticsRow() {
   return (
     <section className="ds-panel">
       <div className="ds-panel-h">
-        <h3 className="ds-panel-title">Analytics</h3>
+        <h3 className="ds-panel-title">Estatísticas de uso</h3>
       </div>
       <div className="ds-panel-body stack start">
         <label className="ds-checkline">
@@ -164,32 +161,24 @@ function AnalyticsRow() {
               setOn(e.target.checked);
             }}
           />
-          <span>Send anonymous usage counts</span>
+          <span>Enviar contagens de uso anônimas</span>
         </label>
         <p className="ds-hint">
-          On by default, because it is cookieless and carries no identifiers: no user id,
-          username, email or ad id, nothing that could link two visits. It counts pages reached,
-          downloads taken and whether an ad rendered, which is what the presenting sponsor’s
-          monthly numbers are read off. Your browser’s Do Not Track or Global Privacy Control
-          signal switches it off on its own.
+          Ligado por padrão, porque não usa cookies e não carrega identificadores: nada de ID de usuário, nome de usuário, e-mail ou ID de anúncio, nada que ligue duas visitas. Conta páginas acessadas, downloads feitos e se um anúncio apareceu. O sinal Do Not Track ou Global Privacy Control do seu navegador desliga sozinho.
         </p>
         {/* the mechanism, folded (design review 08-20): true and worth publishing, but it is
             the answer to a second question, not what the switch does */}
         <details className="ds-fold inset">
-          <summary>How a visit is counted</summary>
+          <summary>Como uma visita é contada</summary>
           <div className="ds-fold-body">
             <p className="ds-hint">
-              Your browser is given nothing to remember: our server mixes your address and browser
-              with a secret that is regenerated every day, keeps a short one-way fingerprint, and
-              destroys the secret two days later. The same person on two days is two visitors,
-              and nothing we hold can join them.
+              Seu navegador não recebe nada para lembrar: nosso servidor mistura seu endereço e navegador com um segredo que é gerado de novo todo dia, guarda uma impressão curta de mão única e destrói o segredo dois dias depois. A mesma pessoa em dois dias são dois visitantes, e nada do que guardamos consegue juntá-los.
             </p>
           </div>
         </details>
         {!built && (
           <p className="ds-hint">
-            This build sends no analytics at all, so the switch above does nothing here. The
-            desktop app and self-hosted builds are never measured.
+            Esta versão não envia nenhuma estatística, então a chave acima não faz nada aqui. O app para computador e as versões auto-hospedadas nunca são medidos.
           </p>
         )}
       </div>
@@ -207,7 +196,7 @@ function AnalyticsRow() {
  * instead, and this is the sentence it lands on.
  */
 export const CONSENT_UNAVAILABLE =
-  'Consent settings are provided by Google’s consent tool, and there is no consent to withdraw in your region or on this build. Where the tool does apply (the UK, the EEA and Switzerland), this button reopens it.';
+  'As configurações de consentimento são fornecidas pela ferramenta de consentimento do Google, e não há consentimento a retirar na sua região ou nesta versão. Onde a ferramenta se aplica (Reino Unido, EEE e Suíça), este botão a reabre.';
 
 /**
  * ADS PERSONALISATION — a door to Google's consent tool, plus the facts that are true whether
@@ -232,22 +221,18 @@ function AdsRow() {
   return (
     <section className="ds-panel">
       <div className="ds-panel-h">
-        <h3 className="ds-panel-title">Ads and cookies</h3>
+        <h3 className="ds-panel-title">Anúncios e cookies</h3>
       </div>
       <div className="ds-panel-body stack start">
         <p className="ds-hint">
-          DSIM sets no cookies of its own. Where the web version shows advertising, Google
-          AdSense and its partners may set cookies or read a device identifier to serve and
-          measure ads. Ads are <strong>non-personalised by default</strong>
-          {AD_TFUAC ? ', and every request is tagged as being for a user below the age of consent'
+          O simulador não define cookies próprios. Onde a versão web mostra anúncios, o Google AdSense e seus parceiros podem definir cookies ou ler um identificador do dispositivo para exibir e medir anúncios. Os anúncios são <strong>não personalizados por padrão</strong>
+          {AD_TFUAC ? ', e todo pedido é marcado como sendo de um usuário abaixo da idade de consentimento'
             : ''}
-          , because this is a simulator for a school competition and most of the people driving
-          it are not signed in. No ads are shown in the desktop app, on touch devices, or to
-          supporters.
+          , porque este é um simulador para uma competição escolar e a maioria de quem pilota não está logada. Nenhum anúncio aparece no app para computador, em dispositivos de toque ou para apoiadores.
         </p>
         {!adsConfigured() && !cmp && (
           <p className="ds-hint">
-            This build shows no advertising, so there is nothing here to consent to.
+            Esta versão não mostra anúncios, então não há nada aqui para consentir.
           </p>
         )}
         {cmp && (
@@ -257,7 +242,7 @@ function AdsRow() {
               if (!showConsentSettings()) setTried(true);
             }}
           >
-            Open consent settings
+            Abrir configurações de consentimento
           </button>
         )}
         {cmp && tried && (
@@ -266,7 +251,7 @@ function AdsRow() {
           </p>
         )}
         <p className="ds-hint">
-          You can review Google’s own ad settings at{' '}
+          Você pode ver as configurações de anúncios do próprio Google em{' '}
           <a href="https://adssettings.google.com" target="_blank" rel="noreferrer">
             adssettings.google.com
           </a>
@@ -313,7 +298,7 @@ function ExportRow() {
       // `saveBlob` owns the object URL's lifetime: revoking it here, right after the click,
       // could cut the download off before the browser had taken the blob
       saveBlob(blob, `dsim-export-${today()}.json`);
-      setMsg({ text: 'Downloaded.', err: false });
+      setMsg({ text: 'Baixado.', err: false });
     } catch (e) {
       // Only the rate limit's own sentence is written for a person; anything else is logged
       // and answered with the mailbox.
@@ -321,10 +306,10 @@ function ExportRow() {
       if (!(e instanceof ExportUnavailableError)) console.warn('[export] failed:', raw);
       const text =
         e instanceof ExportUnavailableError
-          ? `This server can’t build an export yet. Email ${LEGAL_CONTACT} and you will be sent one.`
+          ? `Este servidor ainda não consegue gerar uma exportação. Mande um e-mail para ${LEGAL_CONTACT} e você receberá uma.`
           : /^One export a minute/.test(raw)
             ? raw
-            : `Couldn’t build the export. Email ${LEGAL_CONTACT} and you will be sent one.`;
+            : `Não foi possível gerar a exportação. Mande um e-mail para ${LEGAL_CONTACT} e você receberá uma.`;
       setMsg({ text, err: true });
     } finally {
       setBusy(false);
@@ -334,17 +319,16 @@ function ExportRow() {
   return (
     <section className="ds-panel">
       <div className="ds-panel-h">
-        <h3 className="ds-panel-title">Export my data</h3>
+        <h3 className="ds-panel-title">Exportar meus dados</h3>
       </div>
       <div className="ds-panel-body stack start">
         <p className="ds-hint">
-          Everything the servers hold for your account, as one JSON file. Other players are left
-          out: a match you played is in there as your own result and the final score.
+          Tudo o que os servidores guardam da sua conta, num único arquivo JSON. Outros jogadores ficam de fora: uma partida que você jogou aparece como seu próprio resultado e o placar final.
         </p>
         {signedIn ? (
           <>
             <button className="ds-btn primary" disabled={busy} onClick={() => void run()}>
-              {busy ? 'Building…' : 'Export my data'}
+              {busy ? 'Gerando…' : 'Exportar meus dados'}
             </button>
             {msg && (
               <p className={msg.err ? 'ds-hint err' : 'ds-hint ok'} role="status">
@@ -354,8 +338,7 @@ function ExportRow() {
           </>
         ) : (
           <p className="ds-hint">
-            Sign in to export. Signed out, everything DSIM has is the browser storage listed
-            above.
+            Entre para exportar. Sem login, tudo o que o simulador tem é o armazenamento do navegador listado acima.
           </p>
         )}
       </div>
@@ -384,14 +367,12 @@ function DeleteUnavailable() {
   return (
     <section className="ds-panel">
       <div className="ds-panel-h">
-        <h3 className="ds-panel-title">Delete account</h3>
+        <h3 className="ds-panel-title">Excluir conta</h3>
       </div>
       <div className="ds-panel-body stack start">
         <p className="ds-hint">
-          Sign in to delete your account. It removes your profile, username, settings, robot
-          presets, records and practice runs with their replays, rating and rating history, and
-          every friendship, block and invite, immediately and permanently. Email{' '}
-          {LEGAL_CONTACT} if you cannot sign in and it will be done by hand.
+          Entre para excluir sua conta. Isso remove seu perfil, nome de usuário, configurações, robôs, recordes e corridas de treino com seus replays, rating e histórico de rating, e todas as amizades, bloqueios e convites, na hora e para sempre. Mande um e-mail para{' '}
+          {LEGAL_CONTACT} se não conseguir entrar, e será feito à mão.
         </p>
       </div>
     </section>

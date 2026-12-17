@@ -43,7 +43,7 @@ export function ProfileFriendActions({
         disabled={busy}
         onClick={() => run(() => friends.unblock(username))}
       >
-        Blocked · Unblock
+        Bloqueado · Desbloquear
       </button>
     );
   }
@@ -55,21 +55,21 @@ export function ProfileFriendActions({
             destructive ones, which is the one place a badge cannot go: the eye
             groups by distance, so it read as a third button in the middle of a
             strip of buttons rather than as the state they act on. */}
-        <span className="ds-chip on">Friends</span>
+        <span className="ds-chip on">Amigos</span>
         {challengeable && (
           <button
             className="ds-btn primary"
             disabled={busy}
             onClick={() => friends.openChallenge(username)}
           >
-            Challenge
+            Desafiar
           </button>
         )}
         <button className="ds-btn ghost" disabled={busy} onClick={() => confirmUnfriend(username) && run(() => friends.unfriend(username))}>
-          Unfriend
+          Desfazer amizade
         </button>
         <button className="ds-btn ghost" disabled={busy} onClick={() => confirmBlock(username) && run(() => friends.block(username))}>
-          Block
+          Bloquear
         </button>
       </span>
     );
@@ -84,10 +84,10 @@ export function ProfileFriendActions({
       // buttons.
       <span className="ds-profile-friend-actions">
         <button className="ds-btn primary" disabled={busy} onClick={() => run(() => friends.accept(username))}>
-          Accept
+          Aceitar
         </button>
         <button className="ds-btn ghost" disabled={busy} onClick={() => run(() => friends.decline(username))}>
-          Decline
+          Recusar
         </button>
       </span>
     );
@@ -96,7 +96,7 @@ export function ProfileFriendActions({
   if (outgoingReq) {
     return (
       <button className="ds-btn ghost" disabled={busy} onClick={() => run(() => friends.cancel(username))}>
-        Request sent · Cancel
+        Pedido enviado · Cancelar
       </button>
     );
   }
@@ -104,10 +104,10 @@ export function ProfileFriendActions({
   return (
     <span className="ds-profile-friend-actions">
       <button className="ds-btn" disabled={busy} onClick={() => run(() => friends.add(username))}>
-        Add friend
+        Adicionar amigo
       </button>
       <button className="ds-btn ghost" disabled={busy} onClick={() => confirmBlock(username) && run(() => friends.block(username))}>
-        Block
+        Bloquear
       </button>
     </span>
   );

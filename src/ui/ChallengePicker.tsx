@@ -40,10 +40,10 @@ interface FormatTile {
  */
 const TILES: FormatTile[] = [
   { format: 'casual1v1', title: '1v1 · Casual' },
-  { format: 'rated1v1', title: '1v1 · Rated', needs: 'party' },
+  { format: 'rated1v1', title: '1v1 · Valendo rating', needs: 'party' },
   { format: 'casual2v2', title: '2v2 · Casual' },
-  { format: 'ranked2v2', title: '2v2 · Ranked', needs: 'party' },
-  { format: 'duorecord', title: '2v0 · Co-op record' },
+  { format: 'ranked2v2', title: '2v2 · Ranqueado', needs: 'party' },
+  { format: 'duorecord', title: '2v0 · Recorde cooperativo' },
 ];
 
 /**
@@ -85,7 +85,7 @@ export function ChallengePicker({
     setBusy(format);
     setError(null);
     void onPick(format).catch((e: unknown) => {
-      setError(e instanceof Error ? e.message : 'Couldn’t send the challenge.');
+      setError(e instanceof Error ? e.message : 'Não foi possível enviar o desafio.');
       setBusy(null);
     });
   };
@@ -104,9 +104,9 @@ export function ChallengePicker({
       >
         <div className="ds-modal-h">
           <h2 className="ds-dialog-title" id={titleId}>
-            Play @{username}
+            Jogar com @{username}
           </h2>
-          <button className="ds-btn ghost" onClick={onClose} aria-label="Close" disabled={!!busy}>
+          <button className="ds-btn ghost" onClick={onClose} aria-label="Fechar" disabled={!!busy}>
             ✕
           </button>
         </div>
@@ -131,7 +131,7 @@ export function ChallengePicker({
                     when one appears (title + gap + one line fits inside it) */}
                 {(busy === t.format || unsupported) && (
                   <span className="od">
-                    {busy === t.format ? 'Sending challenge…' : 'Not available on this server'}
+                    {busy === t.format ? 'Enviando desafio…' : 'Indisponível neste servidor'}
                   </span>
                 )}
               </button>

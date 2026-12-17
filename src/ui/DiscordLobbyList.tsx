@@ -128,17 +128,17 @@ export function DiscordLobbyList({
   const loading = lobbies === null && !readFailed;
   const mainBusy = !!main && main.joinable === false;
   const busyLabel = (l: DiscordLobby): string =>
-    l.state === 'full' ? 'Full'
-    : l.state === 'strategy' ? 'Starting'
-    : 'Match in progress';
+    l.state === 'full' ? 'Cheio'
+    : l.state === 'strategy' ? 'Começando'
+    : 'Partida em andamento';
 
   return (
     <div className="ds-console">
       <div className="ds-console-in narrow">
         <ConsoleHead
           onBack={onBack}
-          title="Discord lobbies"
-          sub="Everyone in this activity sees the same lobbies."
+          title="Lobbies do Discord"
+          sub="Todos nesta atividade veem os mesmos lobbies."
         />
 
         <section className="ds-sec">
@@ -147,34 +147,34 @@ export function DiscordLobbyList({
             disabled={loading || mainBusy}
             onClick={() => onEnter(mainCode, mainGame)}
           >
-            {loading ? 'CHECKING…'
+            {loading ? 'VERIFICANDO…'
               : mainBusy ? busyLabel(main as DiscordLobby).toUpperCase()
-              : `JOIN MAIN LOBBY · ${seasonFor(mainGame).name.toUpperCase()}`}
+              : `ENTRAR NO LOBBY PRINCIPAL · ${seasonFor(mainGame).name.toUpperCase()}`}
           </button>
           <p className="ds-hint">
-            {loading ? 'Checking what’s open in this activity…'
-              : unknown ? 'Couldn’t check what’s open in this activity. You can still join the main lobby.'
+            {loading ? 'Vendo o que está aberto nesta atividade…'
+              : unknown ? 'Não foi possível ver o que está aberto nesta atividade. Você ainda pode entrar no lobby principal.'
               : mainBusy
-                ? `${main?.players}/${main?.capacity} playing ${seasonFor(mainGame).name}. You can join when this match finishes, or open a separate lobby below.`
+                ? `${main?.players}/${main?.capacity} jogando ${seasonFor(mainGame).name}. Você pode entrar quando esta partida acabar, ou abrir um lobby separado abaixo.`
                 : main
-                  ? `${main.players}/${main.capacity} in the main lobby.`
-                  : `Nobody has opened the main lobby yet. It will run ${seasonFor(game).name}, the season picked on the home page.`}
+                  ? `${main.players}/${main.capacity} no lobby principal.`
+                  : `Ninguém abriu o lobby principal ainda. Ele vai rodar ${seasonFor(game).name}, a temporada escolhida na página inicial.`}
           </p>
         </section>
 
         <section className="ds-sec">
-          <h2>Open lobbies</h2>
+          <h2>Lobbies abertos</h2>
           {/* the house list states, one padding, so the section does not jump when rows land */}
           {loading ? (
-            <div className="ds-loading">Loading…</div>
+            <div className="ds-loading">Carregando…</div>
           ) : unknown ? (
             <div className="ds-empty">
-              <div className="big">Couldn’t load the lobby list</div>
-              It tries again every few seconds.
+              <div className="big">Não foi possível carregar a lista de lobbies</div>
+              Ele tenta de novo a cada poucos segundos.
             </div>
           ) : others.length === 0 ? (
             <div className="ds-empty">
-              <div className="big">No other lobbies open</div>
+              <div className="big">Nenhum outro lobby aberto</div>
             </div>
           ) : (
             <div className="ds-lobbies">
@@ -192,7 +192,7 @@ export function DiscordLobbyList({
                     <span className="ll-count">
                       {l.players}/{l.capacity}
                     </span>
-                    <span className="ll-go">{busy ? busyLabel(l) : 'Join →'}</span>
+                    <span className="ll-go">{busy ? busyLabel(l) : 'Entrar →'}</span>
                   </button>
                 );
               })}
@@ -202,9 +202,9 @@ export function DiscordLobbyList({
 
         <section className="ds-sec">
           <button className="ds-btn" onClick={() => onEnter(generateRoomCode(), game)}>
-            Create a separate {seasonFor(game).name} lobby
+            Criar um lobby separado de {seasonFor(game).name}  
           </button>
-          <p className="ds-hint">To run a different season, pick it on the home page first.</p>
+          <p className="ds-hint">Para rodar outra temporada, escolha ela na página inicial primeiro.</p>
         </section>
       </div>
     </div>

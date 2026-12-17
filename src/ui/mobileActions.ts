@@ -170,8 +170,8 @@ export const SHARED_TOUCH_BUTTONS: readonly TouchButton[] = [
   {
     action: 'fire',
     hold: 'fire',
-    label: 'SHOOT',
-    aria: 'Shoot',
+    label: 'LANÇAR',
+    aria: 'Lançar',
     glyph: '◎',
     cls: 'shoot',
     primary: true,
@@ -198,8 +198,8 @@ export const SHARED_TOUCH_BUTTONS: readonly TouchButton[] = [
   {
     action: 'flipFront',
     tap: 'flipFront',
-    label: 'FLIP',
-    aria: 'Flip front',
+    label: 'VIRAR',
+    aria: 'Inverter frente',
     glyph: '↻',
     cls: 'flip',
     side: 'left',
@@ -208,8 +208,8 @@ export const SHARED_TOUCH_BUTTONS: readonly TouchButton[] = [
   {
     action: 'driveMode',
     hold: 'driveMode',
-    label: 'WHEELS',
-    aria: 'Swap wheel set',
+    label: 'RODAS',
+    aria: 'Trocar conjunto de rodas',
     glyph: '⇄',
     cls: 'drivemode',
     side: 'left',
@@ -219,8 +219,8 @@ export const SHARED_TOUCH_BUTTONS: readonly TouchButton[] = [
   {
     action: 'park',
     tap: 'park',
-    label: 'PARK',
-    aria: 'Toggle park mode',
+    label: 'ESTACIONAR',
+    aria: 'Alternar modo estacionar',
     glyph: '■',
     cls: 'park',
     side: 'left',
@@ -246,25 +246,25 @@ const GAME_TOUCH: Record<GameId, GameTouch> = {
  */
 export const TOUCH_OTHER_ACTIONS: Readonly<Record<string, string>> = {
   // the two virtual sticks ARE these eight
-  driveUp: 'drive stick',
-  driveDown: 'drive stick',
-  driveLeft: 'drive stick',
-  driveRight: 'drive stick',
-  tankRightUp: 'drive stick',
-  tankRightDown: 'drive stick',
-  rotateCCW: 'turn stick',
-  rotateCW: 'turn stick',
+  driveUp: 'stick de andar',
+  driveDown: 'stick de andar',
+  driveLeft: 'stick de andar',
+  driveRight: 'stick de andar',
+  tankRightUp: 'stick de andar',
+  tankRightDown: 'stick de andar',
+  rotateCCW: 'stick de girar',
+  rotateCW: 'stick de girar',
   // both are already on-screen chrome on a coarse pointer: START MATCH is a button in the
   // pre-match overlay panel (`GameView`), RESET is one of the two top-left `.game-btn`s.
-  start: 'pre-match overlay button',
-  restart: 'RESET button',
+  start: 'botão da tela pré-partida',
+  restart: 'botão RESETAR',
   // the 3D view keys (`VIEW_ACTIONS`) move the camera, not the robot. The view toggle is the
   // 2D/3D chip on the touch overlay (`MobileControls`); the camera and its eye height are set in
   // Configure ▸ Graphics (Camera, Your height), which a finger reaches between matches.
-  viewToggle: '2D / 3D chip',
-  cameraCycle: 'Graphics ▸ Camera',
-  eyeUp: 'Graphics ▸ Your height',
-  eyeDown: 'Graphics ▸ Your height',
+  viewToggle: 'chip 2D / 3D',
+  cameraCycle: 'Gráficos ▸ Câmera',
+  eyeUp: 'Gráficos ▸ Sua altura',
+  eyeDown: 'Gráficos ▸ Sua altura',
 };
 
 /** every button `game` could show, in thumb order — the shared ones interleaved with its own

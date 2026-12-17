@@ -15,7 +15,7 @@ import { Logo } from './Logo';
  */
 export function ConsoleHead({
   onBack,
-  backLabel = '← Back',
+  backLabel = '← Voltar',
   title,
   sub,
   subRow,

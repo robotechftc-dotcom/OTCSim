@@ -31,12 +31,12 @@ export const REPORT_REASONS = [
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export const REPORT_LABELS: Record<ReportReason, string> = {
-  cheating: 'Cheating / modified client',
-  throwing: 'Throwing the match on purpose',
-  afk: 'Not playing / AFK',
-  dodging: 'Repeatedly abandoning matches',
-  name: 'Offensive name',
-  other: 'Something else',
+  cheating: 'Trapaça / cliente modificado',
+  throwing: 'Entregar a partida de propósito',
+  afk: 'Não está jogando / ausente',
+  dodging: 'Abandona partidas repetidamente',
+  name: 'Nome ofensivo',
+  other: 'Outra coisa',
 };
 
 /** free-text cap. Long enough for a sentence of context, short enough that the field is not

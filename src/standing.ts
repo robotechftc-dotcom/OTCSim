@@ -312,38 +312,38 @@ export interface StandingTier {
 export const STANDING_TIERS: readonly StandingTier[] = [
   {
     key: 'good',
-    name: 'Good standing',
+    name: 'Boa reputação',
     floor: 80,
     bump: 0,
-    blurb: 'Everything is available. Nothing to do.',
+    blurb: 'Tudo está disponível. Nada a fazer.',
   },
   {
     key: 'warning',
-    name: 'Warning',
+    name: 'Advertência',
     floor: 60,
     bump: 0,
-    blurb: 'Nothing extra is applied yet. The next one escalates.',
+    blurb: 'Nada extra foi aplicado ainda. A próxima aumenta.',
   },
   {
     key: 'restricted',
-    name: 'Restricted',
+    name: 'Restrita',
     floor: 40,
     bump: 0,
-    blurb: 'Ranked is open. Penalties are unchanged, but the next one counts.',
+    blurb: 'O ranqueado está aberto. As punições não mudam, mas a próxima conta.',
   },
   {
     key: 'probation',
-    name: 'Probation',
+    name: 'Em observação',
     floor: 20,
     bump: 1,
-    blurb: 'Penalties start one step up the ladder.',
+    blurb: 'As punições começam um degrau acima.',
   },
   {
     key: 'suspended',
-    name: 'Suspended',
+    name: 'Suspensa',
     floor: 0,
     bump: 2,
-    blurb: 'Penalties start two steps up the ladder.',
+    blurb: 'As punições começam dois degraus acima.',
   },
 ];
 
@@ -550,22 +550,22 @@ export const queueLocked = (state: StandingState, now: number): boolean =>
 export function lockRemaining(until: number, now: number): string {
   const ms = Math.max(0, until - now);
   const min = Math.ceil(ms / 60_000);
-  if (min < 60) return `${min} minute${min === 1 ? '' : 's'}`;
+  if (min < 60) return `${min} minuto${min === 1 ? '' : 's'}`;
   const h = Math.round(min / 60);
-  return `${h} hour${h === 1 ? '' : 's'}`;
+  return `${h} hora${h === 1 ? '' : 's'}`;
 }
 
 /** what the player is told an offence WAS */
 export const STANDING_EVENT_LABEL: Record<StandingEventKind, string> = {
-  dodge: 'Left before the match started',
-  afk: 'Did not drive for most of a match',
-  leave: 'Left a match in progress',
-  report: 'Reported by other players',
-  reportUpheld: 'A moderator upheld reports against you',
-  falseReport: 'A moderator found a report you filed to be false',
-  card: 'Carded by the referee during a match',
+  dodge: 'Saiu antes de a partida começar',
+  afk: 'Não pilotou na maior parte de uma partida',
+  leave: 'Saiu de uma partida em andamento',
+  report: 'Denunciado por outros jogadores',
+  reportUpheld: 'Um moderador aceitou denúncias contra você',
+  falseReport: 'Um moderador considerou falsa uma denúncia que você fez',
+  card: 'Recebeu cartão do árbitro durante uma partida',
   // the neutral wording; `standingEventLabel` picks the credit/charge phrasing from the sign
-  adjustment: 'A moderator adjusted your standing',
+  adjustment: 'Um moderador ajustou sua reputação',
 };
 
 /**
@@ -579,10 +579,10 @@ export const STANDING_EVENT_LABEL: Record<StandingEventKind, string> = {
 export function standingEventLabel(kind: string, points: number): string {
   if (kind === 'adjustment') {
     return points < 0
-      ? 'A moderator restored standing points'
+      ? 'Um moderador devolveu pontos de reputação'
       : points > 0
-        ? 'A moderator took standing points'
-        : 'A moderator reviewed your standing';
+        ? 'Um moderador tirou pontos de reputação'
+        : 'Um moderador analisou sua reputação';
   }
   return STANDING_EVENT_LABEL[kind as StandingEventKind] ?? kind;
 }

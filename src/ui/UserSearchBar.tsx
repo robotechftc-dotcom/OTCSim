@@ -22,8 +22,8 @@ export function UserSearchBar({ onOpenProfile }: { onOpenProfile: (username: str
       <input
         className="ds-input"
         value={query}
-        placeholder="Search name or @username"
-        aria-label="Search for a player by display name or username"
+        placeholder="Buscar nome ou @usuário"
+        aria-label="Buscar um jogador pelo nome de exibição ou usuário"
         onChange={(e) => setQuery(e.target.value)}
       />
       {/* ONE dropdown whose CONTENTS change. The "no matches" line used to render
@@ -33,7 +33,7 @@ export function UserSearchBar({ onOpenProfile }: { onOpenProfile: (username: str
       {query.trim().length >= 2 && (
         <div className="ds-usersearch-results">
           {results.length === 0 ? (
-            <p className="fr-empty">{searching ? 'Searching…' : 'No players found.'}</p>
+            <p className="fr-empty">{searching ? 'Buscando…' : 'Nenhum jogador encontrado.'}</p>
           ) : (
             results.map((p) => (
               <PersonRow key={p.userId} p={p} onOpenProfile={pick} />

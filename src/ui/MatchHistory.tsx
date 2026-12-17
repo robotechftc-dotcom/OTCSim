@@ -13,22 +13,22 @@ type TypeFilter = NonNullable<MatchHistoryOpts['type']>;
 type ResultFilter = NonNullable<MatchHistoryOpts['result']>;
 
 const TYPE_OPTS: { id: TypeFilter; label: string }[] = [
-  { id: 'all', label: 'All types' },
-  { id: 'ranked', label: 'Ranked' },
-  { id: 'custom', label: 'Custom' },
-  { id: 'solo', label: 'Solo runs' },
-  { id: 'duo', label: 'Duo runs' },
+  { id: 'all', label: 'Todos os tipos' },
+  { id: 'ranked', label: 'Ranqueada' },
+  { id: 'custom', label: 'Personalizada' },
+  { id: 'solo', label: 'Corridas solo' },
+  { id: 'duo', label: 'Corridas em dupla' },
 ];
 const RESULT_OPTS: { id: ResultFilter; label: string }[] = [
-  { id: 'all', label: 'Any result' },
-  { id: 'win', label: 'Wins' },
-  { id: 'loss', label: 'Losses' },
+  { id: 'all', label: 'Qualquer resultado' },
+  { id: 'win', label: 'Vitórias' },
+  { id: 'loss', label: 'Derrotas' },
 ];
 const PAGE_SIZES = [10, 25, 50];
 
 function typeLabel(r: MatchHistoryEntry): string {
-  if (r.kind === 'record') return r.mode === 'duo' ? 'Duo run' : 'Solo run';
-  return `${r.ranked ? 'Ranked' : 'Custom'} ${r.mode.toUpperCase()}`;
+  if (r.kind === 'record') return r.mode === 'duo' ? 'Corrida em dupla' : 'Corrida solo';
+  return `${r.ranked ? 'Ranqueada' : 'Personalizada'} ${r.mode.toUpperCase()}`;
 }
 
 /** one clickable @username (plain text if the player has no username yet), with
@@ -101,10 +101,10 @@ function Players({
     return (
       <span className="mh-players">
         {/* the alliance is named in a FILLED chip, never by the names' ink alone (DESIGN.md) */}
-        <span className="ds-chip red mh-al">Red</span>
+        <span className="ds-chip red mh-al">Vermelha</span>
         {join(red)}
         <span className="mh-vs">vs</span>
-        <span className="ds-chip blue mh-al">Blue</span>
+        <span className="ds-chip blue mh-al">Azul</span>
         {join(blue)}
       </span>
     );
@@ -215,10 +215,10 @@ export function MatchHistory({
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Match history</h2>
+        <h2 className="ds-panel-title">Histórico de partidas</h2>
       </div>
       <div className="mh-filters">
-          <select className="ds-select" aria-label="Match type" value={type} onChange={(e) => changeType(e.target.value as TypeFilter)}>
+          <select className="ds-select" aria-label="Tipo de partida" value={type} onChange={(e) => changeType(e.target.value as TypeFilter)}>
             {TYPE_OPTS.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.label}
@@ -227,7 +227,7 @@ export function MatchHistory({
           </select>
           <select
             className="ds-select"
-            aria-label="Result"
+            aria-label="Resultado"
             value={result}
             onChange={(e) => changeResult(e.target.value as ResultFilter)}
           >
@@ -237,35 +237,35 @@ export function MatchHistory({
               </option>
             ))}
           </select>
-          <select className="ds-select" aria-label="Matches per page" value={pageSize} onChange={(e) => changeSize(Number(e.target.value))}>
+          <select className="ds-select" aria-label="Partidas por página" value={pageSize} onChange={(e) => changeSize(Number(e.target.value))}>
             {PAGE_SIZES.map((n) => (
               <option key={n} value={n}>
-                Show {n}
+                Mostrar {n}
               </option>
             ))}
           </select>
       </div>
 
-      {status === 'loading' && !refetching && <div className="ds-loading">Loading…</div>}
+      {status === 'loading' && !refetching && <div className="ds-loading">Carregando…</div>}
       {status === 'error' && (
         <div className="ds-empty">
-          <div className="big">Couldn’t load match history</div>
-          Check your connection and try again.
+          <div className="big">Não foi possível carregar o histórico de partidas</div>
+          Confira sua conexão e tente de novo.
         </div>
       )}
       {status === 'error' && (
         <div className="ds-panel-body row">
           <span className="ds-head-spacer" />
           <button className="ds-btn" onClick={() => setRetry((n) => n + 1)}>
-            Try again
+            Tentar de novo
           </button>
         </div>
       )}
       {(status === 'ok' || refetching) && total === 0 && (
         <div className="ds-empty">
-          <div className="big">No matches</div>
-          Nothing here for {seasonName}
-          {type !== 'all' || result !== 'all' ? ' with these filters' : ''}.
+          <div className="big">Nenhuma partida</div>
+          Nada aqui para {seasonName}
+          {type !== 'all' || result !== 'all' ? ' com estes filtros' : ''}.
         </div>
       )}
       {(status === 'ok' || refetching) && total > 0 && page && (
@@ -274,11 +274,11 @@ export function MatchHistory({
             <table className="ds-table mh-table">
               <thead>
                 <tr>
-                  <th className="mh-when">When</th>
-                  <th className="mh-type-col">Type</th>
-                  <th>Players</th>
-                  <th>Result</th>
-                  <th className="r">Score</th>
+                  <th className="mh-when">Quando</th>
+                  <th className="mh-type-col">Tipo</th>
+                  <th>Jogadores</th>
+                  <th>Resultado</th>
+                  <th className="r">Placar</th>
                   <th className="r">Rating Δ</th>
                   <th className="r" />
                 </tr>
@@ -309,12 +309,12 @@ export function MatchHistory({
                       </td>
                       <td>
                         {r.kind === 'record' ? (
-                          <span className="mh-run">run</span>
+                          <span className="mh-run">corrida</span>
                         ) : r.won == null ? (
                           <span className="ds-muted">—</span>
                         ) : (
                           <span className={`mh-result ${r.won ? 'win' : 'loss'}`}>
-                            {r.won ? 'WIN' : 'LOSS'}
+                            {r.won ? 'VITÓRIA' : 'DERROTA'}
                           </span>
                         )}
                       </td>
@@ -331,7 +331,7 @@ export function MatchHistory({
                       <td className="r">
                         {watchable ? (
                           <button className="ds-btn ghost mh-watch" onClick={() => onWatch!(r.replayId!)}>
-                            Watch
+                            Assistir
                           </button>
                         ) : (
                           <span className="ds-muted">—</span>
@@ -345,18 +345,18 @@ export function MatchHistory({
           </div>
           <div className="mh-pager">
             <span className="mh-count">
-              {from}–{to} of {total}
+              {from}–{to} de {total}
             </span>
             <span className="ds-head-spacer" />
             <button className="ds-btn ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - pageSize))}>
-              ← Prev
+              ← Anterior
             </button>
             <button
               className="ds-btn ghost"
               disabled={offset + pageSize >= total}
               onClick={() => setOffset(offset + pageSize)}
             >
-              Next →
+              Próxima →
             </button>
           </div>
         </>

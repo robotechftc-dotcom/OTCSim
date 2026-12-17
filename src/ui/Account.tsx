@@ -74,7 +74,7 @@ export function Account({
   const showAuth = authEnabled && !inActivity;
   return (
     <>
-      <h1 className="ds-h1">Profile</h1>
+      <h1 className="ds-h1">Perfil</h1>
       {/* the strip's other page is Appearance — name, title, badges: account-held, every one
           of them — so in the embed it is a second door onto the same dead end */}
       {!inActivity && <ProfileTabs active="account" onPick={onTab} />}
@@ -90,7 +90,7 @@ export function Account({
         // dropdown can escape below the card instead of being clipped by it.
         <div className="ds-panel ds-panel-open">
           <div className="ds-panel-h">
-            <h2 className="ds-panel-title">Server</h2>
+            <h2 className="ds-panel-title">Servidor</h2>
           </div>
           <div className="ds-panel-body">
             <ServerMenu
@@ -117,10 +117,10 @@ export function Account({
           (design review 08-15) rather than as two more peers of Server and Privacy.
           Reset is LOCAL — it rewrites this device's settings blob and needs no account —
           so it is the one thing on this page that still works inside a Discord activity. */}
-      <h2 className="ds-h2 ds-danger-head">Danger zone</h2>
+      <h2 className="ds-h2 ds-danger-head">Zona de perigo</h2>
       <div className="ds-panel">
         <div className="ds-panel-h">
-          <h3 className="ds-panel-title">Reset settings</h3>
+          <h3 className="ds-panel-title">Resetar configurações</h3>
         </div>
         <div className="ds-panel-body stack start">
           {/* `danger`: it wipes builds, autos and bindings, which for a local-only player is
@@ -130,15 +130,15 @@ export function Account({
             onClick={() => {
               if (
                 confirm(
-                  'Reset every setting? This clears your robot build, saved robots, imported autos, ' +
-                    'saved start positions, key bindings, audio and mobile layout. It cannot be undone.',
+                  'Resetar todas as configurações? Isso apaga a montagem do robô, robôs salvos, autônomos importados,' +
+                    'posições iniciais salvas, atalhos de teclas, áudio e layout do celular. Não dá para desfazer.',
                 )
               ) {
                 onChange(defaultSettings());
               }
             }}
           >
-            Reset all settings
+            Resetar todas as configurações
           </button>
         </div>
       </div>
@@ -167,12 +167,11 @@ function AccountInDiscord() {
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <span className="ds-panel-title">Account</span>
+        <span className="ds-panel-title">Conta</span>
       </div>
       <div className="ds-empty">
-        <div className="big">Accounts aren’t available inside Discord</div>
-        Discord’s activity frame blocks the sign-in service, so records, ranked rating and
-        friends aren’t saved here. Open {SITE_HOST} in a browser to use your account.
+        <div className="big">Contas não ficam disponíveis dentro do Discord</div>
+        O quadro de atividade do Discord bloqueia o serviço de login, então recordes, rating ranqueado e amigos não são salvos aqui. Abra {SITE_HOST} num navegador para usar sua conta.
       </div>
     </div>
   );
@@ -237,29 +236,27 @@ function ReplayPrivacy() {
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Privacy</h2>
+        <h2 className="ds-panel-title">Privacidade</h2>
       </div>
       <div className="ds-panel-body stack start">
         {value === null ? (
-          <p className="ds-hint">Checking…</p>
+          <p className="ds-hint">Verificando…</p>
         ) : (
           <>
             <ToggleRow
-              label="Match replays"
+              label="Replays das partidas"
               value={value}
               onPick={toggle}
-              off="Private"
-              on="Anyone can watch"
+              off="Privado"
+              on="Qualquer um pode assistir"
             />
             <p className="ds-hint">
-              A replay shows both alliances, so a match only becomes public when everyone who
-              played in it has turned this on. Turning it off again hides every match of yours
-              that was shared this way.
+              Um replay mostra as duas alianças, então uma partida só fica pública quando todos que jogaram nela ligam isto. Desligar de novo esconde todas as suas partidas compartilhadas assim.
             </p>
           </>
         )}
         {status === 'error' && (
-          <p className="ds-hint warn">Couldn’t save that. Check your connection and try again.</p>
+          <p className="ds-hint warn">Não foi possível salvar. Confira sua conexão e tente de novo.</p>
         )}
       </div>
     </div>
@@ -301,31 +298,30 @@ function Membership({ onDonate }: { onDonate?: () => void }) {
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Membership</h2>
-        {ent?.supporter && <span className="ds-count">supporter</span>}
+        <h2 className="ds-panel-title">Assinatura</h2>
+        {ent?.supporter && <span className="ds-count">apoiador</span>}
       </div>
       <div className="ds-panel-body stack start">
         {!ent ? (
-          <p className="ds-hint">Checking…</p>
+          <p className="ds-hint">Verificando…</p>
         ) : ent.supporter ? (
           <>
             <p className="ds-hint">
-              Supporter{until ? ` until ${fmtDay(until)}` : ''} ·{' '}
-              {ent.autoRenews ? 'renews automatically' : 'will not renew'}
+              Apoiador{until ? ` até ${fmtDay(until)}` : ''} ·{' '}
+              {ent.autoRenews ? 'renova automaticamente' : 'não vai renovar'}
             </p>
             {!ent.autoRenews && (
               <p className="ds-hint warn">
-                This membership isn’t linked to a Ko-fi account, so it will stop at the end of the
-                period. Claim a payment on the Support page to link it.
+                Esta assinatura não está ligada a uma conta Ko-fi, então ela para no fim do período. Resgate um pagamento na página Apoiar para ligá-la.
               </p>
             )}
           </>
         ) : (
-          <p className="ds-hint">No membership.</p>
+          <p className="ds-hint">Sem assinatura.</p>
         )}
         {onDonate && (
           <button className="ds-btn ghost" onClick={onDonate}>
-            {ent?.supporter ? 'Manage membership' : 'Support DSIM'}
+            {ent?.supporter ? 'Gerenciar assinatura' : 'Apoiar o DSIM'}
           </button>
         )}
       </div>
@@ -360,7 +356,7 @@ export function DeleteAccount() {
   if (!session.data?.user) return null;
 
   const doDelete = async (): Promise<void> => {
-    if (confirm !== 'DELETE' || busy) return;
+    if (confirm !== 'EXCLUIR' || busy) return;
     setBusy(true);
     setErr(null);
     try {
@@ -381,8 +377,8 @@ export function DeleteAccount() {
       console.warn('[account] delete failed:', msg);
       setErr(
         /404|not found|unavailable/i.test(msg)
-          ? `Self-service deletion isn’t available on this server yet. Email ${LEGAL_CONTACT} and your account will be deleted.`
-          : `Couldn’t delete the account. Try again, or email ${LEGAL_CONTACT} and it will be deleted for you.`,
+          ? `A exclusão pela própria conta ainda não está disponível neste servidor. Mande um e-mail para ${LEGAL_CONTACT} e sua conta será excluída.`
+          : `Não foi possível excluir a conta. Tente de novo, ou mande um e-mail para ${LEGAL_CONTACT} e ela será excluída para você.`,
       );
       setBusy(false);
     }
@@ -393,37 +389,33 @@ export function DeleteAccount() {
     // key sentence leads rather than closing an eleven-item list
     <div className="ds-panel danger">
       <div className="ds-panel-h">
-        <h3 className="ds-panel-title">Delete account</h3>
+        <h3 className="ds-panel-title">Excluir conta</h3>
       </div>
       <div className="ds-panel-body stack">
         <p>
-          <strong>This cannot be undone.</strong>
+          <strong>Isso não pode ser desfeito.</strong>
         </p>
         <p className="ds-hint">
-          Permanently deletes your profile, username, saved settings and robot presets, records
-          and practice runs with their replays, ranked rating and history, your playtime and
-          account standing, and every friendship, block, and invite.
+          Exclui para sempre seu perfil, nome de usuário, configurações salvas e robôs, recordes e corridas de treino com seus replays, rating e histórico do ranqueado, seu tempo de jogo e reputação da conta, e todas as amizades, bloqueios e convites.
         </p>
         <p className="ds-hint">
-          Matches you played stay on other players' history without your name, and payment records
-          are kept (without your email) because they are financial records. Your sign-in identity
-          itself lives with our authentication provider. Delete it there too if you want it gone.
+          As partidas que você jogou continuam no histórico dos outros jogadores sem o seu nome, e os registros de pagamento são mantidos (sem o seu e-mail) porque são registros financeiros. Sua identidade de login fica com nosso provedor de autenticação. Exclua lá também se quiser que ela suma.
         </p>
         <div className="ds-claim-row">
           <input
             className="ds-input"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            placeholder="Type DELETE to confirm"
-            aria-label="Type DELETE to confirm account deletion"
+            placeholder="Digite EXCLUIR para confirmar"
+            aria-label="Digite EXCLUIR para confirmar a exclusão da conta"
           />
           <button
             className={`ds-btn danger${busy ? ' busy' : ''}`}
-            disabled={busy || confirm !== 'DELETE'}
+            disabled={busy || confirm !== 'EXCLUIR'}
             aria-busy={busy}
             onClick={() => void doDelete()}
           >
-            Delete my account
+            Excluir minha conta
           </button>
         </div>
         {err && (
@@ -458,7 +450,7 @@ function Identity() {
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Account</h2>
+        <h2 className="ds-panel-title">Conta</h2>
         {session.isPending && <span className="ds-chip">…</span>}
       </div>
       {user ? (
@@ -466,18 +458,18 @@ function Identity() {
           {/* TWO ROWS OF ONE SHAPE — label · value · action (design review 08-15). The email
               was bold ink, "Password" a hint, and the Account ID a hint over a code line. */}
           <div className="ds-acct-row">
-            <span className="lbl">Email</span>
-            <span className="ds-acct-email">{user.email ?? 'signed in'}</span>
+            <span className="lbl">E-mail</span>
+            <span className="ds-acct-email">{user.email ?? 'conectado'}</span>
             <button className="ds-btn ghost small" onClick={() => client.signOut()}>
-              Sign out
+              Sair
             </button>
           </div>
           {user.email && <PasswordRow email={user.email} />}
           {/* a SUPPORT identifier, not an identity fact — it folds (ui.md "rare controls fold") */}
           <details className="ds-fold inset">
-            <summary>Support details</summary>
+            <summary>Detalhes para suporte</summary>
             <div className="ds-fold-body ds-acct-id">
-            <p className="ds-hint">Account ID</p>
+            <p className="ds-hint">ID da conta</p>
             <div className="ds-field-row">
               {/* not clickable: the Copy button beside it is the control (a click-only
                   <code> was mouse-only) */}
@@ -488,10 +480,10 @@ function Identity() {
                 type="button"
                 className="ds-btn ghost small"
                 onClick={copyId}
-                title="Copy Account ID"
-                aria-label="Copy Account ID"
+                title="Copiar ID da conta"
+                aria-label="Copiar ID da conta"
               >
-                {copied ? 'Copied' : 'Copy'}
+                {copied ? 'Copiado' : 'Copiar'}
               </button>
             </div>
             </div>
@@ -499,10 +491,10 @@ function Identity() {
         </div>
       ) : (
         <div className="ds-panel-body row">
-          <p className="ds-hint">Sign in to save records and rank up.</p>
+          <p className="ds-hint">Entre para salvar recordes e subir no ranking.</p>
           <span className="ds-head-spacer" />
           <button className="ds-btn primary" onClick={() => setOpen(true)}>
-            Sign in
+            Entrar
           </button>
         </div>
       )}
@@ -575,16 +567,16 @@ function PasswordRow({ email }: { email: string }) {
 
   const value =
     step === 'saved'
-      ? 'Saved'
+      ? 'Salva'
       : has === true
-        ? 'Set'
+        ? 'Definida'
         : has === false
-          ? 'Not set'
+          ? 'Não definida'
           : '';
   return (
     <>
       <div className="ds-acct-row">
-        <span className="lbl">Password</span>
+        <span className="lbl">Senha</span>
         <span className="ds-hint">{value}</span>
         {step !== 'code' && (
           <button
@@ -593,23 +585,23 @@ function PasswordRow({ email }: { email: string }) {
             aria-busy={step === 'sending'}
             onClick={() => void send()}
           >
-            {has === false && step !== 'saved' ? 'Set a password' : 'Change password'}
+            {has === false && step !== 'saved' ? 'Definir uma senha' : 'Trocar senha'}
           </button>
         )}
       </div>
       {has === false && step === 'idle' && (
-        <p className="ds-hint">You sign in with Google. Set a password to sign in with {email} too.</p>
+        <p className="ds-hint">Você entra com o Google. Defina uma senha para entrar com {email} também.</p>
       )}
       {step === 'saved' && (
-        <p className="ds-hint ok">You can now sign in with {email} and this password.</p>
+        <p className="ds-hint ok">Agora você pode entrar com {email} e esta senha.</p>
       )}
       {step === 'code' && (
         <form className="ds-form ds-pwform" onSubmit={save}>
-          <p className="ds-hint">We sent a code to {email}.</p>
+          <p className="ds-hint">Enviamos um código para {email}.</p>
           {/* the account's own address, for the password manager saving what is typed below */}
           <input className="ds-sr" type="email" autoComplete="username" value={email} readOnly tabIndex={-1} aria-hidden="true" />
           <label>
-            <span>Code</span>
+            <span>Código</span>
             <input
               className="ds-input code"
               inputMode="numeric"
@@ -621,7 +613,7 @@ function PasswordRow({ email }: { email: string }) {
             />
           </label>
           <label>
-            <span>New password</span>
+            <span>Nova senha</span>
             <input
               className="ds-input"
               type="password"
@@ -633,17 +625,17 @@ function PasswordRow({ email }: { email: string }) {
             />
           </label>
           <div className={`ds-form-hint${msg ? ' err' : ''}`} role="alert">
-            {msg || `At least ${PASSWORD_MIN} characters.`}
+            {msg || `Pelo menos ${PASSWORD_MIN} caracteres.`}
           </div>
           <div className="ds-field-row">
             <button className={`ds-btn primary${busy ? ' busy' : ''}`} type="submit" disabled={busy} aria-busy={busy}>
-              {busy ? 'Saving…' : 'Save password'}
+              {busy ? 'Salvando…' : 'Salvar senha'}
             </button>
             <button type="button" className="ds-btn ghost" onClick={() => void send()} disabled={busy}>
-              Send a new code
+              Enviar um novo código
             </button>
             <button type="button" className="ds-btn ghost" onClick={() => setStep('idle')} disabled={busy}>
-              Cancel
+              Cancelar
             </button>
           </div>
         </form>

@@ -215,12 +215,12 @@ function LiveTurntable({
       .then((factory) => {
         if (dead) return;
         if (!factory) {
-          onUnsupported('no 3D renderer for this game');
+          onUnsupported('sem renderizador 3D para este jogo');
           return;
         }
         const sc = factory(host, {
           onContextLost: () => {
-            if (!dead) onUnsupported('the graphics context was lost');
+            if (!dead) onUnsupported('o contexto gráfico foi perdido');
           },
         });
         live = sc;
@@ -240,7 +240,7 @@ function LiveTurntable({
         if (dead) return;
         // eslint-disable-next-line no-console
         console.warn('BIOBUZZ: the 3D robot preview could not start.', err);
-        onUnsupported(unsupportedReason(err) ?? 'the 3D preview could not start');
+        onUnsupported(unsupportedReason(err) ?? 'a pré-visualização 3D não conseguiu iniciar');
       });
     return () => {
       dead = true;
@@ -306,7 +306,7 @@ export function BiobuzzPreview3D({
   const shows2d = pref === '2d' || failed;
   return (
     <div className="bb-prev">
-      <div className="ds-segs bb-prev-tabs" role="group" aria-label="Robot preview">
+      <div className="ds-segs bb-prev-tabs" role="group" aria-label="Pré-visualização do robô">
         <button
           type="button"
           className={`ds-seg${shows2d ? ' on' : ''}`}
@@ -319,7 +319,7 @@ export function BiobuzzPreview3D({
           type="button"
           className={`ds-seg${live ? ' on' : ''}${failed ? ' off' : ''}`}
           aria-pressed={live}
-          title={failed ? 'Couldn’t start the 3D preview on this device. Click to try again.' : undefined}
+          title={failed ? 'Não foi possível iniciar a pré-visualização 3D neste dispositivo. Clique para tentar de novo.' : undefined}
           onClick={() => {
             // a retry as well as a pick: somebody who was sent back to 2D by a failed context gets
             // to try again without a reload, exactly as the Graphics section's 3D button does
@@ -334,10 +334,10 @@ export function BiobuzzPreview3D({
             type="button"
             className={`ds-seg bb-prev-stow${showStowed ? ' on' : ''}`}
             aria-pressed={showStowed}
-            title={`Show the ${showStowed ? `${deployed}" deployed` : `${stowHeight}" starting`} configuration`}
+            title={`Mostrar a configuração ${showStowed ? `aberta (${deployed}")` : `inicial (${stowHeight}")`}`}
             onClick={() => setStowed((v) => !v)}
           >
-            Stowed
+            Recolhido
           </button>
         ) : null}
       </div>
@@ -348,7 +348,7 @@ export function BiobuzzPreview3D({
       )}
       {/* the same fact for a screen reader, which cannot see a dashed border */}
       <span className="ds-sr" role="status">
-        {failed ? 'Couldn’t start the 3D preview on this device.' : ''}
+        {failed ? 'Não foi possível iniciar a pré-visualização 3D neste dispositivo.' : ''}
       </span>
     </div>
   );

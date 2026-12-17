@@ -13,9 +13,9 @@ import { useDialog } from './useDialog';
  */
 
 const KIND_LABEL: Record<AnnouncementKind, string> = {
-  patch: 'Patch notes',
-  season: 'New season',
-  act: 'New act',
+  patch: 'Notas da atualização',
+  season: 'Nova temporada',
+  act: 'Novo ato',
 };
 
 /** a short celebratory swell for the cinematic reveal. Best-effort + self-contained
@@ -110,7 +110,7 @@ function CinematicReveal({
     >
       <div className="ann-cinema-inner">
         <p className="ann-cinema-eyebrow">
-          {ann.kind === 'act' ? 'A NEW ACT' : 'A NEW SEASON'}
+          {ann.kind === 'act' ? 'UM NOVO ATO' : 'UMA NOVA TEMPORADA'}
         </p>
         <h1 className="ann-cinema-title">{ann.title}</h1>
         {ann.tagline && <p className="ann-cinema-tag">{ann.tagline}</p>}
@@ -118,7 +118,7 @@ function CinematicReveal({
           <span />
         </div>
         <button className="ann-cinema-btn" onClick={onContinue}>
-          CONTINUE
+          CONTINUAR
         </button>
       </div>
     </div>
@@ -151,12 +151,12 @@ function WhatsNew({ items, onClose }: { items: Announcement[]; onClose: () => vo
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="What’s new"
+        aria-label="Novidades"
         tabIndex={-1}
       >
         {/* tabIndex 0: the notes can be longer than the panel, and a keyboard user scrolls
             them with the arrows once focus is here (Tab from "Got it" wraps to it) */}
-        <div className="ann-scroll" tabIndex={0} role="region" aria-label="Notes">
+        <div className="ann-scroll" tabIndex={0} role="region" aria-label="Notas">
           {items.map((a) => (
             <AnnouncementItem key={a.id} a={a} />
           ))}
@@ -164,7 +164,7 @@ function WhatsNew({ items, onClose }: { items: Announcement[]; onClose: () => vo
         <div className="ann-actions">
           {/* focus HERE, not on the first link in the notes — Enter must dismiss */}
           <button className="ds-btn" onClick={onClose} autoFocus>
-            Got it
+            Entendi
           </button>
         </div>
       </div>

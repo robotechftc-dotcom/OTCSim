@@ -305,7 +305,7 @@ export function createQualityGovernor(now: () => number, onEvent?: QualityEvent)
     // 8 fps wondering why. It stops being `auto` though — it becomes the named tier it landed
     // on, so the picker tells the truth and the player can put it straight back.
     setGraphicsTier(next, cur.preset === 'auto');
-    onEvent?.(`Graphics lowered to ${GFX_PRESET_LABEL[next]} — ${why}`);
+    onEvent?.(`Gráficos reduzidos para ${GFX_PRESET_LABEL[next]} — ${why}`);
   };
 
   return {
@@ -342,13 +342,13 @@ export function createQualityGovernor(now: () => number, onEvent?: QualityEvent)
           const next = stepTier(cur.tier, -1);
           if (next !== cur.tier) {
             setGraphicsTier(next, true);
-            onEvent?.(`Graphics: ${GFX_PRESET_LABEL[next]} (auto, ${v.toFixed(1)} ms p95)`);
+            onEvent?.(`Gráficos: ${GFX_PRESET_LABEL[next]} (auto, ${v.toFixed(1)} ms p95)`);
           }
         } else if (v < WARMUP_UP_MS) {
           const next = stepTier(cur.tier, 1);
           if (next !== cur.tier) {
             setGraphicsTier(next, true);
-            onEvent?.(`Graphics: ${GFX_PRESET_LABEL[next]} (auto, ${v.toFixed(1)} ms p95)`);
+            onEvent?.(`Gráficos: ${GFX_PRESET_LABEL[next]} (auto, ${v.toFixed(1)} ms p95)`);
           }
         }
         return;
@@ -363,7 +363,7 @@ export function createQualityGovernor(now: () => number, onEvent?: QualityEvent)
         if (slipSince === 0) slipSince = t;
         else if (t - slipSince >= SLIP_WINDOW_MS) {
           slipped = true;
-          lower(`${lastP95.toFixed(0)} ms frames`);
+          lower(`quadros de ${lastP95.toFixed(0)} ms`);
         }
       } else {
         slipSince = 0;

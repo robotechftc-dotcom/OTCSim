@@ -188,15 +188,15 @@ export function bbEvalStart(spec: RobotSpec, pose: StartPose, a: Alliance): BbSt
   const outOfLZ = !overlaps(b, BB_LZ[a]);
 
   const reason = !contained
-    ? 'overhangs the FIELD perimeter (G304.A)'
+    ? 'passa do perímetro do CAMPO (G304.A)'
     : !ownSide
-      ? `not fully on the ${a.toUpperCase()} side of the FIELD (G304.A)`
+      ? `não está totalmente no lado ${a.toUpperCase()} do CAMPO (G304.A)`
       : !touching
-        ? 'not touching the FIELD perimeter wall (G304.C)'
+        ? 'não encosta na parede do perímetro do CAMPO (G304.C)'
         : !clearFlower
-          ? 'contacting a FLOWER or in its scoring volume (G304.D)'
+          ? 'encostando numa FLOWER ou no volume de pontuação dela (G304.D)'
           : !outOfLZ
-            ? 'in the LOADING ZONE (G304.E)'
+            ? 'na LOADING ZONE (G304.E)'
             : null;
 
   return { legal: reason === null, contained, ownSide, touching, clearFlower, outOfLZ, reason };

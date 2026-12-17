@@ -50,22 +50,22 @@ export function challengeOf(
 export function formatLabel(format: string | null): string {
   switch (format) {
     case 'rated1v1':
-      return 'Rated 1v1';
+      return '1v1 valendo rating';
     case 'ranked2v2':
-      return 'Ranked 2v2';
+      return '2v2 ranqueado';
     case 'casual2v2':
-      return 'Casual 2v2';
+      return '2v2 casual';
     case 'duorecord':
-      return 'Co-op record';
+      return 'Recorde cooperativo';
     default:
       // null is a challenge sent by a client older than formats: it was always a
       // casual versus room, so say that rather than nothing
-      return 'Casual 1v1';
+      return '1v1 casual';
   }
 }
 
 /** the one-line "@x wants to play" subtitle, format-aware */
-export const challengeLine = (format: string | null): string => `wants to play · ${formatLabel(format)}`;
+export const challengeLine = (format: string | null): string => `quer jogar · ${formatLabel(format)}`;
 
 /** is this outgoing challenge still waiting on an answer? */
 export const isPending = (s: SentInvite): boolean => !s.declined;

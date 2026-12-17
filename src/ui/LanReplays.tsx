@@ -138,16 +138,16 @@ function LanReplaysPanel({ signedIn, game, onWatchId, onWatchLocal }: LanReplays
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <span className="ds-panel-title">LAN matches</span>
+        <span className="ds-panel-title">Partidas em LAN</span>
       </div>
       <div className="ds-table-scroll">
         <table className="ds-table">
           <thead>
             <tr>
-              <th>Played</th>
-              <th className="num">Score</th>
-              <th className="num">Drivers</th>
-              <th className="num">Length</th>
+              <th>Jogada</th>
+              <th className="num">Placar</th>
+              <th className="num">Pilotos</th>
+              <th className="num">Duração</th>
               <th className="r" />
             </tr>
           </thead>
@@ -174,7 +174,7 @@ function LanReplaysPanel({ signedIn, game, onWatchId, onWatchLocal }: LanReplays
                       }}
                       disabled={!(r.localId && loadLanReplay(r.localId)) && !r.replayId}
                     >
-                      <span aria-hidden="true">▶</span> Watch
+                      <span aria-hidden="true">▶</span> Assistir
                     </button>
                     {/* named and confirmed, naming the match (design review 09-01): a LAN log
                         that never uploaded exists nowhere else */}
@@ -182,12 +182,12 @@ function LanReplaysPanel({ signedIn, game, onWatchId, onWatchLocal }: LanReplays
                       <button
                         className="ds-btn small ghost"
                         onClick={() => {
-                          const what = `the ${fmtDay(r.at)} LAN match (${r.score.red}–${r.score.blue})`;
-                          if (!window.confirm(`Remove ${what} from this computer?`)) return;
+                          const what = `a partida em LAN de ${fmtDay(r.at)} (${r.score.red}–${r.score.blue})`;
+                          if (!window.confirm(`Remover ${what} deste computador?`)) return;
                           deleteLocalLanRun(r.localId!);
                           reload();
                         }}
-                        aria-label={`Remove the ${fmtDay(r.at)} LAN match, ${r.score.red} to ${r.score.blue}, from this computer`}
+                        aria-label={`Remover a partida em LAN de ${fmtDay(r.at)}, ${r.score.red} a ${r.score.blue}, deste computador`}
                       >
                         <span aria-hidden="true">✕</span>
                       </button>
@@ -201,8 +201,8 @@ function LanReplaysPanel({ signedIn, game, onWatchId, onWatchLocal }: LanReplays
       </div>
       <p className="ds-panel-foot ds-hint">
         {signedIn
-          ? `Matches you hosted. The last ${MAX_LOCAL_LAN_RUNS} stay on this computer.`
-          : 'Matches you hosted, kept on this computer. Sign in to save them to your account.'}
+          ? `Partidas que você hospedou. As últimas ${MAX_LOCAL_LAN_RUNS} ficam neste computador.`
+          : 'Partidas que você hospedou, guardadas neste computador. Entre para salvá-las na sua conta.'}
       </p>
     </div>
   );

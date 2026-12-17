@@ -49,13 +49,13 @@ export function ServerMenu({
       <Select
         value={value || servers[0]?.id || ''}
         options={options}
-        ariaLabel="Server region"
+        ariaLabel="Região do servidor"
         onChange={(id) => {
           setSelectedServer(id);
           onChange(id);
         }}
       />
-      <button className="ds-seg" onClick={measure} disabled={busy} title="Measure latency">
+      <button className="ds-seg" onClick={measure} disabled={busy} title="Medir latência">
         {busy ? '…' : 'Ping'}
       </button>
     </div>

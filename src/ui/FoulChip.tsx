@@ -28,9 +28,9 @@ export function FoulChip({ hud }: { hud: Pick<HudSnapshot, 'fouls' | 'alliance'>
     .join(' · ');
   return (
     <span className="warn">
-      <span aria-hidden="true">FOULS {parts}</span>
+      <span aria-hidden="true">FALTAS {parts}</span>
       <span className="ds-sr">
-        Fouls committed: {f.minor} minor, {f.major} major.
+        Faltas cometidas: {f.minor} leves, {f.major} graves.
       </span>
     </span>
   );

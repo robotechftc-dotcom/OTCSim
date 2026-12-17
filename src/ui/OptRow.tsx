@@ -101,8 +101,8 @@ export function ToggleRow({
   label,
   value,
   onPick,
-  on = 'On',
-  off = 'Off',
+  on = 'Ligado',
+  off = 'Desligado',
   onDesc,
   offDesc,
 }: {

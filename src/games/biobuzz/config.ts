@@ -3011,16 +3011,16 @@ const START_CHASSIS_HALF = 7.5;
 const START_SEAT_X = BB_HALF_X - START_CHASSIS_HALF;
 const START_SEAT_Y = BB_HALF_Y - START_CHASSIS_HALF;
 export const BB_START_POSES: readonly BbStartAnchor[] = [
-  { name: 'TOP · REAR WALL', wall: 'rear', pos: { x: 34, y: START_SEAT_Y }, heading: -Math.PI / 2 },
-  { name: 'BOTTOM · AUDIENCE WALL', wall: 'audience', pos: { x: 46, y: -START_SEAT_Y }, heading: Math.PI / 2 },
+  { name: 'TOPO · PAREDE DO FUNDO', wall: 'rear', pos: { x: 34, y: START_SEAT_Y }, heading: -Math.PI / 2 },
+  { name: 'BASE · PAREDE DA PLATEIA', wall: 'audience', pos: { x: 46, y: -START_SEAT_Y }, heading: Math.PI / 2 },
   // THE SIDE-WALL PAIR (owner, 2026-09-13: "come up with some default positions"). The start
   // editor offers each role two anchors, like Chain Reaction's corners. Both back onto the
   // alliance's OWN side wall (facing into the field) on either side of its LOADING ZONE
   // (y ∈ [−46.6, −23.9], G304.E): TOP at y = 45 clears the zone and F3's foot (y ∈ [20.4, 26.4]),
   // BOTTOM at y = −60 sits between the zone and the audience corner. Indices 0 and 1 are still
   // the TOP / BOTTOM defaults a 2-robot alliance spreads onto; these are the alternatives.
-  { name: 'TOP · SIDE WALL', wall: 'side', pos: { x: START_SEAT_X, y: 45 }, heading: Math.PI },
-  { name: 'BOTTOM · SIDE WALL', wall: 'side', pos: { x: START_SEAT_X, y: -60 }, heading: Math.PI },
+  { name: 'TOPO · PAREDE LATERAL', wall: 'side', pos: { x: START_SEAT_X, y: 45 }, heading: Math.PI },
+  { name: 'BASE · PAREDE LATERAL', wall: 'side', pos: { x: START_SEAT_X, y: -60 }, heading: Math.PI },
 ];
 
 /** how many start anchors this game offers — read by the shared per-game start-index clamp
@@ -3051,7 +3051,7 @@ export const bbDefaultIndex = (cat: StartCat): number => {
  */
 export const bbRoleLabel = (cat: StartCat | undefined, alliance: Alliance = 'blue'): string => {
   if (cat !== 'close' && cat !== 'far') return '-';
-  return (cat === 'close') === (alliance === 'blue') ? 'TOP' : 'BOTTOM';
+  return (cat === 'close') === (alliance === 'blue') ? 'TOPO' : 'BASE';
 };
 
 /** an anchor's name as `alliance` sees it: its role (`bbRoleLabel`) and the wall it is really on —
@@ -3061,9 +3061,11 @@ export function bbAnchorName(index: number, alliance: Alliance = 'blue'): string
   if (!p) return '-';
   const wall =
     alliance === 'blue' || p.wall === 'side' ? p.wall : p.wall === 'rear' ? 'audience' : 'rear';
-  return `${bbRoleLabel(bbAnchorCat(index), alliance)} · ${wall.toUpperCase()} WALL`;
+  return `${bbRoleLabel(bbAnchorCat(index), alliance)} · ${BB_WALL_PT[wall]}`;
 }
 
+/** nome da parede, em português, para o rótulo da posição inicial */
+const BB_WALL_PT: Record<string, string> = { rear: 'PAREDE DO FUNDO', audience: 'PAREDE DA PLATEIA', side: 'PAREDE LATERAL' };
 /** a field point, optionally with a heading (radians). What `bbMirror` maps. */
 export interface BbPoint {
   x: number;
@@ -3162,7 +3164,7 @@ const BB_PRESET_BUILDS: readonly RobotSpec[] = [
     // paying for swerve, and 435 rpm because this robot spends the match crossing the field
     // rather than winning a shove.
     //   mass: 19.5 lb of hardware, built properly, is 24.5.
-    name: 'Pollinator', teamName: 'Turret and Box Tube · the hive and the flowers', teamNumber: 0,
+    name: 'Polinizador', teamName: 'Torreta e Box Tube · a hive e as flowers', teamNumber: 0,
     length: 15, width: 17, intake: 'sloped', massLb: 24.5, drivetrain: 'mecanum',
     driveRpm: 435, flywheelInertia: 0, canSort: false,
     scoreMode: 'turret',
@@ -3185,7 +3187,7 @@ const BB_PRESET_BUILDS: readonly RobotSpec[] = [
     // StarterBot is the same drivetrain and archetype at 18 lb. It also carried Chain
     // Reaction's Hauler card verbatim, name and team line both. This build scores 63.6 over
     // eight seeds, the second best on the list.
-    name: 'Forager', teamName: 'Dumper · sweeps both ends, shifts to push', teamNumber: 0,
+    name: 'Coletor', teamName: 'Caçamba · varre pelas duas pontas, muda para empurrar', teamNumber: 0,
     length: 15, width: 17, intake: 'sloped', massLb: 30.5, drivetrain: 'butterfly',
     driveRpm: 420, tankRpm: 300, flywheelInertia: 0, canSort: false,
     scoreMode: 'dumper',
@@ -3198,7 +3200,7 @@ const BB_PRESET_BUILDS: readonly RobotSpec[] = [
     // scores either element on the move without ever turning. The two cells are partners
     // (grid distance 2), which is what a double turret requires.
     //   mass: two whole flywheel assemblies, and it shows.
-    name: 'Skimmer', teamName: 'Double turret · both elements on the strafe', teamNumber: 0,
+    name: 'Rasante', teamName: 'Torreta dupla · os dois elementos andando de lado', teamNumber: 0,
     length: 15, width: 16, intake: 'sloped', massLb: 27.5, drivetrain: 'xdrive',
     driveRpm: 520, flywheelInertia: 0, canSort: false,
     scoreMode: 'twinturret',
@@ -3212,7 +3214,7 @@ const BB_PRESET_BUILDS: readonly RobotSpec[] = [
     // cycle. A single turret feeds POLLEN only and it carries no tube: it does one half of the
     // game, at the highest rate on the list.
     //   mass: four steering modules and two sweeper assemblies is a genuinely heavy chassis.
-    name: 'Sniper', teamName: 'Single turret · collect driving either way', teamNumber: 0,
+    name: 'Atirador', teamName: 'Torreta simples · coleta andando para qualquer lado', teamNumber: 0,
     length: 15, width: 17, intake: 'sloped', massLb: 26.5, drivetrain: 'swerve',
     driveRpm: 480, flywheelInertia: 0, canSort: false,
     scoreMode: 'turret',

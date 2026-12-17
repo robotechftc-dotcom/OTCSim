@@ -597,7 +597,7 @@ export function updateBiobuzz(
         ball.z = 0;
         ball.vz = 0;
       });
-      world.events.push(`${a.toUpperCase()} HIVE SPILLS ${res.spilled.length}`);
+      world.events.push(`HIVE ${a === 'red' ? 'VERMELHA' : 'AZUL'} DERRUBA ${res.spilled.length}`);
     }
     bb.hives[a] = res.hive;
     if (res.tipped) {
@@ -607,7 +607,7 @@ export function updateBiobuzz(
       // (`docs/biobuzz/prompts.md`, "A4 split"); what happens HERE is the entitlement the tip
       // earns, which is the human player's and therefore this lane's: one NECTAR entry.
       bb.nectarDue[a] += 1;
-      world.events.push(`${a.toUpperCase()} HIVE TIP`);
+      world.events.push(`HIVE ${a === 'red' ? 'VERMELHA' : 'AZUL'} INCLINOU`);
     }
   }
 
@@ -1520,7 +1520,7 @@ export function bbHumanPlayerTick(
     // negative debt would make the next TIP's entitlement free.
     bb.nectarDue[a] = Math.max(0, bb.nectarDue[a] - 1);
     enteredOnce[a] = true;
-    world.events.push(`${a.toUpperCase()} NECTAR ENTERS`);
+    world.events.push(`NECTAR ENTRA (${a === 'red' ? 'VERMELHA' : 'AZUL'})`);
   }
 
   // WHY THE BUTTON WOULD REFUSE, recomputed for BOTH alliances every tick — AFTER the

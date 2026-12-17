@@ -45,20 +45,20 @@ export const PREDICTION_PREFS: readonly PredictionPref[] = ['auto', 'off', 'ligh
 /** the words the two controls print, in one place so Controls and the in-match panel cannot
  *  drift. Sentence case per `docs/area/ui.md`. */
 export const PREDICTION_LABELS: Record<PredictionPref, string> = {
-  auto: 'Auto',
-  off: 'Off',
-  light: 'Light',
-  balanced: 'Balanced',
-  full: 'Full',
+  auto: 'Automática',
+  off: 'Desligada',
+  light: 'Leve',
+  balanced: 'Equilibrada',
+  full: 'Completa',
 };
 
 /** one line under each option — what it costs and what it feels like. */
 export const PREDICTION_BLURBS: Record<PredictionPref, string> = {
-  auto: 'Measures this machine before the match and picks Full, Balanced or Light.',
-  off: 'Your robot is drawn from the server’s updates. No guessing, about 80 ms of lag.',
-  light: 'Predicts driving and walls. Instant on open floor; a nudge when you push.',
-  balanced: 'Predicts your robot, the robots near it and the moving balls. Lighter than Full.',
-  full: 'Predicts the whole field: every robot, every ball, your shots. Needs the most CPU.',
+  auto: 'Mede esta máquina antes da partida e escolhe Completa, Equilibrada ou Leve.',
+  off: 'Seu robô é desenhado a partir das atualizações do servidor. Sem adivinhar, cerca de 80 ms de atraso.',
+  light: 'Prevê a pilotagem e as paredes. Instantâneo em campo livre; um ajuste quando você empurra.',
+  balanced: 'Prevê seu robô, os robôs perto dele e as bolas em movimento. Mais leve que a Completa.',
+  full: 'Prevê o campo inteiro: todo robô, toda bola, seus lançamentos. Precisa de mais CPU.',
 };
 
 const isPref = (v: unknown): v is PredictionPref =>

@@ -96,7 +96,7 @@ export function UsernameGate({ suspended = false, children }: { suspended?: bool
         const msg = e2 instanceof Error ? e2.message : String(e2);
         const verdict = /^That username/.test(msg);
         if (!verdict) console.warn('[username] save failed:', msg);
-        setErr(verdict ? msg : 'Couldn’t save that username. Check your connection and try again.');
+        setErr(verdict ? msg : 'Não foi possível salvar esse nome de usuário. Confira sua conexão e tente de novo.');
         setBusy(false);
       });
   };
@@ -104,15 +104,14 @@ export function UsernameGate({ suspended = false, children }: { suspended?: bool
   return (
     <GateDialog titleId="ds-uname-gate-title">
       <div className="ds-modal-h">
-        <h2 className="ds-dialog-title" id="ds-uname-gate-title">Choose your username</h2>
+        <h2 className="ds-dialog-title" id="ds-uname-gate-title">Escolha seu nome de usuário</h2>
       </div>
       <p className="ds-hint">
-        This is your profile address, /profile/{value || 'username'}, and the name other players
-        find you by. We suggested one from your sign-in; change it if you like.
+        Este é o endereço do seu perfil, /profile/{value || 'username'}, e o nome pelo qual os outros jogadores encontram você. Sugerimos um a partir do seu login; mude se quiser.
       </p>
       <form className="ds-form" onSubmit={submit}>
         <label>
-          <span>Username</span>
+          <span>Nome de usuário</span>
           <UsernameInput
             value={value}
             onChange={setValue}
@@ -134,10 +133,10 @@ export function UsernameGate({ suspended = false, children }: { suspended?: bool
             in with the wrong Google account is otherwise stuck naming it */}
         <div className="ds-dialog-actions">
           <button type="button" className="ds-btn ghost" onClick={() => void authClient!.signOut()}>
-            Sign out
+            Sair
           </button>
           <button className="ds-btn primary" type="submit" disabled={!check.ok || busy}>
-            {busy ? 'Saving…' : 'Save username'}
+            {busy ? 'Salvando…' : 'Salvar nome de usuário'}
           </button>
         </div>
       </form>

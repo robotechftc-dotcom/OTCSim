@@ -35,7 +35,7 @@ export function CareerPanel({
   const elo2 = stats?.elo.find((e) => e.mode === '2v2');
   const solo = stats?.records.find((r) => r.mode === 'solo');
   const duo = stats?.records.find((r) => r.mode === 'duo');
-  const rankTag = (rank: number | null): string => (rank ? `Rank #${rank}` : 'Unranked');
+  const rankTag = (rank: number | null): string => (rank ? `Posição #${rank}` : 'Sem rank');
   /* NO GAMES, NO NUMBERS (design review 07-06). The season tiles used to render "1000 · 1V1
      ELO" and "0–0" right above the empty state saying there was nothing — the 1000 is the
      server's starting value, not a rating the player holds. Empty ⇒ the empty state INSTEAD
@@ -48,7 +48,7 @@ export function CareerPanel({
     <div className="ds-panel">
       <div className="ds-panel-h">
         {/* the period is the h2 above; FINAL was printed twice here (07-08) */}
-        <span className="ds-panel-title">{archived ? 'Final standings' : 'Overall'}</span>
+        <span className="ds-panel-title">{archived ? 'Classificação final' : 'Geral'}</span>
         <span className="ds-head-spacer" />
         {/* the name chip is the ONLY place "My Stats" prints who you are — the
             public profile has a header for it, Career does not — so this is where
@@ -65,14 +65,14 @@ export function CareerPanel({
         {headerAction}
       </div>
 
-      {status === 'loading' && <div className="ds-loading">Loading…</div>}
+      {status === 'loading' && <div className="ds-loading">Carregando…</div>}
       {status === 'error' && (
         /* never `{error}` as the body: the raw text ("Failed to fetch", "HTTP 502") is not a
            step a player can take (design review 07-04 / 19-03). It stays in the tooltip for
            whoever is debugging. */
         <div className="ds-empty" title={error}>
-          <div className="big">Couldn’t load career stats</div>
-          Check your connection and reload the page.
+          <div className="big">Não foi possível carregar as estatísticas de carreira</div>
+          Confira sua conexão e recarregue a página.
         </div>
       )}
 
@@ -86,16 +86,16 @@ export function CareerPanel({
             <div className="ds-stats">
               <div className="ds-stat">
                 <span className="sv">{stats.activity.games}</span>
-                <span className="sl">Games played</span>
+                <span className="sl">Partidas jogadas</span>
                 <span className="sl" title={playtimeLong({ games: stats.activity.allGames, seconds: stats.activity.allSeconds })}>
                   {stats.activity.allGames !== stats.activity.games
-                    ? `${stats.activity.allGames} across all games`
-                    : 'all time'}
+                    ? `${stats.activity.allGames} em todos os jogos`
+                    : 'desde sempre'}
                 </span>
               </div>
               <div className="ds-stat">
                 <span className="sv">{playtimeText(stats.activity.seconds)}</span>
-                <span className="sl">Playtime</span>
+                <span className="sl">Tempo de jogo</span>
                 <span className="sl">
                   {stats.activity.games > 0
                     ? `~${playtimeText(averageMatch({ games: stats.activity.games, seconds: stats.activity.seconds }))} a match`
@@ -111,7 +111,7 @@ export function CareerPanel({
               a second "no awards yet" under it would be the panel saying it twice. */}
           {stats.awards && stats.awards.length > 0 && (
             <div className="ds-field">
-              <span className="cap">Awards</span>
+              <span className="cap">Prêmios</span>
               <AwardList awards={[...stats.awards].sort(compareAwards)} />
             </div>
           )}
@@ -119,29 +119,29 @@ export function CareerPanel({
           <div className="ds-stats">
             <div className="ds-stat">
               <span className="sv">{elo1 ? elo1.rating : '—'}</span>
-              <span className="sl">1v1 rating</span>
-              <span className="sl">{elo1 ? `${rankTag(elo1.rank)} · ${elo1.games} games` : 'Unplaced'}</span>
+              <span className="sl">Rating 1v1</span>
+              <span className="sl">{elo1 ? `${rankTag(elo1.rank)} · ${elo1.games} games` : 'Não classificado'}</span>
             </div>
             <div className="ds-stat">
               <span className="sv">{elo2 ? elo2.rating : '—'}</span>
-              <span className="sl">2v2 rating</span>
-              <span className="sl">{elo2 ? `${rankTag(elo2.rank)} · ${elo2.games} games` : 'Unplaced'}</span>
+              <span className="sl">Rating 2v2</span>
+              <span className="sl">{elo2 ? `${rankTag(elo2.rank)} · ${elo2.games} games` : 'Não classificado'}</span>
             </div>
             <div className="ds-stat">
               <span className="sv">{solo?.best ?? '—'}</span>
-              <span className="sl">Solo best</span>
+              <span className="sl">Melhor solo</span>
               <span className="sl">{rankTag(solo?.rank ?? null)}</span>
             </div>
             <div className="ds-stat">
               <span className="sv">{duo?.best ?? '—'}</span>
-              <span className="sl">Duo best</span>
+              <span className="sl">Melhor em dupla</span>
               <span className="sl">{rankTag(duo?.rank ?? null)}</span>
             </div>
             <div className="ds-stat">
               <span className="sv">
                 {stats.match.wins}–{stats.match.losses}
               </span>
-              <span className="sl">Ranked W–L</span>
+              <span className="sl">V–D no ranqueado</span>
               <span className="sl">{winPct != null ? `${winPct}% win` : ''}</span>
             </div>
           </div>
@@ -156,7 +156,7 @@ export function CareerPanel({
       {status === 'ok' && empty && (
         <div className="ds-empty">
           <div className="big">
-            {archived ? 'No games were played this period' : 'No games played yet this period'}
+            {archived ? 'Nenhuma partida foi jogada neste período' : 'Nenhuma partida jogada ainda neste período'}
           </div>
         </div>
       )}

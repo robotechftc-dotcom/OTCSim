@@ -129,3 +129,18 @@ export function parsePenaltyEvent(text: string): PenaltyLine | null {
   }
   return null;
 }
+
+/**
+ * OTC: a mesma linha, escrita em português para a tela. O texto em `world.events` continua no
+ * formato acima (ele é LIDO de volta por `parsePenaltyEvent`, pelos replays e pelos testes);
+ * só o que o piloto vê no registro de eventos passa por aqui. Linhas que não são sanção voltam
+ * como vieram.
+ */
+export function penaltyTextPt(text: string): string {
+  const p = parsePenaltyEvent(text);
+  if (!p) return text;
+  const lado = (a: Alliance): string => (a === 'red' ? 'VERMELHA' : 'AZUL');
+  if (p.kind === 'foul') return `FALTA ${p.severity === 'major' ? 'GRAVE' : 'LEVE'} - ${lado(p.awardedTo)} +${p.points} (${p.rule})`;
+  if (p.kind === 'card') return `CARTÃO ${p.colour === 'red' ? 'VERMELHO' : 'AMARELO'} - ${lado(p.alliance)} ${p.who} (${p.rule})`;
+  return `ADVERTÊNCIA - ${lado(p.alliance)} (${p.rule})`;
+}

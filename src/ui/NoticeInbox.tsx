@@ -50,10 +50,10 @@ export function NoticeInbox() {
       {shown.length > 0 && (
         <>
           <div className="ds-panel-h">
-            <span className="ds-panel-title">Messages</span>
+            <span className="ds-panel-title">Mensagens</span>
             {unread.length > 0 && (
               <button className="ds-btn ghost small" onClick={() => void acknowledgeNotices(unread)}>
-                Mark all read
+                Marcar todas como lidas
               </button>
             )}
           </div>
@@ -67,7 +67,7 @@ export function NoticeInbox() {
       {filed.length > 0 && (
         <>
           <div className="ds-panel-h">
-            <span className="ds-panel-title">Your reports</span>
+            <span className="ds-panel-title">Suas denúncias</span>
           </div>
           <ul className="nt-filed ds-panel-body">
             {filed.map((r) => {

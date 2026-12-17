@@ -19,11 +19,11 @@ import { LINKS } from '../seasons';
 export function Contributors({ onOpenProfile }: { onOpenProfile: (username: string) => void }) {
   return (
     <>
-      <h1 className="ds-h1">Contributors</h1>
+      <h1 className="ds-h1">Colaboradores</h1>
 
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <span className="ds-panel-title">Core team</span>
+          <span className="ds-panel-title">Equipe principal</span>
           <span className="ds-count">{CORE_TEAM.length}</span>
         </div>
         <div className="ds-panel-body">
@@ -37,7 +37,7 @@ export function Contributors({ onOpenProfile }: { onOpenProfile: (username: stri
 
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <span className="ds-panel-title">Contributors</span>
+          <span className="ds-panel-title">Colaboradores</span>
           <span className="ds-count">{CONTRIBUTORS.length}</span>
         </div>
         <div className="ds-panel-body">
@@ -71,7 +71,7 @@ export function Contributors({ onOpenProfile }: { onOpenProfile: (username: stri
       {THIRD_PARTY.length > 0 && (
         <section className="ds-panel">
           <div className="ds-panel-h">
-            <span className="ds-panel-title">Third-party</span>
+            <span className="ds-panel-title">Terceiros</span>
             <span className="ds-count">{THIRD_PARTY.length}</span>
           </div>
           <div className="ds-panel-body stack">
@@ -110,13 +110,13 @@ export function Contributors({ onOpenProfile }: { onOpenProfile: (username: stri
 
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <span className="ds-panel-title">Get involved</span>
+          <span className="ds-panel-title">Participe</span>
         </div>
         <div className="ds-panel-body stack">
           <div className="ds-field credit-row">
-            <span className="cap">Source code</span>
+            <span className="cap">Código-fonte</span>
             <p className="ds-hint">
-              DSIM is open source. The code is on{' '}
+              O OTC Simulator é um fork do DSIM, que tem código aberto. O código está no{' '}
               <a href={LINKS.repo} target="_blank" rel="noreferrer">
                 GitHub
               </a>
@@ -124,23 +124,23 @@ export function Contributors({ onOpenProfile }: { onOpenProfile: (username: stri
             </p>
           </div>
           <div className="ds-field credit-row">
-            <span className="cap">Contributor agreement</span>
+            <span className="cap">Acordo de colaboração</span>
             <p className="ds-hint">
-              A pull request needs a signed{' '}
+              Um pull request precisa de um{' '}
               <a href={`${LINKS.repo}/blob/main/CLA.md`} target="_blank" rel="noreferrer">
-                Contributor License Agreement
+                Contributor License Agreement assinado
               </a>
               .{' '}
               <a href={`${LINKS.repo}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noreferrer">
                 CONTRIBUTING.md
               </a>{' '}
-              says how to sign it.
+              explica como assinar.
             </p>
           </div>
           <div className="ds-field credit-row">
-            <span className="cap">Community</span>
+            <span className="cap">Comunidade</span>
             <p className="ds-hint">
-              Join the{' '}
+              Entre no{' '}
               <a href={LINKS.discord} target="_blank" rel="noreferrer">
                 Discord
               </a>
@@ -214,7 +214,7 @@ function ContributorCard({
               href={c.discordUrl}
               target="_blank"
               rel="noreferrer"
-              aria-label={`${name} on Discord`}
+              aria-label={`${name} no Discord`}
             >
               <DiscordGlyph />
             </a>
@@ -225,7 +225,7 @@ function ContributorCard({
               href={c.githubUrl}
               target="_blank"
               rel="noreferrer"
-              aria-label={`${name} on GitHub`}
+              aria-label={`${name} no GitHub`}
             >
               <GitHubGlyph />
             </a>

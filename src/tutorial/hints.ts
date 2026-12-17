@@ -35,9 +35,9 @@ import type { Hint, HintKey, HintPart, TutorialHintCtx } from './types';
  */
 const TOUCH_LABELS: Partial<Record<KeyAction, string>> = {
   intake: 'INTAKE',
-  fire: 'SHOOT',
-  catalyst: 'CATALYST',
-  fling: 'THROW',
+  fire: 'LANÇAR',
+  catalyst: 'CATALISADOR',
+  fling: 'ARREMESSO',
   bbNectar: 'NECTAR',
 };
 
@@ -103,7 +103,7 @@ export function say(strings: TemplateStringsArray, ...vals: (HintPart | Hint)[])
  * would be pasted mid-sentence into the outer hint. */
 export function resolveHint(h: Hint): Hint {
   const gap = h.find((p): p is HintKey => typeof p !== 'string' && p.missing !== undefined);
-  return gap ? [`${gap.missing} has no ${gap.pad ? 'button' : 'key'}. Bind one in Controls.`] : h;
+  return gap ? [`${gap.missing} não tem ${gap.pad ? 'botão' : 'tecla'}. Defina um atalho em Controles.`] : h;
 }
 
 /** a hint as one plain string, each control inlined as its label — for checks and logs. */
@@ -122,12 +122,12 @@ export function hintText(h: Hint): string {
  * told. It opens a sentence, so it is capitalised in every form (design review 12-08).
  */
 export function driveHint(ctx: TutorialHintCtx): Hint {
-  if (!ctx.gamepad && ctx.touch) return ['Left stick to drive, right stick to turn'];
+  if (!ctx.gamepad && ctx.touch) return ['Stick esquerdo para andar, stick direito para girar'];
   if (ctx.gamepad) {
     const left = ctx.bindings.pad.driveStick === 'left';
-    const turn = ctx.bindings.pad.turnWith === 'triggers' ? 'LT and RT' : left ? 'right stick' : 'left stick';
-    return [`${left ? 'Left' : 'Right'} stick to drive, ${turn} to turn`];
+    const turn = ctx.bindings.pad.turnWith === 'triggers' ? 'LT e RT' : left ? 'stick direito' : 'stick esquerdo';
+    return [`Stick ${left ? 'esquerdo' : 'direito'} para andar, ${turn} para girar`];
   }
   const k = (a: KeyAction): HintKey => keyFor(ctx, a);
-  return say`${k('driveUp')}${k('driveLeft')}${k('driveDown')}${k('driveRight')} to drive, ${k('rotateCCW')} and ${k('rotateCW')} to turn`;
+  return say`${k('driveUp')}${k('driveLeft')}${k('driveDown')}${k('driveRight')} para andar, ${k('rotateCCW')} e ${k('rotateCW')} para girar`;
 }

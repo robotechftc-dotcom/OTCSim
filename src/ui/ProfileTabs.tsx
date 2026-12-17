@@ -18,13 +18,13 @@ export const PROFILE_TABS = ['appearance', 'account'] as const;
 export type ProfileTab = (typeof PROFILE_TABS)[number];
 
 const LABELS: Record<ProfileTab, string> = {
-  appearance: 'Appearance',
-  account: 'Account',
+  appearance: 'Aparência',
+  account: 'Conta',
 };
 
 export function ProfileTabs({ active, onPick }: { active: ProfileTab; onPick?: (t: ProfileTab) => void }) {
   return (
-    <nav className="ds-tabs" aria-label="Profile sections">
+    <nav className="ds-tabs" aria-label="Seções do perfil">
       {PROFILE_TABS.map((t) => (
         <button
           key={t}

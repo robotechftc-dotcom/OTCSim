@@ -88,11 +88,9 @@ export function AdminReports({
     <>
       <ScoreReportQueue onWatchReplay={onWatchReplay} onOpenUser={onOpenUser} />
 
-      <h2 className="ds-h2">Moderation · reports</h2>
+      <h2 className="ds-h2">Moderação · denúncias</h2>
       <p className="ds-sub adm-sub">
-        Players other players have reported, most recently reported first. Open one to read the
-        reports and watch their recent matches. A cheating or throwing report is only judgeable
-        from the replay.
+        Jogadores que outros jogadores denunciaram, os mais recentes primeiro. Abra um para ler as denúncias e assistir às partidas recentes dele. Uma denúncia de trapaça ou de entregar partida só dá para julgar pelo replay.
       </p>
 
       <div className="adm-toolbar">
@@ -100,13 +98,13 @@ export function AdminReports({
           className={onlyOpen ? 'ds-btn small primary' : 'ds-btn ghost small'}
           onClick={() => setOnlyOpen(true)}
         >
-          Open only
+          Só abertas
         </button>
         <button
           className={onlyOpen ? 'ds-btn ghost small' : 'ds-btn small primary'}
           onClick={() => setOnlyOpen(false)}
         >
-          Everything
+          Tudo
         </button>
         <span className="adm-grow" />
         {/* disabled only while the FIRST load is in flight. It was `users.length === 0` too,
@@ -114,7 +112,7 @@ export function AdminReports({
             somebody says they have just reported a player, and the one control that would
             fetch them is greyed out. */}
         <button className="ds-btn ghost small" disabled={!users} onClick={load}>
-          Refresh
+          Atualizar
         </button>
         <button
           className="ds-btn ghost small"
@@ -130,7 +128,7 @@ export function AdminReports({
             )
           }
         >
-          Export CSV
+          Exportar CSV
         </button>
       </div>
 
@@ -141,14 +139,14 @@ export function AdminReports({
       )}
 
       {err && !users ? (
-        <ListState error="load reports" />
+        <ListState error="carregar as denúncias" />
       ) : !users ? (
         <ListState loading="Loading reports…" />
       ) : shown.length === 0 ? (
-        <ListState empty={onlyOpen ? 'Queue is clear' : 'No reports'}>
+        <ListState empty={onlyOpen ? 'Fila limpa' : 'Nenhuma denúncia'}>
           {onlyOpen && users.length > 0
-            ? 'Nothing is waiting on a decision. Switch to Everything for the history.'
-            : 'Nobody has been reported yet.'}
+            ? 'Nada está esperando decisão. Troque para Tudo para ver o histórico.'
+            : 'Ninguém foi denunciado ainda.'}
         </ListState>
       ) : (
         <div className="adm-reports">
@@ -206,10 +204,10 @@ function ReportedRow({
     if (
       status === 'reviewed' &&
       !confirmed(
-        'Uphold the reports against',
+        'Aceitar as denúncias contra',
         u.handle,
-        `That costs ${STANDING_COST.reportUpheld} standing, locks them out of ranked, and takes ` +
-          'rating. Each repeat costs more.',
+        `Isso custa ${STANDING_COST.reportUpheld} de reputação, bloqueia o ranqueado e tira ` +
+          ' de rating. Cada repetição custa mais.',
       )
     )
       return;
@@ -217,14 +215,14 @@ function ReportedRow({
     const out = await adminSetReportStatus(u.userId, status, { reporters: toReporters, player: toPlayer });
     setBusy(false);
     if (!out) {
-      onFailed(adminFail(status === 'reviewed' ? 'uphold the reports' : 'dismiss the reports'));
+      onFailed(adminFail(status === 'reviewed' ? 'aceitar as denúncias' : 'descartar as denúncias'));
       return;
     }
     setToReporters('');
     setToPlayer('');
     setDetail(null);
     onTriaged(
-      `${status === 'reviewed' ? 'Upheld' : 'Dismissed'} the reports against ${u.handle}.` +
+      `Denúncias contra ${u.handle} ${status === 'reviewed' ? 'aceitas' : 'descartadas'}.` +
         (out.notified !== null ? ` ${out.notified} ${out.notified === 1 ? 'person' : 'people'} told.` : ''),
     );
   };
@@ -243,9 +241,9 @@ function ReportedRow({
         <span className="adm-report-counts">
           {/* OPEN is the number a moderator is working through; TOTAL is the history. Both,
               because a player with 1 open and 40 reviewed is a different problem. */}
-          {u.open > 0 && <span className="ds-badge warn">{u.open} open</span>}
-          <span className="ds-badge">{u.total} total</span>
-          <span className="ds-badge">{u.reporters} reporter{u.reporters === 1 ? '' : 's'}</span>
+          {u.open > 0 && <span className="ds-badge warn">{u.open} abertas</span>}
+          <span className="ds-badge">{u.total} no total</span>
+          <span className="ds-badge">{u.reporters} denunciante{u.reporters === 1 ? '' : 's'}</span>
           {/* STANDING is the corroborating half. Reports are what other players CLAIM; this
               is what the server itself watched them do — a full standing next to twelve
               reports reads very differently from a collapsed one. */}
@@ -268,15 +266,15 @@ function ReportedRow({
             <ListState loading="Loading…" />
           ) : (
             <>
-              <h3 className="adm-h3">Reports</h3>
+              <h3 className="adm-h3">Denúncias</h3>
               <div className="adm-report-list">
                 {detail.reports.map((r) => (
                   <div className="adm-report-item" key={r.id}>
                     <span className="ds-badge">{REPORT_LABELS[r.reason] ?? r.reason}</span>
                     <span className="adm-report-by ds-muted">
-                      by {r.reporterUsername ? `@${r.reporterUsername}` : r.reporterHandle} ·{' '}
+                      por {r.reporterUsername ? `@${r.reporterUsername}` : r.reporterHandle} ·{' '}
                       <When at={r.createdAt} />
-                      {r.roomCode && ` · room ${r.roomCode}`}
+                      {r.roomCode && ` · sala ${r.roomCode}`}
                       {r.status !== 'open' && ` · ${r.status}`}
                     </span>
                     {r.detail && <p className="sr-detail">{r.detail}</p>}
@@ -291,7 +289,7 @@ function ReportedRow({
                       they filed forty reports of their own, has somebody already warned them
                       — live on the account, and there was no link to it from here. */}
                   <button className="ds-btn ghost small" onClick={() => onOpenUser(u.userId)}>
-                    Open full account
+                    Abrir conta completa
                   </button>
                 </div>
               )}
@@ -301,18 +299,18 @@ function ReportedRow({
                   been charged for three abandons and had no way to say the room crashed. The
                   editor is the same component the Moderation tab's user search opens, so
                   there is one standing panel in the console rather than two that drift. */}
-              <h3 className="adm-h3">What the server saw</h3>
+              <h3 className="adm-h3">O que o servidor viu</h3>
               <StandingEditor userId={u.userId} handleHint={u.handle} />
 
-              <h3 className="adm-h3">Their recent matches</h3>
+              <h3 className="adm-h3">Partidas recentes dele</h3>
               {detail.matches.length === 0 ? (
-                <ListState empty="No matches on record" />
+                <ListState empty="Nenhuma partida registrada" />
               ) : (
                 <div className="adm-report-list">
                   {detail.matches.map((m) => (
                     <div className="adm-report-item row" key={m.matchId}>
                       <span className="ds-muted">
-                        {GAME_LABEL[m.game] ?? m.game} · {m.ranked ? 'Ranked' : 'Custom'} {m.mode} ·{' '}
+                        {GAME_LABEL[m.game] ?? m.game} · {m.ranked ? 'Ranqueada' : 'Personalizada'} {m.mode} ·{' '}
                         {m.score} pts · {m.won === null ? '—' : m.won ? 'won' : 'lost'} ·{' '}
                         <When at={m.createdAt} />
                       </span>
@@ -321,10 +319,10 @@ function ReportedRow({
                           className="ds-btn small"
                           onClick={() => onWatchReplay(m.replayId as string, m.matchId)}
                         >
-                          Watch replay
+                          Ver replay
                         </button>
                       ) : (
-                        <span className="ds-muted" title="This match saved no replay">no replay</span>
+                        <span className="ds-muted" title="Esta partida não salvou replay">sem replay</span>
                       )}
                     </div>
                   ))}
@@ -337,15 +335,14 @@ function ReportedRow({
                   moderator's note. */}
               {u.open > 0 && (
                 <>
-                  <h3 className="adm-h3">Tell them</h3>
+                  <h3 className="adm-h3">Avisar</h3>
                   <div className="adm-tell">
                     <p className="ds-hint">
-                      Uphold tells {openReporters === 1 ? 'the reporter' : `the ${openReporters || u.reporters} reporters`}{' '}
-                      action was taken and tells {u.handle} what it cost. Dismiss tells the reporters no
-                      action was taken.
+                      Aceitar avisa {openReporters === 1 ? 'o denunciante' : `os ${openReporters || u.reporters} denunciantes`}{' '}
+                      que houve providência e avisa {u.handle} quanto custou. Descartar avisa os denunciantes que não houve providência.
                     </p>
                     <label className="as-field">
-                      <span className="as-cap">Message to the reporters (optional)</span>
+                      <span className="as-cap">Mensagem aos denunciantes (opcional)</span>
                       <textarea
                         className="ds-input"
                         rows={2}
@@ -355,7 +352,7 @@ function ReportedRow({
                       />
                     </label>
                     <label className="as-field">
-                      <span className="as-cap">Message to {u.handle} (optional, sent if upheld)</span>
+                      <span className="as-cap">Mensagem para {u.handle} (opcional, enviada se aceita)</span>
                       <textarea
                         className="ds-input"
                         rows={2}
@@ -372,10 +369,10 @@ function ReportedRow({
                 {/* Triage marks the PLAYER, not each complaint — that is how the queue is
                     actually worked: you watch their matches and then make one call. */}
                 <button className="ds-btn ghost small" disabled={busy || u.open === 0} onClick={() => void triage('dismissed')}>
-                  Dismiss {u.open > 0 ? `(${u.open})` : ''}
+                  Descartar {u.open > 0 ? `(${u.open})` : ''}
                 </button>
                 <button className="ds-btn small" disabled={busy || u.open === 0} onClick={() => void triage('reviewed')}>
-                  Uphold {u.open > 0 ? `(${u.open})` : ''}
+                  Aceitar {u.open > 0 ? `(${u.open})` : ''}
                 </button>
               </div>
             </>
@@ -425,9 +422,9 @@ function ScoreReportQueue({
     if (
       smite > 0 &&
       !confirmed(
-        'Reject this claim and take',
-        `${smite} standing from the player who filed it`,
-        'Only for a claim made in bad faith.',
+        'Rejeitar esta reclamação e tirar',
+        `${smite} de reputação de quem a fez`,
+        'Só para reclamação feita de má-fé.',
       )
     )
       return;
@@ -441,12 +438,9 @@ function ScoreReportQueue({
 
   return (
     <>
-      <h2 className="ds-h2">Moderation · misscores</h2>
+      <h2 className="ds-h2">Moderação · placares errados</h2>
       <p className="ds-sub adm-sub">
-        Claims that a match scored wrong. Open the replay and check it, and correct the score
-        there if it should change: UPHELD records that the sim got it wrong, REJECTED closes it.
-        Smite only a claim that was made in bad faith. The filer is told either way. The count
-        beside each filer is how many of theirs have been rejected before.
+        Reclamações de que uma partida pontuou errado. Abra o replay, confira e corrija o placar lá se precisar mudar: ACEITA registra que a sim errou, REJEITAR encerra. Puna só uma reclamação feita de má-fé. Quem reclamou é avisado em qualquer caso. O número ao lado de cada um é quantas reclamações dele já foram rejeitadas.
       </p>
       <div className="sr-list">
         {rows.map((r) => (
@@ -462,16 +456,16 @@ function ScoreReportQueue({
               <span className="ds-badge">{GAME_LABEL[r.game] ?? r.game}</span>
               {r.reporterRejected > 0 && (
                 <span className="ds-badge warn">
-                  {r.reporterRejected} of {r.reporterFiled} rejected
+                  {r.reporterRejected} de {r.reporterFiled} rejeitadas
                 </span>
               )}
-              {r.corrected === true && <span className="ds-badge ok">Score corrected</span>}
-              {r.corrected === false && r.matchId && <span className="ds-badge">Score not corrected</span>}
+              {r.corrected === true && <span className="ds-badge ok">Placar corrigido</span>}
+              {r.corrected === false && r.matchId && <span className="ds-badge">Placar não corrigido</span>}
               <span className="ds-muted">{new Date(r.createdAt).toLocaleString()}</span>
             </div>
             <p className="adm-report-detail">{r.detail}</p>
             <label className="as-field sr-msg">
-              <span className="as-cap">Message to {r.reporterUsername ? `@${r.reporterUsername}` : r.reporterHandle} (optional)</span>
+              <span className="as-cap">Mensagem para {r.reporterUsername ? `@${r.reporterUsername}` : r.reporterHandle} (opcional)</span>
               <textarea
                 className="ds-input"
                 rows={2}
@@ -489,11 +483,11 @@ function ScoreReportQueue({
               {onWatchReplay &&
                 (r.replayId ? (
                   <button className="ds-btn ghost small" onClick={() => onWatchReplay(r.replayId!, r.matchId ?? undefined)}>
-                    WATCH
+                    ASSISTIR
                   </button>
                 ) : (
-                  <span className="ds-muted" title={r.matchId ? 'This match saved no replay' : 'This claim points at no stored match'}>
-                    no replay
+                  <span className="ds-muted" title={r.matchId ? 'Esta partida não salvou replay' : 'Esta reclamação não aponta para nenhuma partida salva'}>
+                    sem replay
                   </span>
                 ))}
               <button
@@ -501,14 +495,14 @@ function ScoreReportQueue({
                 disabled={busy === r.id}
                 onClick={() => resolve(r.id, 'upheld', 0)}
               >
-                UPHELD
+                ACEITA
               </button>
               <button
                 className="ds-btn ghost small"
                 disabled={busy === r.id}
                 onClick={() => resolve(r.id, 'rejected', 0)}
               >
-                REJECT
+                REJEITAR
               </button>
               {/* the smite, sized by the moderator. Three rungs rather than a free number:
                   "wrong", "wrong again", and "using the queue as a weapon" are the three
@@ -520,9 +514,9 @@ function ScoreReportQueue({
                   className="ds-btn danger small"
                   disabled={busy === r.id}
                   onClick={() => resolve(r.id, 'rejected', n)}
-                  title={`Reject and take ${n} standing points off ${r.reporterUsername ?? r.reporterHandle}`}
+                  title={`Rejeitar e tirar ${n} pontos de reputação de ${r.reporterUsername ?? r.reporterHandle}`}
                 >
-                  SMITE −{n}
+                  PUNIR −{n}
                 </button>
               ))}
             </div>

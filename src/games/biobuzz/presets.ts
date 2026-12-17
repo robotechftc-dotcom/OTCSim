@@ -77,7 +77,7 @@ const BB_STARTER_BUILDS: readonly RobotSpec[] = [
     //             π·(96/25.4)·312/60 = 61.7 in/s ÷ (0.20367 · 1.06 tank) = 286
     // The launcher is modelled as a front DUMPER at the default hood: chassis-fixed, so the
     // robot turns to aim, and it carries both POLLEN and NECTAR.
-    name: 'StarterBot', teamName: 'Kit robot · 6WD tank', teamNumber: 0,
+    name: 'StarterBot', teamName: 'Robô do kit · tanque 6WD', teamNumber: 0,
     length: 15, width: 16, // APPROX — kit side rails are ~15"; no kit publishes a width
     intake: 'sloped', massLb: 0, drivetrain: 'tank',
     driveRpm: 286, flywheelInertia: 0, canSort: false,
@@ -136,7 +136,7 @@ export const BB_REAL_PRESETS = BB_STARTER_BOTS.length;
 const BB_DEMO_LIFT: Partial<Record<string, BbMechSpec['lift']>> = {
   // a Box Tube at the BACK: the turret is on `center` and a placement point has to sit past a
   // chassis edge, so the back cell is free and puts the tube opposite the sweeper that feeds it.
-  Pollinator: { kind: 'vslide', mount: 'back' },
+  Polinizador: { kind: 'vslide', mount: 'back' },
 };
 
 /**

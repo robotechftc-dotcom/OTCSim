@@ -42,12 +42,12 @@ export function bypassLine(s: GateInput, buildClosed: boolean, channel: string):
   const biting = !!s.lockdown?.biting;
   if (!biting && !buildClosed) return null;
   if (biting && !a.passes) return null;
-  const as = a.admin ? 'an admin' : a.groups.length ? groupPhrase(a.groups) : null;
+  const as = a.admin ? 'um admin' : a.groups.length ? groupPhrase(a.groups) : null;
   if (!as) return null;
   if (siteClosedByServer(s.lockdown) || buildClosed) {
-    return `${channel === 'alpha' ? 'Alpha' : 'DSIM'} is closed to players. You’re in as ${as}.`;
+    return `${channel === 'alpha' ? 'O alfa' : 'O OTC Simulator'} está fechado para jogadores. Você está dentro como ${as}.`;
   }
-  return `New matches are paused for players. You can still start them as ${as}.`;
+  return `Novas partidas estão pausadas para jogadores. Você ainda pode começar como ${as}.`;
 }
 
 function groupPhrase(groups: AccessGroup[]): string {

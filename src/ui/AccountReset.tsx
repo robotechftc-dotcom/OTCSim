@@ -37,7 +37,7 @@ import { ENTRY_TOKEN } from './entryToken';
 export function AccountReset({ onAccount }: { onAccount: () => void }) {
   return (
     <>
-      <h1 className="ds-h1">Reset your password</h1>
+      <h1 className="ds-h1">Redefinir sua senha</h1>
       {!authEnabled ? (
         <AuthDisabled />
       ) : ENTRY_TOKEN ? (
@@ -70,18 +70,17 @@ function RequestLink() {
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Email a reset link</h2>
+        <h2 className="ds-panel-title">Enviar um link de redefinição</h2>
       </div>
       <div className="ds-panel-body stack start">
         {sent ? (
           <p className="ds-hint">
-            If an account exists for {email.trim()}, a reset link is on its way. It works once and
-            expires an hour after it is sent.
+            Se existir uma conta para {email.trim()}, um link de redefinição está a caminho. Ele funciona uma vez e expira uma hora depois de enviado.
           </p>
         ) : (
           <form className="ds-form" onSubmit={submit}>
             <label>
-              <span>Email</span>
+              <span>E-mail</span>
               <input
                 className="ds-input"
                 type="email"
@@ -98,7 +97,7 @@ function RequestLink() {
               {error}
             </div>
             <button className={`ds-btn primary${busy ? ' busy' : ''}`} type="submit" disabled={busy} aria-busy={busy}>
-              Send reset link
+              Enviar link de redefinição
             </button>
           </form>
         )}
@@ -134,12 +133,12 @@ function SetNewPassword({ token, onAccount }: { token: string; onAccount: () => 
     return (
       <div className="ds-panel">
         <div className="ds-panel-h">
-          <h2 className="ds-panel-title">Password changed</h2>
+          <h2 className="ds-panel-title">Senha alterada</h2>
         </div>
         <div className="ds-panel-body stack start">
-          <p className="ds-hint">Your password is set. Sign in with it to carry on.</p>
+          <p className="ds-hint">Sua senha está definida. Entre com ela para continuar.</p>
           <button className="ds-btn primary" onClick={() => setSignIn(true)}>
-            Sign in
+            Entrar
           </button>
         </div>
         {signIn && <AuthPanel onClose={onAccount} />}
@@ -151,20 +150,20 @@ function SetNewPassword({ token, onAccount }: { token: string; onAccount: () => 
      trip — then whatever the server said. ONE line, always present (`.ds-form-hint`
      reserves 1em), so the panel does not change height when it fills. */
   const message = tooShort
-    ? `Passwords need at least ${PASSWORD_MIN} characters.`
+    ? `A senha precisa ter pelo menos ${PASSWORD_MIN} caracteres.`
     : mismatch
-      ? 'Those two don’t match.'
+      ? 'As duas não são iguais.'
       : (failed?.message ?? '');
 
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Choose a new password</h2>
+        <h2 className="ds-panel-title">Escolha uma nova senha</h2>
       </div>
       <div className="ds-panel-body stack start">
         <form className="ds-form" onSubmit={submit}>
           <label>
-            <span>New password</span>
+            <span>Nova senha</span>
             <input
               className="ds-input"
               type="password"
@@ -178,7 +177,7 @@ function SetNewPassword({ token, onAccount }: { token: string; onAccount: () => 
             />
           </label>
           <label>
-            <span>New password again</span>
+            <span>Repita a nova senha</span>
             <input
               className="ds-input"
               type="password"
@@ -196,13 +195,12 @@ function SetNewPassword({ token, onAccount }: { token: string; onAccount: () => 
             {message}
           </div>
           <button className={`ds-btn primary${busy ? ' busy' : ''}`} type="submit" disabled={!canSubmit} aria-busy={busy}>
-            Set password
+            Definir senha
           </button>
         </form>
         {failed?.reason === 'invalid-token' && (
           <p className="ds-hint">
-            Reset links work once and expire an hour after they are sent. Ask for a new one from
-            the sign-in form.
+            Os links de redefinição funcionam uma vez e expiram uma hora depois de enviados. Peça um novo pelo formulário de login.
           </p>
         )}
       </div>

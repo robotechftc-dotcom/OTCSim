@@ -13,7 +13,7 @@ export interface ShellState {
   game: string;
 }
 
-let state: ShellState = { inMatch: false, game: 'decode' };
+let state: ShellState = { inMatch: false, game: 'biobuzz' };
 const subs = new Set<() => void>();
 
 export function setShellState(patch: Partial<ShellState>): void {

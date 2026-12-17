@@ -17,8 +17,8 @@
  * owner.
  */
 export function adminFail(action: string): string {
-  return `Couldn’t ${action}. ${ADMIN_FAIL_WHY}`;
+  return `Não foi possível ${action}. ${ADMIN_FAIL_WHY}`;
 }
 
 /** the second sentence alone, for `ListState`, whose error headline is the first */
-export const ADMIN_FAIL_WHY = 'The server or database is unreachable, or this account is no longer an admin.';
+export const ADMIN_FAIL_WHY = 'O servidor ou o banco de dados está inacessível, ou esta conta não é mais admin.';

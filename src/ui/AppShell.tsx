@@ -27,8 +27,8 @@ function PresenceChip({ p }: { p: Presence }) {
   return (
     <span className="ds-presence">
       <span className="ds-presence-dot" />
-      <b>{p.online}</b> online
-      {p.signedIn > 0 && <span className="ds-presence-sub">· {p.signedIn} signed in</span>}
+      <b>{p.online}</b> on-line
+      {p.signedIn > 0 && <span className="ds-presence-sub">· {p.signedIn} conectados</span>}
     </span>
   );
 }
@@ -223,30 +223,30 @@ export function AppShell({
               give each one its own row instead of breaking wherever the width runs out. */}
           <span className="ds-foot-group">
             <FootLink href={`/${game}/download`} go={onDownload}>
-              Download
+              Baixar
             </FootLink>
             <FootLink href={`/${game}/contributors`} go={onContributors}>
-              Contributors
+              Colaboradores
             </FootLink>
             {/* hidden until the tier is actually open for business - see
                 SUPPORT_ENABLED. A link to a page that cannot take a payment is a
                 dead end, and a broken purchase path is a cited AdSense rejection. */}
             {SUPPORT_ENABLED && (
               <FootLink href={`/${game}/donate`} go={onDonate}>
-                Support
+                Apoiar
               </FootLink>
             )}
             <FootLink href={`/${game}/changelogs`} go={onChangelog}>
-              Changes
+              Novidades
             </FootLink>
           </span>
           <span className="ds-foot-group">
             <FootLink href={`/${game}/privacy`} go={onPrivacy} legal>
-              Privacy
+              Privacidade
             </FootLink>
             <ConsentLink onPrivacy={onPrivacy} />
             <FootLink href={`/${game}/terms`} go={onTerms} legal>
-              Terms
+              Termos
             </FootLink>
           </span>
         </span>
@@ -340,7 +340,7 @@ function ConsentLink({ onPrivacy }: { onPrivacy: () => void }) {
         }, 0);
       }}
     >
-      Data
+      Dados
     </button>
   );
 }

@@ -59,7 +59,7 @@ export function VerifyCodeForm({
   return (
     <form className="ds-verifycode" onSubmit={submit}>
       <label htmlFor={id} className="ds-sr">
-        Verification code
+        Código de confirmação
       </label>
       <div className="ds-field-row">
         <input
@@ -67,7 +67,7 @@ export function VerifyCodeForm({
           className="ds-input code grow"
           inputMode="numeric"
           autoComplete="one-time-code"
-          placeholder="Code"
+          placeholder="Código"
           maxLength={CODE_MAX}
           value={code}
           onChange={(e) => {
@@ -83,7 +83,7 @@ export function VerifyCodeForm({
           disabled={busy || !normalizeCode(code)}
           aria-busy={busy}
         >
-          {busy ? 'Verifying…' : 'Verify'}
+          {busy ? 'Confirmando…' : 'Confirmar'}
         </button>
       </div>
       <div id={`${id}-msg`} className={`ds-form-hint${error ? ' err' : ''}`} role="alert">
@@ -127,8 +127,8 @@ function Inline({ onVerified }: { onVerified?: () => void }) {
     <div className="ds-verifyinline">
       <p className="ds-hint">
         {send === 'sent'
-          ? `A new code is on its way to ${email}.`
-          : `Enter the code we emailed to ${email}, or send a new one.`}
+          ? `Um novo código está a caminho de ${email}.`
+          : `Digite o código que mandamos para ${email}, ou peça um novo.`}
       </p>
       <VerifyCodeForm email={email} onVerified={onVerified} id="ds-inline-code" />
       <div className="ds-field-row">
@@ -139,7 +139,7 @@ function Inline({ onVerified }: { onVerified?: () => void }) {
           disabled={send === 'sending'}
           aria-busy={send === 'sending'}
         >
-          Send a new code
+          Enviar um novo código
         </button>
         {send === 'error' && <span className="ds-hint err">{sendError}</span>}
       </div>

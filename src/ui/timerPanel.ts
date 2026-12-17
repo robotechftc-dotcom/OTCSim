@@ -13,12 +13,12 @@ export function fmtTime(s: number): string {
 }
 
 const PHASE_LABEL: Record<HudSnapshot['phase'], string> = {
-  pre: 'PRE-MATCH',
-  auto: 'AUTONOMOUS',
-  transition: 'TRANSITION',
-  teleop: 'DRIVER-CONTROLLED',
+  pre: 'PRÉ-PARTIDA',
+  auto: 'AUTÔNOMO',
+  transition: 'TRANSIÇÃO',
+  teleop: 'CONTROLADO PELO PILOTO',
   post: 'FINAL',
-  freeplay: 'FREE DRIVE',
+  freeplay: 'PILOTAGEM LIVRE',
 };
 
 type TimerHud = Pick<HudSnapshot, 'phase' | 'timeLeft' | 'resultFinal'>;
@@ -31,9 +31,9 @@ export function timerPanel(hud: TimerHud): { cls: string; label: string; time: s
     // FINAL only once the score is final: between the buzzer and the field coming to rest it
     // can still change, and the bar must not call it FINAL beside it
     label: endgame
-      ? 'END GAME'
+      ? 'FINAL DA PARTIDA'
       : hud.phase === 'post' && !hud.resultFinal
-        ? 'MATCH OVER'
+        ? 'PARTIDA ENCERRADA'
         : PHASE_LABEL[hud.phase],
     time: hud.phase === 'post' ? '0:00' : fmtTime(hud.timeLeft),
   };

@@ -104,9 +104,9 @@ function dialText(v: number, step: number): string {
 
 /** hover text for a double turret's cell that cannot take `which` turret, or undefined. */
 function twinCellBlock(m: BbMountPos, at: BbMountPos, other: BbMountPos, otherName: string): string | undefined {
-  if (m === 'center') return 'A double turret can’t use the centre: it neighbours every cell';
-  if (m === other) return `The ${otherName} turret is here`;
-  if (m !== at && bbCellsAdjacent(m, other)) return `Too close to the ${otherName} turret`;
+  if (m === 'center') return 'Uma torreta dupla não pode usar o centro: ele é vizinho de todas as células';
+  if (m === other) return `A torreta de ${otherName} está aqui`;
+  if (m !== at && bbCellsAdjacent(m, other)) return `Perto demais da torreta de ${otherName}`;
   return undefined;
 }
 
@@ -116,7 +116,7 @@ type BbCellMark = 'turret' | 'nectar' | 'dumper' | 'tube';
 /** a cell's mark in words, for its accessible name — the glyph itself is `aria-hidden`. */
 const BB_CELL_MARK_NAMES: Record<BbCellMark, string> = {
   turret: 'turret',
-  nectar: 'NECTAR turret',
+  nectar: 'Torreta de NECTAR',
   dumper: 'dumper',
   tube: 'Box tube',
 };
@@ -222,7 +222,7 @@ function BbChassisMap({
               strokeLinejoin="round"
             />
           </svg>
-          Front
+          Frente
         </span>
         <div className="bb-map-grid">
           {BB_MOUNT_POSITIONS.map((m) => {
@@ -366,11 +366,11 @@ export function BiobuzzBuilder({ spec, setSpec }: BiobuzzBuilderProps) {
   return (
     <>
       {/* ---- FRAME: first, and re-clamped live by the mechanism blocks below it ---- */}
-      <h3 className="ds-subh">Frame</h3>
+      <h3 className="ds-subh">Estrutura</h3>
       <div className="ds-fields">
         <label className="ds-field">
           <span className="cap">
-            Length <span className="val">{dialText(spec.length, BB_SIZE_STEP)}&quot;</span>
+            Comprimento <span className="val">{dialText(spec.length, BB_SIZE_STEP)}&quot;</span>
           </span>
           <input
             className="ds-range"
@@ -386,7 +386,7 @@ export function BiobuzzBuilder({ spec, setSpec }: BiobuzzBuilderProps) {
         </label>
         <label className="ds-field">
           <span className="cap">
-            Width <span className="val">{dialText(spec.width, BB_SIZE_STEP)}&quot;</span>
+            Largura <span className="val">{dialText(spec.width, BB_SIZE_STEP)}&quot;</span>
           </span>
           <input
             className="ds-range"
@@ -402,7 +402,7 @@ export function BiobuzzBuilder({ spec, setSpec }: BiobuzzBuilderProps) {
         </label>
         <label className="ds-field">
           <span className="cap">
-            Mass <span className="val">{dialText(spec.massLb, BB_MASS_STEP)} lb</span>
+            Massa <span className="val">{dialText(spec.massLb, BB_MASS_STEP)} lb</span>
           </span>
           <input
             className="ds-range"
@@ -423,7 +423,7 @@ export function BiobuzzBuilder({ spec, setSpec }: BiobuzzBuilderProps) {
             POLLEN, not "balls": it is the word on the field. */}
         <label className="ds-field wide">
           <span className="cap">
-            Hopper{' '}
+            Depósito{' '}
             <span className="val">
               {store} / {dials.storage.max} pollen
             </span>
@@ -446,7 +446,7 @@ export function BiobuzzBuilder({ spec, setSpec }: BiobuzzBuilderProps) {
             to fold to start and there is no stow height to declare. */}
         <label className="ds-field">
           <span className="cap">
-            Height <span className="val">{dialText(deployed, 1)}&quot;</span>
+            Altura <span className="val">{dialText(deployed, 1)}&quot;</span>
           </span>
           <input
             className="ds-range"
@@ -495,7 +495,7 @@ export function BiobuzzBuilder({ spec, setSpec }: BiobuzzBuilderProps) {
 
 
       {/* ---- LAUNCHER ---- */}
-      <h3 className="ds-subh">Launcher</h3>
+      <h3 className="ds-subh">Lançador</h3>
       {/* THREE cards: a launcher is mandatory, so there is no "none" to offer. `card4`, not
           `three`: a fixed three-up squeezed each blurb to one word a line on a phone. */}
       <div className="ds-opts card4">
@@ -523,7 +523,7 @@ export function BiobuzzBuilder({ spec, setSpec }: BiobuzzBuilderProps) {
           on the floor, so a front sweeper feeding a front dumper is a legal build. */}
       {launcher.kind === 'turret' && (
         <BbChassisMap
-          caption="Turret position"
+          caption="Posição da torreta"
           cells={BB_MOUNT_POSITIONS}
           at={launcher.mount}
           marks={tubeMarks}
@@ -536,7 +536,7 @@ export function BiobuzzBuilder({ spec, setSpec }: BiobuzzBuilderProps) {
         // screens apart on a narrow build column.
         <div className="ds-fields">
           <BbChassisMap
-            caption="POLLEN turret"
+            caption="Torreta de POLLEN"
             mark="turret"
             cells={BB_MOUNT_POSITIONS}
             at={launcher.mount}
@@ -545,7 +545,7 @@ export function BiobuzzBuilder({ spec, setSpec }: BiobuzzBuilderProps) {
             onPick={pickLauncherMount}
           />
           <BbChassisMap
-            caption="NECTAR turret"
+            caption="Torreta de NECTAR"
             mark="nectar"
             cells={BB_MOUNT_POSITIONS}
             at={mount2}
@@ -560,7 +560,7 @@ export function BiobuzzBuilder({ spec, setSpec }: BiobuzzBuilderProps) {
         // frame rather than left out: a dumper's launch line spans a whole side, so a corner is
         // not a place it can be built, and showing the frame is what says so.
         <BbChassisMap
-          caption="Firing edge"
+          caption="Lado de disparo"
           cells={BB_SHOOTER_EDGES}
           at={launcher.mount}
           marks={tubeMarks}
@@ -574,16 +574,16 @@ export function BiobuzzBuilder({ spec, setSpec }: BiobuzzBuilderProps) {
           the turret's said that the control it does not have is not needed, which is a sentence
           about an absence (`docs/ui-standard.md` §8). */}
       {!bbIsTurreted(launcher) && (
-        <p className="ds-hint">Lobs its load from up to {BB_DUMP_MAX_DIST} in away.</p>
+        <p className="ds-hint">Arremessa a carga de até {BB_DUMP_MAX_DIST} pol de distância.</p>
       )}
 
 
       {/* ---- FLOWER SCORING: the Box Tube ---- */}
-      <h3 className="ds-subh">Flower scoring</h3>
+      <h3 className="ds-subh">Pontuação nas FLOWERS</h3>
       {/* label-only, so `mini` chips — the same size as every other label-only pick in the builder */}
       <div className="ds-opts two">
         <button className={`ds-opt mini ${lift === null ? 'on' : ''}`} aria-pressed={lift === null} onClick={() => pickLift(null)}>
-          <span className="ot">None</span>
+          <span className="ot">Nenhuma</span>
         </button>
         {BB_LIFT_KINDS.map((k) => (
           <button
@@ -602,13 +602,13 @@ export function BiobuzzBuilder({ spec, setSpec }: BiobuzzBuilderProps) {
            frame, never a target: the placement point has to sit past a chassis edge to reach a
            FLOWER. No height dial — a tube places at a point. */
         <BbChassisMap
-          caption="Tube position"
+          caption="Posição do tubo"
           cells={BB_LIFT_POSITIONS}
           at={lift.mount}
           marks={launcherMarks}
           blocked={(m) =>
             lift.mount !== m && blockers.some((b) => mountsClash({ pos: m, spansEdge: false }, b))
-              ? 'The launcher is mounted here'
+              ? 'O lançador está montado aqui'
               : undefined
           }
           onPick={pickLiftMount}

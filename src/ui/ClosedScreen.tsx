@@ -23,14 +23,14 @@ export function ClosedScreen() {
   const alpha = appChannel() === 'alpha';
   const lock = site.lockdown?.scope === 'site' && site.lockdown.biting ? site.lockdown : null;
 
-  const title = alpha ? 'Alpha is closed' : 'DSIM is closed';
+  const title = alpha ? 'O alfa está fechado' : 'O OTC Simulator está fechado';
   const message =
     lock?.message?.trim() ||
-    (alpha ? 'The alpha is open to testers only. DSIM itself is open as usual.' : 'DSIM is closed for now. Check back soon.');
+    (alpha ? 'O alfa está aberto só para testadores. O simulador em si está aberto normalmente.' : 'O OTC Simulator está fechado por enquanto. Volte em breve.');
   const redirect = lock?.redirectUrl || (alpha || BUILD_CLOSED ? PROD_URL : null);
-  const redirectLabel = lock?.redirectLabel || 'Go to DSIM';
+  const redirectLabel = lock?.redirectLabel || 'Ir para o OTC Simulator';
   const back = lock?.endsAt
-    ? `Back around ${new Date(lock.endsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
+    ? `Volta por volta das ${new Date(lock.endsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
     : null;
   const groups: AccessGroup[] = lock ? lock.bypass : BUILD_CLOSED ? [...ACCESS_GROUPS] : [];
 
@@ -44,8 +44,8 @@ export function ClosedScreen() {
       <div className="ds-closed-card">
         <div className="ds-closed-brand">
           <Logo size={40} radius={10} />
-          <span className="ds-closed-word">DSIM</span>
-          {alpha && <span className="ds-badge">Alpha</span>}
+          <span className="ds-closed-word">OTC Simulator</span>
+          {alpha && <span className="ds-badge">Alfa</span>}
         </div>
         <h1 id="ds-closed-title" className="ds-closed-title">
           {title}
@@ -98,18 +98,18 @@ function AccessRow({
   }, [uid, session.isPending, site.access]);
 
   const who = groups.length
-    ? `${listOf(groups.map((g) => ACCESS_GROUP_LABEL[g].toLowerCase() + 's'))} can sign in to continue.`
-    : 'Admins can sign in to continue.';
+    ? `${listOf(groups.map((g) => ACCESS_GROUP_LABEL[g].toLowerCase() + 's'))} podem entrar para continuar.`
+    : 'Admins podem entrar para continuar.';
 
   let body: ReactNode;
   if (site.checking || session.isPending) {
-    body = <p className="ds-closed-note">Checking your account…</p>;
+    body = <p className="ds-closed-note">Verificando sua conta…</p>;
   } else if (!site.reachable && site.loaded) {
     body = (
       <>
-        <p className="ds-closed-note">Couldn’t reach the DSIM server to check your access.</p>
+        <p className="ds-closed-note">Não foi possível conectar ao servidor para verificar seu acesso.</p>
         <button className="ds-btn ghost small" onClick={() => void loadSiteStatus({ forceToken: true })}>
-          Try again
+          Tentar de novo
         </button>
       </>
     );
@@ -117,7 +117,7 @@ function AccessRow({
     body = (
       <>
         <p className="ds-closed-note">
-          Signed in as <b>{user.name || 'your account'}</b>. This account doesn’t have access.
+          Conectado como <b>{user.name || 'sua conta'}</b>. Esta conta não tem acesso.
         </p>
         <button
           className="ds-btn ghost small"
@@ -126,7 +126,7 @@ function AccessRow({
             void Promise.resolve(authClient!.signOut()).then(() => recheckAccess());
           }}
         >
-          Sign out
+          Sair
         </button>
       </>
     );
@@ -135,7 +135,7 @@ function AccessRow({
       <>
         <p className="ds-closed-note">{sentenceCase(who)}</p>
         <button ref={focusFirst} className="ds-btn small" onClick={() => setAuthOpen(true)}>
-          Sign in
+          Entrar
         </button>
       </>
     );
@@ -150,6 +150,6 @@ function AccessRow({
 
 function listOf(xs: string[]): string {
   if (xs.length <= 1) return xs.join('');
-  return `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+  return `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`;
 }
 const sentenceCase = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);

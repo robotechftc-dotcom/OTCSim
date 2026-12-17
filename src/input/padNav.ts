@@ -179,9 +179,9 @@ export interface PadGlyphs {
 
 export const PAD_GLYPHS: Record<PadFamily, PadGlyphs> = {
   xbox: { confirm: 'A', back: 'B', secondary: 'X', primary: 'Y', lb: 'LB', rb: 'RB', start: 'Menu' },
-  playstation: { confirm: '✕', back: '○', secondary: '□', primary: '△', lb: 'L1', rb: 'R1', start: 'Options' },
+  playstation: { confirm: '✕', back: '○', secondary: '□', primary: '△', lb: 'L1', rb: 'R1', start: 'Opções' },
   nintendo: { confirm: 'A', back: 'B', secondary: 'Y', primary: 'X', lb: 'L', rb: 'R', start: '+' },
-  generic: { confirm: '1', back: '2', secondary: '3', primary: '4', lb: 'L1', rb: 'R1', start: 'Start' },
+  generic: { confirm: '1', back: '2', secondary: '3', primary: '4', lb: 'L1', rb: 'R1', start: 'Começar' },
 };
 
 /**

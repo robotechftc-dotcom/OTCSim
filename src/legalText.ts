@@ -82,6 +82,14 @@ export function legalVersionOf(updated: string): string {
 /** the revision an acceptance is stored as (`profiles.terms_version`, migration 0040) */
 export const LEGAL_VERSION = legalVersionOf(LEGAL_UPDATED);
 
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+/** `LEGAL_UPDATED` escrito em português ("25 de setembro de 2026"), só para exibir. A
+ *  versão gravada no banco continua vindo de `LEGAL_UPDATED`, que fica em inglês. */
+export const LEGAL_UPDATED_PT = ((): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(LEGAL_VERSION);
+  return m ? `${Number(m[3])} de ${MESES[Number(m[2]) - 1]} de ${m[1]}` : LEGAL_UPDATED;
+})();
+
 /**
  * SHOULD THIS ACCOUNT BE ASKED TO ACCEPT THE TERMS? A pure function, so the one rule
  * that decides whether a blocking dialog appears is testable without a browser, a
@@ -135,8 +143,10 @@ export const LEGAL_CONTACT = 'genius0412.tech@gmail.com';
  * LLC, a different state), update BOTH of these and the date above: the governing
  * law clause in TERMS_MD reads from them.
  */
-export const LEGAL_OPERATOR = 'Dohun Kim';
-export const LEGAL_JURISDICTION = 'the Commonwealth of Massachusetts, United States';
+// OTC: a Robotech precisa preencher quem opera ESTA instalação. Enquanto começar com '[', a
+// página de Termos mostra o aviso de "termos incompletos" (LEGAL_IDENTIFIED abaixo).
+export const LEGAL_OPERATOR = '[operador a definir pela Robotech]';
+export const LEGAL_JURISDICTION = '[lei aplicável a definir]';
 
 /** true once the placeholders above have been filled in. The Terms page shows a
  *  visible warning while this is false, so an unfinished contract cannot quietly
@@ -145,397 +155,382 @@ export const LEGAL_IDENTIFIED =
   !LEGAL_OPERATOR.startsWith('[') && !LEGAL_JURISDICTION.startsWith('[');
 
 export const PRIVACY_MD = `
-DSIM is a free FTC driver-practice simulator. This policy explains what the app
-collects, why, and what you can do about it. It is written to be read, not to be
-skimmed past — it is short because the app genuinely collects very little.
+O OTC Simulator é um simulador gratuito de treino de pilotagem para FTC, baseado no DSIM. Esta
+política explica o que o app coleta, por quê, e o que você pode fazer a respeito. Ela foi
+escrita para ser lida, não para ser pulada — é curta porque o app de fato coleta muito pouco.
 
-## The short version
+## A versão curta
 
-You can play the entire single-player simulator **without an account and without
-sending us anything**. Signing in is only required for multiplayer, leaderboards,
-and saved records. If you never sign in, nothing below about accounts applies to you.
+Você pode jogar todo o simulador de um jogador **sem conta e sem nos enviar nada**. O login
+só é necessário para multijogador, rankings, recordes salvos e torneios. Se você nunca
+entrar, nada do que está abaixo sobre contas se aplica a você.
 
-## What is stored on your own device
+## O que fica guardado no seu dispositivo
 
-DSIM sets no cookies. What it uses instead is your browser’s own storage, and none of
-it is transmitted unless you sign in and your settings sync to your account. There are
-three kinds:
+O simulador não usa cookies. No lugar deles, usa o armazenamento do próprio navegador, e nada
+disso é transmitido, a menos que você entre e suas configurações sincronizem com sua conta.
+Há três tipos:
 
-- **Needed to play**: the match you are in, so a reload rejoins it instead of
-  abandoning your alliance; your settings, robot builds and control bindings; the
-  practice runs and self-hosted matches waiting to reach your account, with the input
-  logs that reproduce them.
-- **Your preferences**: theme, 2D or 3D, graphics quality, prediction, which
-  announcements you have read, whether a panel is open. None of these is needed to
-  play.
-- **Analytics**: nothing at all. The measurement described below is cookieless: it
-  sets no identifier, writes nothing to this device, and there is nothing here for it
-  to read on your next visit.
+- **Necessários para jogar**: a partida em que você está, para que recarregar volte a ela em
+  vez de abandonar sua aliança; suas configurações, montagens de robô e atalhos de controle;
+  as corridas de treino e partidas auto-hospedadas esperando chegar à sua conta, com os
+  registros de entrada que as reproduzem.
+- **Suas preferências**: tema, 2D ou 3D, qualidade gráfica, previsão, quais comunicados você
+  já leu, se um painel está aberto. Nada disso é necessário para jogar.
+- **Estatísticas de uso**: nada. A medição descrita abaixo não usa cookies: não define
+  identificador, não grava nada neste dispositivo e não há nada aqui para ela ler na sua
+  próxima visita.
 
-**Every key is listed on this page**, under “Your data” below, with what it holds and
-when it goes away. That table is generated from the list the app itself uses, so it
-cannot drift out of step with the code the way a hand-written list does.
+**Cada chave está listada nesta página**, em “Seus dados” abaixo, com o que ela guarda e
+quando some. Essa tabela é gerada a partir da lista que o próprio app usa, então não pode
+ficar desatualizada em relação ao código, como uma lista escrita à mão ficaria.
 
-Clearing your browser data removes all of it. There is no recovery, and we keep no
-copy unless you were signed in.
+Limpar os dados do navegador remove tudo. Não há recuperação, e não guardamos cópia, a menos
+que você estivesse logado.
 
-## What is stored on our servers
+## O que fica guardado nos nossos servidores
 
-Only if you create an account:
+Só se você criar uma conta:
 
-- **Identity**: your email address and display name, handled by our authentication
-  provider. If you sign in with Google, we receive your email and name from Google;
-  we never see your Google password.
-- **Profile**: your chosen username and public handle.
-- **Settings**: the same settings blob described above, so your setup follows you
-  between devices.
-- **Gameplay records**: scores, game mode, drivetrain, and timestamps for record
-  runs and ranked matches.
-- **Replays**: the random seed, robot configurations, and per-tick inputs needed to
-  reconstruct a match. A replay contains no personal information beyond the robot
-  setups and the account it belongs to.
-- **Ranking**: your Glicko-2 rating, deviation, and match history.
-- **Social**: friend requests, friendships, blocks, room invites, and an online or
-  last-seen status if you use those features.
-- **Robot presets**: the names and specifications you save.
+- **Identidade**: seu e-mail e nome de exibição, tratados pelo nosso provedor de
+  autenticação. Se você entrar com o Google, recebemos seu e-mail e nome do Google; nunca
+  vemos sua senha do Google.
+- **Perfil**: o nome de usuário que você escolheu e seu identificador público.
+- **Configurações**: o mesmo conjunto de configurações descrito acima, para que sua
+  preparação acompanhe você entre dispositivos.
+- **Registros de jogo**: placares, modo de jogo, tração e horários de corridas de recorde,
+  partidas ranqueadas e partidas de torneio.
+- **Replays**: a semente aleatória, as configurações dos robôs e as entradas de cada passo
+  necessárias para reconstruir uma partida. Um replay não contém nenhuma informação pessoal
+  além das montagens dos robôs e da conta a que pertence.
+- **Ranking**: seu rating Glicko-2, desvio e histórico de partidas.
+- **Social**: pedidos de amizade, amizades, bloqueios, convites para salas e um status
+  on-line ou de visto por último, se você usar esses recursos.
+- **Torneios**: inscrições da sua equipe, súmulas das partidas, cartões e a seleção de
+  alianças.
+- **Robôs salvos**: os nomes e especificações que você salva.
 
-Our game servers also process your IP address to route your connection, as any
-network service must. It is not stored in the database or used to build a profile.
+Nossos servidores de jogo também processam seu endereço IP para rotear sua conexão, como
+qualquer serviço de rede precisa. Ele não é guardado no banco de dados nem usado para montar
+um perfil.
 
-## Usage measurement, and why it cannot identify you
+## Medição de uso, e por que ela não consegue identificar você
 
-We count how DSIM is used — which pages are reached, roughly where from, on what kind
-of device — because otherwise we are tuning a free tool by guesswork. This is measured
-by our own servers, not by an advertising network, and it is built so that it is unable
-to identify or follow you rather than merely promising not to.
+Contamos como o simulador é usado — quais páginas são acessadas, mais ou menos de onde, em
+que tipo de dispositivo — porque, sem isso, estaríamos ajustando uma ferramenta gratuita no
+chute. Isso é medido pelos nossos próprios servidores, não por uma rede de anúncios, e foi
+construído para ser incapaz de identificar ou seguir você, e não apenas para prometer que
+não vai.
 
-**What a page view records.** The page you reached (with the address stripped of its
-query string, and of anything that identifies a match, a player or a room), the site
-that linked you, reduced to a bare host name, your country, your device type, operating
-system and browser family, a coarse screen-size bucket, your language, and which build
-of DSIM you are running.
+**O que uma visualização de página registra.** A página acessada (com o endereço sem a query
+string e sem nada que identifique uma partida, um jogador ou uma sala), o site que trouxe
+você, reduzido ao nome do host, seu país, tipo de dispositivo, sistema operacional e família
+do navegador, uma faixa aproximada de tamanho de tela, seu idioma e qual versão do simulador
+você está usando.
 
-**What it never records.** Your IP address, your full browser user-agent string, your
-account, your name, your email, your screen's exact size, what you click, or anything
-you type. None of those is a column in any table this measurement writes.
+**O que ela nunca registra.** Seu endereço IP, o user-agent completo do navegador, sua
+conta, seu nome, seu e-mail, o tamanho exato da sua tela, onde você clica ou qualquer coisa
+que você digita. Nada disso é uma coluna em qualquer tabela que essa medição grava.
 
-**How a visit is counted without identifying you.** We need to tell two visits apart to
-count visitors at all. Instead of giving your browser an identifier, our server takes
-your IP address and browser user-agent, mixes them with a random secret that is
-generated fresh every day, and keeps only a short, one-way fingerprint of the result.
-The address and the user-agent are discarded immediately and never stored. **The day's
-secret is destroyed after two days**, at which point that fingerprint cannot be traced
-back to a browser by anyone, including us.
+**Como uma visita é contada sem identificar você.** Precisamos distinguir duas visitas para
+contar visitantes. Em vez de dar um identificador ao seu navegador, nosso servidor pega seu
+endereço IP e o user-agent, mistura com um segredo aleatório gerado de novo todo dia e guarda
+só uma impressão curta e de mão única do resultado. O endereço e o user-agent são descartados
+na hora e nunca guardados. **O segredo do dia é destruído depois de dois dias**, e a partir
+daí ninguém, nem nós, consegue ligar essa impressão a um navegador.
 
-The consequence is deliberate and worth stating plainly: **the same person visiting on
-two days is two visitors**, and nothing we hold can join them. Nobody can be followed
-across days, across devices, or from one site to another, and a visitor count over a
-week is a sum of daily counts rather than a count of people.
+A consequência é proposital e vale dizer com clareza: **a mesma pessoa visitando em dois dias
+conta como dois visitantes**, e nada do que guardamos consegue juntá-los. Ninguém pode ser
+seguido entre dias, entre dispositivos ou de um site para outro, e uma contagem de
+visitantes numa semana é a soma das contagens diárias, não uma contagem de pessoas.
 
-**How long it is kept.** The individual page-view records are deleted after 30 days.
-What outlives them is totals — how many views a page had on a given day, how many
-visitors came from a given country — with nothing in them that refers to a visit.
-Until September 2026 our website host also counted visits for us, cookieless; that count
-is switched off, and only its daily totals of the same kind were kept.
+**Por quanto tempo fica guardado.** Os registros individuais de visualização são apagados
+depois de 30 dias. O que sobrevive são totais — quantas visualizações uma página teve num
+dia, quantos visitantes vieram de um país — sem nada que se refira a uma visita.
 
-**Turning it off.** A switch under “Your data” below stops every beacon from this
-browser the moment you set it. The desktop app and self-hosted servers send nothing at
-any time.
+**Como desligar.** Uma chave em “Seus dados” abaixo interrompe todos os envios deste
+navegador assim que você a muda. O app para computador e os servidores auto-hospedados nunca
+enviam nada.
 
-## Live status while you are connected
+## Status ao vivo enquanto você está conectado
 
-To run matchmaking, host matches and keep the service healthy, each game server
-keeps a **live snapshot** of what is happening on it right now. This is operational
-state, not history:
+Para rodar a busca de partidas, hospedar partidas e manter o serviço saudável, cada servidor
+de jogo mantém um **retrato ao vivo** do que está acontecendo nele agora. Isso é estado
+operacional, não histórico:
 
-- **If you are signed in**, the snapshot can include your account id, a coarse
-  activity (in menus / in a lobby / in a match), the room code of a match you are
-  in, and whether you are waiting in a ranked queue and for how long.
-- **If you are not signed in**, your session appears with the same coarse activity,
-  identified by a **connection id**. That id is the one our server generates to
-  route messages on your socket: it is **not** your IP address, **not** a device
-  fingerprint, it is stored nowhere else, and it **ceases to exist when you
-  disconnect** — reconnecting gives you a completely unrelated one. It can tell two
-  sessions that are live at the same moment apart. It cannot link you to anything
-  you did before, or to any other session.
-- **For nobody** do we record which screen or menu you are looking at, what you
-  click, or your inputs.
+- **Se você está logado**, o retrato pode incluir o ID da sua conta, uma atividade
+  aproximada (nos menus / num lobby / numa partida), o código da sala de uma partida em que
+  você está e se você está esperando numa fila ranqueada, e há quanto tempo.
+- **Se você não está logado**, sua sessão aparece com a mesma atividade aproximada,
+  identificada por um **ID de conexão**. Esse ID é o que nosso servidor gera para rotear
+  mensagens no seu socket: **não** é seu endereço IP, **não** é uma impressão digital do
+  dispositivo, não é guardado em nenhum outro lugar e **deixa de existir quando você
+  desconecta** — reconectar gera um totalmente diferente. Ele distingue duas sessões ativas
+  ao mesmo tempo. Não consegue ligar você a nada que fez antes, nem a outra sessão.
+- **De ninguém** registramos qual tela ou menu está aberto, onde clica ou suas entradas.
 
-Every snapshot is **overwritten by the next one** a few seconds later, and a
-server's entry disappears when it stops reporting. Nothing here accumulates into a
-timeline, so it cannot be used to reconstruct what anyone was doing earlier.
+Cada retrato é **sobrescrito pelo seguinte** poucos segundos depois, e o registro de um
+servidor some quando ele para de reportar. Nada aqui se acumula numa linha do tempo, então
+não pode ser usado para reconstruir o que alguém fazia antes.
 
-Separately, matches in progress are **listed publicly** so anyone can spectate
-them, including the display names and team numbers of the players in them. That
-list is what the “Watch Live” screen shows.
+À parte disso, as partidas em andamento são **listadas publicamente** para que qualquer um
+possa assistir, incluindo os nomes de exibição e números de equipe dos jogadores. É essa a
+lista que a tela “Assistir ao vivo” mostra.
 
-## Site administrators
+## Administradores do site
 
-Administrators of DSIM can see the live snapshot described above, for moderation
-(investigating cheating or abuse) and for keeping the servers running. Concretely,
-an administrator can see every connected session — signed-in accounts by name, and
-sessions without an account by the temporary connection id described above — along
-with the coarse activity, the room, and the ranked queue state for each. They
-**cannot** see which screen you are on, your inputs, your messages, or any history
-of your activity, and the connection id gives them no way to recognise a returning
-visitor.
+Os administradores do simulador podem ver o retrato ao vivo descrito acima, para moderação
+(investigar trapaça ou abuso) e para manter os servidores funcionando. Na prática, um
+administrador pode ver todas as sessões conectadas — contas logadas pelo nome, e sessões sem
+conta pelo ID de conexão temporário descrito acima — com a atividade aproximada, a sala e o
+estado da fila ranqueada de cada uma. Eles **não** conseguem ver em qual tela você está, suas
+entradas, suas mensagens ou qualquer histórico da sua atividade, e o ID de conexão não dá
+como reconhecer um visitante que volta.
 
-Administrators can also put DSIM into **maintenance**, which pauses new matches for
-everyone else while an update or a season reset is applied, or **close the site**, which
-shows a page saying so in place of the app. When one is scheduled or running you will see
-a banner or that page. An account can be put in a tester group (beta tester, developer or
-contributor) that may use a closed site; the group is included in your data export.
+Os administradores também podem colocar o simulador em **manutenção**, que pausa novas
+partidas para todos os outros enquanto uma atualização ou um reinício de temporada é
+aplicado, ou **fechar o site**, que mostra uma página avisando no lugar do app. Quando isso
+estiver programado ou acontecendo, você verá um aviso ou essa página. Uma conta pode ser
+colocada num grupo de testes (testador beta, desenvolvedor ou colaborador) que pode usar um
+site fechado; o grupo aparece na exportação dos seus dados.
 
-Administrators can also **watch a live match without appearing in the spectator
-count** that players see. We are stating this rather than leaving it implicit: the
-count shown during a match reflects ordinary spectators, and an administrator
-observing for moderation is deliberately not included in it. Matches are already
-publicly spectatable by anyone, so this changes who is *visible*, not what is.
+Os administradores também podem **assistir a uma partida ao vivo sem aparecer na contagem
+de espectadores** que os jogadores veem. Dizemos isso em vez de deixar implícito: a contagem
+mostrada durante uma partida reflete espectadores comuns, e um administrador observando para
+moderação fica de fora de propósito. As partidas já podem ser assistidas publicamente por
+qualquer um, então isso muda quem fica *visível*, não o que fica.
 
-## Cookies and similar technologies
+## Cookies e tecnologias parecidas
 
-DSIM itself sets **no cookies**. Your settings live in your browser’s own storage
-(every key is listed under “Your data” below), and signing in uses a token held by our
-authentication provider. Neither is used to track you between sites. The usage
-measurement described above is cookieless and stores nothing on your device either — no
-identifier is set, so there is nothing for a later visit to read back; there is a switch
-for it under “Your data”.
+O simulador **não usa cookies próprios**. Suas configurações ficam no armazenamento do seu
+navegador (cada chave está listada em “Seus dados” abaixo), e o login usa um token mantido
+pelo nosso provedor de autenticação. Nenhum dos dois é usado para rastrear você entre sites.
+A medição de uso descrita acima não usa cookies e também não guarda nada no seu dispositivo —
+nenhum identificador é definido, então não há nada para uma visita futura ler; há uma chave
+para ela em “Seus dados”.
 
-Where the web version shows advertising, **Google AdSense** and its partners may
-set cookies or read device identifiers to serve and measure ads and to limit how
-often you see the same one. That is the only third-party cookie use on the site.
+Onde a versão web mostra anúncios, o **Google AdSense** e seus parceiros podem definir
+cookies ou ler identificadores do dispositivo para exibir e medir anúncios e limitar quantas
+vezes você vê o mesmo. Esse é o único uso de cookies de terceiros no site.
 
-## Advertising
+## Anúncios
 
-The web version of DSIM shows advertising served by **Google AdSense**.
+A versão web pode mostrar anúncios exibidos pelo **Google AdSense**.
 
-**Ads are non-personalised by default.** DSIM is a simulator for a school
-robotics competition, so a real share of players are young teenagers and most are
-not signed in at all — we therefore do not let advertising be targeted using
-browsing history unless we have a reason to believe otherwise. Ad requests are
-also tagged as being for users below the age of consent for advertising purposes.
+**Os anúncios não são personalizados por padrão.** O simulador é feito para uma competição
+escolar de robótica, então boa parte dos jogadores são adolescentes e a maioria nem está
+logada — por isso não deixamos que os anúncios sejam direcionados pelo histórico de
+navegação, a menos que tenhamos motivo para pensar diferente. Os pedidos de anúncio também
+são marcados como sendo de usuários abaixo da idade de consentimento para fins de
+publicidade.
 
-If you are in the UK, the EEA, or Switzerland you will be asked for your
-advertising choices through a Google-certified consent tool before any ads are
-personalised, and you can reopen that choice at any time from the “Data” link in
-the site footer or from “Your data” below. Outside those
-regions the tool has no consent to withdraw, so it does not open; the page says so
-rather than leaving you clicking at nothing.
+Se você está no Reino Unido, no EEE ou na Suíça, suas escolhas de publicidade serão
+perguntadas por uma ferramenta de consentimento certificada pelo Google antes de qualquer
+anúncio ser personalizado, e você pode reabrir essa escolha a qualquer momento pelo link
+“Dados” no rodapé do site ou em “Seus dados” abaixo. Fora dessas regiões a ferramenta não tem
+consentimento a retirar, então não abre; a página diz isso em vez de deixar você clicando à
+toa.
 
-You can also review and change Google’s ad settings at
-[Google’s Ads Settings](https://adssettings.google.com), and read how Google uses
-data from sites that use its services at
+Você também pode ver e mudar as configurações de anúncios do Google em
+[Configurações de anúncios do Google](https://adssettings.google.com) e ler como o Google usa
+dados de sites que usam seus serviços em
 [policies.google.com/technologies/partner-sites](https://policies.google.com/technologies/partner-sites).
 
-Ads are **not** shown in the desktop application, **not** shown on touch devices,
-and **not** shown to supporters.
+Os anúncios **não** aparecem no app para computador, **não** aparecem em dispositivos de
+toque e **não** aparecem para apoiadores.
 
-## Payments
+## Pagamentos
 
-Supporter memberships and donations are processed by **Ko-fi**, which in turn uses
-**PayPal**. Your payment details go to those services, never to us — we never see
-or store a card number.
+Assinaturas de apoiador e doações são processadas pelo **Ko-fi**, que por sua vez usa o
+**PayPal**. Seus dados de pagamento vão para esses serviços, nunca para nós — nunca vemos nem
+guardamos número de cartão.
 
-What we do receive and store for each payment is the email address you paid with,
-the amount and currency, and Ko-fi’s own transaction and event identifiers. The
-email address is what links your payment to your DSIM account so the membership
-renews without you having to claim it every month; it is never displayed to anyone
-and never used to contact you. If you delete your account, that email address is
-erased, though the payment record itself is kept without it, because it is a
-financial record.
+O que recebemos e guardamos de cada pagamento é o e-mail usado para pagar, o valor e a moeda,
+e os identificadores de transação e de evento do próprio Ko-fi. O e-mail é o que liga seu
+pagamento à sua conta para que a assinatura renove sem você precisar resgatá-la todo mês;
+ele nunca é mostrado a ninguém e nunca é usado para falar com você. Se você excluir sua
+conta, esse e-mail é apagado, mas o registro do pagamento em si fica, sem ele, porque é um
+registro financeiro.
 
-## Who else touches your data
+## Quem mais lida com seus dados
 
-We use a small number of infrastructure providers, each acting on our behalf:
+Usamos poucos provedores de infraestrutura, cada um agindo em nosso nome:
 
-- **Neon**: database and authentication.
-- **Fly.io**: the multiplayer game servers, which is also where the usage measurement
-  above is counted. It is our own software on our own servers; no analytics company
-  receives it.
-- **Vercel**: hosting for the website.
-- **Google AdSense**, and **Google Funding Choices** as the consent tool: advertising
-  on the web version.
-- **Ko-fi** and **PayPal**: payments.
-- **Poly Haven**: the content network that serves the optional 3D lighting
-  environments. One is fetched only if you choose it in the graphics settings, and that
-  request reveals your IP address to their network, as a request to any server does. The
-  procedural default fetches nothing.
+- **Neon**: banco de dados e autenticação.
+- **Fly.io**: os servidores de jogo multijogador, que é também onde a medição de uso acima é
+  contada. É nosso próprio software nos nossos próprios servidores; nenhuma empresa de
+  estatísticas recebe esses dados.
+- **Vercel**: hospedagem do site.
+- **Google AdSense**, e o **Google Funding Choices** como ferramenta de consentimento:
+  anúncios na versão web.
+- **Ko-fi** e **PayPal**: pagamentos.
+- **Poly Haven**: a rede de conteúdo que serve os ambientes de iluminação 3D opcionais. Um
+  deles só é baixado se você escolher nas configurações de gráficos, e esse pedido revela
+  seu endereço IP à rede deles, como qualquer pedido a qualquer servidor. O padrão gerado
+  pelo próprio app não baixa nada.
 
-We do not sell your data, and we do not share it with anyone else.
+Não vendemos seus dados e não os compartilhamos com mais ninguém.
 
-**If you are in California, or another US state with comparable law:** we do not sell
-personal information, and we do not share it for cross-context behavioural advertising
-beyond the Google AdSense use described above. Ads are non-personalised by default,
-which is the setting that decides that, and where the consent tool applies you can
-change it yourself from “Your data” below. We do not offer financial incentives in
-exchange for personal information. You have the same rights of access, deletion and
-portability set out below, exercised the same way — the buttons on this page, or the
-contact address at the end of this policy — and we will not treat you differently for
-using them.
+## Por quanto tempo é guardado
 
-## How long it is kept
+Os dados da conta ficam guardados enquanto a conta existir. Replays e recordes podem ser
+removidos no fim de uma temporada competitiva. Exclua sua conta e o perfil, recordes,
+replays, ratings, robôs salvos e dados sociais ligados a ela são apagados junto.
 
-Account data is kept while your account exists. Replays and records may be removed
-at the end of a competitive season. Delete your account and the associated profile,
-records, replays, ratings, presets, and social data are deleted with it.
+O **retrato de status ao vivo** descrito acima não é guardado: cada atualização substitui a
+anterior, e o registro de um servidor some segundos depois de ele parar. Os IDs de conexão
+somem no instante em que o socket fecha. Não sobra nada para exportar ou apagar depois que
+você desconecta.
 
-The **live status snapshot** described above is not kept at all: each update
-replaces the last, and a server's entry disappears within seconds of it going
-quiet. Connection ids are gone the moment the socket closes. There is nothing there
-to export or delete after you disconnect.
+A **medição de uso** guarda os registros individuais de visualização por 30 dias e totais
+diários depois disso; o segredo diário que permite contar uma visita é destruído depois de
+dois dias. Nada disso fica ligado a uma conta, então não há nada para exportar ou apagar a
+pedido — a essa altura não sobra nada que se refira a você.
 
-**Usage measurement** keeps individual page-view records for 30 days and daily totals
-after that; the daily secret that makes a visit countable is destroyed after two days.
-None of it is tied to an account, so there is nothing in it to export or delete on
-request — by then there is nothing left that refers to you.
+## Suas escolhas
 
-## Your choices
+- **Ver ou corrigir seus dados**: a maior parte aparece nas páginas de perfil e
+  configurações.
+- **Levar uma cópia**: há um botão **Exportar meus dados** em “Seus dados” abaixo. Ele baixa
+  um arquivo com tudo o que os servidores têm da sua conta: perfil, configurações
+  sincronizadas, robôs salvos, recordes, corridas de treino, partidas auto-hospedadas, rating
+  e histórico de rating, um resumo de cada partida que você jogou, sua reputação e tempo de
+  jogo, amigos, bloqueios, convites e os registros de pagamento da sua assinatura. Os replays
+  aparecem por ID, porque um registro de entradas tem dezenas de kilobytes e cada um já pode
+  ser baixado separadamente. Os outros jogadores ficam de fora de propósito.
+- **Apagar tudo**: há um botão **Excluir conta** na sua página de Perfil, e o mesmo em “Seus
+  dados” abaixo. Ele remove seu perfil, nome de usuário, configurações, robôs salvos,
+  recordes e seus replays, rating e histórico de rating, e todas as amizades, bloqueios e
+  convites, na hora e para sempre. Se esse botão estiver indisponível por qualquer motivo,
+  mande um e-mail e faremos exatamente a mesma coisa à mão.
+- **Desligar as estatísticas**: uma chave em “Seus dados” abaixo. Ela interrompe todos os
+  envios deste navegador assim que você a muda.
+- **Escolhas de anúncios**: veja a seção Anúncios acima.
+- **Jogar anonimamente**: não entre numa conta.
 
-- **See or correct your data**: most of it is visible on your profile and settings
-  pages.
-- **Take a copy**: there is an **Export my data** button under “Your data” below. It
-  downloads one file holding everything the servers have for your account: profile,
-  synced settings, robot presets, records, practice runs, self-hosted matches, rating
-  and rating history, a summary of every match you played, your standing and playtime,
-  friends, blocks, invites, and the payment rows behind your membership. Replays are
-  listed by id, because an input log is tens of kilobytes and each one is already
-  downloadable on its own. Other players are left out of it deliberately.
-- **Delete everything**: there is a **Delete account** button on your Profile page, and
-  the same one under “Your data” below. It removes your profile, username, settings,
-  robot presets, records and their replays, rating and rating history, and all
-  friendships, blocks, and invites, immediately and permanently. If that button is
-  unavailable for any reason, email us and we will do exactly the same thing by hand.
-- **Turn analytics off**: a switch under “Your data” below. It stops every beacon from
-  this browser as soon as you set it.
-- **Advertising choices**: see the Advertising section above.
-- **Play anonymously**: do not sign in.
+Duas coisas sobrevivem de propósito à exclusão da conta, e é mais justo dizer isso do que
+prometer o contrário: as partidas que você jogou continuam no histórico dos outros jogadores
+(sem o seu nome), porque também são o registro das partidas deles; e os registros de
+pagamento são mantidos, sem o seu e-mail, porque são registros financeiros.
 
-Two things deliberately survive an account deletion, and it is fairer to say so
-than to promise otherwise: matches you played remain in the other players’ match
-history (without your name), because they are a record of their games too; and
-payment records are retained, with your email removed, because they are financial
-records.
+Você tem direito de acesso, correção, exclusão e portabilidade dos seus dados, inclusive
+pela Lei Geral de Proteção de Dados (LGPD). O botão de excluir cobre a exclusão e o de
+exportar cobre o acesso e a portabilidade, os dois sem precisar pedir a ninguém; para
+correção ou qualquer outra coisa, mande um e-mail e atenderemos o pedido.
 
-If you are in the UK, EU, or a jurisdiction with comparable law, you have rights of
-access, correction, deletion, and portability. The delete button covers deletion and the
-export button covers access and portability, both without asking anyone; for correction
-or anything else, email us and we will action the request.
+## Idade
 
-## Age
+O simulador é feito para jogadores com **13 anos ou mais**. Não coletamos de propósito
+informações de crianças com menos de 13 anos. Se você acha que uma criança com menos de 13
+anos criou uma conta, mande um e-mail e nós a excluiremos.
 
-DSIM is intended for players aged **13 and over**. We do not knowingly collect
-information from children under 13. If you believe a child under 13 has created an
-account, email us and we will delete it.
+## Mudanças
 
-## Changes
+Se esta política mudar de forma relevante, a data no topo da página muda e a atualização é
+avisada nos comunicados do app.
 
-If this policy changes materially, the date at the top of the page changes and the
-update is noted in the app's announcements.
+## Contato
 
-## Contact
-
-Questions, corrections, and deletion requests: [${LEGAL_CONTACT}](mailto:${LEGAL_CONTACT})
+Dúvidas, correções e pedidos de exclusão: [${LEGAL_CONTACT}](mailto:${LEGAL_CONTACT})
 `;
 
 export const TERMS_MD = `
-These terms cover your use of DSIM — the website, the multiplayer service, and the
-desktop application. Using any of them means you accept what follows.
+Estes termos cobrem o uso do OTC Simulator — o site, o serviço multijogador e o app para
+computador. Usar qualquer um deles significa aceitar o que vem a seguir.
 
-## Who you are agreeing with
+## Com quem você está concordando
 
-DSIM is operated by **${LEGAL_OPERATOR}**, and you can reach a human at
-[${LEGAL_CONTACT}](mailto:${LEGAL_CONTACT}). It is an independent project, not a company product.
+O OTC Simulator é operado por **${LEGAL_OPERATOR}**, e você pode falar com uma pessoa em
+[${LEGAL_CONTACT}](mailto:${LEGAL_CONTACT}). É um projeto independente, baseado no DSIM, de
+Dohun Kim.
 
-## Who can use DSIM
+## Quem pode usar o simulador
 
-You must be **13 or older** to create an account. If you are under 18, you should
-have a parent or guardian’s permission, and they must be the one to make any
-purchase.
+Você precisa ter **13 anos ou mais** para criar uma conta. Se tiver menos de 18, precisa da
+permissão de um responsável, e é ele quem deve fazer qualquer compra.
 
-## Your account
+## Sua conta
 
-You are responsible for what happens under your account. Pick a username that is
-not offensive, not impersonating someone else, and not misleading about your
-affiliation with a team or organisation. We may reclaim usernames that break this.
+Você é responsável pelo que acontece na sua conta. Escolha um nome de usuário que não seja
+ofensivo, não se passe por outra pessoa e não engane sobre sua ligação com uma equipe ou
+organização. Podemos retomar nomes de usuário que desrespeitem isso. Nos torneios, cada
+equipe usa uma única conta.
 
-## Fair play
+## Jogo limpo
 
-DSIM runs a server-authoritative simulation, and ranked play depends on that being
-respected. Do not modify the client to gain an advantage, automate play, exploit
-bugs for rating, or deliberately disrupt other players’ matches. Accounts that do
-may lose their rating, their records, or their access.
+O simulador roda uma simulação em que o servidor é a autoridade, e o jogo competitivo depende
+de isso ser respeitado. Não modifique o cliente para ganhar vantagem, não automatize o jogo,
+não explore bugs para ganhar rating ou posição e não atrapalhe de propósito as partidas dos
+outros. Contas que fizerem isso podem perder rating, recordes, a vaga num torneio ou o
+acesso.
 
-## Supporter memberships
+## Assinaturas de apoiador
 
-Supporter benefits are cosmetic or convenience features. **They do not confer any
-competitive advantage**, and they never will — that is a deliberate design rule, not
-a current limitation.
+Os benefícios de apoiador são cosméticos ou de conveniência. **Eles não dão nenhuma vantagem
+competitiva**, e nunca darão — é uma regra de projeto proposital, não uma limitação atual.
 
-Memberships are billed monthly through Ko-fi and you can cancel at any time from
-your Ko-fi account; cancelling stops future charges and you keep the benefit until
-the paid period ends.
+As assinaturas são cobradas mensalmente pelo Ko-fi, e você pode cancelar a qualquer momento
+pela sua conta do Ko-fi; cancelar interrompe as próximas cobranças, e você mantém o benefício
+até o fim do período pago.
 
-**Refunds.** Email us within **14 days** of a payment and we will refund it in
-full, no reason needed — that is a promise, not a discretion, and it is the same
-14-day cancellation right UK and EU consumers have by law. After 14 days a
-payment for a period already served is not normally refunded, but if something has
-gone wrong — a double charge, a membership that never activated, a payment made by
-a child without a parent’s permission — email us and we will fix it rather than
-argue about it.
+**Reembolsos.** Mande um e-mail em até **14 dias** depois de um pagamento e devolvemos o
+valor integral, sem precisar de motivo — é uma promessa, não uma escolha nossa. Depois de 14
+dias, um pagamento por um período já usado normalmente não é reembolsado, mas se algo deu
+errado — cobrança dupla, uma assinatura que nunca ativou, um pagamento feito por uma criança
+sem permissão dos responsáveis — mande um e-mail e resolveremos em vez de discutir.
 
-A one-off tip is a tip, not a purchase. If you tipped at or above the monthly
-price you can claim it as membership on the Support page; below that it buys
-nothing and grants nothing, which the Support page says before you pay.
+Uma contribuição avulsa é uma contribuição, não uma compra. Se você contribuiu com o valor
+mensal ou mais, pode resgatá-la como assinatura na página Apoiar; abaixo disso ela não compra
+nem concede nada, o que a página Apoiar diz antes de você pagar.
 
-**Amount and tier.** The current price is shown on the Support page and is the
-authoritative one; it is served from the same setting that decides what a payment
-buys, so the two cannot disagree. If the price changes, existing memberships keep
-their current terms until they lapse.
+**Valor e nível.** O preço atual aparece na página Apoiar e é o que vale; ele vem da mesma
+configuração que decide o que um pagamento compra, então os dois não podem divergir. Se o
+preço mudar, as assinaturas existentes mantêm as condições atuais até vencerem.
 
-## Your content
+## Seu conteúdo
 
-Robot names, usernames, and anything else you type stay yours. You give us
-permission to display them where you would expect: leaderboards, profiles, match
-results, and replays.
+Nomes de robôs, nomes de usuário e tudo mais que você digita continuam seus. Você nos dá
+permissão para mostrá-los onde você esperaria: rankings, perfis, resultados de partidas,
+torneios e replays.
 
-## What we do not promise
+## O que não prometemos
 
-DSIM is provided **as is**, free of charge for the parts that are free. We do not
-guarantee it will be available, bug-free, or that records and ratings will survive
-a season reset or a balance change. It is a practice tool, not a system of record.
+O simulador é oferecido **como está**, gratuitamente nas partes que são gratuitas. Não
+garantimos que estará disponível, sem bugs, nem que recordes e ratings sobreviverão a um
+reinício de temporada ou a uma mudança de balanceamento. É uma ferramenta de treino, não um
+sistema oficial de registro.
 
-To the fullest extent the law allows, we are not liable for indirect or
-consequential loss arising from your use of it.
+Na máxima extensão permitida por lei, não somos responsáveis por perdas indiretas ou
+consequentes decorrentes do seu uso.
 
-## Not affiliated with FIRST
+## Sem ligação com a FIRST
 
-DSIM is an independent, unofficial project. It is **not** affiliated with,
-endorsed by, or sponsored by *FIRST*, FTC, RTX, or any of their partners. Game
-names and rules are referenced for the purpose of simulating the competition.
+O OTC Simulator é um projeto independente e não oficial. Ele **não** é afiliado, endossado
+nem patrocinado pela *FIRST*, pela FTC, pela RTX ou por qualquer parceiro deles. Nomes e
+regras dos jogos são citados com o objetivo de simular a competição.
 
-## Ending things
+## Encerramento
 
-You can stop using DSIM and delete your account at any time — there is a **Delete
-account** button on your Profile page, and it takes effect immediately. We may
-suspend an account that breaks these terms, and will say why where we reasonably
-can. If we suspend a supporter's account for a reason that is not their fault, we
-refund the unused part of their membership.
+Você pode parar de usar o simulador e excluir sua conta a qualquer momento — há um botão
+**Excluir conta** na sua página de Perfil, e ele vale na hora. Podemos suspender uma conta
+que desrespeite estes termos, e diremos o motivo sempre que for razoável. Se suspendermos a
+conta de um apoiador por um motivo que não é culpa dele, devolvemos a parte não usada da
+assinatura.
 
-## Governing law
+## Lei aplicável
 
-These terms are governed by the law of **${LEGAL_JURISDICTION}**, and its courts
-have jurisdiction over any dispute. If you are a consumer, this does not take away
-the protections of the law where you live — you can always bring a claim there.
+Estes termos são regidos pela lei de **${LEGAL_JURISDICTION}**, e os tribunais de lá têm
+competência sobre qualquer disputa. Se você é consumidor, isso não tira as proteções da lei
+do lugar onde você mora — você sempre pode entrar com uma reclamação lá.
 
-## Changes
+## Mudanças
 
-Material changes to these terms are announced in the app, and the date at the top of
-the page changes. When that happens you are asked to accept the new version the next
-time you sign in, and continuing to use your account means accepting it. If a change
-affects a live membership, it takes effect for that membership only when it next
-renews.
+Mudanças relevantes nestes termos são anunciadas no app, e a data no topo da página muda.
+Quando isso acontece, você é chamado a aceitar a nova versão na próxima vez que entrar, e
+continuar usando sua conta significa aceitá-la. Se uma mudança afetar uma assinatura ativa,
+ela só passa a valer para essa assinatura na próxima renovação.
 
-## Contact
+## Contato
 
 [${LEGAL_CONTACT}](mailto:${LEGAL_CONTACT})
 `;

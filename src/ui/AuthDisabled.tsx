@@ -13,11 +13,11 @@ export function AuthDisabled() {
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <span className="ds-panel-title">Account</span>
+        <span className="ds-panel-title">Conta</span>
       </div>
       <div className="ds-empty">
-        <div className="big">Accounts are off in this build</div>
-        This build has no sign-in, so records and ranked rating aren’t saved. Solo practice and free drive still work.
+        <div className="big">As contas estão desligadas nesta versão</div>
+        Esta versão não tem login, então recordes e rating ranqueado não são salvos. O treino solo e a pilotagem livre continuam funcionando.
       </div>
     </div>
   );

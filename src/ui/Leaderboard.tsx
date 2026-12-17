@@ -48,13 +48,13 @@ type Kind = 'records' | 'ranked';
 const DT_LABEL: Record<DrivetrainType, string> = DRIVETRAIN_LABELS;
 const BOARD_ORDER: DrivetrainType[] = ['mecanum', 'tank', 'swerve', 'xdrive', 'butterfly'];
 const BOARDS: { id: Board; label: string }[] = [
-  { id: 'overall', label: 'Overall' },
+  { id: 'overall', label: 'Geral' },
   ...BOARD_ORDER.map((id) => ({ id, label: DT_LABEL[id] })),
 ];
 const INTAKE_LABEL: Record<IntakeStyle, string> = {
-  sloped: 'Sloped',
-  vector: 'Vector',
-  triangle: 'Triangle',
+  sloped: 'Inclinado',
+  vector: 'Vetorial',
+  triangle: 'Triângulo',
 };
 
 /** a driver's name on a board: display handle + muted @username, clickable to
@@ -77,7 +77,7 @@ function DriverName({
   badges?: unknown;
   onOpenProfile?: (username: string) => void;
 }) {
-  const label = handle ?? (username ? `@${username}` : 'Player');
+  const label = handle ?? (username ? `@${username}` : 'Jogador');
   if (username && onOpenProfile) {
     return (
       <button
@@ -86,7 +86,7 @@ function DriverName({
           e.stopPropagation();
           onOpenProfile(username);
         }}
-        title={`View @${username}`}
+        title={`Ver @${username}`}
       >
         {/* the badge is a SIBLING of the name, not a child of it. `.lb-name-h`
             carries the hover underline, so a badge inside it got underlined
@@ -145,8 +145,8 @@ function RobotSpecSummary({ spec, game }: { spec: RobotSpec; game?: GameId }) {
       </div>
       <div className="ds-stats">
         {stat(DT_LABEL[spec.drivetrain], 'drivetrain', true)}
-        {stat(spec.massLb, 'lb mass')}
-        {stat(spec.driveRpm, 'drive rpm')}
+        {stat(spec.massLb, 'lb de massa')}
+        {stat(spec.driveRpm, 'rpm da tração')}
         {own ? (
           stat(own(spec), 'config', true)
         ) : isChain ? (
@@ -158,7 +158,7 @@ function RobotSpecSummary({ spec, game }: { spec: RobotSpec; game?: GameId }) {
           </>
         ) : (
           <>
-            {stat(`${INTAKE_LABEL[spec.intake]}${spec.canSort ? ' +sort' : ''}`, 'intake', true)}
+            {stat(`${INTAKE_LABEL[spec.intake]}${spec.canSort ? ' +ordenar' : ''}`, 'intake', true)}
             {stat(spec.flywheelInertia.toFixed(2), 'flywheel')}
           </>
         )}
@@ -169,19 +169,19 @@ function RobotSpecSummary({ spec, game }: { spec: RobotSpec; game?: GameId }) {
 }
 
 /** a driver's name as the row prints it */
-const nameOf = (handle: string | null, username: string | null): string => handle ?? (username ? `@${username}` : 'Player');
+const nameOf = (handle: string | null, username: string | null): string => handle ?? (username ? `@${username}` : 'Jogador');
 
 /** how a robot was driven. Absent, the run did not keep it (a duo partner's, before 0064, when the
  * replay could not say), and that is said in a sentence rather than left as a gap. */
 function AssistChips({ assists }: { assists?: AssistConfig | null }) {
-  if (!assists) return <p className="lb-config-note">Driving settings weren’t saved for this run.</p>;
+  if (!assists) return <p className="lb-config-note">As configurações de pilotagem não foram salvas nesta corrida.</p>;
   const chip = (label: string, on: boolean) => <span className={`ds-chip ${on ? 'on' : 'off'}`}>{label}</span>;
   return (
     <div className="lb-config-assists">
-      {chip(assists.fieldCentric ? 'Field-centric' : 'Robot-centric', true)}
-      {chip('Aim assist', assists.aimAssist)}
-      {chip('Auto intake', assists.autoIntake)}
-      {chip('Auto fire', assists.autoFire)}
+      {chip(assists.fieldCentric ? 'Centrado no campo' : 'Centrado no robô', true)}
+      {chip('Assistência de mira', assists.aimAssist)}
+      {chip('Intake automático', assists.autoIntake)}
+      {chip('Disparo automático', assists.autoFire)}
     </div>
   );
 }
@@ -205,7 +205,7 @@ function ConfigSummary({ cfg, game, driver, partner }: { cfg: RecordConfig; game
   }
   const by = (name: string) => (
     <div className="lb-driver-by">
-      <span className="k">Driven by</span>
+      <span className="k">Pilotado por</span>
       <span className="n">{name}</span>
     </div>
   );
@@ -224,7 +224,7 @@ function ConfigSummary({ cfg, game, driver, partner }: { cfg: RecordConfig; game
             <AssistChips assists={partnerAssists} />
           </>
         ) : (
-          <p className="lb-config-note empty">Their robot wasn’t saved for this run.</p>
+          <p className="lb-config-note empty">O robô não foi salvo nesta corrida.</p>
         )}
       </div>
     </div>
@@ -242,7 +242,7 @@ function MyStanding({ me, need }: { me: EloStanding; need: number }) {
       <div className="lb-standing placed">
         <span className="lb-standing-rank">#{me.rank}</span>
         <span className="lb-standing-text">
-          Your rating · <strong>{me.rating}</strong>
+          Seu rating · <strong>{me.rating}</strong>
         </span>
       </div>
     );
@@ -253,10 +253,10 @@ function MyStanding({ me, need }: { me: EloStanding; need: number }) {
       <span className="lb-standing-badge">?</span>
       <div className="lb-standing-col">
         <span className="lb-standing-text">
-          <strong>{remaining}</strong> {remaining === 1 ? 'match' : 'matches'} until placement
+          <strong>{remaining}</strong> {remaining === 1 ? 'match' : 'matches'} até a classificação
         </span>
         <span className="lb-standing-sub">
-          {me.games}/{need} placement matches played
+          {me.games}/{need} partidas de classificação jogadas
         </span>
         <span className="lb-standing-bar" aria-hidden>
           <span style={{ width: `${Math.min(100, (me.games / need) * 100)}%` }} />
@@ -414,10 +414,10 @@ export function Leaderboard({
      "Loading…" collapsed the panel on every seg click and page turn; the old rows stay,
      faded and `aria-busy`, and `.ds-loading` is the FIRST load's only. */
   const refetching = status === 'loading' && rows.length > 0;
-  const valueLabel = isRecords ? 'Score' : 'Rating';
+  const valueLabel = isRecords ? 'Placar' : 'Rating';
   const viewing = season ?? current;
   const viewingSeason = seasons.find((s) => s.season === viewing);
-  const seasonLabel = viewingSeason ? periodLabel(viewingSeason) : 'Current period';
+  const seasonLabel = viewingSeason ? periodLabel(viewingSeason) : 'Período atual';
   const isArchived = viewing != null && current != null && viewing < current;
 
   return (
@@ -429,16 +429,16 @@ export function Leaderboard({
         {isArchived ? ' · final' : ''}
       </h2>
 
-      <PeriodPicker seasons={seasons} current={current} value={season} onChange={setSeason} label="Period" />
+      <PeriodPicker seasons={seasons} current={current} value={season} onChange={setSeason} label="Período" />
 
       <div className="ds-panel">
         <div className="ds-panel-h">
           <div className="ds-segs">
             <button className={`ds-seg ${isRecords ? 'on' : ''}`} aria-pressed={isRecords} onClick={() => setKind('records')}>
-              High scores
+              Maiores placares
             </button>
             <button className={`ds-seg ${!isRecords ? 'on' : ''}`} aria-pressed={!isRecords} onClick={() => setKind('ranked')}>
-              Ranked
+              Ranqueado
             </button>
           </div>
           <div className="ds-segs">
@@ -448,7 +448,7 @@ export function Leaderboard({
                   Solo
                 </button>
                 <button className={`ds-seg ${recMode === 'duo' ? 'on' : ''}`} aria-pressed={recMode === 'duo'} onClick={() => setRecMode('duo')}>
-                  Duo
+                  Dupla
                 </button>
               </>
             ) : (
@@ -466,7 +466,7 @@ export function Leaderboard({
 
         {isRecords && (
           <div className="ds-panel-h">
-            <span className="ds-panel-title">Drivetrain</span>
+            <span className="ds-panel-title">Tração</span>
             {/* `.even` — six entries never fit a phone, so this one wraps into an even grid
                 rather than a ragged 4 + 2. See the rule in shell.css for why not a scroller. */}
             <div className="ds-segs even">
@@ -482,33 +482,33 @@ export function Leaderboard({
         {/* not while refetching: the standing sits outside the faded rows and would name the old mode */}
         {!isRecords && status === 'ok' && me && <MyStanding me={me} need={minGames} />}
 
-        {status === 'loading' && !refetching && <div className="ds-loading">Loading…</div>}
+        {status === 'loading' && !refetching && <div className="ds-loading">Carregando…</div>}
         {status === 'error' &&
           (configured ? (
             <>
               <div className="ds-empty">
-                <div className="big">Couldn’t load the board</div>
-                Check your connection and try again.
+                <div className="big">Não foi possível carregar o quadro</div>
+                Confira sua conexão e tente de novo.
               </div>
               <div className="ds-panel-body row">
                 <span className="ds-head-spacer" />
                 <button className="ds-btn" onClick={() => setRetry((n) => n + 1)}>
-                  Try again
+                  Tentar de novo
                 </button>
               </div>
             </>
           ) : (
             <div className="ds-empty">
-              <div className="big">Leaderboards are online-only</div>
-              This build isn’t connected to a game server. Solo practice and free drive still work.
+              <div className="big">O ranking é só on-line</div>
+              Esta versão não está conectada a um servidor de jogo. O treino solo e a pilotagem livre continuam funcionando.
             </div>
           ))}
         {status === 'ok' && rows.length === 0 && (
           <div className="ds-empty">
-            <div className="big">{isRecords ? 'No entries yet' : 'No placed players yet'}</div>
+            <div className="big">{isRecords ? 'Nenhuma entrada ainda' : 'Nenhum jogador classificado ainda'}</div>
             {isRecords
-              ? 'Be the first to set a score on this board.'
-              : `Players appear here after ${minGames} ranked matches.`}
+              ? 'Seja o primeiro a marcar um placar neste quadro.'
+              : `Os jogadores aparecem aqui depois de ${minGames} partidas ranqueadas.`}
           </div>
         )}
         {(status === 'ok' || refetching) && rows.length > 0 && (
@@ -522,9 +522,9 @@ export function Leaderboard({
             <thead>
               <tr>
                 <th className="rk">#</th>
-                <th>Driver</th>
-                {isRecords && <th>Robot</th>}
-                {!isRecords && <th className="r">Games</th>}
+                <th>Piloto</th>
+                {isRecords && <th>Robô</th>}
+                {!isRecords && <th className="r">Partidas</th>}
                 <th className="r lb-val">{valueLabel}</th>
                 {isRecords && (
                   <th className="lb-watch">
@@ -547,7 +547,7 @@ export function Leaderboard({
                     <tr
                       className={`${watchable ? 'ds-clickable' : ''}${isMe ? ' lb-you' : ''}`}
                       onClick={watchable ? () => onWatch!(rec.replayId!) : undefined}
-                      title={watchable ? 'Watch replay' : undefined}
+                      title={watchable ? 'Ver replay' : undefined}
                     >
                       {/* the server's rank, which a tie shares; the row number from an older server */}
                       <td className="rk">{(isRecords && rec.rank) || i + 1}</td>
@@ -572,10 +572,10 @@ export function Leaderboard({
                                 badges={rec.partnerBadges}
                                 onOpenProfile={onOpenProfile}
                               />
-                              <span className="ds-dt lb-duo-tag">DUO</span>
+                              <span className="ds-dt lb-duo-tag">DUPLA</span>
                             </>
                           )}
-                          {isMe && <span className="ds-badge accent">YOU</span>}
+                          {isMe && <span className="ds-badge accent">VOCÊ</span>}
                           {/* NO ERA CHIP. There was a 2D/3D tag here while the two eras shared
                               this board; every row on it is now 3D, and a chip whose value never
                               varies is furniture beside a name that has two real ones. */}
@@ -613,13 +613,13 @@ export function Leaderboard({
                           {watchable && (
                             <button
                               className="ds-btn ghost mh-watch"
-                              aria-label={`Watch replay, score ${rec.score}`}
+                              aria-label={`Ver replay, placar ${rec.score}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onWatch!(rec.replayId!);
                               }}
                             >
-                              Watch
+                              Assistir
                             </button>
                           )}
                         </td>

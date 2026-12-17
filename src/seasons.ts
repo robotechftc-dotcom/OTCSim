@@ -13,13 +13,15 @@
  * whichever game is currently loaded.
  */
 
-export const APP_NAME = 'DSIM';
+export const APP_NAME = 'OTC Simulator';
+/** crédito obrigatório (licença PolyForm Noncommercial): este simulador é um fork do DSIM. */
+export const APP_CREDIT = 'Baseado no DSIM, de Dohun Kim';
 /** One plain sentence saying what this is. Reused as the first sentence of the
  * meta description (`src/seo.ts`) — so it is also the line that shows up in a
  * search result and a pasted-link preview. The static copy in `index.html` and
  * the web manifest repeat it verbatim (they ship before any JS runs); keep all
  * three in step, and keep it a description, not a pitch. */
-export const APP_BLURB = 'An online driving simulator for FIRST Tech Challenge.';
+export const APP_BLURB = 'Simulador de pilotagem on-line da Online Tech Challenge (FIRST Tech Challenge).';
 
 /** external links surfaced in the footer / download page */
 export const LINKS = {
@@ -81,8 +83,11 @@ export const SEASONS: readonly Season[] = [
     presenter: 'RTX',
     program: 'FIRST Tech Challenge',
     years: '2025–26',
-    blurb: 'Classify artifacts into cross-court goals, match the motif, park on base.',
+    blurb: 'Classifique os artefatos nos gols, siga o motivo e estacione na base.',
     playable: true,
+    // OTC: oculto em todos os canais. Continua REGISTRADO (é o fallback obrigatório de
+    // replays/snapshots antigos), só não aparece em nenhuma tela.
+    channels: [],
   },
   {
     key: 'chain',
@@ -90,8 +95,10 @@ export const SEASONS: readonly Season[] = [
     presenter: 'goBILDA',
     program: 'Unofficial FTC · CAD Competition',
     years: '2026',
-    blurb: 'Shoot particles through the accelerator, hook catalysts for a multiplier, then ascend the ring stand or park in the Lab.',
+    blurb: 'Lance partículas pelo acelerador, prenda catalisadores para multiplicar e suba no suporte ou estacione no Lab.',
     playable: true,
+    // OTC: oculto em todos os canais (veja DECODE acima).
+    channels: [],
   },
   {
     // PUBLIC since 2026-09-13 (the promotion to production). It was alpha-only while it was
@@ -101,7 +108,7 @@ export const SEASONS: readonly Season[] = [
     presenter: 'RTX',
     program: 'FIRST Tech Challenge',
     years: '2026–27',
-    blurb: 'Tip the hive, fill the flowers and park, with a turret, a double turret or a dumper.',
+    blurb: 'Incline a colmeia, encha as flores e estacione, com torreta, torreta dupla ou caçamba.',
     playable: true,
   },
 ] as const;
@@ -150,12 +157,12 @@ export function gameVisibleOn(game: GameId, channel: string): boolean {
  * `presenter` separately instead, so a mixed-case brand isn't flattened.
  */
 export function fullNameOf(s: Season): string {
-  return s.presenter ? `${s.name} presented by ${s.presenter}` : s.name;
+  return s.presenter ? `${s.name} apresentado por ${s.presenter}` : s.name;
 }
 
 /** the season the sim is currently built for (the first playable game) */
 export const CURRENT_SEASON: Season =
-  SEASONS.find((s) => s.playable) ?? SEASONS[0];
+  SEASONS.find((s) => s.playable && !s.channels) ?? SEASONS[0];
 
 /** the season record for a game id (defaults to the first entry, DECODE). */
 export function seasonFor(game: GameId): Season {
@@ -174,5 +181,5 @@ export function seasonFor(game: GameId): Season {
 export function periodLabel(p: { name?: string | null; act: number; seasonNo: number }): string {
   const custom = p.name?.trim();
   if (custom) return custom;
-  return `Act ${p.act} · Season ${p.seasonNo}`;
+  return `Ato ${p.act} · Temporada ${p.seasonNo}`;
 }

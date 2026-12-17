@@ -460,11 +460,11 @@ export const GFX_PRESETS: Record<GraphicsTier, GraphicsSettings> = {
 export const GFX_NOT_OFFERED: readonly { label: string; why: string }[] = [
   {
     label: 'SMAA',
-    why: 'the extra pass costs most of the 3D renderer’s remaining download budget, on top of the MSAA this build already does in hardware',
+    why: 'a passada extra custa quase todo o restante do orçamento de download do renderizador 3D, além do MSAA que esta versão já faz no hardware',
   },
   {
-    label: 'Ambient occlusion',
-    why: 'it needs a second full pass over the scene; the environment lighting below does the job this field needs',
+    label: 'Oclusão de ambiente',
+    why: 'precisa de uma segunda passada completa pela cena; a iluminação de ambiente abaixo já faz o trabalho que este campo precisa',
   },
 ];
 
@@ -720,10 +720,10 @@ export function frameIntervalMs(fps: MaxFps): number {
 
 /** the human label for a preset, for the picker and for an event-log line. */
 export const GFX_PRESET_LABEL: Record<GraphicsPreset, string> = {
-  auto: 'Auto',
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
+  auto: 'Automática',
+  low: 'Baixa',
+  medium: 'Média',
+  high: 'Alta',
   ultra: 'Ultra',
-  custom: 'Custom',
+  custom: 'Personalizada',
 };

@@ -298,3 +298,11 @@
   font-weight: 800;
   color: var(--ds-ok-ink);
 }
+
+/* crédito ao projeto original na home (licença PolyForm Noncommercial) */
+.otc-credit {
+  margin: 0;
+  font-size: var(--ds-t-sm);
+  color: var(--ds-mut);
+  text-align: center;
+}

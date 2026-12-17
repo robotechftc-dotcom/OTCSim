@@ -1462,7 +1462,7 @@ function g407DrivenChecks(check: Check): void {
       check(`G407 DRIVEN (${physics}): shoving six across the floor WARNS`,
         warn.length === 1, `${warn.length} :: ${s.lines().join(' | ')}`);
       check(`G407 DRIVEN (${physics}): ...and the line names the rule and the count`,
-        warn[0] === `WARNING - BLUE (G407 CONTROL of ${BB_CONTROL_LIMIT + 1}+ elements)`, warn[0] ?? '(none)');
+        warn[0] === `WARNING - BLUE (G407 CONTROLE de ${BB_CONTROL_LIMIT + 1}+ elementos)`, warn[0] ?? '(none)');
       /**
        * ...AND IT ESCALATES. Six sustained past `BB_MOMENTARY_S` is Table 10-4's clause (A)
        * outright — "picks up and CONTROLS 6 or more SCORING ELEMENTS, moving them to a scoring
@@ -1671,9 +1671,9 @@ function penaltyChecks(check: Check): void {
   {
     const src = readRepo('src/games/biobuzz/penalties.ts');
     const foulLines: [string, string][] = [
-      ['G402 crossing into the opponent\u2019s half in AUTO', 'the ACT is CROSSING, not "AUTO interference"'],
-      ['G410 NECTAR in a FLOWER before 1:00', 'the element, the place and the cue'],
-      ['G421 PINNING an opponent for more than 3 s', 'the act AND the threshold, not a bare "PINNING"'],
+      ['G402 invadiu a metade adversária no AUTÔNOMO', 'the ACT is CROSSING, not "AUTO interference"'],
+      ['G410 NECTAR numa FLOWER antes de 1:00', 'the element, the place and the cue'],
+      ['G421 PRENDEU um adversário por mais de 3 s', 'the act AND the threshold, not a bare "PINNING"'],
     ];
     for (const [line, why] of foulLines) {
       check(`UI COPY: ${line.slice(0, 4)} names ${why}`, src.includes(`'${line}'`), line);
@@ -1779,7 +1779,7 @@ function penaltyChecks(check: Check): void {
     check('G402: the victim is billed nothing', held.major.blue === 0);
     check(`G402: blue is +${BB_PTS.foulMajor}`, held.pts.blue === BB_PTS.foulMajor, String(held.pts.blue));
     check('G402: the line names the ACT, not the rule label',
-      w.events.some((e) => e === `MAJOR FOUL - BLUE +${BB_PTS.foulMajor} (G402 crossing into the opponent\u2019s half in AUTO)`),
+      w.events.some((e) => e === `MAJOR FOUL - BLUE +${BB_PTS.foulMajor} (G402 invadiu a metade adversária no AUTÔNOMO)`),
       w.events.filter((e) => e.includes('G402')).join(' | '));
 
     // separate and come STRAIGHT back, inside the window: one hit, still one MAJOR. This is
@@ -1935,7 +1935,7 @@ function penaltyChecks(check: Check): void {
     const over = bill(w, 30);
     check('G407: CONTROL of 5 warns ONCE, not once per tick', warnings() === 1, String(warnings()));
     check('G407: the warning names the rule and the count',
-      w.events.some((e) => e === 'WARNING - RED (G407 CONTROL of 5+ elements)'),
+      w.events.some((e) => e === 'WARNING - RED (G407 CONTROLE de 5+ elementos)'),
       w.events.filter((e) => e.includes('G407')).join(' | '));
 
     // ...and it is a WARNING: no points, no MAJOR, no MINOR, either way
@@ -2163,7 +2163,7 @@ function penaltyChecks(check: Check): void {
     herd(five, 1, 30);
     check('G407: a HERDED pile of five warns — and the hopper is EMPTY', warnings() === 1, String(warnings()));
     check('G407: ...and the line names the COUNT, which is now hopper + herded',
-      w.events.some((e) => e === 'WARNING - BLUE (G407 CONTROL of 5+ elements)'),
+      w.events.some((e) => e === 'WARNING - BLUE (G407 CONTROLE de 5+ elementos)'),
       w.events.filter((e) => e.includes('G407')).join(' | '));
     check('G407: ...ONCE for one continuous shove, not once per tick', warnings() === 1, String(warnings()));
     check('G407: ...and it is still only a WARNING — no points, no tally',
@@ -2735,7 +2735,7 @@ function cueChecks(check: Check): void {
   const w = createBiobuzzWorld('match', 99, [setup(0, 'blue')]);
   w.match.phase = 'teleop';
   w.match.phaseTimeLeft = BB_FLOWER_UNLOCK_S + 59.5 * SIM_DT;
-  const cues = () => w.events.filter((e) => e === 'FLOWER OWNERSHIP UNLOCKED').length;
+  const cues = () => w.events.filter((e) => e === 'POSSE DAS FLOWERS LIBERADA').length;
   const empty = new Map();
   for (let i = 0; i < 59; i++) biobuzzStep(w, SIM_DT, empty);
   check('CUE: nothing at tick 58 — the clock has not crossed 1:00', cues() === 0, `${w.match.phaseTimeLeft.toFixed(3)} s left`);
@@ -2853,7 +2853,7 @@ function sceneChecks(check: Check): void {
       }
       const after = bbSceneAt(s, 120);
       check('SCENE nectar-entry: the cue has fired by the second still',
-        after.events.filter((e) => e === 'FLOWER OWNERSHIP UNLOCKED').length === 1 && !bbNectarLocked(after));
+        after.events.filter((e) => e === 'POSSE DAS FLOWERS LIBERADA').length === 1 && !bbNectarLocked(after));
     }
   }
 

@@ -39,7 +39,7 @@ export function NetworkSection() {
   return (
     <section className="ds-panel">
       <div className="ds-panel-h">
-        <h2 className="ds-panel-title">Prediction</h2>
+        <h2 className="ds-panel-title">Previsão</h2>
       </div>
       <div className="ds-panel-body stack">
         <OptRow<PredictionPref>
@@ -49,7 +49,7 @@ export function NetworkSection() {
           onPick={setPredictionPref}
           options={PREDICTION_PREFS.map((p) => ({ v: p, t: PREDICTION_LABELS[p], d: PREDICTION_BLURBS[p] }))}
         />
-        <p className="ds-hint">Used only in 3D-physics rooms.</p>
+        <p className="ds-hint">Usada só em salas com física 3D.</p>
       </div>
     </section>
   );

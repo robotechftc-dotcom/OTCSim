@@ -282,16 +282,16 @@ export function StartPositionEditor({
   };
 
   const reason = legality.legal
-    ? 'Legal setup ✓'
+    ? 'Posição válida ✓'
     : !legality.contained
-      ? 'Robot is off the field'
+      ? 'O robô está fora do campo'
       : !legality.ownHalf
-        ? 'Must be fully within your own half'
+        ? 'Precisa estar totalmente na sua metade'
         : !legality.clear
-          ? 'Robot is inside a structure'
+          ? 'O robô está dentro de uma estrutura'
           : !legality.overLaunchLine
-            ? 'Must sit over a white launch line'
-            : 'Must touch your goal or a wall';
+            ? 'Precisa ficar sobre uma linha de lançamento branca'
+            : 'Precisa encostar no seu gol ou numa parede';
 
   return (
     <div className="ds-startpos">
@@ -307,7 +307,7 @@ export function StartPositionEditor({
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           role="group"
-          aria-label="Start position field editor"
+          aria-label="Editor de posição inicial no campo"
         />
       </div>
 
@@ -318,27 +318,27 @@ export function StartPositionEditor({
 
         <div className="ds-startpos-inputs">
           <label>
-            <span>X <small>(right +)</small></span>
+            <span>X <small>(direita +)</small></span>
             <input type="number" value={Math.round(pose.x * 10) / 10} step={0.5} onChange={(e) => setField('x', parseFloat(e.target.value))} />
           </label>
           <label>
-            <span>Y <small>(far +)</small></span>
+            <span>Y <small>(longe +)</small></span>
             <input type="number" value={Math.round(pose.y * 10) / 10} step={0.5} onChange={(e) => setField('y', parseFloat(e.target.value))} />
           </label>
           <label>
-            <span>Heading°</span>
+            <span>Direção°</span>
             <input type="number" value={Math.round(pose.headingDeg)} step={5} onChange={(e) => setField('headingDeg', ((parseFloat(e.target.value) % 360) + 360) % 360)} />
           </label>
         </div>
 
         <div className="ds-startpos-tools">
-          <label className="ds-startpos-toggle" title="On: releasing a drag on an illegal spot snaps to the nearest legal pose. Off: free placement, and an illegal pose isn’t saved.">
+          <label className="ds-startpos-toggle" title="Ligado: soltar o arraste num lugar inválido encaixa na posição válida mais próxima. Desligado: posição livre, e uma posição inválida não é salva.">
             <input type="checkbox" checked={snapOn} onChange={(e) => setSnapOn(e.target.checked)} />
-            <span>Snap to legal</span>
+            <span>Ajustar à posição válida</span>
           </label>
           {!legality.legal && (
             <button type="button" className="ds-btn ghost small" onClick={snapNow}>
-              Snap now
+              Ajustar agora
             </button>
           )}
         </div>
@@ -347,9 +347,9 @@ export function StartPositionEditor({
             the same slot as `ChainStartEditor`'s — the two files are maintained as
             copies, and a divergence with identical output is where the next drift starts. */}
         {lockedCategory ? (
-          <div className="ds-startpos-role">{lockedCategory === 'close' ? 'CLOSE' : 'FAR'} robot</div>
+          <div className="ds-startpos-role">{lockedCategory === 'close' ? 'PERTO' : 'LONGE'} robô</div>
         ) : (
-          <div className="ds-segs" role="group" aria-label="Start position">
+          <div className="ds-segs" role="group" aria-label="Posição inicial">
             {(['close', 'far'] as StartCat[]).map((c) => (
               <button
                 key={c}
@@ -361,7 +361,7 @@ export function StartPositionEditor({
                   onCategory(c);
                 }}
               >
-                {c === 'close' ? 'Close' : 'Far'}
+                {c === 'close' ? 'Perto' : 'Longe'}
               </button>
             ))}
           </div>
@@ -395,13 +395,13 @@ export function StartPositionEditor({
                   setDraft(null);
                   onChange({ x: sp.x, y: sp.y, headingDeg: sp.headingDeg });
                 }}
-                title="Your saved position"
+                title="Sua posição salva"
               >
                 <span className="ot">★ {i + 1}</span>
                 <span
                   className="ds-startpos-del"
                   role="button"
-                  aria-label="Delete saved position"
+                  aria-label="Apagar posição salva"
                   onClick={(e) => {
                     e.stopPropagation();
                     onDeleteSaved(cat, i);
@@ -417,10 +417,10 @@ export function StartPositionEditor({
               type="button"
               className="ds-opt mini add"
               disabled={!legality.legal}
-              title={legality.legal ? 'Save this position to your Close/Far library' : 'Make the position legal first'}
+              title={legality.legal ? 'Salvar esta posição na sua biblioteca Perto/Longe' : 'Deixe a posição válida primeiro'}
               onClick={() => onSave(mirrorStartPose(pose, alliance))}
             >
-              <span className="ot">＋ Save</span>
+              <span className="ot">＋ Salvar</span>
             </button>
           )}
         </div>

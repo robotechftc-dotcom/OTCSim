@@ -67,7 +67,7 @@ export function DisplayName({
     <div className="ds-panel ds-panel-body stack">
       <label className="ds-field">
         <span className="cap">
-          Display name <span className={`val${valid ? '' : ' over'}`}>{trimmed.length}/24</span>
+          Nome de exibição <span className={`val${valid ? '' : ' over'}`}>{trimmed.length}/24</span>
         </span>
         <div className="ds-field-row">
           <input
@@ -79,7 +79,7 @@ export function DisplayName({
               setName(e.target.value);
               if (status !== 'idle') setStatus('idle');
             }}
-            placeholder="Shown on leaderboards"
+            placeholder="Aparece no ranking"
           />
           <button
             className={`ds-btn primary${status === 'saving' ? ' busy' : ''}`}
@@ -87,13 +87,13 @@ export function DisplayName({
             aria-busy={status === 'saving'}
             onClick={save}
           >
-            Save
+            Salvar
           </button>
         </div>
       </label>
       <p className="ds-hint">
-        {!configured && 'Editing needs the game server. '}
-        {status === 'ok' && !dirty && <span className="ok">Saved.</span>}
+        {!configured && 'Editar precisa do servidor de jogo.'}
+        {status === 'ok' && !dirty && <span className="ok">Salvo.</span>}
         {status === 'error' && <span className="err">{error}</span>}
       </p>
     </div>
@@ -146,7 +146,7 @@ export function Username({ userId }: { userId: string }) {
   return (
     <div className="ds-panel ds-panel-body stack">
       <label className="ds-field">
-        <span className="cap">Username</span>
+        <span className="cap">Nome de usuário</span>
         <div className="ds-field-row">
           <div className="grow">
             <UsernameInput value={value} onChange={setValue} hintId="ds-profile-uname-hint" status={check.status} />
@@ -157,7 +157,7 @@ export function Username({ userId }: { userId: string }) {
             aria-busy={status === 'saving'}
             onClick={save}
           >
-            Save
+            Salvar
           </button>
         </div>
       </label>
@@ -165,16 +165,16 @@ export function Username({ userId }: { userId: string }) {
       <p className="ds-hint" id="ds-profile-uname-hint" aria-live="polite">
         {current && (
           <>
-            Your profile: <code>/profile/{current}</code>.{' '}
+            Seu perfil: <code>/profile/{current}</code>.{' '}
           </>
         )}
-        {!configured && 'Editing needs the game server. '}
+        {!configured && 'Editar precisa do servidor de jogo.'}
         {status === 'error' ? (
           <span className="err" role="alert">
             {error}
           </span>
         ) : status === 'ok' && !dirty ? (
-          <span className="ok">Saved.</span>
+          <span className="ok">Salvo.</span>
         ) : (
           // the format rule comes from `useUsernameCheck` and ONLY from there —
           // it used to be spelled out a second time here, one edit away from

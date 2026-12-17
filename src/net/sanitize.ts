@@ -51,7 +51,7 @@ export function sanitizePlayer(raw: unknown, game?: GameId): Omit<LobbyPlayer, '
   const p = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   const spec = coerceSpec(p.spec, DEFAULT_SPEC, game);
   return {
-    name: coerceName(p.name, 'Driver'),
+    name: coerceName(p.name, 'Piloto'),
     // team name/number live on the spec AND the top-level player; keep them in
     // sync with the (already-clamped) spec so the roster can't disagree with it
     teamName: spec.teamName,

@@ -136,16 +136,16 @@ export const PASSWORD_MIN = 8;
 /** one sentence per failure — `Couldn’t <verb>.` plus a concrete next step
  *  (docs/area/ui.md). No "Something went wrong." */
 const MESSAGES: Record<AuthFlowFailure, string> = {
-  unavailable: 'Accounts are turned off in this build.',
+  unavailable: 'As contas estão desligadas nesta versão.',
   'invalid-token':
-    'That link has expired or has already been used. Request a new one and open it from the newest email.',
-  'invalid-code': 'That code is wrong or has expired. Check the newest email, or send a new code.',
-  'invalid-credentials': 'That email and password don’t match an account. Check both and try again.',
-  'weak-password': `Passwords need at least ${PASSWORD_MIN} characters.`,
-  'invalid-email': 'That doesn’t look like an email address.',
-  'rate-limited': 'Too many attempts. Wait a minute, then try again.',
-  network: 'Couldn’t reach the sign-in service. Check your connection and try again.',
-  unknown: 'Couldn’t complete that. Try again in a moment.',
+    'Esse link expirou ou já foi usado. Peça um novo e abra pelo e-mail mais recente.',
+  'invalid-code': 'Esse código está errado ou expirou. Confira o e-mail mais recente, ou peça um novo código.',
+  'invalid-credentials': 'Esse e-mail e senha não correspondem a nenhuma conta. Confira os dois e tente de novo.',
+  'weak-password': `A senha precisa ter pelo menos ${PASSWORD_MIN} caracteres.`,
+  'invalid-email': 'Isso não parece um endereço de e-mail.',
+  'rate-limited': 'Tentativas demais. Espere um minuto e tente de novo.',
+  network: 'Não foi possível conectar ao serviço de login. Confira sua conexão e tente de novo.',
+  unknown: 'Não foi possível concluir. Tente de novo em instantes.',
 };
 
 /**
@@ -176,7 +176,7 @@ export const SITE_HOST = SITE_URL.replace(/^https?:\/\/(?:www\.)?/, '');
  */
 export function authUnreachableMessage(): string {
   return inDiscordActivity()
-    ? `Accounts aren’t available inside Discord. Open ${SITE_HOST} in a browser to sign in.`
+    ? `Contas não ficam disponíveis dentro do Discord. Abra ${SITE_HOST} num navegador para entrar.`
     : MESSAGES.network;
 }
 

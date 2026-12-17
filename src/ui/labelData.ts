@@ -23,14 +23,14 @@ import type { DrivetrainType, IntakeStyle } from '../types';
  * cards, so none of them ever drift. */
 export const DRIVETRAIN_LABELS: Record<DrivetrainType, string> = {
   mecanum: 'Mecanum',
-  tank: 'Tank',
+  tank: 'Tanque',
   swerve: 'Swerve',
   xdrive: 'X-drive',
   butterfly: 'Butterfly',
 };
 
 export const INTAKE_SHORT: Record<IntakeStyle, string> = {
-  sloped: 'Sloped',
-  vector: 'Vector',
-  triangle: 'Triangle',
+  sloped: 'Inclinado',
+  vector: 'Vetorial',
+  triangle: 'Triângulo',
 };

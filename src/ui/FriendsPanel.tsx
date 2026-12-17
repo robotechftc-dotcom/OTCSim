@@ -29,11 +29,11 @@ function gameShort(game: GameId | null): string {
 /** the chess.com-style activity line for an ONLINE friend: what they're doing,
  * not just "Online". DND wins (they asked not to be shown as available). */
 function presenceLine(f: FriendRow): string {
-  if (f.status === 'dnd') return 'Do not disturb';
+  if (f.status === 'dnd') return 'Não perturbe';
   const g = gameShort(f.game);
-  if (f.activity === 'match') return g ? `In a match · ${g}` : 'In a match';
-  if (f.activity === 'lobby') return g ? `In a lobby · ${g}` : 'In a lobby';
-  return 'Online';
+  if (f.activity === 'match') return g ? `Em partida · ${g}` : 'Em partida';
+  if (f.activity === 'lobby') return g ? `Num lobby · ${g}` : 'Num lobby';
+  return 'On-line';
 }
 
 /** may this online friend be challenged right now? Not while DND (asked not to be
@@ -87,11 +87,11 @@ function useMediaQuery(query: string): boolean {
 /** "just now" / "5m" / "3h" / "2d" — the server already rounds to these buckets,
  * so this only has to pick a unit. */
 function offlineFor(seconds: number | null): string {
-  if (seconds === null) return 'Offline';
-  if (seconds < 60) return 'Offline · just now';
-  if (seconds < 3600) return `Offline for ${Math.round(seconds / 60)}m`;
-  if (seconds < 86400) return `Offline for ${Math.round(seconds / 3600)}h`;
-  return `Offline for ${Math.round(seconds / 86400)}d`;
+  if (seconds === null) return 'Off-line';
+  if (seconds < 60) return 'Off-line · agora mesmo';
+  if (seconds < 3600) return `Off-line há ${Math.round(seconds / 60)}min`;
+  if (seconds < 86400) return `Off-line há ${Math.round(seconds / 3600)}h`;
+  return `Off-line há ${Math.round(seconds / 86400)}d`;
 }
 
 /**
@@ -169,7 +169,7 @@ export function FriendsPanel({
 
   if (!expanded) {
     return (
-      <aside className="ds-friends collapsed" aria-label="Friends">
+      <aside className="ds-friends collapsed" aria-label="Amigos">
         {/* LABELLED. Collapsed, this was a bare 38px glyph floating in a 56px column
             with nothing to say what it opened — and the only thing naming it was a
             `title`, which a touch device never shows. The label is sentence case to
@@ -180,23 +180,23 @@ export function FriendsPanel({
           <span className="fr-toggle-icon">
             <PeopleGlyph />
             {waiting > 0 && (
-              <span className="ds-badge count fr-badge" aria-label={`${waiting} friend requests and invites`}>
+              <span className="ds-badge count fr-badge" aria-label={`${waiting} pedidos de amizade e convites`}>
                 {waiting}
               </span>
             )}
           </span>
-          <span className="fr-toggle-label">Friends</span>
+          <span className="fr-toggle-label">Amigos</span>
         </button>
       </aside>
     );
   }
 
   return (
-    <aside className="ds-friends" aria-label="Friends">
+    <aside className="ds-friends" aria-label="Amigos">
       <div className="fr-head">
         {/* the heading the section h3s below nest under */}
-        <h2 className="fr-title">Friends</h2>
-        <button className="fr-collapse" onClick={toggle} aria-expanded aria-label="Hide friends">
+        <h2 className="fr-title">Amigos</h2>
+        <button className="fr-collapse" onClick={toggle} aria-expanded aria-label="Esconder amigos">
           <CloseGlyph />
         </button>
       </div>
@@ -214,13 +214,13 @@ export function FriendsPanel({
            navigate the activity away from itself. */
         <p className="fr-empty">
           {inDiscordActivity()
-            ? `Friends aren’t available inside Discord. Open ${SITE_HOST} in a browser to add friends and see who’s online.`
-            : 'Sign in to add friends and see who’s online.'}
+            ? `Amigos não ficam disponíveis dentro do Discord. Abra ${SITE_HOST} num navegador para adicionar amigos e ver quem está on-line.`
+            : 'Entre para adicionar amigos e ver quem está on-line.'}
         </p>
       ) : friends.unavailable ? (
         // the server predates this client build (one Fly app serves every client
         // version) — a plain explanation, never an error boundary
-        <p className="fr-empty">Friends aren’t available on this server yet.</p>
+        <p className="fr-empty">Amigos ainda não estão disponíveis neste servidor.</p>
       ) : (
         <>
           <StatusPicker value={friends.data.status} onChange={friends.setStatus} />
@@ -233,17 +233,17 @@ export function FriendsPanel({
           <AddFriend onAdd={friends.add} known={friends.data} />
 
           {invites.length > 0 && (
-            <Section title="Challenges" count={invites.length}>
+            <Section title="Desafios" count={invites.length}>
               {invites.map((inv) => (
                 <PersonRow key={inv.id} p={inv.from} sub={challengeLine(inv.format)}>
                   <button className="ds-btn small primary" onClick={() => onJoinInvite(inv)}>
-                    Accept
+                    Aceitar
                   </button>
                   {/* Decline TELLS them; the row is only marked so their client
                       can say so once. Dismissing silently would leave them
                       watching a challenge that is never going to be answered. */}
                   <button className="ds-btn small ghost" onClick={() => void friends.declineInvite(inv.id)}>
-                    Decline
+                    Recusar
                   </button>
                 </PersonRow>
               ))}
@@ -251,7 +251,7 @@ export function FriendsPanel({
           )}
 
           {sent.length > 0 && (
-            <Section title="Sent challenges" count={sent.length}>
+            <Section title="Desafios enviados" count={sent.length}>
               {sent.map((s) => (
                 <PersonRow
                   key={s.id}
@@ -259,7 +259,7 @@ export function FriendsPanel({
                   sub={`${s.declined ? 'declined' : 'waiting'} · ${formatLabel(s.format)}`}
                 >
                   <button className="ds-btn small ghost" onClick={() => void friends.cancelInvite(s.id)}>
-                    {s.declined ? 'Clear' : 'Cancel'}
+                    {s.declined ? 'Limpar' : 'Cancelar'}
                   </button>
                 </PersonRow>
               ))}
@@ -267,20 +267,20 @@ export function FriendsPanel({
           )}
 
           {incoming.length > 0 && (
-            <Section title="Requests" count={incoming.length}>
+            <Section title="Pedidos" count={incoming.length}>
               {incoming.map((p) => (
                 <PersonRow key={p.userId} p={p} onOpenProfile={openProfile}>
                   <button
                     className="ds-btn small primary"
                     onClick={() => void friends.accept(p.username ?? '')}
                   >
-                    Accept
+                    Aceitar
                   </button>
                   <button
                     className="ds-btn small ghost"
                     onClick={() => void friends.decline(p.username ?? '')}
                   >
-                    Decline
+                    Recusar
                   </button>
                 </PersonRow>
               ))}
@@ -288,7 +288,7 @@ export function FriendsPanel({
           )}
 
           {online.length > 0 && (
-            <Section title="Online" count={online.length}>
+            <Section title="On-line" count={online.length}>
               {online.map((f) => (
                 // the status is spelled out in the sub-line, not carried by the
                 // dot's hue alone: a red DND dot and a green online dot are the
@@ -341,7 +341,7 @@ export function FriendsPanel({
                       className="ds-btn small ghost"
                       onClick={() => onSpectate(f.watch!.room, f.watch!.region)}
                     >
-                      Watch
+                      Assistir
                     </button>
                   ) : (
                     canChallenge(f) &&
@@ -359,7 +359,7 @@ export function FriendsPanel({
               with, and on a long list they pushed everything actionable off screen.
               Same reasoning as the Blocked fold below. */}
           {offline.length > 0 && (
-            <FoldSection title="Offline" count={offline.length}>
+            <FoldSection title="Off-line" count={offline.length}>
               {offline.map((f) => (
                 <PersonRow key={f.userId} p={f} onOpenProfile={openProfile} sub={offlineFor(f.offlineSeconds)}>
                   <RowMenu username={f.username} friends={friends} />
@@ -369,14 +369,14 @@ export function FriendsPanel({
           )}
 
           {outgoing.length > 0 && (
-            <Section title="Sent requests" count={outgoing.length}>
+            <Section title="Pedidos enviados" count={outgoing.length}>
               {outgoing.map((p) => (
                 <PersonRow key={p.userId} p={p} onOpenProfile={openProfile}>
                   <button
                     className="ds-btn small ghost"
                     onClick={() => void friends.cancel(p.username ?? '')}
                   >
-                    Cancel
+                    Cancelar
                   </button>
                 </PersonRow>
               ))}
@@ -389,7 +389,7 @@ export function FriendsPanel({
               defining what blocking does just to give the empty state something to
               say. Nobody comes to this panel to read that. */}
           {blocked.length > 0 && (
-            <FoldSection title="Blocked" count={blocked.length}>
+            <FoldSection title="Bloqueados" count={blocked.length}>
               {blocked.map((p) => (
                 <PersonRow key={p.userId} p={p} onOpenProfile={openProfile}>
                   <button
@@ -403,7 +403,7 @@ export function FriendsPanel({
                       if (p.username) void friends.unblock(p.username);
                     }}
                   >
-                    Unblock
+                    Desbloquear
                   </button>
                 </PersonRow>
               ))}
@@ -499,7 +499,7 @@ function RecentlyPlayed({
   if (suggestions.length === 0) return null;
 
   return (
-    <Section title="Recently played">
+    <Section title="Jogaram recentemente">
       {suggestions.map((p) => (
         <PersonRow key={p.userId} p={p} onOpenProfile={onOpenProfile}>
           <button
@@ -515,7 +515,7 @@ function RecentlyPlayed({
                 });
             }}
           >
-            {p.username && added[p.username] ? 'Added' : 'Add'}
+            {p.username && added[p.username] ? 'Adicionado' : 'Adicionar'}
           </button>
         </PersonRow>
       ))}
@@ -631,7 +631,7 @@ export function PersonRow({
           className="fr-who"
           onClick={() => username && onOpenProfile(username)}
           disabled={!username}
-          title={username ? `View @${username}` : undefined}
+          title={username ? `Ver @${username}` : undefined}
         >
           {body}
         </button>
@@ -654,7 +654,7 @@ function ChallengeButton({
 }) {
   return (
     <button className="ds-btn small primary fr-challenge" onClick={() => onChallenge(username)}>
-      Challenge
+      Desafiar
     </button>
   );
 }
@@ -676,11 +676,11 @@ function InviteButton({
   return (
     <button
       className="ds-btn small primary fr-challenge"
-      title={`Invite @${username} to room ${room.code}`}
+      title={`Convidar @${username} para a sala ${room.code}`}
       disabled={!!status}
       onClick={onInvite}
     >
-      {status === 'sending' ? 'Inviting…' : status === 'sent' ? 'Invited' : 'Invite'}
+      {status === 'sending' ? 'Convidando…' : status === 'sent' ? 'Convidado' : 'Convidar'}
     </button>
   );
 }
@@ -697,13 +697,13 @@ function RowMenu({
   if (!username) return null;
   return (
     <details className="fr-menu">
-      <summary aria-label="More">⋯</summary>
+      <summary aria-label="Mais">⋯</summary>
       <div className="fr-menu-body">
         <button className="ds-btn small ghost" onClick={() => confirmUnfriend(username) && void friends.unfriend(username)}>
-          Unfriend
+          Desfazer amizade
         </button>
         <button className="ds-btn small ghost" onClick={() => confirmBlock(username) && void friends.block(username)}>
-          Block
+          Bloquear
         </button>
       </div>
     </details>
@@ -712,9 +712,9 @@ function RowMenu({
 
 type StatusChoice = 'auto' | PresenceStatus;
 const STATUS_OPTIONS: SelectOption<StatusChoice>[] = [
-  { value: 'auto', label: 'Automatic' },
-  { value: 'dnd', label: 'Do not disturb' },
-  { value: 'invisible', label: 'Invisible' },
+  { value: 'auto', label: 'Automático' },
+  { value: 'dnd', label: 'Não perturbe' },
+  { value: 'invisible', label: 'Invisível' },
 ];
 
 function StatusPicker({
@@ -792,12 +792,12 @@ function AddFriend({
     !!u && (known.friends.some((f) => f.username === u) || known.outgoing.some((p) => p.username === u));
 
   return (
-    <Section title="Add a friend">
+    <Section title="Adicionar um amigo">
       <input
         className="ds-input"
         value={query}
-        placeholder="Search name or @username"
-        aria-label="Search for a player by display name or username"
+        placeholder="Buscar nome ou @usuário"
+        aria-label="Buscar um jogador pelo nome de exibição ou usuário"
         onChange={(e) => {
           setQuery(e.target.value);
           setNote(null);
@@ -816,8 +816,8 @@ function AddFriend({
                 .then((outcome) =>
                   setNote(
                     outcome === 'accepted'
-                      ? `You and ${p.handle} are now friends.`
-                      : `Request sent to ${p.handle}.`,
+                      ? `Você e ${p.handle} agora são amigos.`
+                      : `Pedido enviado para ${p.handle}.`,
                   ),
                 )
                 .catch(() => {
@@ -825,12 +825,12 @@ function AddFriend({
                 });
             }}
           >
-            {already(p.username) ? 'Added' : 'Add'}
+            {already(p.username) ? 'Adicionado' : 'Adicionar'}
           </button>
         </PersonRow>
       ))}
       {query.trim().length >= 2 && results.length === 0 && (
-        <p className="fr-empty">{searching ? 'Searching…' : 'No players found.'}</p>
+        <p className="fr-empty">{searching ? 'Buscando…' : 'Nenhum jogador encontrado.'}</p>
       )}
     </Section>
   );

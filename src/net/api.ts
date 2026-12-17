@@ -140,13 +140,13 @@ function fetchAuthed(token: string, url: string, init: RequestInit = {}): Promis
 }
 
 /** what an account action says when it has no token to send (UI COPY: a failure, then the fix) */
-const SIGN_IN_AGAIN = 'Couldn’t confirm your sign-in. Sign in again, then retry.';
+const SIGN_IN_AGAIN = 'Não foi possível confirmar seu login. Entre de novo e tente outra vez.';
 
 async function getJson<T>(path: string): Promise<T> {
   const base = gameServerHttpUrl();
-  if (!base) throw new Error('Leaderboards need the game server, and this build has none.');
+  if (!base) throw new Error('O ranking precisa do servidor de jogo, e esta versão não tem um.');
   const res = await fetch(base + path);
-  if (!res.ok) throw new Error(`Server returned ${res.status}`);
+  if (!res.ok) throw new Error(`O servidor respondeu ${res.status}`);
   return (await res.json()) as T;
 }
 
@@ -177,7 +177,7 @@ export class ReplayPrivateError extends Error {
  */
 async function maybeAuthedJson<T>(path: string): Promise<T> {
   const base = gameServerHttpUrl();
-  if (!base) throw new Error('Leaderboards need the game server, and this build has none.');
+  if (!base) throw new Error('O ranking precisa do servidor de jogo, e esta versão não tem um.');
   const token = await getAuthToken().catch(() => null);
   let res = await fetch(base + path, {
     headers: token ? { authorization: `Bearer ${token}` } : {},
@@ -192,9 +192,9 @@ async function maybeAuthedJson<T>(path: string): Promise<T> {
   }
   if (res.status === 403) {
     const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-    throw new ReplayPrivateError(body.message ?? 'This replay is private.');
+    throw new ReplayPrivateError(body.message ?? 'Este replay é privado.');
   }
-  if (!res.ok) throw new Error(`Server returned ${res.status}`);
+  if (!res.ok) throw new Error(`O servidor respondeu ${res.status}`);
   return (await res.json()) as T;
 }
 
@@ -599,7 +599,7 @@ export async function checkUsername(
  * Throws with the server's message (e.g. "That username is taken.") on failure. */
 export async function updateUsername(username: string): Promise<{ username: string }> {
   const base = gameServerHttpUrl();
-  if (!base) throw new Error('Setting a username needs the game server, and this build has none.');
+  if (!base) throw new Error('Definir um nome de usuário precisa do servidor de jogo, e esta versão não tem um.');
   const token = await getAuthToken();
   if (!token) throw new Error(SIGN_IN_AGAIN);
   const res = await fetchAuthed(token, base + '/api/user/username', {
@@ -608,7 +608,7 @@ export async function updateUsername(username: string): Promise<{ username: stri
     body: JSON.stringify({ username: username.trim().toLowerCase() }),
   });
   const data = (await res.json().catch(() => ({}))) as { username?: string; error?: string };
-  if (!res.ok) throw new Error(data.error ?? `Couldn’t save the username (error ${res.status}). Try again in a moment.`);
+  if (!res.ok) throw new Error(data.error ?? `Não foi possível salvar o nome de usuário (erro ${res.status}). Tente de novo em instantes.`);
   return { username: data.username ?? username.trim().toLowerCase() };
 }
 
@@ -645,7 +645,7 @@ export async function saveAccountSettings(settings: unknown): Promise<void> {
 /** set the signed-in user's OWN display name (server verifies the Neon Auth JWT) */
 export async function updateHandle(handle: string): Promise<{ userId: string; handle: string }> {
   const base = gameServerHttpUrl();
-  if (!base) throw new Error('Changing your name needs the game server, and this build has none.');
+  if (!base) throw new Error('Trocar seu nome precisa do servidor de jogo, e esta versão não tem um.');
   const token = await getAuthToken();
   if (!token) throw new Error(SIGN_IN_AGAIN);
   const res = await fetchAuthed(token, base + '/api/user/handle', {
@@ -654,7 +654,7 @@ export async function updateHandle(handle: string): Promise<{ userId: string; ha
     body: JSON.stringify({ handle }),
   });
   const data = (await res.json().catch(() => ({}))) as { handle?: string; error?: string };
-  if (!res.ok) throw new Error(data.error ?? `Couldn’t change your name (error ${res.status}). Try again in a moment.`);
+  if (!res.ok) throw new Error(data.error ?? `Não foi possível trocar seu nome (erro ${res.status}). Tente de novo em instantes.`);
   return { userId: '', handle: data.handle ?? handle };
 }
 
@@ -1170,7 +1170,7 @@ async function adminCall<T extends object>(
 ): Promise<(T & { ok: true }) | { ok: false; error: string }> {
   const base = gameServerHttpUrl();
   const token = await getAuthToken();
-  if (!base || !token) return { ok: false, error: 'Sign in with an admin account.' };
+  if (!base || !token) return { ok: false, error: 'Entre com uma conta de admin.' };
   try {
     const res = await fetchAuthed(token, base + path, {
       method: init.method ?? 'GET',
@@ -1179,14 +1179,14 @@ async function adminCall<T extends object>(
       cache: 'no-store',
     });
     if (res.status === 404 && !res.headers.get('content-type')?.includes('json')) {
-      return { ok: false, error: 'This server predates this feature.' };
+      return { ok: false, error: 'Este servidor é anterior a este recurso.' };
     }
     const j = (await res.json().catch(() => null)) as (T & { ok?: boolean; error?: string }) | null;
-    if (!j) return { ok: false, error: `Server returned ${res.status}.` };
-    if (j.ok === false || !res.ok) return { ok: false, error: j.error ?? `Server returned ${res.status}.` };
+    if (!j) return { ok: false, error: `O servidor respondeu ${res.status}.` };
+    if (j.ok === false || !res.ok) return { ok: false, error: j.error ?? `O servidor respondeu ${res.status}.` };
     return { ...j, ok: true };
   } catch {
-    return { ok: false, error: 'Couldn’t reach the server.' };
+    return { ok: false, error: 'Não foi possível conectar ao servidor.' };
   }
 }
 
@@ -2042,7 +2042,7 @@ async function authedJson<T>(path: string, init?: RequestInit): Promise<T> {
   // so the caller can degrade instead of showing a failure.
   if (res.status === 404 && !init?.method) throw new FriendsUnavailableError();
   const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(data.error ?? `Server returned ${res.status}`);
+  if (!res.ok) throw new Error(data.error ?? `O servidor respondeu ${res.status}`);
   return data as T;
 }
 

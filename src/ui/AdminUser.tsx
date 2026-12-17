@@ -85,7 +85,7 @@ export function AdminUser({
   if (err && !u) {
     return (
       <div className="adm-user">
-        <ListState error="load the account" />
+        <ListState error="carregar a conta" />
       </div>
     );
   }
@@ -119,49 +119,49 @@ export function AdminUser({
     const next = rename.trim();
     if (next === (u.handle ?? '')) return;
     if (next.length < 2 || next.length > 24) {
-      setStatus('A display name is 2–24 characters.');
+      setStatus('Um nome de exibição tem 2–24 caracteres.');
       return;
     }
-    if (!confirmed('Rename', `“${u.handle ?? userId}” to “${next}”`, 'Their old name is kept in the audit log.')) return;
-    void act(async () => (await adminRenameUser(userId, next)) !== null, `Renamed to “${next}”.`, 'rename the player');
+    if (!confirmed('Renomear', `“${u.handle ?? userId}” to “${next}”`, 'O nome antigo fica guardado na auditoria.')) return;
+    void act(async () => (await adminRenameUser(userId, next)) !== null, `Renomeado para “${next}”.`, 'renomear o jogador');
   };
 
   const doGrant = (): void => {
     const n = Math.floor(Number(months));
     if (!Number.isFinite(n) || n < 1 || n > 60) {
-      setStatus('Months must be 1–60.');
+      setStatus('Os meses precisam ser 1–60.');
       return;
     }
-    if (!confirmed(`Give ${n} month${n === 1 ? '' : 's'} of supporter to`, name, `Reason recorded: “${why}”.`)) return;
+    if (!confirmed(`Dar ${n} mês${n === 1 ? '' : 'es'} de apoiador para`, name, `Motivo registrado: “${why}”.`)) return;
     void act(
       async () => (await adminGrantSupporter(userId, n, why)) !== null,
-      `Granted ${n} month${n === 1 ? '' : 's'}.`,
-      'grant the membership',
+      `${n} mês${n === 1 ? '' : 'es'} concedido${n === 1 ? '' : 's'}.`,
+      'conceder a assinatura',
     );
   };
 
   const doRevoke = (): void => {
-    if (!confirmed('Revoke the supporter membership of', name, `Reason recorded: “${why}”.`)) return;
+    if (!confirmed('Revogar a assinatura de apoiador de', name, `Motivo registrado: “${why}”.`)) return;
     void act(
       async () => (await adminRevokeSupporter(userId, why)) !== null,
-      'Membership ended.',
-      'revoke the membership',
+      'Assinatura encerrada.',
+      'revogar a assinatura',
     );
   };
 
   const doClearRecords = (): void => {
     if (
       !confirmed(
-        'Delete every record run by',
+        'Apagar todas as corridas de recorde de',
         name,
-        'Every mode and drivetrain, plus their replays. For a confirmed cheater. This cannot be undone.',
+        'Todos os modos e trações, mais os replays. Para trapaceiro confirmado. Não dá para desfazer.',
       )
     )
       return;
     void act(
       async () => (await adminClearUserRecords(userId)) !== null,
-      'Record runs cleared.',
-      'clear the runs',
+      'Corridas de recorde limpas.',
+      'limpar as corridas',
     );
   };
 
@@ -176,43 +176,43 @@ export function AdminUser({
   const doSuspend = (): void => {
     const d = Math.floor(Number(susDays));
     if (!Number.isFinite(d) || d < 1 || d > 3650) {
-      setStatus('Days must be 1–3650. Use a long one for a permanent ban.');
+      setStatus('Os dias precisam ser 1–3650. Use um número grande para banimento permanente.');
       return;
     }
     if (
       !confirmed(
-        'Suspend',
-        `${name} from online play for ${d} day${d === 1 ? '' : 's'}`,
-        `They are shown this reason at the door: “${why}”.`,
+        'Suspender',
+        `${name} do jogo on-line por ${d} dia${d === 1 ? '' : 's'}`,
+        `Esse motivo aparece para ele na entrada: “${why}”.`,
       )
     )
       return;
     void act(
       async () => (await adminSuspendUser(userId, d, why)) !== null,
-      `Suspended for ${d} day${d === 1 ? '' : 's'}.`,
-      'suspend the account',
+      `Suspenso por ${d} dia${d === 1 ? '' : 's'}.`,
+      'suspender a conta',
     );
   };
 
   const doLift = (): void => {
-    if (!confirmed('Lift the suspension on', name, 'They can join rooms and queue ranked again immediately.')) return;
-    void act(async () => (await adminLiftSuspension(userId)) !== null, 'Suspension lifted.', 'lift the suspension');
+    if (!confirmed('Retirar a suspensão de', name, 'Ele pode entrar em salas e na fila do ranqueado de novo na hora.')) return;
+    void act(async () => (await adminLiftSuspension(userId)) !== null, 'Suspensão retirada.', 'retirar a suspensão');
   };
 
   const doClearUsername = (): void => {
     if (!u.username) return;
     if (
       !confirmed(
-        'Take the username @' + u.username + ' from',
+        'Tirar o nome de usuário @' + u.username + ' de',
         name,
-        'They keep the account and are asked to claim a new one, which is checked the same way the first was. The old name is kept in the audit log.',
+        'Ele mantém a conta e é chamado a escolher um novo, que é verificado do mesmo jeito que o primeiro. O nome antigo fica guardado na auditoria.',
       )
     )
       return;
     void act(
       async () => (await adminClearUsername(userId)) !== null,
-      'Username cleared. They claim a new one on their next load.',
-      'clear the username',
+      'Nome de usuário limpo. Ele escolhe um novo na próxima vez que carregar.',
+      'limpar o nome de usuário',
     );
   };
 
@@ -226,29 +226,31 @@ export function AdminUser({
   const doDelete = (): void => {
     const expect = u.username ?? userId;
     const typed = window.prompt(
-      `Delete ${name} and everything they own: records, matches, reports, replays, membership.\n\n` +
-        'This cannot be undone. The audit log keeps the record of it.\n\n' +
-        `Type ${expect} to confirm.`,
+      `Excluir ${name} e tudo o que é dele: recordes, partidas, denúncias, replays, assinatura.
+
+` +
+        'Isso não pode ser desfeito. A auditoria guarda o registro.\n\n' +
+        `Digite ${expect} para confirmar.`,
       '',
     );
     if (typed === null) return;
     if (typed.trim().replace(/^@/, '') !== expect) {
-      setStatus('That didn’t match, so nothing was deleted.');
+      setStatus('Não bateu, então nada foi excluído.');
       return;
     }
     // the reason is the inline field, required before the button enables — this used to be a
     // SECOND prompt whose Cancel still deleted, with an empty reason (`?? ''`)
     void act(
       async () => (await adminDeleteUser(userId, why))?.ok === true,
-      'Account deleted.',
-      'delete the account',
+      'Conta excluída.',
+      'excluir a conta',
     );
   };
 
   const addNote = (): void => {
     const text = note.trim();
     if (!text) return;
-    void act(async () => (await adminAddNote(userId, text)) !== null, 'Note saved.', 'save the note').then(
+    void act(async () => (await adminAddNote(userId, text)) !== null, 'Nota salva.', 'salvar a nota').then(
       () => setNote(''),
     );
   };
@@ -262,41 +264,41 @@ export function AdminUser({
             {u.username ? (
               <span className="ds-muted">@{u.username}</span>
             ) : (
-              <span className="adm-nouser">no username yet</span>
+              <span className="adm-nouser">sem nome de usuário ainda</span>
             )}
             {u.role && <span className={`ds-badge ${u.role === 'owner' ? 'accent' : 'staff'}`}>{u.role}</span>}
-            {u.supporter && <span className="ds-badge">supporter</span>}
-            {suspendedUntil !== null && <span className="ds-badge danger">suspended</span>}
+            {u.supporter && <span className="ds-badge">apoiador</span>}
+            {suspendedUntil !== null && <span className="ds-badge danger">suspenso</span>}
             {!u.known && (
-              <span className="ds-badge" title="No profiles row exists for this account id">
-                no profile row
+              <span className="ds-badge" title="Não existe perfil para este ID de conta">
+                sem perfil
               </span>
             )}
             <code className="adm-guest-id">{userId}</code>
-            <CopyId id={userId} label="account id" />
+            <CopyId id={userId} label="ID da conta" />
           </div>
         </div>
         <button className="ds-btn ghost small" onClick={onClose}>
-          Close
+          Fechar
         </button>
       </div>
 
       <div className="adm-stats small">
-        <Tile label="Standing" value={`${standing}`} sub={tier.name} tone={tier.key === 'good' ? '' : 'bad'} />
+        <Tile label="Reputação" value={`${standing}`} sub={tier.name} tone={tier.key === 'good' ? '' : 'bad'} />
         <Tile
-          label="Reports"
+          label="Denúncias"
           value={`${u.reportsAgainst.open}`}
-          sub={`${u.reportsAgainst.total} total · ${u.reportsAgainst.reporters} reporters`}
+          sub={`${u.reportsAgainst.total} no total · ${u.reportsAgainst.reporters} denunciantes`}
           tone={u.reportsAgainst.open > 0 ? 'bad' : ''}
         />
         <Tile
-          label="Filed"
+          label="Feitas"
           value={`${u.reportsFiled.total + u.scoreReportsFiled.total}`}
           sub={`${u.reportsFiled.rejected + u.scoreReportsFiled.rejected} rejected`}
           tone={u.reportsFiled.rejected + u.scoreReportsFiled.rejected > 2 ? 'bad' : ''}
         />
-        <Tile label="Records" value={`${u.records.length}`} sub="on the boards" />
-        <Tile label="Matches" value={`${u.recentMatches.length}`} sub="most recent" />
+        <Tile label="Recordes" value={`${u.records.length}`} sub="nos quadros" />
+        <Tile label="Partidas" value={`${u.recentMatches.length}`} sub="mais recentes" />
       </div>
 
       {/* THE SUSPENSION LINE GOES ABOVE THE RANKED LOCK, because they are different
@@ -306,90 +308,90 @@ export function AdminUser({
           thinking the account can still play. */}
       {suspendedUntil !== null && (
         <p className="adm-lockline">
-          Suspended from online play · {suspensionLeft(suspendedUntil)} ·{' '}
-          {u.suspension?.reason ? `“${u.suspension.reason}”` : 'no reason recorded'}
+          Suspenso do jogo on-line · {suspensionLeft(suspendedUntil)} ·{' '}
+          {u.suspension?.reason ? `“${u.suspension.reason}”` : 'nenhum motivo registrado'}
         </p>
       )}
       {locked && (
         <p className="adm-lockline">
-          Ranked is locked for this account · {lockRemaining(lockedUntil as number, Date.now())}
+          O ranqueado está bloqueado para esta conta · {lockRemaining(lockedUntil as number, Date.now())}
         </p>
       )}
 
       <dl className="adm-facts">
-        <Fact k="Joined" v={<When at={u.createdAt} />} />
+        <Fact k="Entrou em" v={<When at={u.createdAt} />} />
         <Fact
-          k="Membership"
+          k="Assinatura"
           v={
             u.supporter ? (
               <>
-                until {u.supporterUntil ? new Date(u.supporterUntil).toLocaleDateString() : '—'}
-                {u.autoRenews ? ' · auto-renews' : ' · manual claims only'}
+                até {u.supporterUntil ? new Date(u.supporterUntil).toLocaleDateString() : '—'}
+                {u.autoRenews ? ' · renova sozinha' : ' · só resgates manuais'}
               </>
             ) : (
-              <span className="ds-muted">none{u.autoRenews ? ' · Ko-fi linked (lapsed)' : ''}</span>
+              <span className="ds-muted">nenhuma{u.autoRenews ? ' · Ko-fi ligado (vencido)' : ''}</span>
             )
           }
         />
         <Fact
-          k="Terms"
+          k="Termos"
           v={
             u.termsAcceptedAt ? (
               <>
                 v{u.termsVersion ?? '?'} · <When at={u.termsAcceptedAt} />
               </>
             ) : (
-              <span className="ds-muted">never accepted</span>
+              <span className="ds-muted">nunca aceitos</span>
             )
           }
         />
-        <Fact k="Replays" v={u.replaysPublic ? 'public' : <span className="ds-muted">private (default)</span>} />
+        <Fact k="Replays" v={u.replaysPublic ? 'public' : <span className="ds-muted">privados (padrão)</span>} />
       </dl>
 
       {/* ACTIONS. Rename and membership were on the search row and nowhere else, so they
           were unreachable from the report queue — the one place you are actually looking at
           somebody's behaviour when you decide to take a name off them. */}
-      <h3 className="adm-h3">Actions</h3>
+      <h3 className="adm-h3">Ações</h3>
       {/* ONE REASON FIELD for every action that records one, the way the standing editor's
           note sits above its buttons: it is visible while you type it, it has a cap, and the
           buttons that need it stay disabled until it is filled. */}
       <label className="admin-field col">
-        <span>Reason (recorded; a suspended player is shown it)</span>
+        <span>Motivo (registrado; um jogador suspenso vê)</span>
         <input
           type="text"
           className="ds-input"
           required
           maxLength={200}
           value={reason}
-          placeholder="e.g. chargeback, repeated griefing"
+          placeholder="ex.: estorno, atrapalhar repetidamente"
           onChange={(e) => setReason(e.target.value)}
         />
       </label>
       <div className="adm-actions">
         <label className="admin-field">
-          <span>Display name</span>
+          <span>Nome de exibição</span>
           <input type="text" className="ds-input" maxLength={24} value={rename} onChange={(e) => setRename(e.target.value)} />
         </label>
         <button className="ds-btn ghost small" disabled={busy || rename.trim() === (u.handle ?? '')} onClick={doRename}>
-          Rename
+          Renomear
         </button>
         <label className="admin-field">
-          <span>Supporter</span>
+          <span>Apoiador</span>
           <input
             type="number"
             min={1}
             max={60}
             className="ds-input admin-months"
-            aria-label={`Months to grant ${name}`}
+            aria-label={`Meses para conceder a ${name}`}
             value={months}
             onChange={(e) => setMonths(e.target.value)}
           />
         </label>
         <button className="ds-btn ghost small" disabled={busy || !why} onClick={doGrant}>
-          Grant
+          Conceder
         </button>
         <button className="ds-btn danger small" disabled={busy || !why || !u.supporter} onClick={doRevoke}>
-          Revoke
+          Revogar
         </button>
         {/* a DISCLOSURE, not an action: it opens the editor below. It flipped to a green
             primary to show "open", which in a row of actions read as "the recommended one". */}
@@ -399,7 +401,7 @@ export function AdminUser({
           aria-controls="adm-standing-editor"
           onClick={() => setShowStanding(!showStanding)}
         >
-          Standing <span aria-hidden>{showStanding ? '▴' : '▾'}</span>
+          Reputação <span aria-hidden>{showStanding ? '▴' : '▾'}</span>
         </button>
       </div>
 
@@ -408,40 +410,40 @@ export function AdminUser({
           or stop them playing, so they are not mixed in with them. */}
       <div className="adm-actions">
         <button className="ds-btn danger small" disabled={busy || u.records.length === 0} onClick={doClearRecords}>
-          Clear all records
+          Limpar todos os recordes
         </button>
         <button className="ds-btn danger small" disabled={busy || !u.username} onClick={doClearUsername}>
-          {u.username ? `Clear @${u.username}` : 'No username to clear'}
+          {u.username ? `Limpar @${u.username}` : 'Sem nome de usuário para limpar'}
         </button>
         {suspendedUntil === null ? (
           <>
             <label className="admin-field">
-              <span>Suspend for</span>
+              <span>Suspender por</span>
               <input
                 type="number"
                 min={1}
                 max={3650}
                 className="ds-input admin-months"
-                aria-label={`Days to suspend ${name}`}
+                aria-label={`Dias para suspender ${name}`}
                 value={susDays}
                 onChange={(e) => setSusDays(e.target.value)}
               />
-              <span>days</span>
+              <span>dias</span>
             </label>
             <button className="ds-btn danger small" disabled={busy || !why} onClick={doSuspend}>
-              Suspend
+              Suspender
             </button>
           </>
         ) : (
           <button className="ds-btn small primary" disabled={busy} onClick={doLift}>
-            Lift suspension
+            Retirar suspensão
           </button>
         )}
         <button className="ds-btn danger small" disabled={busy || !why || !u.known} onClick={doDelete}>
-          Delete account
+          Excluir conta
         </button>
       </div>
-      <p className="ds-hint">The reason is shown to the player; anything private belongs in a note below.</p>
+      <p className="ds-hint">O motivo aparece para o jogador; qualquer coisa privada vai numa nota abaixo.</p>
       {status && <p className="ds-hint">{status}</p>}
 
       <div id="adm-standing-editor">
@@ -453,25 +455,25 @@ export function AdminUser({
           "Warned in Discord", "team says this is a shared laptop", "third alt of X": the
           things that otherwise live in one moderator's head and leave when they do. */}
       <h3 className="adm-h3">
-        Notes <span className="ds-muted">· private to staff</span>
+        Notas <span className="ds-muted">· privadas para a equipe</span>
       </h3>
       <div className="adm-noteadd">
         <input
           type="text"
           className="ds-input"
-          aria-label="New note"
+          aria-label="Nova nota"
           maxLength={1000}
           value={note}
-          placeholder="What the next moderator needs to know"
+          placeholder="O que o próximo moderador precisa saber"
           onChange={(e) => setNote(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && addNote()}
         />
         <button className="ds-btn small" disabled={busy || !note.trim()} onClick={addNote}>
-          Add note
+          Adicionar nota
         </button>
       </div>
       {u.notes.length === 0 ? (
-        <ListState empty="No notes on this account" />
+        <ListState empty="Nenhuma nota nesta conta" />
       ) : (
         <ul className="adm-notes">
           {u.notes.map((n) => (
@@ -484,15 +486,15 @@ export function AdminUser({
                 className="ds-btn danger small"
                 disabled={busy}
                 onClick={() => {
-                  if (!confirmed('Delete this note on', name, 'The deletion itself is audited.')) return;
+                  if (!confirmed('Apagar esta nota de', name, 'A exclusão também é auditada.')) return;
                   void act(
                     async () => (await adminDeleteNote(userId, n.id))?.ok === true,
-                    'Note deleted.',
-                    'delete the note',
+                    'Nota apagada.',
+                    'apagar a nota',
                   );
                 }}
               >
-                Delete
+                Apagar
               </button>
             </li>
           ))}
@@ -508,16 +510,16 @@ export function AdminUser({
       {(u.reportsAgainstList?.length ?? 0) > 0 && (
         <>
           <h3 className="adm-h3">
-            Reports against them <span className="ds-muted">· {u.reportsAgainst.open} still open</span>
+            Denúncias contra ele <span className="ds-muted">· {u.reportsAgainst.open} ainda abertas</span>
           </h3>
           <div className="adm-report-list">
             {(u.reportsAgainstList ?? []).map((r) => (
               <div className="adm-report-item" key={r.id}>
                 <span className="ds-badge">{REPORT_LABELS[r.reason as ReportReason] ?? r.reason}</span>
                 <span className="adm-report-by ds-muted">
-                  by {r.reporterUsername ? `@${r.reporterUsername}` : r.reporterHandle} ·{' '}
+                  por {r.reporterUsername ? `@${r.reporterUsername}` : r.reporterHandle} ·{' '}
                   <When at={r.createdAt} />
-                  {r.roomCode && ` · room ${r.roomCode}`}
+                  {r.roomCode && ` · sala ${r.roomCode}`}
                   {r.status !== 'open' && ` · ${r.status}`}
                 </span>
                 {r.detail && <p className="adm-report-detail">{r.detail}</p>}
@@ -530,8 +532,8 @@ export function AdminUser({
       {(u.reportsFiledList?.length ?? 0) > 0 && (
         <>
           <h3 className="adm-h3">
-            Reports they filed{' '}
-            <span className="ds-muted">· {u.reportsFiled.rejected} dismissed</span>
+            Denúncias que ele fez{' '}
+            <span className="ds-muted">· {u.reportsFiled.rejected} descartadas</span>
           </h3>
           <div className="adm-report-list">
             {(u.reportsFiledList ?? []).map((r) => (
@@ -539,7 +541,7 @@ export function AdminUser({
                 <span className="ds-badge">{REPORT_LABELS[r.reason as ReportReason] ?? r.reason}</span>
                 <span className="adm-report-by ds-muted">
                   {/* the SUBJECT is the useful name here — the filer is the open account */}
-                  against{' '}
+                  contra{' '}
                   <AccountName
                     userId={r.subjectId}
                     handle={r.subjectHandle}
@@ -547,7 +549,7 @@ export function AdminUser({
                     known={r.subjectHandle !== null}
                   />{' '}
                   · <When at={r.createdAt} />
-                  {r.roomCode && ` · room ${r.roomCode}`}
+                  {r.roomCode && ` · sala ${r.roomCode}`}
                   {r.status !== 'open' && ` · ${r.status}`}
                 </span>
                 {r.detail && <p className="adm-report-detail">{r.detail}</p>}
@@ -558,7 +560,7 @@ export function AdminUser({
       )}
 
       <h3 className="adm-h3">
-        Recent matches
+        Partidas recentes
         {u.recentMatches.length > 0 && (
           <button
             className="ds-btn ghost small adm-h3-act"
@@ -579,27 +581,27 @@ export function AdminUser({
               )
             }
           >
-            Export CSV
+            Exportar CSV
           </button>
         )}
       </h3>
       {u.recentMatches.length === 0 ? (
-        <ListState empty="No matches on record" />
+        <ListState empty="Nenhuma partida registrada" />
       ) : (
         <div className="adm-report-list">
           {u.recentMatches.map((m) => (
             <div className="adm-report-item row" key={m.matchId}>
               <span className="ds-muted">
-                {GAME_LABEL[m.game] ?? m.game} · {m.ranked ? 'Ranked' : 'Custom'} {m.mode} · {m.score} pts ·{' '}
+                {GAME_LABEL[m.game] ?? m.game} · {m.ranked ? 'Ranqueada' : 'Personalizada'} {m.mode} · {m.score} pts ·{' '}
                 {m.won === null ? '—' : m.won ? 'won' : 'lost'} · <When at={m.createdAt} />
               </span>
               {m.replayId && onWatchReplay ? (
                 <button className="ds-btn small" onClick={() => onWatchReplay(m.replayId as string, m.matchId)}>
-                  Watch replay
+                  Ver replay
                 </button>
               ) : (
-                <span className="ds-muted" title="This match saved no replay">
-                  no replay
+                <span className="ds-muted" title="Esta partida não salvou replay">
+                  sem replay
                 </span>
               )}
             </div>
@@ -607,9 +609,9 @@ export function AdminUser({
         </div>
       )}
 
-      <h3 className="adm-h3">Record runs</h3>
+      <h3 className="adm-h3">Corridas de recorde</h3>
       {u.records.length === 0 ? (
-        <ListState empty="No leaderboard runs" />
+        <ListState empty="Nenhuma corrida no ranking" />
       ) : (
         <div className="adm-report-list">
           {u.records.map((r) => (
@@ -620,7 +622,7 @@ export function AdminUser({
               <span className="adm-rowacts">
                 {r.replayId && onWatchReplay && (
                   <button className="ds-btn ghost small" onClick={() => onWatchReplay(r.replayId as string)}>
-                    Watch
+                    Assistir
                   </button>
                 )}
                 <button
@@ -629,16 +631,16 @@ export function AdminUser({
                   onClick={() => {
                     if (
                       !confirmed(
-                        'Delete the',
-                        `${r.score}-pt ${r.drivetrain} run by ${name}`,
-                        'The run and its replay go. This cannot be undone.',
+                        'Apagar a',
+                        `corrida de ${r.score} pts (${r.drivetrain}) de ${name}`,
+                        'A corrida e o replay dela somem. Não dá para desfazer.',
                       )
                     )
                       return;
-                    void act(() => adminDeleteRecord(r.recordId), 'Run deleted.', 'delete the run');
+                    void act(() => adminDeleteRecord(r.recordId), 'Corrida apagada.', 'apagar a corrida');
                   }}
                 >
-                  Delete
+                  Apagar
                 </button>
               </span>
             </div>
@@ -648,7 +650,7 @@ export function AdminUser({
 
       {u.grants.length > 0 && (
         <>
-          <h3 className="adm-h3">Membership history</h3>
+          <h3 className="adm-h3">Histórico da assinatura</h3>
           <ul className="adm-notes">
             {u.grants.map((g, i) => (
               <li key={i}>
@@ -674,7 +676,7 @@ export function AdminUser({
           payments, so revoking is a second decision and Revoke above is where it lives. */}
       {(u.payments?.length ?? 0) > 0 && (
         <>
-          <h3 className="adm-h3">Payments claimed</h3>
+          <h3 className="adm-h3">Pagamentos resgatados</h3>
           <ul className="adm-notes">
             {(u.payments ?? []).map((p, i) => (
               <li key={p.transactionId ?? i}>
@@ -683,17 +685,17 @@ export function AdminUser({
                     {p.amount ?? '—'} {p.currency ?? ''}
                   </b>{' '}
                   · {p.kind}
-                  {p.isSubscription ? ' · subscription' : ''}
+                  {p.isSubscription ? ' · assinatura' : ''}
                   {p.transactionId ? (
                     <>
                       {' · '}
                       <code className="adm-guest-id">{p.transactionId}</code>
-                      <CopyId id={p.transactionId} label="transaction id" />
+                      <CopyId id={p.transactionId} label="ID da transação" />
                     </>
                   ) : (
-                    <span className="ds-muted"> · no transaction id</span>
+                    <span className="ds-muted"> · sem ID de transação</span>
                   )}
-                  {p.refundedAt && <span className="ds-badge danger">charged back</span>}
+                  {p.refundedAt && <span className="ds-badge danger">estornado</span>}
                 </span>
                 <span className="ds-muted">
                   <When at={p.claimedAt} />
@@ -705,20 +707,20 @@ export function AdminUser({
                     onClick={() => {
                       if (
                         !confirmed(
-                          'Flag the payment',
+                          'Marcar o pagamento',
                           `${p.amount ?? ''} ${p.currency ?? ''} (${p.transactionId})`,
-                          'It is marked charged back. The membership is NOT ended. Use Revoke above for that.',
+                          'Ele fica marcado como estornado. A assinatura NÃO é encerrada. Use Revogar acima para isso.',
                         )
                       )
                         return;
                       void act(
                         async () => (await adminRefundPayment(p.transactionId as string))?.ok === true,
-                        'Payment flagged as charged back.',
-                        'flag the payment',
+                        'Pagamento marcado como estornado.',
+                        'marcar o pagamento',
                       );
                     }}
                   >
-                    Flag refunded
+                    Marcar reembolsado
                   </button>
                 )}
               </li>
@@ -730,9 +732,9 @@ export function AdminUser({
       {/* WHAT HAS BEEN DONE TO THIS ACCOUNT — the audit log, filtered to them. The Audit tab
           answers "what has this moderator done"; this answers the other direction, which is
           the one an appeal arrives as. */}
-      <h3 className="adm-h3">Moderation history</h3>
+      <h3 className="adm-h3">Histórico de moderação</h3>
       {u.audit.length === 0 ? (
-        <ListState empty="Nothing has been done to this account" />
+        <ListState empty="Nada foi feito com esta conta" />
       ) : (
         <ul className="adm-notes">
           {u.audit.map((a) => (
@@ -773,10 +775,10 @@ function suspensionLeft(until: number): React.ReactNode {
   const days = Math.round(ms / 86_400_000);
   const text =
     hours <= 48
-      ? `${hours} hour${hours === 1 ? '' : 's'} left`
+      ? `falta${hours === 1 ? '' : 'm'} ${hours} hora${hours === 1 ? '' : 's'}`
       : days < 400
-        ? `${days} day${days === 1 ? '' : 's'} left`
-        : 'effectively permanent';
+        ? `falta${days === 1 ? '' : 'm'} ${days} dia${days === 1 ? '' : 's'}`
+        : 'na prática permanente';
   return <span title={new Date(until).toLocaleString()}>{text}</span>;
 }
 

@@ -83,7 +83,7 @@ function Spark({ label, data, floor, unit }: { label: string; data: readonly num
       <div className="perf-row">
         <span className="perf-k">{label}</span>
         <span className="perf-v">
-          {ms(hi)} {unit} peak
+          {ms(hi)} {unit} pico
         </span>
       </div>
       {/* `preserveAspectRatio: none` — the card's width is what varies and the shape is a
@@ -115,7 +115,7 @@ export const PerfHud = memo(function PerfHud({
     /* A labelled GROUP, not `role="status"`: status is an implicit polite live region, so the
        numbers — changing four times a second — would be announced four times a second. A
        group is a read-out a screen reader can go and read, and says nothing on its own. */
-    <div className="perf-hud" role="group" aria-label="Performance">
+    <div className="perf-hud" role="group" aria-label="Desempenho">
       {/* THE SIMPLE LINE: frame rate, the 1% low (a stutter, as a frame rate a player already
           reads), and the ping with its jitter, which is what makes a ping bad. */}
       <div className="perf-head">
@@ -126,14 +126,14 @@ export const PerfHud = memo(function PerfHud({
         {stats.p99 > 0 && (
           <span className="perf-stat">
             {Math.round(1000 / stats.p99)}
-            <span className="perf-u"> 1% low</span>
+            <span className="perf-u"> 1% mais baixos</span>
           </span>
         )}
         {ping !== null && (
           <span className={`perf-stat perf-ping ${qualityClass(net!.quality)}`}>
             {/* the dot's colour IS the quality, so the word has to exist for anyone not seeing it */}
             <span className="perf-dot" aria-hidden />
-            {net!.quality && <span className="ds-sr">{net!.quality} connection, </span>}
+            {net!.quality && <span className="ds-sr">{net!.quality} conexão, </span>}
             {ping}
             {net!.jitterMs !== null && <span className="perf-u">±{net!.jitterMs}</span>}
             <span className="perf-u">ms</span>
@@ -142,53 +142,53 @@ export const PerfHud = memo(function PerfHud({
       </div>
       {detail && (
         <div className="perf-rows">
-          <Row k="FRAME" v={`${ms(stats.p50)} · ${ms(stats.p95)} · ${ms(stats.p99)} ms`} />
-          <Row k="WORST" v={`${ms(stats.worst)} ms`} />
+          <Row k="QUADRO" v={`${ms(stats.p50)} · ${ms(stats.p95)} · ${ms(stats.p99)} ms`} />
+          <Row k="PIOR" v={`${ms(stats.worst)} ms`} />
           {/* ONE FACT PER ROW, and that is a WIDTH decision, not a taste one: at 375px the
               cluster may be 167px wide, a combined `0.9 ms · 0.9 steps/frame` is ~200px of
               `nowrap`, and the overflow goes LEFTWARD onto the event log. */}
           <Row k="SIM" v={`${ms(stats.simMs)} ms`} />
-          <Row k="STEPS" v={`${stats.stepsPerFrame.toFixed(1)} / frame`} />
-          <Row k="DRAW" v={`${ms(stats.renderMs)} ms`} />
-          {scene && <Row k="SCENE" v={`${scene.calls} draws · ${big(scene.tris)} tris`} />}
+          <Row k="PASSOS" v={`${stats.stepsPerFrame.toFixed(1)} / frame`} />
+          <Row k="DESENHO" v={`${ms(stats.renderMs)} ms`} />
+          {scene && <Row k="CENA" v={`${scene.calls} desenhos · ${big(scene.tris)} triângulos`} />}
           <Row
-            k="VIEW"
-            v={`${stats.view3d ? '3D' : '2D'} · ${stats.physics.toUpperCase()} physics`}
+            k="VISÃO"
+            v={`física ${stats.physics.toUpperCase()} · ${stats.view3d ? '3D' : '2D'}`}
           />
-          <Row k="SIZE" v={`${stats.width}×${stats.height} @${stats.dpr.toFixed(stats.dpr % 1 ? 1 : 0)}×`} />
+          <Row k="TAMANHO" v={`${stats.width}×${stats.height} @${stats.dpr.toFixed(stats.dpr % 1 ? 1 : 0)}×`} />
           {/* jitter is on the line above, beside the ping it qualifies */}
-          {net && <Row k="LINK" v={net.snapHz === null ? '—' : `${net.snapHz} Hz updates`} />}
+          {net && <Row k="CONEXÃO" v={net.snapHz === null ? '—' : `atualizações a ${net.snapHz} Hz`} />}
           {stats.interpMs !== null && (
             <Row
-              k="DELAY"
+              k="ATRASO"
               v={`${Math.round(stats.interpMs)} ms${stats.behindTicks === null ? '' : ` · ${stats.behindTicks} behind`}`}
             />
           )}
           {stats.reconciles !== null && (
             <Row
-              k="SYNC"
-              v={`${stats.reconciles} fixes${stats.correctionIn === null ? '' : ` · ${stats.correctionIn.toFixed(2)} in`}`}
+              k="SINC."
+              v={`${stats.reconciles} correções${stats.correctionIn === null ? '' : ` · ${stats.correctionIn.toFixed(2)} pol`}`}
             />
           )}
           {/* what prediction is RUNNING, which Auto and the step-down rule can make differ from
               the stored setting. The setting itself is Configure › Network. */}
           {pred && (
             <Row
-              k="PREDICT"
+              k="PREVISÃO"
               v={
                 `${pred.pref === 'auto' ? 'auto · ' : ''}${pred.mode}` +
                 `${pred.reconcileP95 === null ? '' : ` · ${ms(pred.reconcileP95)} ms`}`
               }
             />
           )}
-          {net?.server && <Row k="SERVER" v={net.server} />}
+          {net?.server && <Row k="SERVIDOR" v={net.server} />}
         </div>
       )}
       {level === 'graphs' && (
         <div className="perf-sparks">
           {/* the floor is a 60 Hz frame: a trace that never leaves the bottom of the box IS the
               good outcome, and that only reads as good if the box does not rescale to it. */}
-          <Spark label="FRAME" data={stats.frameSeries} floor={16.7} unit="ms" />
+          <Spark label="QUADRO" data={stats.frameSeries} floor={16.7} unit="ms" />
           {net?.rttHistory && <Spark label="PING" data={net.rttHistory} floor={40} unit="ms" />}
         </div>
       )}

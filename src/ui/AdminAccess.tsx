@@ -43,8 +43,8 @@ export function AdminAccess({ onOpenUser }: { onOpenUser?: (userId: string) => v
     }
     setStatus(
       r.added
-        ? `Added ${name(r)} to ${ACCESS_GROUP_LABEL[group].toLowerCase()}s.`
-        : `${name(r)} was already a ${ACCESS_GROUP_LABEL[group].toLowerCase()}.`,
+        ? `${name(r)} adicionado ao grupo ${ACCESS_GROUP_LABEL[group].toLowerCase()}.`
+        : `${name(r)} já estava no grupo ${ACCESS_GROUP_LABEL[group].toLowerCase()}.`,
     );
     setTag('');
     reload();
@@ -62,29 +62,29 @@ export function AdminAccess({ onOpenUser }: { onOpenUser?: (userId: string) => v
     }
     const bad = r.results.filter((x) => !x.ok).length;
     setResults(r.results);
-    setStatus(`${r.results.length - bad} added or already in, ${bad} not found.`);
+    setStatus(`${r.results.length - bad} adicionados ou já presentes, ${bad} não encontrados.`);
     // keep only the tags that failed, so a corrected list can be sent again
     setBulk(r.results.filter((x) => !x.ok).map((x) => x.tag).join('\n'));
     reload();
   };
 
   const remove = async (m: AccessMemberRow): Promise<void> => {
-    if (!confirmed('Remove', `${m.handle ?? m.userId} from ${ACCESS_GROUP_LABEL[m.group].toLowerCase()}s`, 'They lose lockdown access at their next check.')) return;
+    if (!confirmed('Remover', `${m.handle ?? m.userId} do grupo ${ACCESS_GROUP_LABEL[m.group].toLowerCase()}`, 'Eles perdem o acesso durante o bloqueio na próxima verificação.')) return;
     const r = await adminRevokeAccess(m.group, m.userId);
-    setStatus(r.ok ? (r.removed ? 'Removed.' : 'They were not in that group.') : r.error);
+    setStatus(r.ok ? (r.removed ? 'Removido.' : 'Eles não estavam nesse grupo.') : r.error);
     reload();
   };
 
   return (
     <>
-      <h2 className="ds-h2">Access groups</h2>
+      <h2 className="ds-h2">Grupos de acesso</h2>
       <div className="admin-card">
         <label className="admin-field">
-          <span>Group</span>
+          <span>Grupo</span>
           <select className="ds-select" value={group} onChange={(e) => setGroup(e.target.value as AccessGroup)}>
             {ACCESS_GROUPS.map((g) => (
               <option key={g} value={g}>
-                {ACCESS_GROUP_LABEL[g]}s
+                {ACCESS_GROUP_LABEL[g]} 
               </option>
             ))}
           </select>
@@ -93,23 +93,23 @@ export function AdminAccess({ onOpenUser }: { onOpenUser?: (userId: string) => v
           <input
             type="text"
             className="ds-input adm-grow"
-            aria-label="Player tag"
-            placeholder="Player tag, @username or account id"
+            aria-label="Tag do jogador"
+            placeholder="Tag do jogador, @usuário ou ID da conta"
             value={tag}
             onChange={(e) => setTag(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void addOne()}
           />
           <button className="ds-btn small" disabled={busy || !tag.trim()} onClick={() => void addOne()}>
-            Add
+            Adicionar
           </button>
         </div>
         <label className="admin-field col">
-          <span>Add several (one tag per line, or commas)</span>
+          <span>Adicionar vários (uma tag por linha, ou vírgulas)</span>
           <textarea className="ds-input admin-textarea" rows={4} value={bulk} onChange={(e) => setBulk(e.target.value)} />
         </label>
         <div className="admin-buttons">
           <button className="ds-btn" disabled={busy || !bulk.trim()} onClick={() => void addAll()}>
-            Add all to {ACCESS_GROUP_LABEL[group].toLowerCase()}s
+            Adicionar todos em {ACCESS_GROUP_LABEL[group].toLowerCase()} 
           </button>
         </div>
         {status && <p className="ds-hint" role="status">{status}</p>}
@@ -124,13 +124,13 @@ export function AdminAccess({ onOpenUser }: { onOpenUser?: (userId: string) => v
         )}
       </div>
 
-      <h2 className="ds-h2 adm-sec">Members</h2>
+      <h2 className="ds-h2 adm-sec">Membros</h2>
       <div className="adm-toolbar">
-        <select className="ds-select" aria-label="Filter by group" value={filter} onChange={(e) => setFilter(e.target.value as AccessGroup | '')}>
-          <option value="">Every group</option>
+        <select className="ds-select" aria-label="Filtrar por grupo" value={filter} onChange={(e) => setFilter(e.target.value as AccessGroup | '')}>
+          <option value="">Todos os grupos</option>
           {ACCESS_GROUPS.map((g) => (
             <option key={g} value={g}>
-              {ACCESS_GROUP_LABEL[g]}s
+              {ACCESS_GROUP_LABEL[g]} 
             </option>
           ))}
         </select>
@@ -138,19 +138,19 @@ export function AdminAccess({ onOpenUser }: { onOpenUser?: (userId: string) => v
       {!data || data.length === 0 ? (
         <ListState
           loading={!data && !err ? 'Loading members…' : undefined}
-          error={err && !data ? 'load the members' : undefined}
-          empty="Nobody yet"
+          error={err && !data ? 'carregar os membros' : undefined}
+          empty="Ninguém ainda"
         >
-          Add a player above. They can sign in on the closed screen to get through.
+          Adicione um jogador acima. Ele pode entrar pela tela de fechado para passar.
         </ListState>
       ) : (
         <div className="ds-table-scroll">
           <table className="ds-table adm-table">
             <thead>
               <tr>
-                <th>Player</th>
-                <th>Group</th>
-                <th>Added</th>
+                <th>Jogador</th>
+                <th>Grupo</th>
+                <th>Adicionado</th>
                 <th />
               </tr>
             </thead>
@@ -168,7 +168,7 @@ export function AdminAccess({ onOpenUser }: { onOpenUser?: (userId: string) => v
                     </td>
                     <td>
                       <button className="ds-btn ghost small" onClick={() => void remove(m)}>
-                        Remove
+                        Remover
                       </button>
                     </td>
                   </tr>

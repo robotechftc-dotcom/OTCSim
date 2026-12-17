@@ -96,14 +96,14 @@ export function grantCards(g: Pick<RewardGrant, 'items'>): RewardItem[] {
 
 /** the words for a record board — `overall record board`, `Mecanum record board`. */
 function boardWords(p: Pick<RecordPlacement, 'board' | 'mode'>): string {
-  const duo = p.mode === 'duo' ? 'duo ' : '';
-  return p.board === 'overall' ? `overall ${duo}record board` : `${DRIVETRAIN_LABELS[p.board] ?? p.board} ${duo}record board`;
+  const duo = p.mode === 'duo' ? 'em dupla ' : '';
+  return p.board === 'overall' ? `quadro de recordes ${duo}geral` : `quadro de recordes ${duo}${DRIVETRAIN_LABELS[p.board] ?? p.board}`;
 }
 
 /** "BIOBUZZ Act 2", "DECODE Act 1 Season 3" — the period a competitive reward closed on. */
 export function rewardPeriod(r: RewardReason): string {
-  if (r.kind === 'ranked_act') return `${seasonFor(r.game).name} Act ${r.act}`;
-  if (r.kind === 'record_season') return `${seasonFor(r.game).name} Act ${r.act} Season ${r.seasonNo}`;
+  if (r.kind === 'ranked_act') return `${seasonFor(r.game).name} Ato ${r.act}`;
+  if (r.kind === 'record_season') return `${seasonFor(r.game).name} Ato ${r.act} Temporada ${r.seasonNo}`;
   return '';
 }
 
@@ -117,13 +117,13 @@ export function rewardHeadline(g: Pick<RewardGrant, 'reason' | 'items'>): string
   if (r.kind === 'ranked_act') return `${r.mode} ${awardRankWord('ranked_act', r.rank)}`;
   if (r.kind === 'record_season') {
     const best = r.placements[0];
-    if (!best) return 'Record Holder';
+    if (!best) return 'Recordista';
     const kind = best.board === 'overall' ? 'record_overall' : 'record_drivetrain';
     const dt = best.board === 'overall' ? '' : `${DRIVETRAIN_LABELS[best.board] ?? best.board} `;
-    return `${dt}Record ${awardRankWord(kind, best.rank)}`;
+    return `Recorde ${dt}${awardRankWord(kind, best.rank)}`;
   }
   const b = grantBadges(g)[0];
-  return b ? BADGE_LABELS[b] : 'Reward';
+  return b ? BADGE_LABELS[b] : 'Recompensa';
 }
 
 /** the eyebrow over the headline — what ended, or where the reward came from. */
@@ -131,7 +131,7 @@ export function rewardEyebrow(g: Pick<RewardGrant, 'reason'>): string {
   const r = g.reason;
   if (r.kind === 'ranked_act' || r.kind === 'record_season') return `${rewardPeriod(r)} ended`;
   if (r.kind === 'stargazer') return 'GitHub';
-  return 'Reward';
+  return 'Recompensa';
 }
 
 /**
@@ -142,24 +142,24 @@ export function rewardEyebrow(g: Pick<RewardGrant, 'reason'>): string {
 export function rewardWhy(g: Pick<RewardGrant, 'reason'>): string[] {
   const r = g.reason;
   if (r.kind === 'ranked_act') {
-    const lines = [`#${r.rank} in ${r.mode} ranked, ${rewardPeriod(r)}.`];
-    if (r.rating != null) lines.push(`Final rating ${Math.round(r.rating)}.`);
+    const lines = [`#${r.rank} no ranqueado ${r.mode}, ${rewardPeriod(r)}.`];
+    if (r.rating != null) lines.push(`Rating final ${Math.round(r.rating)}.`);
     return lines;
   }
   if (r.kind === 'record_season') {
     const period = rewardPeriod(r);
     return r.placements.map(
-      (p) => `#${p.rank} on the ${boardWords(p)}, ${period}.${p.score != null ? ` Best run ${Math.round(p.score)}.` : ''}`,
+      (p) => `#${p.rank} no ${boardWords(p)}, ${period}.${p.score != null ? ` Melhor corrida ${Math.round(p.score)}.` : ''}`,
     );
   }
-  if (r.kind === 'stargazer') return ['You starred DSIM on GitHub. It stays while the star does.'];
+  if (r.kind === 'stargazer') return ['Você deu uma estrela no DSIM no GitHub. Fica enquanto a estrela ficar.'];
   return r.note ? [r.note] : [];
 }
 
 /** a badge item as words, with the count it reaches once this grant is claimed. */
 export function rewardBadgeText(id: BadgeId, countAfter: number): string {
   const name = `${BADGE_LABELS[id]} badge`;
-  return countAfter > 1 ? `${name} · earned ${countAfter} times` : name;
+  return countAfter > 1 ? `${name} · conquistado ${countAfter} vezes` : name;
 }
 
 /**

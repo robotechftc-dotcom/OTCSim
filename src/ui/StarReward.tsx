@@ -45,7 +45,7 @@ export function StarReward() {
   return (
     <div className="ds-panel star-reward">
       <div className="ds-panel-body stack start">
-        <p className="ds-hint">GitHub connected. Star the repo to earn the Stargazer badge and the star decal.</p>
+        <p className="ds-hint">GitHub conectado. Dê uma estrela no repositório para ganhar o emblema Stargazer e o adesivo de estrela.</p>
       </div>
     </div>
   );

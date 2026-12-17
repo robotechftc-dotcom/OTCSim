@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { GameSettings } from '../game';
 import type { GameId } from '../types';
-import { APP_NAME, LINKS, seasonFor } from '../seasons';
+import { APP_CREDIT, APP_NAME, LINKS, seasonFor } from '../seasons';
 import { visibleGames } from '../seasonVisibility';
 import { fetchGlobalStats, type GlobalStats } from '../net/api';
 import { railItems } from './NavRail';
@@ -64,14 +64,14 @@ export function HomeMenu({
           onClick={discord.onJoin}
           title={
             discord.people.length
-              ? `In this activity: ${discord.people.map(discordDisplayName).join(', ')}`
-              : 'Everyone in this activity lands in the same lobby'
+              ? `Nesta atividade: ${discord.people.map(discordDisplayName).join(', ')}`
+              : 'Todos nesta atividade caem no mesmo lobby'
           }
         >
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor">
             <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
           </svg>
-          <span className="dj-label">Join Discord Lobby</span>
+          <span className="dj-label">Entrar no lobby do Discord</span>
           {discord.people.length > 0 && (
             <span className="dj-avs" aria-hidden="true">
               {discord.people.slice(0, 4).map((p) => (
@@ -100,7 +100,7 @@ export function HomeMenu({
       {games.length > 1 && (
         // Toggle buttons, not a tablist: there is no tabpanel, and a tablist owes roving
         // tabindex + arrow keys — half that pattern is worse than none (OptRow's ruling).
-        <div className="ds-segs ds-home-games" role="group" aria-label="Game">
+        <div className="ds-segs ds-home-games" role="group" aria-label="Jogo">
           {games.map((g) => (
             <button
               key={g.id}
@@ -146,8 +146,9 @@ export function HomeMenu({
           GitHub
         </a>
       </div>
+      <p className="otc-credit">{APP_CREDIT}</p>
 
-      <nav className="ds-menu" aria-label="Main">
+      <nav className="ds-menu" aria-label="Principal">
         {/* the SAME filter the rail uses, so the two can never drift — and the home keycaps
             are the FIRST thing a participant sees, so an entry that only ever reaches a
             sign-in the embed cannot perform is the worst place to leave one */}
@@ -170,11 +171,11 @@ export function HomeMenu({
         <div className="ds-homestats">
           <div className="ds-stat">
             <span className="sv">{stats.users.toLocaleString()}</span>
-            <span className="sl">Players</span>
+            <span className="sl">Jogadores</span>
           </div>
           <div className="ds-stat">
             <span className="sv">{stats.games.toLocaleString()}</span>
-            <span className="sl">Games played</span>
+            <span className="sl">Partidas jogadas</span>
           </div>
           {/* two lines: the runs with no opponent, then the versus formats. Sentence case,
               digits in the mono utility (01-21) */}
@@ -183,13 +184,13 @@ export function HomeMenu({
               [
                 [
                   ['Solo', stats.byCategory.solo],
-                  ['Duo', stats.byCategory.duo],
+                  ['Dupla', stats.byCategory.duo],
                 ],
                 [
                   ['1v1', stats.byCategory['1v1']],
                   ['2v2', stats.byCategory['2v2']],
                   // custom rooms + Discord rooms + LAN; absent from an older server
-                  ...(stats.byCategory.custom != null ? [['Custom', stats.byCategory.custom]] : []),
+                  ...(stats.byCategory.custom != null ? [['Personalizado', stats.byCategory.custom]] : []),
                 ],
               ] as [string, number][][]
             ).map((line, i) => (

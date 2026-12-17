@@ -14,7 +14,7 @@ import { APP_NAME } from '../seasons';
  */
 export function ShareButton({
   username,
-  label = 'Share',
+  label = 'Compartilhar',
 }: {
   username: string | null | undefined;
   label?: string;
@@ -46,7 +46,7 @@ export function ShareButton({
       setTimeout(() => setCopied(false), 1800);
     } catch {
       // last-ditch: select nothing, just surface the URL
-      window.prompt('Copy this profile link:', url);
+      window.prompt('Copie o link deste perfil:', url);
     }
   };
 
@@ -56,10 +56,10 @@ export function ShareButton({
         {label} <span aria-hidden="true">↗</span>
       </span>
       <span className={copied ? undefined : 'off'} aria-hidden="true">
-        Link copied ✓
+        Link copiado ✓
       </span>
       <span className="ds-sr" aria-live="polite">
-        {copied ? 'Link copied' : ''}
+        {copied ? 'Link copiado' : ''}
       </span>
     </button>
   );

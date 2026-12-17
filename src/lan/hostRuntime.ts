@@ -261,13 +261,13 @@ export class LanHost {
       if (this.booted) this.stop(reason);
       else onBootFail(new Error(reason));
     };
-    worker.addEventListener('error', (e: ErrorEvent) => workerDied(e.message || 'The match room stopped.'));
-    worker.addEventListener('messageerror', () => workerDied('The match room sent something unreadable.'));
+    worker.addEventListener('error', (e: ErrorEvent) => workerDied(e.message || 'A sala da partida parou.'));
+    worker.addEventListener('messageerror', () => workerDied('A sala da partida mandou algo ilegível.'));
 
     worker.addEventListener('message', (e: MessageEvent) => {
       const m = e.data as HostOut;
       if (m.k === 'failed') {
-        workerDied(m.reason || 'The match room could not start.');
+        workerDied(m.reason || 'A sala da partida não conseguiu iniciar.');
         return;
       }
       if (m.k === 'ready') {
@@ -359,11 +359,11 @@ export class LanHost {
       this.dropGuest(peer, toWorker);
     });
 
-    const timer = setTimeout(() => workerDied('The match room took too long to start.'), ROOM_BOOT_TIMEOUT_MS);
+    const timer = setTimeout(() => workerDied('A sala da partida demorou demais para iniciar.'), ROOM_BOOT_TIMEOUT_MS);
     try {
       await roomReady;
     } catch (e) {
-      this.stop(e instanceof Error ? e.message : 'The match room could not start.');
+      this.stop(e instanceof Error ? e.message : 'A sala da partida não conseguiu iniciar.');
       throw e;
     } finally {
       clearTimeout(timer);
@@ -480,7 +480,7 @@ export class LanHost {
     }
   }
 
-  stop(reason = 'Hosting stopped.'): void {
+  stop(reason = 'A hospedagem parou.'): void {
     if (this.stopped) return;
     this.stopped = true;
     for (const link of this.links.values()) {

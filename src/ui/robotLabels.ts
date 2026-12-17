@@ -77,7 +77,7 @@ export function buildWords(spec: RobotSpec, game: GameId): string[] {
     const swing = catalystSwingOf(spec);
     words.push(
       `${CHAIN_CATALYST_LABELS[spec.catalystType ?? CHAIN_DEFAULT_CATALYST]}${
-        swing ? ` swing ${swing === 'fb' ? '↕' : '↔'}` : ''
+        swing ? ` giro ${swing === 'fb' ? '↕' : '↔'}` : ''
       }, ${CHAIN_CATALYST_MOUNT_LABELS[catalystMountOf(spec)]}`,
     );
   } else {
@@ -95,9 +95,9 @@ export function buildWords(spec: RobotSpec, game: GameId): string[] {
  * `buildWords` now, so a saved robot and the hero say it too.
  */
 export function shotRange(inertia: number): string {
-  if (inertia <= 0.4) return 'Close range';
-  if (inertia <= 0.7) return 'Mid range';
-  return 'Long range';
+  if (inertia <= 0.4) return 'Curta distância';
+  if (inertia <= 0.7) return 'Média distância';
+  return 'Longa distância';
 }
 
 /**

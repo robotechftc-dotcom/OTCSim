@@ -505,32 +505,32 @@ export function freeCamPanGain(nav: FreeCamNav): number {
 /** the one-line reminder the Graphics section prints under the picker — each states the TRUE
  * mapping of its own preset, which is the only thing the label cannot say. */
 export const FREE_CAM_PRESET_HINT: Record<FreeCamPreset, string> = {
-  dsim: 'Right or left-drag to orbit · middle-drag, Ctrl+right or Shift+left to pan · scroll to zoom',
-  onshape: 'Right-drag to orbit · middle-drag or Ctrl+right-drag to pan · scroll to zoom',
-  solidworks: 'Middle-drag to orbit · Ctrl+middle to pan · Shift+middle or scroll to zoom',
-  fusion: 'Middle-drag to pan · Shift+middle to orbit · Ctrl+Shift+middle or scroll to zoom',
-  blender: 'Middle-drag to orbit · Shift+middle to pan · Ctrl+middle or scroll to zoom',
-  custom: 'Your own buttons, below · scroll to zoom',
+  dsim: 'Arraste com o botão direito ou esquerdo para orbitar · arraste com o do meio, Ctrl+direito ou Shift+esquerdo para mover · role para dar zoom',
+  onshape: 'Arraste com o botão direito para orbitar · arraste com o do meio ou Ctrl+direito para mover · role para dar zoom',
+  solidworks: 'Arraste com o botão do meio para orbitar · Ctrl+meio para mover · Shift+meio ou role para dar zoom',
+  fusion: 'Arraste com o botão do meio para mover · Shift+meio para orbitar · Ctrl+Shift+meio ou role para dar zoom',
+  blender: 'Arraste com o botão do meio para orbitar · Shift+meio para mover · Ctrl+meio ou role para dar zoom',
+  custom: 'Seus próprios botões, abaixo · role para dar zoom',
 };
 
 export const FREE_CAM_PRESET_LABEL: Record<FreeCamPreset, string> = {
-  dsim: 'DSIM',
+  dsim: 'Padrão',
   onshape: 'Onshape',
   solidworks: 'SolidWorks',
   fusion: 'Fusion',
   blender: 'Blender',
-  custom: 'Custom',
+  custom: 'Personalizado',
 };
 
 /** a chord as the UI prints it on a keycap — `Ctrl` covers ⌘ too, which is what the listener
  * does with `metaKey`. */
 export function freeCamBindLabel(b: FreeCamBind | null): string {
-  if (!b) return 'Unbound';
+  if (!b) return 'Sem atalho';
   const parts: string[] = [];
   if (b.ctrl) parts.push('Ctrl');
   if (b.shift) parts.push('Shift');
   if (b.alt) parts.push('Alt');
-  parts.push(b.button === 0 ? 'Left' : b.button === 1 ? 'Middle' : 'Right');
+  parts.push(b.button === 0 ? 'Esquerdo' : b.button === 1 ? 'Meio' : 'Direito');
   return parts.join('+');
 }
 

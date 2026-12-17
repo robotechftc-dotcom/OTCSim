@@ -225,7 +225,7 @@ export function BbPassPicker({ spec, alliance, startIndex, startPose, onChange, 
 
   return (
     <div className="ds-field">
-      <span className="cap">Pass target</span>
+      <span className="cap">Alvo do passe</span>
       <div className="ds-passpick">
         <div className="ds-startpos-stage">
           <canvas
@@ -234,7 +234,7 @@ export function BbPassPicker({ spec, alliance, startIndex, startPose, onChange, 
             style={{ width: size, cursor: 'crosshair' }}
             onClick={onClick}
             role="img"
-            aria-label={`Pass target field map. Current target ${round1(point.x)}, ${round1(point.y)} inches${custom ? ' (custom point)' : ` (${BB_PASS_PRESET_LABEL[preset]} preset)`}.`}
+            aria-label={`Mapa do campo do alvo do passe. Alvo atual ${round1(point.x)}, ${round1(point.y)} polegadas${custom ? ' (ponto personalizado)' : ` (predefinição ${BB_PASS_PRESET_LABEL[preset]})`}.`}
           />
         </div>
         {/* LABELS ALONE. The map beside them draws the point each one resolves to, so a sentence

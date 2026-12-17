@@ -40,7 +40,7 @@ export function RecordRun({
    *  nothing breaks for a caller that does not wire it. */
   onRejoinActive?: () => void;
 }) {
-  const [status, setStatus] = useState('Connecting to the record server…');
+  const [status, setStatus] = useState('Conectando ao servidor de recordes…');
   /**
    * WAITING ON THE 3D PHYSICS CHUNK, as a state and not as a reading of `status`.
    *
@@ -72,7 +72,7 @@ export function RecordRun({
   // the top bar (`ServerMenu`) and the run just uses the current selection.
   useEffect(() => {
     if (!gameServerUrl()) {
-      setError('The game server isn’t configured.');
+      setError('O servidor de jogo não está configurado.');
       return;
     }
     /**
@@ -97,7 +97,7 @@ export function RecordRun({
     const connect = (): void => {
       if (cancelled) return;
       setLoading3d(false);
-      setStatus('Connecting to the record server…');
+      setStatus('Conectando ao servidor de recordes…');
       const room = 'rec-' + Math.random().toString(36).slice(2, 9); // private, ephemeral
       // route to the picked region (one-app multi-region); solo, so no cross-region concern
       const region = selectedServer()?.region ?? '';
@@ -106,7 +106,7 @@ export function RecordRun({
       try {
         transport = new WebSocketTransport(url);
       } catch {
-        setError('Couldn’t reach the game server.');
+        setError('Não foi possível conectar ao servidor de jogo.');
         return;
       }
       const lobby = new LobbyClient(transport);
@@ -118,12 +118,12 @@ export function RecordRun({
         lobby.start();
         // keep nudging: a cold-booted server refuses 'start' until physics is ready
         if (++tries < 25) timer = window.setTimeout(tryStart, 700);
-        else setError('The server took too long to start. Try again.');
+        else setError('O servidor demorou demais para iniciar. Tente de novo.');
       };
 
       lobby.on('roster', () => {
         if (!startedRef.current && tries === 0) {
-          setStatus('Starting your run…');
+          setStatus('Começando sua corrida…');
           tryStart();
         }
       });
@@ -150,13 +150,13 @@ export function RecordRun({
         // going away, so this fired second and replaced "you already have a game in
         // progress" with "lost connection" — a different card, about a connection that
         // was fine, with the wrong way out on it.
-        if (!startedRef.current) setError((e) => e || 'Lost connection to the game server.');
+        if (!startedRef.current) setError((e) => e || 'Conexão com o servidor de jogo perdida.');
       });
 
       lobby.join(
         room,
         {
-          name: settings.spec.teamName || 'Player',
+          name: settings.spec.teamName || 'Jogador',
           teamName: settings.spec.teamName,
           teamNumber: settings.spec.teamNumber,
           alliance: 'blue', // record runs are forced to one alliance server-side
@@ -184,14 +184,14 @@ export function RecordRun({
     preloadRoomView(settings.game);
     if (serverPhysics(moduleFor(settings.game)) === '3d' && !physics3dReady()) {
       setLoading3d(true);
-      setStatus('Loading 3D physics…');
+      setStatus('Carregando física 3D…');
       void initPhysics3d().then(connect, (err: unknown) => {
         if (cancelled) return;
         setLoading3d(false);
         // eslint-disable-next-line no-console
         console.warn('BIOBUZZ 3D physics failed to load; refusing to start a record run.', err);
         setError(
-          'Couldn’t load the 3D physics that record runs need. Check your connection and try again.',
+          'Não foi possível carregar a física 3D que as corridas de recorde precisam. Confira sua conexão e tente de novo.',
         );
       });
     } else {
@@ -227,7 +227,7 @@ export function RecordRun({
     </div>
   );
 
-  const kind = mode === 'duo' ? 'Duo 2v0' : 'Solo 1v0';
+  const kind = mode === 'duo' ? 'Dupla 2v0' : 'Solo 1v0';
 
   if (error) {
     /**
@@ -248,37 +248,37 @@ export function RecordRun({
     const canRejoin = stuckInAnother && !!onRejoinActive && !!loadActiveGame();
     // plain ink, no accent word and no ⚠: a failure is not a place for decoration (06-22)
     return page(
-      <>Couldn’t start</>,
+      <>Não foi possível começar</>,
       kind,
       <>
         {verifiedHere ? (
-          <p className="ds-hint ok">Email verified. Start your run.</p>
+          <p className="ds-hint ok">E-mail confirmado. Comece sua corrida.</p>
         ) : (
           // the server's sentence points at the Profile page; the code form is right here
-          <p className="ds-form-err">{unverified ? 'Verify your email to save a record run.' : error}</p>
+          <p className="ds-form-err">{unverified ? 'Confirme seu e-mail para salvar uma corrida de recorde.' : error}</p>
         )}
         {/* TRY AGAIN would only be refused the same way: the code form is the way out */}
         {unverified && !verifiedHere && <VerifyEmailInline onVerified={() => setVerifiedHere(true)} />}
         {stuckInAnother && !canRejoin && (
           <p className="ds-hint">
-            Open that game from wherever you left it, or wait a minute for it to end on its own.
+            Abra aquela partida de onde você a deixou, ou espere um minuto para ela terminar sozinha.
           </p>
         )}
         <div className="ds-actions">
           {canRejoin ? (
             <button className="ds-cta" onClick={onRejoinActive}>
-              GO TO THAT GAME
+              IR PARA AQUELA PARTIDA
             </button>
           ) : (
             !stuckInAnother &&
             (!unverified || verifiedHere) && (
               <button className="ds-cta" onClick={retry}>
-                {verifiedHere ? 'START RUN' : 'TRY AGAIN'}
+                {verifiedHere ? 'COMEÇAR CORRIDA' : 'TENTAR DE NOVO'}
               </button>
             )
           )}
           <button className="ds-cta secondary" onClick={onCancel}>
-            BACK TO HOME
+            VOLTAR AO INÍCIO
           </button>
         </div>
       </>,
@@ -288,7 +288,7 @@ export function RecordRun({
   // the status is said ONCE, in the body; the sub is the kind only (06-22 — "Loading 3D
   // physics…" used to print in both)
   return page(
-    <>Record run</>,
+    <>Corrida de recorde</>,
     kind,
     <>
       {/* TWO WAITS, TWO SENTENCES. The 3D chunk is this machine downloading ~1.1 MB and the
@@ -300,12 +300,12 @@ export function RecordRun({
       <p className="ds-hint">{status}</p>
       {!loading3d && (
         <p className="ds-hint">
-          First run after a quiet spell waits a few seconds for the server to wake.
+          A primeira corrida depois de um tempo parado espera alguns segundos o servidor acordar.
         </p>
       )}
       <div className="ds-actions">
         <button className="ds-cta secondary" onClick={onCancel}>
-          BACK TO HOME
+          VOLTAR AO INÍCIO
         </button>
       </div>
     </>,

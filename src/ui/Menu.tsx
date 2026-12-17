@@ -81,19 +81,19 @@ import { rangeFill } from './rangeFill';
 import { starPoints } from '../render/drawRobot';
 
 const INTAKE_LABELS: Record<IntakeStyle, string> = {
-  sloped: 'Sloped',
-  vector: 'Vector wheel',
-  triangle: 'Triangle',
+  sloped: 'Inclinado',
+  vector: 'Roda vetorial',
+  triangle: 'Triângulo',
 };
 
 // Chain Reaction robot config blurbs (CR-only builder controls). The LABELS
 // (CHAIN_MODE_LABELS / CHAIN_INTAKE_LABELS) are shared with the leaderboard config
 // summary via ../games/chain/labels so both name the archetype/intake identically.
 const CHAIN_MODE_BLURBS: Record<ChainScoreMode, string> = {
-  turret: 'Aims itself · one at a time, from anywhere',
-  twinturret: 'Aims itself · two shooters, a little faster, holds less',
-  drum: 'Aim by turning · a fast stream',
-  dumper: 'Aim by turning · the whole load at once, up close',
+  turret: 'Mira sozinha · um por vez, de qualquer lugar',
+  twinturret: 'Mira sozinha · dois lançadores, um pouco mais rápido, guarda menos',
+  drum: 'Mira girando o robô · fluxo rápido',
+  dumper: 'Mira girando o robô · a carga toda de uma vez, de perto',
 };
 
 /** does the current spec exactly match a preset? (value compare) */
@@ -150,13 +150,13 @@ interface Props {
  * than a vague one, because they go and look.
  */
 const EARN_HINT: Record<string, string> = {
-  'decal:star': 'Star the repo on GitHub, then connect it in Account',
+  'decal:star': 'Dê uma estrela no repositório no GitHub e conecte-o em Conta',
 };
 
 function lockReason(id: CosmeticId, supporter: boolean, earned: readonly string[]): string | undefined {
   if (cosmeticAllowed(id, supporter, earned)) return undefined;
-  if (cosmeticTier(id) !== 'earned') return 'Supporter perk';
-  return EARN_HINT[id] ?? 'Earned — see Career';
+  if (cosmeticTier(id) !== 'earned') return 'Benefício de apoiador';
+  return EARN_HINT[id] ?? 'Conquistado — veja Carreira';
 }
 
 /** one swatch button, shared by all four axis rows below: same size, hover, ring and
@@ -318,7 +318,7 @@ function CosmeticsRows({
     <>
       <div className="ds-field wide">
         <span className="cap">
-          Chassis colour <span className="val">{current.chassisColor}</span>
+          Cor do chassi <span className="val">{current.chassisColor}</span>
         </span>
         <div className="chassis-swatches">
           {CHASSIS_COLOR_KEYS.map((key) => {
@@ -330,7 +330,7 @@ function CosmeticsRows({
                 active={current.chassisColor === key}
                 locked={locked}
                 title={lockReason(id, supporter, earned)}
-                label={`Chassis colour ${key}`}
+                label={`Cor do chassi ${key}`}
                 style={{ background: CHASSIS_COLORS[key] }}
                 onClick={() => onPick({ chassisColor: key })}
               />
@@ -341,7 +341,7 @@ function CosmeticsRows({
 
       <div className="ds-field wide">
         <span className="cap">
-          Accent <span className="val">{current.accent}</span>
+          Destaque <span className="val">{current.accent}</span>
         </span>
         <div className="chassis-swatches">
           {ACCENT_KEYS.map((key) => {
@@ -360,7 +360,7 @@ function CosmeticsRows({
                 active={current.accent === key}
                 locked={locked}
                 title={lockReason(id, supporter, earned)}
-                label={`Accent ${key}`}
+                label={`Destaque ${key}`}
                 style={style}
                 onClick={() => onPick({ accent: key })}
               />
@@ -371,7 +371,7 @@ function CosmeticsRows({
 
       <div className="ds-field wide">
         <span className="cap">
-          Decal <span className="val">{current.decal}</span>
+          Adesivo <span className="val">{current.decal}</span>
         </span>
         <div className="chassis-swatches">
           {DECAL_KEYS.map((key) => {
@@ -383,7 +383,7 @@ function CosmeticsRows({
                 active={current.decal === key}
                 locked={locked}
                 title={lockReason(id, supporter, earned)}
-                label={`Decal ${key}`}
+                label={`Adesivo ${key}`}
                 style={{ background: chassisHex }}
                 onClick={() => onPick({ decal: key })}
               >
@@ -398,7 +398,7 @@ function CosmeticsRows({
 
       <div className="ds-field wide">
         <span className="cap">
-          Plate <span className="val">{current.plate}</span>
+          Placa <span className="val">{current.plate}</span>
         </span>
         <div className="chassis-swatches">
           {PLATE_KEYS.map((key) => {
@@ -410,7 +410,7 @@ function CosmeticsRows({
                 active={current.plate === key}
                 locked={locked}
                 title={lockReason(id, supporter, earned)}
-                label={`Plate ${key}`}
+                label={`Placa ${key}`}
                 style={{ background: chassisHex }}
                 onClick={() => onPick({ plate: key })}
               >
@@ -441,15 +441,15 @@ function CosmeticsRows({
  * slider. The middle cell is dead: a catapult throws outward, and there is no "into itself".
  */
 const CATAPULT_DIRS: { label: string; yaw: number | null; title: string }[] = [
-  { label: 'F·LEFT', yaw: 45, title: 'forward-left' },
-  { label: 'FRONT', yaw: 0, title: 'straight ahead' },
-  { label: 'F·RIGHT', yaw: -45, title: 'forward-right' },
-  { label: 'LEFT', yaw: 90, title: 'out the left flank' },
+  { label: 'F·ESQ', yaw: 45, title: 'forward-left' },
+  { label: 'FRENTE', yaw: 0, title: 'reto à frente' },
+  { label: 'F·DIR', yaw: -45, title: 'forward-right' },
+  { label: 'ESQUERDA', yaw: 90, title: 'pela lateral esquerda' },
   { label: '·', yaw: null, title: '' },
-  { label: 'RIGHT', yaw: -90, title: 'out the right flank' },
-  { label: 'B·LEFT', yaw: 135, title: 'back-left' },
-  { label: 'BACK', yaw: 180, title: 'straight backward' },
-  { label: 'B·RIGHT', yaw: -135, title: 'back-right' },
+  { label: 'DIREITA', yaw: -90, title: 'pela lateral direita' },
+  { label: 'T·ESQ', yaw: 135, title: 'back-left' },
+  { label: 'TRÁS', yaw: 180, title: 'reto para trás' },
+  { label: 'T·DIR', yaw: -135, title: 'back-right' },
 ];
 
 export function Menu({ settings, onChange }: Props) {
@@ -570,12 +570,12 @@ export function Menu({ settings, onChange }: Props) {
   // printed beside it, and top speed and accel are what it changes.
   const heroTeam = teamLine(spec);
   const heroStats: readonly (readonly [string, string, string])[] = [
-    ['Top speed', dp.maxSpeed.toFixed(0), 'in/s'],
-    ['Accel', dp.accel.toFixed(0), 'in/s²'],
-    ['Turn', dp.maxTurn.toFixed(1), 'rad/s'],
-    ['Turn accel', dp.turnAccel.toFixed(0), 'rad/s²'],
-    ['Mass', String(spec.massLb), 'lb'],
-    ['W × L', `${spec.width} × ${spec.length}`, 'in'],
+    ['Velocidade máxima', dp.maxSpeed.toFixed(0), 'in/s'],
+    ['Acel.', dp.accel.toFixed(0), 'in/s²'],
+    ['Giro', dp.maxTurn.toFixed(1), 'rad/s'],
+    ['Acel. de giro', dp.turnAccel.toFixed(0), 'rad/s²'],
+    ['Massa', String(spec.massLb), 'lb'],
+    ['L × C', `${spec.width} × ${spec.length}`, 'in'],
   ];
 
   // ---- the player's SAVED robot library (their own full robots, up to 3) ----
@@ -589,9 +589,9 @@ export function Menu({ settings, onChange }: Props) {
   const alreadySaved = savedRobots.some((r) => sameRobot(spec, r));
   /** why Save is off, or undefined when it is on */
   const saveBlocked = alreadySaved
-    ? 'This robot is already saved'
+    ? 'Este robô já está salvo'
     : savedRobots.length >= MAX_SAVED_ROBOTS
-      ? `You have ${MAX_SAVED_ROBOTS} saved robots. Delete one first`
+      ? `Você tem ${MAX_SAVED_ROBOTS} robôs salvos. Apague um primeiro`
       : undefined;
   const saveCurrentRobot = (): void => {
     if (saveBlocked) return;
@@ -634,7 +634,7 @@ export function Menu({ settings, onChange }: Props) {
             </div>
             <div className="ds-hero-info">
               <div className="ds-hero-name">
-                <Marquee text={spec.name || 'Unnamed'} />
+                <Marquee text={spec.name || 'Sem nome'} />
               </div>
               {heroTeam ? (
                 <div className="ds-hero-team">
@@ -665,7 +665,7 @@ export function Menu({ settings, onChange }: Props) {
             panel's header action. */}
         <section className="ds-panel">
           <div className="ds-panel-h">
-            <h2 className="ds-panel-title">Start from</h2>
+            <h2 className="ds-panel-title">Começar de</h2>
           </div>
           <div className="ds-panel-body stack">
             {/* ONE CARD SYSTEM for both rows (`RobotCard`): a name, a team when there is one, and
@@ -674,7 +674,7 @@ export function Menu({ settings, onChange }: Props) {
             {savedRobots.length > 0 && (
               <div className="ds-field">
                 <span className="cap">
-                  Your robots{' '}
+                  Seus robôs{' '}
                   <span className="val">
                     {savedRobots.length}/{MAX_SAVED_ROBOTS}
                   </span>
@@ -707,11 +707,11 @@ export function Menu({ settings, onChange }: Props) {
             )}
 
             <div className="ds-field">
-              {savedRobots.length > 0 && <span className="cap">Presets</span>}
+              {savedRobots.length > 0 && <span className="cap">Pré-montados</span>}
               {/* ONE ROW that scrolls sideways (owner, 2026-09-23), so every preset card is the
                   same width and, sharing the row, the same height. Focusable so the arrow keys
                   scroll it. */}
-              <div className="ds-opts robots strip" role="group" aria-label="Presets" tabIndex={0}>
+              <div className="ds-opts robots strip" role="group" aria-label="Pré-montados" tabIndex={0}>
                 {presets.map((p, i) => (
                   <RobotCard
                     key={p.name}
@@ -751,7 +751,7 @@ export function Menu({ settings, onChange }: Props) {
             something rather than changing something. */}
         <section className="ds-panel">
           <div className="ds-panel-h">
-            <h2 className="ds-panel-title">Build</h2>
+            <h2 className="ds-panel-title">Montagem</h2>
             {/* THE DISABLED REASON IS SPOKEN, not only hovered: a `title` never reaches a
                 keyboard or a phone. Screen-reader text rather than a visible line, because the
                 reason flips on and off with every edit and a line appearing would move the panel. */}
@@ -762,7 +762,7 @@ export function Menu({ settings, onChange }: Props) {
               aria-describedby={saveBlocked ? 'ds-save-why' : undefined}
               onClick={saveCurrentRobot}
             >
-              Save this robot
+              Salvar este robô
             </button>
             {saveBlocked && (
               <span id="ds-save-why" className="ds-sr">
@@ -773,7 +773,7 @@ export function Menu({ settings, onChange }: Props) {
           <div className="ds-panel-body stack">
             <div className="ds-fields">
               <label className="ds-field">
-                <span className="cap">Robot name</span>
+                <span className="cap">Nome do robô</span>
                 <input
                   className="ds-input"
                   type="text"
@@ -783,7 +783,7 @@ export function Menu({ settings, onChange }: Props) {
                 />
               </label>
               <label className="ds-field">
-                <span className="cap">Team name</span>
+                <span className="cap">Nome da equipe</span>
                 <input
                   className="ds-input"
                   type="text"
@@ -793,7 +793,7 @@ export function Menu({ settings, onChange }: Props) {
                 />
               </label>
               <label className="ds-field narrow">
-                <span className="cap">Team #</span>
+                <span className="cap">Nº da equipe</span>
                 <input
                   className="ds-input"
                   type="number"
@@ -818,7 +818,7 @@ export function Menu({ settings, onChange }: Props) {
                 the drivetrain sets both mass and rpm. Picking
                 a mechanism and watching a slider below re-clamp reads as cause and effect;
                 the reverse reads as the builder fighting you. */}
-            <h3 className="ds-subh">Drivetrain</h3>
+            <h3 className="ds-subh">Tração</h3>
             <div className="ds-opts five">
               {(Object.keys(DRIVETRAIN_LABELS) as DrivetrainType[]).map((d) => (
                 <button
@@ -834,7 +834,7 @@ export function Menu({ settings, onChange }: Props) {
             <div className="ds-fields">
               <label className="ds-field">
                 <span className="cap">
-                  {isButterfly ? 'Mecanum RPM' : 'Drive RPM'} <span className="val">{spec.driveRpm}</span>
+                  {isButterfly ? 'RPM mecanum' : 'RPM da tração'} <span className="val">{spec.driveRpm}</span>
                 </span>
                 <input
                   className="ds-range"
@@ -851,7 +851,7 @@ export function Menu({ settings, onChange }: Props) {
               {isButterfly && (
                 <label className="ds-field">
                   <span className="cap">
-                    Traction RPM <span className="val">{tankRpmValue}</span>
+                    RPM das rodas de tração <span className="val">{tankRpmValue}</span>
                   </span>
                   <input
                     className="ds-range"
@@ -884,13 +884,13 @@ export function Menu({ settings, onChange }: Props) {
             ) : (
               <>
                 {/* ---- SCORING ---- */}
-                <h3 className="ds-subh">Scoring</h3>
+                <h3 className="ds-subh">Pontuação</h3>
                 {isDecode ? (
                   <>
                     <div className="ds-fields">
                       <label className="ds-field">
                         <span className="cap">
-                          Flywheel inertia <span className="val">{spec.flywheelInertia.toFixed(2)}</span>
+                          Inércia do flywheel <span className="val">{spec.flywheelInertia.toFixed(2)}</span>
                         </span>
                         <input
                           className="ds-range"
@@ -910,7 +910,7 @@ export function Menu({ settings, onChange }: Props) {
                         child of that row it was stretched to the slider's height with its
                         label pinned to the top edge, landing on the slider's caption line. */}
                     <ToggleRow
-                      label="Colour sorter"
+                      label="Separador de cor"
                       value={spec.canSort}
                       onPick={(canSort) => setSpec({ canSort })}
                     />
@@ -1016,7 +1016,7 @@ export function Menu({ settings, onChange }: Props) {
                 {/* ---- CATALYST (CR only) ---- */}
                 {!isDecode && (
                   <>
-                    <h3 className="ds-subh">Catalyst</h3>
+                    <h3 className="ds-subh">Catalisador</h3>
                     <div className="ds-opts card4">
                       {CHAIN_CATALYST_TYPES.map((t) => (
                         <button
@@ -1063,11 +1063,11 @@ export function Menu({ settings, onChange }: Props) {
                               axis === null
                                 ? undefined
                                 : axis === 'fb'
-                                  ? 'Reaches from either end'
-                                  : 'Reaches from either flank'
+                                  ? 'Alcança pelas duas pontas'
+                                  : 'Alcança pelas duas laterais'
                             }
                           >
-                            <span className="ot">{axis === null ? 'Fixed' : axis === 'fb' ? 'Swing ↕' : 'Swing ↔'}</span>
+                            <span className="ot">{axis === null ? 'Fixo' : axis === 'fb' ? 'Giro ↕' : 'Giro ↔'}</span>
                           </button>
                         ))}
                       </div>
@@ -1082,23 +1082,23 @@ export function Menu({ settings, onChange }: Props) {
                       const swung = catalystSwingOf(spec);
                       const blockOf = (m: (typeof CHAIN_CATALYST_MOUNTS)[number]): string | undefined => {
                         if (railed && !isEdgePos(m))
-                          return 'A rail needs a whole chassis side to run along. Corners and the centre have no span for a track';
+                          return 'Um trilho precisa de um lado inteiro do chassi para correr. Cantos e o centro não têm vão para um trilho';
                         if (
                           mountsClash(
                             { pos: m, spansEdge: railed, swing: swung },
                             { pos: shooterMountOf(spec), spansEdge: !isTurreted(spec.scoreMode) },
                           )
                         )
-                          return 'The shooter is mounted here';
+                          return 'O lançador está montado aqui';
                         // a pivot needs BOTH of its working ends reachable, which depends on the
                         // axis: a fore-aft arm wants a front and a back, a lateral one wants two
                         // flanks. And with no pivot at all, the middle reaches nothing.
                         if (swung && !isSwingMount(m, swung))
                           return swung === 'lr'
-                            ? 'A left-right swing pivots between the flanks. Bolt it to the centre line or an end'
-                            : 'A front-back swing pivots between the ends. Bolt it to the centre line or a flank';
+                            ? 'Um giro esquerda-direita pivota entre as laterais. Prenda na linha central ou numa ponta'
+                            : 'Um giro frente-trás pivota entre as pontas. Prenda na linha central ou numa lateral';
                         if (!swung && m === 'center')
-                          return 'Nothing reaches from the middle of a chassis. Turn on the swing arm to work from here';
+                          return 'Nada alcança a partir do meio do chassi. Ligue o braço giratório para trabalhar daqui';
                         // an ENABLED cell gets none: its label already names the mount, and the
                         // swing picker above names the swing
                         return undefined;
@@ -1141,7 +1141,7 @@ export function Menu({ settings, onChange }: Props) {
                       <div className="ds-fields">
                         <label className="ds-field">
                           <span className="cap">
-                            Catapult range <span className="val">{chainCatapultRange(spec)}"</span>
+                            Alcance da catapulta <span className="val">{chainCatapultRange(spec)}"</span>
                           </span>
                           <input
                             className="ds-range"
@@ -1180,7 +1180,7 @@ export function Menu({ settings, onChange }: Props) {
                         </div>
                         <label className="ds-field">
                           <span className="cap">
-                            Catapult yaw <span className="val">{spec.catapultYaw ?? 0}°</span>
+                            Guinada da catapulta <span className="val">{spec.catapultYaw ?? 0}°</span>
                           </span>
                           <input
                             className="ds-range"
@@ -1200,11 +1200,11 @@ export function Menu({ settings, onChange }: Props) {
                 )}
 
                 {/* ---- FRAME: clamped by every block above, so it comes last ---- */}
-                <h3 className="ds-subh">Frame</h3>
+                <h3 className="ds-subh">Estrutura</h3>
                 <div className="ds-fields">
                   <label className="ds-field">
                     <span className="cap">
-                      Length <span className="val">{spec.length}"</span>
+                      Comprimento <span className="val">{spec.length}"</span>
                     </span>
                     <input
                       className="ds-range"
@@ -1220,7 +1220,7 @@ export function Menu({ settings, onChange }: Props) {
                   </label>
                   <label className="ds-field">
                     <span className="cap">
-                      Width <span className="val">{spec.width}"</span>
+                      Largura <span className="val">{spec.width}"</span>
                     </span>
                     <input
                       className="ds-range"
@@ -1236,7 +1236,7 @@ export function Menu({ settings, onChange }: Props) {
                   </label>
                   <label className="ds-field">
                     <span className="cap">
-                      Mass <span className="val">{spec.massLb} lb</span>
+                      Massa <span className="val">{spec.massLb} lb</span>
                     </span>
                     <input
                       className="ds-range"
@@ -1253,7 +1253,7 @@ export function Menu({ settings, onChange }: Props) {
                   {!isDecode && (
                     <label className="ds-field">
                       <span className="cap">
-                        Ground clearance{' '}
+                        Altura do chão{' '}
                         <span className="val">{(spec.groundClearance ?? CHAIN_CLEARANCE_DEFAULT).toFixed(1)}"</span>
                       </span>
                       <input
@@ -1284,7 +1284,7 @@ export function Menu({ settings, onChange }: Props) {
                     return (
                       <label className="ds-field wide">
                         <span className="cap">
-                          Ball storage <span className="val">{store} / {storeMax} particles</span>
+                          Armazenamento de bolas <span className="val">{store} / {storeMax} partículas</span>
                         </span>
                         <input
                           className="ds-range"
@@ -1313,7 +1313,7 @@ export function Menu({ settings, onChange }: Props) {
             `Builder` owns the frame and the host appended them after it. One place now. */}
         <section className="ds-panel">
           <div className="ds-panel-h">
-            <h2 className="ds-panel-title">Look</h2>
+            <h2 className="ds-panel-title">Visual</h2>
           </div>
           <div className="ds-panel-body stack">
             <div className="ds-fields">
@@ -1329,11 +1329,11 @@ export function Menu({ settings, onChange }: Props) {
             ride `spec.assists` / `GameSettings`, so they save with the build. */}
         <section className="ds-panel">
           <div className="ds-panel-h">
-            <h2 className="ds-panel-title">Driving</h2>
+            <h2 className="ds-panel-title">Pilotagem</h2>
           </div>
           <div className="ds-panel-body stack">
             <OptRow<boolean>
-              label="Drive style"
+              label="Estilo de pilotagem"
               value={settings.assists.fieldCentric}
               cols="two"
               // neither side carries a sub-line any more, so these are chip-height tiles —
@@ -1342,13 +1342,13 @@ export function Menu({ settings, onChange }: Props) {
               mini
               onPick={(fieldCentric) => setAssist({ fieldCentric })}
               options={[
-                { v: false, t: 'Robot-centric' },
-                { v: true, t: 'Field-centric' },
+                { v: false, t: 'Centrado no robô' },
+                { v: true, t: 'Centrado no campo' },
               ]}
             />
             {spec.drivetrain === 'tank' && (
               <OptRow<GameSettings['tankControlMode']>
-                label="Tank sticks"
+                label="Sticks do tanque"
                 value={settings.tankControlMode}
                 cols="two"
                 mini
@@ -1358,8 +1358,8 @@ export function Menu({ settings, onChange }: Props) {
                   // ("One stick each · Drive on one, turn on the other"), and a key name is a
                   // claim that goes stale the moment somebody opens Controls — the same reason
                   // the tutorial's hints are functions of the bindings rather than strings.
-                  { v: 'normal', t: 'One stick each' },
-                  { v: 'traditional', t: 'One side each' },
+                  { v: 'normal', t: 'Um stick para cada lado' },
+                  { v: 'traditional', t: 'Um lado por stick' },
                 ]}
               />
             )}
@@ -1367,20 +1367,20 @@ export function Menu({ settings, onChange }: Props) {
                 the sims' manual-aim paths both still exist (`coerceAssists` forces the stored
                 value true), so putting the toggle back is one more row here. */}
             <ToggleRow
-              label="Auto intake"
+              label="Intake automático"
               value={settings.assists.autoIntake}
               onPick={(autoIntake) => setAssist({ autoIntake })}
             />
             {mod.offersAutoFire !== false && (
               <ToggleRow
-                label="Auto fire"
+                label="Disparo automático"
                 value={settings.assists.autoFire}
                 onPick={(autoFire) => setAssist({ autoFire })}
               />
             )}
             <label className="ds-field">
               <span className="cap">
-                Park speed cap <span className="val">{settings.parkSpeedPct}%</span>
+                Limite de velocidade no estacionamento <span className="val">{settings.parkSpeedPct}%</span>
               </span>
               <input
                 className="ds-range"

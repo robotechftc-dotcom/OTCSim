@@ -72,7 +72,7 @@ export function NoticeCard({ notices, onDone }: { notices: Notice[]; onDone: () 
         aria-labelledby={headId}
         tabIndex={-1}
       >
-        <span className="nt-eyebrow">From the moderators</span>
+        <span className="nt-eyebrow">Dos moderadores</span>
         <h2 className="ds-dialog-title" id={headId}>
           {single ? items[0].v.title : `${items.length} updates`}
         </h2>
@@ -83,7 +83,7 @@ export function NoticeCard({ notices, onDone }: { notices: Notice[]; onDone: () 
         </ul>
         <div className="ds-dialog-actions">
           <button className="ds-btn primary" onClick={onDone}>
-            Got it
+            Entendi
           </button>
         </div>
       </div>
@@ -123,7 +123,7 @@ export function NoticeItem({
       ))}
       {notice.message && (
         <figure className="nt-msg">
-          <figcaption className="nt-msg-cap">Moderator’s note</figcaption>
+          <figcaption className="nt-msg-cap">Nota do moderador</figcaption>
           <blockquote className="nt-msg-text">{notice.message}</blockquote>
         </figure>
       )}

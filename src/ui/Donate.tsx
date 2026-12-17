@@ -75,7 +75,7 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
 
   const priceLabel = price
     ? `${price.currency} ${price.amount.toFixed(2)} / month`
-    : 'see Ko-fi for the price';
+    : 'veja o preço no Ko-fi';
 
   const claim = async (): Promise<void> => {
     const id = txn.trim();
@@ -90,8 +90,8 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
       setMsg({
         kind: 'ok',
         text: date
-          ? `Thank you. You’re a supporter until ${date}. Ads are off, and future payments renew automatically.`
-          : 'Thank you. Your supporter benefits are active.',
+          ? `Obrigado. Você é apoiador até ${date}. Os anúncios estão desligados e os próximos pagamentos renovam automaticamente.`
+          : 'Obrigado. Seus benefícios de apoiador estão ativos.',
       });
       setTxn('');
       trackEvent('support_claim_ok', { months: r.months });
@@ -101,7 +101,7 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
       trackEvent('support_claim_fail', {
         reason: e instanceof Error ? e.message.slice(0, 60) : 'unknown',
       });
-      setMsg({ kind: 'err', text: e instanceof Error ? e.message : 'Couldn’t complete the claim. Try again.' });
+      setMsg({ kind: 'err', text: e instanceof Error ? e.message : 'Não foi possível concluir o resgate. Tente de novo.' });
     } finally {
       setBusy(false);
     }
@@ -113,15 +113,14 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
   if (!SUPPORT_ENABLED) {
     return (
       <>
-        <h1 className="ds-h1">Support DSIM</h1>
+        <h1 className="ds-h1">Apoiar o DSIM</h1>
         {/* The `.ds-sub` here read "Not open yet." — the same sentence as the
             panel's "There is nothing to pay for yet", 30px apart. The panel keeps
             it because it also says the part worth knowing. */}
         <section className="ds-panel">
           <div className="ds-panel-body">
             <p className="ds-hint">
-              DSIM is free and stays free. There is nothing to pay for yet. A way to chip in
-              for the servers is coming.
+              O DSIM é gratuito e continua gratuito. Ainda não há nada para pagar. Uma forma de ajudar com os servidores está chegando.
             </p>
           </div>
         </section>
@@ -131,10 +130,9 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
 
   return (
     <>
-      <h1 className="ds-h1">Support DSIM</h1>
+      <h1 className="ds-h1">Apoiar o DSIM</h1>
       <p className="ds-sub">
-        DSIM is free and stays free. Servers and a database are not. This is what keeps them
-        running.
+        O DSIM é gratuito e continua gratuito. Servidores e banco de dados não são. É isto que os mantém funcionando.
       </p>
 
       {/* The desktop build carries NO ads — AdSense does not permit serving inside
@@ -149,8 +147,7 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
         // paragraph-to-panel gap, so the desktop build had a different rhythm
         // above the first panel than the web build.
         <p className="ds-hint ds-page-note">
-          You’re on the desktop app, which never shows ads. Supporting is the only way it
-          pays for itself.
+          Você está no app para computador, que nunca mostra anúncios. Apoiar é a única forma de ele se pagar.
         </p>
       )}
 
@@ -162,7 +159,7 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
       {checked && role && (
         <section className="ds-panel">
           <div className="ds-panel-h">
-            <span className="ds-panel-title">Staff benefits</span>
+            <span className="ds-panel-title">Benefícios da equipe</span>
             {/* the BADGE, not the raw role string in a `.ds-count`. `.ds-count`
                 is a count/metadata slot, and CLAUDE.md's rule is that owner and
                 admin status renders as `SupporterBadge` everywhere. */}
@@ -173,8 +170,8 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
                 the first had just said were ALL included, with the Supporter panel
                 below listing all four again. */}
             <p className="ds-hint">
-              Every supporter benefit is included with your{' '}
-              {role === 'owner' ? 'ownership' : 'admin role'}.
+              Todo benefício de apoiador está incluído no seu{' '}
+              {role === 'owner' ? 'ownership' : 'cargo de admin'}.
             </p>
           </div>
         </section>
@@ -183,20 +180,20 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
       {checked && supporter && !role && (
         <section className="ds-panel">
           <div className="ds-panel-h">
-            <span className="ds-panel-title">You’re a supporter</span>
+            <span className="ds-panel-title">Você é apoiador</span>
           </div>
           {/* `.ds-panel-body.stack` owns the space between these paragraphs. Written inline
               it was 8 here, 12 two panels down and 16 on the CTA — three values
               for "the next thing in this panel body", in one file. */}
           <div className="ds-panel-body stack">
             <p className="ds-hint">
-              Ads are off across the site and your badge is live
-              {until ? `, through ${new Date(until).toLocaleDateString()}` : ''}.
+              Os anúncios estão desligados no site todo e seu emblema está ativo
+              {until ? `, até ${new Date(until).toLocaleDateString()}` : ''}.
             </p>
             <p className="ds-hint">
               {autoRenews
-                ? 'Renews automatically through Ko-fi. Cancel any time; benefits run to the end of the paid period.'
-                : 'This membership isn’t linked to a Ko-fi account yet, so it won’t renew on its own. Claim a payment below to link it.'}
+                ? 'Renova automaticamente pelo Ko-fi. Cancele quando quiser; os benefícios valem até o fim do período pago.'
+                : 'Esta assinatura ainda não está ligada a uma conta Ko-fi, então não vai renovar sozinha. Resgate um pagamento abaixo para ligá-la.'}
             </p>
           </div>
         </section>
@@ -204,7 +201,7 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
 
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <span className="ds-panel-title">Supporter</span>
+          <span className="ds-panel-title">Apoiador</span>
           <span className="ds-count">{priceLabel}</span>
         </div>
         {/* The "perks are cosmetic or convenience only, they never affect how a
@@ -214,13 +211,13 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
             is in — the Terms, which is where a promise is worth something. */}
         <div className="ds-panel-body stack">
           <ul className="ds-perks">
-            <li>No advertising, anywhere on the site</li>
-            <li>A supporter badge on your profile, the leaderboards, and the lobby</li>
+            <li>Sem anúncios em nenhum lugar do site</li>
+            <li>Um emblema de apoiador no seu perfil, no ranking e no lobby</li>
             <li>
-              {MAX_SAVED_STARTS_SUPPORTER} saved start positions per side, up from{' '}
+              {MAX_SAVED_STARTS_SUPPORTER} posições iniciais salvas por lado, em vez de{' '}
               {MAX_SAVED_STARTS}
             </li>
-            <li>Six premium chassis colours, every accent, patterned decals, the bold plate</li>
+            <li>Seis cores de chassi premium, todos os destaques, adesivos com padrões, a placa em negrito</li>
           </ul>
           <a
             className="ds-cta"
@@ -229,25 +226,25 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
             rel="noreferrer"
             onClick={() => trackEvent('support_kofi_click')}
           >
-            Support on Ko-fi ↗
+            Apoiar no Ko-fi ↗
           </a>
         </div>
       </section>
 
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <span className="ds-panel-title">Already paid?</span>
+          <span className="ds-panel-title">Já pagou?</span>
         </div>
         <div className="ds-panel-body stack">
           {/* The sentence about Ko-fi billing through PayPal explained WHY the
               feature exists to somebody who only wants to use it, and the input's
               own placeholder already reads "Ko-fi transaction ID". */}
           <p className="ds-hint">
-            Paste the transaction ID from your Ko-fi receipt. Renewals after that are automatic.
+            Cole o ID da transação do seu recibo do Ko-fi. As renovações depois disso são automáticas.
           </p>
           {!authEnabled || !signedIn ? (
             <p className="ds-hint">
-              Sign in first. A membership has to attach to an account.
+              Entre primeiro. A assinatura precisa ficar ligada a uma conta.
             </p>
           ) : (
             <>
@@ -256,14 +253,14 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
                   className="ds-input"
                   value={txn}
                   onChange={(e) => setTxn(e.target.value)}
-                  placeholder="Ko-fi transaction ID"
-                  aria-label="Ko-fi transaction ID"
+                  placeholder="ID da transação no Ko-fi"
+                  aria-label="ID da transação no Ko-fi"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void claim();
                   }}
                 />
                 <button className="ds-btn primary" onClick={() => void claim()} disabled={busy || !txn.trim()}>
-                  {busy ? 'Checking…' : 'Claim'}
+                  {busy ? 'Verificando…' : 'Resgatar'}
                 </button>
               </div>
               {msg && (
@@ -278,7 +275,7 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
 
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <span className="ds-panel-title">One-off</span>
+          <span className="ds-panel-title">Avulso</span>
         </div>
         <div className="ds-panel-body">
           {/* Two sentences, because the second one only makes sense with a real
@@ -293,10 +290,10 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
               the ABSENCE of a feature ("gratefully received as a plain tip with
               nothing to claim"). */}
           <p className="ds-hint">
-            One-off tips go through the same Ko-fi page.
+            Contribuições avulsas passam pela mesma página do Ko-fi.
             {price
-              ? ` A tip of ${price.currency} ${price.amount.toFixed(2)} or more can be claimed above for membership, and larger tips buy more months.`
-              : ' A tip at or above the monthly price can be claimed above for membership, and larger tips buy more months.'}
+              ? ` Uma contribuição de ${price.currency} ${price.amount.toFixed(2)} ou mais pode ser resgatada acima como assinatura, e contribuições maiores compram mais meses.`
+              : ' Uma contribuição igual ou acima do preço mensal pode ser resgatada acima como assinatura, e contribuições maiores compram mais meses.'}
           </p>
         </div>
       </section>

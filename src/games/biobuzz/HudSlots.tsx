@@ -72,19 +72,19 @@ export function BiobuzzDrivingSlot({ spec, onChange, alliance, startIndex, start
  * is named by its alliance colour because whose NECTAR it is decides what it may do. */
 const HELD_WORD: Partial<Record<ArtifactColor, string>> = {
   yellow: 'POLLEN',
-  red: 'red NECTAR',
-  blue: 'blue NECTAR',
+  red: 'NECTAR vermelho',
+  blue: 'NECTAR azul',
 };
 
 /** "Holding 2 POLLEN, 1 red NECTAR. Next out: red NECTAR" — the disc row said in words. */
 function heldPhrase(held: readonly ArtifactColor[]): string {
-  if (held.length === 0) return 'Holding nothing';
+  if (held.length === 0) return 'Sem nada';
   const word = (c: ArtifactColor): string => HELD_WORD[c] ?? c;
   const counts = (['yellow', 'red', 'blue'] as const)
     .map((c) => [c, held.filter((h) => h === c).length] as const)
     .filter(([, n]) => n > 0)
     .map(([c, n]) => `${n} ${word(c)}`);
-  return `Holding ${counts.join(', ')}. Next out: ${word(held[held.length - 1])}`;
+  return `Segurando ${counts.join(', ')}. Próximo a sair: ${word(held[held.length - 1])}`;
 }
 
 /**
@@ -102,7 +102,7 @@ function heldPhrase(held: readonly ArtifactColor[]): string {
  * different cell.
  */
 const cellLine = (c: BbCellHud | undefined): string =>
-  !c ? '' : c.tipping > 0 ? 'TIPPING' : `${c.needed} MORE TO TIP`;
+  !c ? '' : c.tipping > 0 ? 'INCLINANDO' : `FALTAM ${c.needed} PARA INCLINAR`;
 
 /** seconds a G407 CONTROL warning stays on screen after the count moves. */
 const BB_WARN_HOLD_S = 3;
@@ -144,8 +144,8 @@ const NECTAR_STOCK_MAX = BB_NECTAR_COUNT - NECTAR_STAGED;
 /** the NECTAR dot row's accessible name — the dots carry no text, so this says the same
  * thing in words: how many are placed, how many are left, and whether a press does anything. */
 function nectarPhrase(placed: number, stock: number, available: boolean, ringed: number): string {
-  const parts = [`${NECTAR_STAGED + placed} placed`, `${stock} in stock`];
-  if (available) parts.push(ringed > 0 ? `${ringed} due now` : 'available');
+  const parts = [`${NECTAR_STAGED + placed} placed`, `${stock} no estoque`];
+  if (available) parts.push(ringed > 0 ? `${ringed} para agora` : 'available');
   return `Nectar: ${parts.join(', ')}.`;
 }
 
@@ -171,7 +171,7 @@ function nectarPhrase(placed: number, stock: number, available: boolean, ringed:
  */
 const pendingLine = (f: BiobuzzFieldHud | undefined, a: Alliance): string => {
   const n = f?.score[a].pendingPts ?? 0;
-  return n > 0 ? `+${n} PENDING` : '';
+  return n > 0 ? `+${n} PENDENTES` : '';
 };
 
 
@@ -253,7 +253,7 @@ export function BiobuzzHudChips({ hud }: GameHudProps) {
   // G410: grey while locked, alliance-yellow once the FLOWERS open — a standing fill, not a
   // flash (contrast a G407 warning, which genuinely only matters for a few seconds).
   const flowerOpen = f?.nectarLocked === false;
-  const flowerSaid = `FLOWER ${flowerOpen ? 'open' : 'locked'}${r?.flowerInReach ? ', in reach' : ''}.`;
+  const flowerSaid = `FLOWER ${flowerOpen ? 'open' : 'locked'}${r?.flowerInReach ? ', ao alcance' : ''}.`;
 
   return (
     <div className="bb-hud">
@@ -364,7 +364,7 @@ export function BiobuzzPinnedNotice({ hud }: GameHudProps) {
           the line stays up for the rest of the match once it is true. */}
       {(warned || majored) && (
         <div className={`eventlog-line eventlog-pinned${majored ? ' bad' : ''}`}>
-          {majored ? 'CONTROL 5+ MAJOR' : 'CONTROL 5+'}
+          {majored ? 'CONTROLE 5+ GRAVE' : 'CONTROLE 5+'}
         </div>
       )}
       {/* G421 — a PIN, counting. 20 points every three seconds, and the clock runs in a
@@ -407,7 +407,7 @@ export function BiobuzzScoreBar({ hud }: GameHudProps) {
     return (
       <div className="scorebar" data-hud-band>
         <div className="timer-panel">
-          <span className="timer-phase">FREE DRIVE</span>
+          <span className="timer-phase">PILOTAGEM LIVRE</span>
         </div>
       </div>
     );
@@ -416,7 +416,7 @@ export function BiobuzzScoreBar({ hud }: GameHudProps) {
     <>
       <div className="scorebar" data-hud-band>
         <div className={`score-panel bb red ${hud.alliance === 'red' ? 'mine' : ''}`}>
-          {hud.alliance === 'red' && <span className="you-tag">YOU</span>}
+          {hud.alliance === 'red' && <span className="you-tag">VOCÊ</span>}
           <span className="panel-score">{red}</span>
           <span className={`bb-tip ${f && f.cells.red.tipping > 0 ? 'go' : ''}`}>
             {cellLine(f?.cells.red)}
@@ -431,7 +431,7 @@ export function BiobuzzScoreBar({ hud }: GameHudProps) {
           <span className="timer-time">{timer.time}</span>
         </div>
         <div className={`score-panel bb blue ${hud.alliance === 'blue' ? 'mine' : ''}`}>
-          {hud.alliance === 'blue' && <span className="you-tag">YOU</span>}
+          {hud.alliance === 'blue' && <span className="you-tag">VOCÊ</span>}
           <span className="panel-score">{blue}</span>
           <span className={`bb-tip ${f && f.cells.blue.tipping > 0 ? 'go' : ''}`}>
             {cellLine(f?.cells.blue)}
@@ -466,7 +466,7 @@ export function BiobuzzScoreBar({ hud }: GameHudProps) {
           that it is not in the score yet (§10.5 C/E/F/G). */}
       <div className="breakdown-row" data-hud-band>
         {f?.nectarLocked && (
-          <span>NECTAR LOCKED{f.nectarIn === null ? '' : ` ${fmtTime(f.nectarIn)}`}</span>
+          <span>NECTAR BLOQUEADO{f.nectarIn === null ? '' : ` ${fmtTime(f.nectarIn)}`}</span>
         )}
         {pending && <span>{pending}</span>}
         {pin && <span className="warn">{pinLine(pin)}</span>}
@@ -524,13 +524,13 @@ export function biobuzzResultsRows(hud: HudSnapshot): readonly ResultsSection[] 
   const row = (label: string, k: keyof BbAllianceScore) =>
     [label, n(f?.score[me], k), n(f?.score[opp], k)] as const;
   return [
-    ['AUTONOMOUS', [row('LEAVE', 'leave'), row('PARK', 'parkAuto')]],
-    ['HIVE', [row('TIPS', 'tipPts'), row('Up CELL contents', 'cellPts')]],
-    ['FLOWER', [row('OWNED FLOWER', 'ownedPts'), row('Bottom NECTAR Bonus', 'bottomPts')]],
+    ['AUTÔNOMO', [row('SAÍDA', 'leave'), row('ESTACIONAR', 'parkAuto')]],
+    ['HIVE', [row('INCLINAÇÕES', 'tipPts'), row('Conteúdo da CELL de cima', 'cellPts')]],
+    ['FLOWER', [row('FLOWER CONQUISTADA', 'ownedPts'), row('Bônus de NECTAR embaixo', 'bottomPts')]],
     ['GARDEN', [row('GARDEN', 'gardenPts')]],
-    ['END OF MATCH', [row('PARK', 'parkTele')]],
+    ['FIM DA PARTIDA', [row('ESTACIONAR', 'parkTele')]],
     // points AWARDED to each alliance, i.e. earned from the OPPONENT's violations — the same
     // direction the shared breakdown prints, so the two reconcile against their totals.
-    ['PENALTIES', [row('Fouls awarded', 'foul')]],
+    ['PENALIDADES', [row('Faltas recebidas', 'foul')]],
   ];
 }

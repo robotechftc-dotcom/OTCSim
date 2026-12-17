@@ -19,6 +19,7 @@ import type {
 } from './types';
 import * as C from './config';
 import type { RobotSetup } from './sim/spawn';
+import { penaltyTextPt } from './sim/penaltyLog';
 import { practiceSetups } from './settings';
 import { moduleFor, gameOf } from './games';
 import { TutorialRunner } from './tutorial/runner';
@@ -1032,7 +1033,7 @@ export class GameController {
           this.setPhysicsPending(false);
           // eslint-disable-next-line no-console
           console.warn('BIOBUZZ 3D physics failed to load for this match.', err);
-          this.world.events.push('Couldn’t load 3D physics — reload the page to rejoin this match.');
+          this.world.events.push('Não foi possível carregar a física 3D — recarregue a página para voltar à partida.');
         },
       );
     }
@@ -1519,7 +1520,7 @@ export class GameController {
       const left = this.world.match.phaseTimeLeft;
       if (left <= 6.5 && this.lastTransitionBeep === -1) {
         this.lastTransitionBeep = 4;
-        this.audio.say('Drivers, pick up your controllers');
+        this.audio.say('Pilotos, peguem os controles');
       }
       const n = Math.ceil(left);
       if (n <= 3 && n >= 1 && n < this.lastTransitionBeep) {
@@ -1623,7 +1624,7 @@ export class GameController {
       this.lastBeepAt = n;
       // numbers interrupt any in-flight speech so the spoken count always
       // lands exactly on the visual digit
-      if (n >= C.PRE_COUNTDOWN) this.audio.say('Match begins in');
+      if (n >= C.PRE_COUNTDOWN) this.audio.say('A partida começa em');
       else this.audio.say(String(n), true);
     }
     return n; // > 3 means the "Match begins in" lead-in
@@ -1704,7 +1705,7 @@ export class GameController {
     // authoritative tail collected at reconcile), ignoring prediction/replay events.
     const drain = this.session ? this.netEvents : this.world.events;
     for (const e of drain) {
-      this.toasts.push({ id: ++this.toastId, text: e, at: performance.now() });
+      this.toasts.push({ id: ++this.toastId, text: penaltyTextPt(e), at: performance.now() });
     }
     this.toasts = this.toasts.filter((x) => performance.now() - x.at < 2500).slice(-5);
     drain.length = 0;
@@ -1980,13 +1981,13 @@ export class GameController {
     const was = t.step?.title ?? '';
     const more = t.advance();
     this.rebuildForTutorial();
-    if (completed && was) this.world.events.push(`STEP DONE — ${was.toUpperCase()}`);
+    if (completed && was) this.world.events.push(`ETAPA CONCLUÍDA — ${was.toUpperCase()}`);
     if (!more) {
       // FINISHED: the device flag is set here rather than on the way out of the screen, because
       // this is the moment it becomes true, and a player who closes the tab on the sign-off card
       // has still been through it.
       markTutorialSeen(gameOf(this.world).id);
-      this.world.events.push('TUTORIAL COMPLETE');
+      this.world.events.push('TUTORIAL CONCLUÍDO');
     }
   }
 
@@ -2145,12 +2146,12 @@ export class GameController {
     const late = s.takeLateStart?.();
     if (late && late.length > 0) {
       if (late.includes(this.localRobotId)) {
-        this.netEvents.push('The match started while you were still loading.');
+        this.netEvents.push('A partida começou enquanto você ainda carregava.');
       }
       const others = late.filter((rid) => rid !== this.localRobotId);
       if (others.length > 0) {
-        const names = others.map((rid) => s.driverName?.(rid) ?? `Robot ${rid + 1}`);
-        this.netEvents.push(`Started without ${names.join(', ')}: still loading. They join when ready.`);
+        const names = others.map((rid) => s.driverName?.(rid) ?? `Robô ${rid + 1}`);
+        this.netEvents.push(`Começou sem ${names.join(', ')}: ainda carregando. Eles entram quando estiverem prontos.`);
       }
     }
     if (s.loadHeld?.()) {
@@ -2400,7 +2401,7 @@ export class GameController {
      */
     if (mode === 'off' && this.predicted3d() && !offNoticeShown()) {
       markOffNoticeShown();
-      this.netEvents.push('Prediction off — your robot is drawn from the server, about 80 ms behind your stick.');
+      this.netEvents.push('Previsão desligada — seu robô é desenhado a partir do servidor, cerca de 80 ms atrás do seu stick.');
     }
   }
 
@@ -2732,12 +2733,12 @@ export class GameController {
     if (this.worldPredicted()) {
       // the whole-field step does not fit this machine in THIS match: one level down
       this.setPredictionMode('balanced');
-      this.netEvents.push('Prediction stepped down to Balanced. Full is too slow on this machine.');
+      this.netEvents.push('A previsão caiu para Equilibrada. Completa é lenta demais nesta máquina.');
       return;
     }
     this.autoDropped = true;
     this.setPredictionMode('light');
-    this.netEvents.push('Prediction stepped down to Light. Balanced is too slow on this machine.');
+    this.netEvents.push('A previsão caiu para Leve. Equilibrada é lenta demais nesta máquina.');
   }
 
   /**
@@ -3445,7 +3446,7 @@ export class GameController {
       const su = s.setups.find((x) => x.id === d.robotId);
       return {
         robotId: d.robotId,
-        name: su?.spec.name ?? 'Driver',
+        name: su?.spec.name ?? 'Piloto',
         alliance: su?.alliance ?? ('red' as Alliance),
         before: d.before,
         after: d.after,

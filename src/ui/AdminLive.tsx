@@ -36,8 +36,8 @@ const gameName = (g?: string): string => (g ? (GAME_LABEL[g] ?? g) : '');
 
 /** what kind of game a live room is, in the operator's words */
 function roomKind(r: { ranked: boolean; kind?: 'versus' | 'record' }): string {
-  if (r.kind === 'record') return 'Record';
-  return r.ranked ? 'Ranked' : 'Custom';
+  if (r.kind === 'record') return 'Recorde';
+  return r.ranked ? 'Ranqueada' : 'Personalizada';
 }
 
 export function AdminLive({
@@ -59,7 +59,7 @@ export function AdminLive({
   // awake, at a database round trip every five seconds for a screen nobody was looking at.
   const { data, err } = usePolled(adminFetchPresence, REFRESH_MS);
 
-  if (err && !data) return <ListState error="read live status" />;
+  if (err && !data) return <ListState error="ler o status ao vivo" />;
   if (!data) return <ListState loading="Reading live status…" />;
 
   // MERGE the database aggregate with this machine's own numbers: the heartbeat is
@@ -86,26 +86,26 @@ export function AdminLive({
       <div className="adm-stats">
         {/* the tiles' `title`s carry what each one counts; the arithmetic sentence that sat under
             them is gone (design review 10-15). One player with two tabs is two sessions. */}
-        <Stat label="Sessions" value={sockets} hint="open sockets across every region; one player with two tabs is two" />
-        <Stat label="Accounts" value={players.length} hint="distinct signed-in players" />
-        <Stat label="Guests" value={guests.length} hint="sessions with no account" />
+        <Stat label="Sessões" value={sockets} hint="sockets abertos em todas as regiões; um jogador com duas abas conta como dois" />
+        <Stat label="Contas" value={players.length} hint="jogadores logados distintos" />
+        <Stat label="Visitantes" value={guests.length} hint="sessões sem conta" />
         <Stat
-          label="In a match"
+          label="Em partida"
           value={players.filter((p) => p.act === 'match').length + guests.filter((g) => g.act === 'match').length}
         />
-        <Stat label="Queued" value={players.filter((p) => p.queue).length} hint="waiting for a ranked match" />
-        <Stat label="Live matches" value={data.rooms.length} />
+        <Stat label="Na fila" value={players.filter((p) => p.queue).length} hint="esperando uma partida ranqueada" />
+        <Stat label="Partidas ao vivo" value={data.rooms.length} />
       </div>
 
-      <LivePanel title="Regions">
+      <LivePanel title="Regiões">
       <div className="adm-regions">
-        {machines.length === 0 && <p className="ds-hint">No machine is reporting.</p>}
+        {machines.length === 0 && <p className="ds-hint">Nenhuma máquina está reportando.</p>}
         {machines.map((m) => (
           <div key={m.machine} className="adm-region">
             <b>{m.region || 'local'}</b>
-            <span className="ds-muted">{m.online} sessions</span>
+            <span className="ds-muted">{m.online} sessões</span>
             <span className="ds-muted">
-              {m.players.length} account{m.players.length === 1 ? '' : 's'} · {(m.guests ?? []).length} guest
+              {m.players.length} conta{m.players.length === 1 ? '' : 's'} · {(m.guests ?? []).length} visitante
               {(m.guests ?? []).length === 1 ? '' : 's'}
             </span>
             <span className="ds-muted">{beatAge(m.updatedAt)}</span>
@@ -117,14 +117,14 @@ export function AdminLive({
       <input
         type="search"
         className="ds-input adm-filter"
-        aria-label="Filter sessions"
-        placeholder="Filter every session by name, id, room or region…"
+        aria-label="Filtrar sessões"
+        placeholder="Filtre todas as sessões por nome, ID, sala ou região…"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
       />
 
       <LivePanel
-        title="Signed in"
+        title="Logados"
         count={shownPlayers.length}
         action={shownPlayers.length > 0 && (
           <button
@@ -140,7 +140,7 @@ export function AdminLive({
               )
             }
           >
-            Export CSV
+            Exportar CSV
           </button>
         )}
       >
@@ -169,12 +169,12 @@ export function AdminLive({
           room: p.room,
           region: p.region,
         }))}
-        empty={players.length === 0 ? 'Nobody signed in is connected' : 'No match for that filter'}
+        empty={players.length === 0 ? 'Ninguém logado está conectado' : 'Nada corresponde a esse filtro'}
         onWatch={onWatch}
       />
       </LivePanel>
 
-      <LivePanel title="Guests" count={shownGuests.length}>
+      <LivePanel title="Visitantes" count={shownGuests.length}>
       <SessionTable
         rows={shownGuests.map((g) => ({
           key: g.id + g.region,
@@ -185,14 +185,14 @@ export function AdminLive({
           room: g.room,
           region: g.region,
         }))}
-        empty={guests.length === 0 ? 'No guest sessions' : 'No match for that filter'}
+        empty={guests.length === 0 ? 'Nenhuma sessão de visitante' : 'Nada corresponde a esse filtro'}
         onWatch={onWatch}
       />
       </LivePanel>
 
-      <LivePanel title="Live matches" count={data.rooms.length}>
+      <LivePanel title="Partidas ao vivo" count={data.rooms.length}>
       {data.rooms.length === 0 ? (
-        <ListState empty="No live matches">Nothing is being played anywhere right now.</ListState>
+        <ListState empty="Nenhuma partida ao vivo">Nada está sendo jogado em lugar nenhum agora.</ListState>
       ) : (
         <div className="adm-rooms">
           {data.rooms.map((r) => (
@@ -209,7 +209,7 @@ export function AdminLive({
               </div>
               {onWatch && (
                 <button className="ds-btn small" onClick={() => onWatch(r.room, r.region)}>
-                  Watch (hidden)
+                  Assistir (oculto)
                 </button>
               )}
             </div>
@@ -221,14 +221,7 @@ export function AdminLive({
       <RecentGames onWatchReplay={onWatchReplay} />
 
       <p className="ds-hint adm-privacy">
-        <b>Scope of this page.</b> Nobody’s screen, menu, inputs or messages are recorded. The
-        presence figures above are a live snapshot that overwrites itself every few seconds, so they
-        cannot answer “what was X doing an hour ago”; <b>Recent games</b> is the only backward-looking
-        section, and it shows finished match results, each of which already appears in its own
-        players’ public match history. Watching a live match from here does <b>not</b> appear in the
-        spectator count players see. A guest row is keyed by the server’s per-socket connection
-        id, which is not an IP or a fingerprint and dies with the socket. All of this is stated
-        in the privacy policy.
+        <b>Alcance desta página.</b> A tela, o menu, as entradas e as mensagens de ninguém são gravados. Os números de presença acima são um retrato ao vivo que se sobrescreve a cada poucos segundos, então não respondem “o que X estava fazendo uma hora atrás”; <b>Partidas recentes</b> é a única seção que olha para trás, e mostra resultados de partidas encerradas, que já aparecem no histórico público dos próprios jogadores. Assistir a uma partida ao vivo daqui <b>não</b> aparece na contagem de espectadores que os jogadores veem. Uma linha de visitante usa o ID de conexão do servidor por socket, que não é IP nem impressão digital e morre com o socket. Tudo isto está na política de privacidade.
       </p>
     </div>
   );
@@ -275,16 +268,16 @@ function RecentGames({ onWatchReplay }: { onWatchReplay?: (replayId: string) => 
   // FOLDED by default (10-15): the one backward-looking list, and 40 rows long, so on an
   // incident view it stays out of the way until somebody asks for it
   return (
-    <LivePanel title="Recent games" count={rows?.length}>
+    <LivePanel title="Partidas recentes" count={rows?.length}>
       <details className="ds-fold">
-      <summary>Show finished games</summary>
+      <summary>Mostrar partidas encerradas</summary>
       <div className="ds-fold-body">
       {err && !rows ? (
-        <ListState error="read match history" />
+        <ListState error="ler o histórico de partidas" />
       ) : !rows ? (
         <ListState loading="Reading recent games…" />
       ) : rows.length === 0 ? (
-        <ListState empty="No games have finished yet" />
+        <ListState empty="Nenhuma partida terminou ainda" />
       ) : (
         <div className="adm-rooms">
           {rows.map((m) => (
@@ -301,11 +294,11 @@ function RecentGames({ onWatchReplay }: { onWatchReplay?: (replayId: string) => 
               </div>
               {m.replayId && onWatchReplay ? (
                 <button className="ds-btn small ghost" onClick={() => onWatchReplay(m.replayId as string)}>
-                  Watch replay
+                  Ver replay
                 </button>
               ) : (
-                <span className="ds-muted" title="This match saved no replay">
-                  no replay
+                <span className="ds-muted" title="Esta partida não salvou replay">
+                  sem replay
                 </span>
               )}
             </div>
@@ -320,15 +313,15 @@ function RecentGames({ onWatchReplay }: { onWatchReplay?: (replayId: string) => 
 
 /** "red names vs blue names" for a versus match, or the runner for a record run */
 function rosterLabel(m: AdminMatchRow): string {
-  if (m.kind === 'record') return m.players.map((p) => p.handle).join(' + ') || 'Record run';
+  if (m.kind === 'record') return m.players.map((p) => p.handle).join(' + ') || 'Corrida de recorde';
   const side = (a: 'red' | 'blue'): string =>
     m.players.filter((p) => p.alliance === a).map((p) => p.handle).join(' + ') || a.toUpperCase();
   return `${side('red')} vs ${side('blue')}`;
 }
 
 function matchKind(m: AdminMatchRow): string {
-  if (m.kind === 'record') return 'Record';
-  return m.ranked ? 'Ranked' : 'Custom';
+  if (m.kind === 'record') return 'Recorde';
+  return m.ranked ? 'Ranqueada' : 'Personalizada';
 }
 
 function scoreLabel(m: AdminMatchRow): string {
@@ -361,11 +354,11 @@ function SessionTable({
       <table className="ds-table adm-table">
         <thead>
           <tr>
-            <th>Session</th>
-            <th>Doing</th>
-            <th>Queue</th>
-            <th>Room</th>
-            <th>Region</th>
+            <th>Sessão</th>
+            <th>Fazendo</th>
+            <th>Fila</th>
+            <th>Sala</th>
+            <th>Região</th>
           </tr>
         </thead>
         <tbody>
@@ -424,7 +417,7 @@ function MaintenancePanel() {
   const [mins, setMins] = useState(10);
   const [dur, setDur] = useState(30);
   const [openEnded, setOpenEnded] = useState(false);
-  const [msg, setMsg] = useState('Scheduled maintenance');
+  const [msg, setMsg] = useState('Manutenção programada');
   const [redirect, setRedirect] = useState('');
   const [redirectLabel, setRedirectLabel] = useState('');
   const [bypass, setBypass] = useState<AccessGroup[]>([]);
@@ -456,7 +449,7 @@ function MaintenancePanel() {
     setBusy(true);
     const ok = await adminSetMaintenance(next);
     setBusy(false);
-    setStatus(ok ? okMsg : adminFail('apply that change'));
+    setStatus(ok ? okMsg : adminFail('aplicar essa mudança'));
     load();
   };
 
@@ -465,9 +458,9 @@ function MaintenancePanel() {
     // "starts in 0" is not a schedule, it is locking every player out on this click — the
     // one action on the incident view that needs asking about. A scheduled one announces
     // itself first, which is its own warning.
-    const what = scope === 'site' ? 'The whole site closes' : 'New matches, queueing and custom rooms stop';
-    const who = bypass.length ? `everyone except admins and ${bypass.join(', ')}` : 'everyone except admins';
-    if (mins <= 0 && !confirmed('Lock down', 'every region now', `${what} for ${who}${openEnded ? ', until you lift it' : `, for ${dur} min`}.`)) return;
+    const what = scope === 'site' ? 'O site inteiro fecha' : 'Novas partidas, fila e salas personalizadas param';
+    const who = bypass.length ? `todos, exceto admins e ${bypass.join(', ')}` : 'todos, exceto admins';
+    if (mins <= 0 && !confirmed('Bloquear', 'todas as regiões agora', `${what} para ${who}${openEnded ? ', até você retirar' : `, por ${dur} min`}.`)) return;
     const startsAt = Date.now() + Math.max(0, mins) * 60_000;
     void apply(
       {
@@ -480,15 +473,15 @@ function MaintenancePanel() {
         redirectLabel: redirectLabel.trim() || null,
         bypass,
       },
-      mins > 0 ? `Scheduled in ${mins} min.` : 'Locked down.',
+      mins > 0 ? `Programado para daqui a ${mins} min.` : 'Bloqueado.',
     );
   };
   const lift = (): void =>
-    void apply({ active: false, startsAt: null, endsAt: null, message: '' }, 'Lockdown lifted.');
+    void apply({ active: false, startsAt: null, endsAt: null, message: '' }, 'Bloqueio retirado.');
 
   const live = w?.active ?? false;
-  const liveScope = w?.scope === 'site' ? 'Whole site' : 'New matches';
-  const liveBypass = w?.bypass?.length ? ` · passes: admins, ${w.bypass.join(', ')}` : ' · passes: admins';
+  const liveScope = w?.scope === 'site' ? 'Site inteiro' : 'Novas partidas';
+  const liveBypass = w?.bypass?.length ? ` · passes: admins, ${w.bypass.join(', ')}` : ' · passam: admins';
   const toggle = (g: AccessGroup): void =>
     setBypass((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : [...cur, g]));
   return (
@@ -496,73 +489,73 @@ function MaintenancePanel() {
       <div className="adm-maint-h">
         {/* a heading for the section list, not a restyle: .adm-maint-h lays the <b> out */}
         <b role="heading" aria-level={3}>
-          Lockdown
+          Bloqueio
         </b>
         <span className={`ds-badge${biting ? ' danger' : live ? ' warn' : ''}`}>
-          {biting ? `LOCKED: ${liveScope.toLowerCase()}` : live ? 'SCHEDULED' : 'Off'}
+          {biting ? `LOCKED: ${liveScope.toLowerCase()}` : live ? 'PROGRAMADO' : 'Desligado'}
         </span>
       </div>
       {live && w && (
         <p className="ds-hint">
-          {liveScope} · {w.message || 'no message'} · {windowLabel({ ...w, biting }) || 'until lifted'}
+          {liveScope} · {w.message || 'sem mensagem'} · {windowLabel({ ...w, biting }) || 'até ser retirado'}
           {liveBypass}
-          {w.redirectUrl ? ` · sends players to ${w.redirectUrl}` : ''}
+          {w.redirectUrl ? ` · manda os jogadores para ${w.redirectUrl}` : ''}
         </p>
       )}
-      <div className="ds-segs" role="radiogroup" aria-label="What closes">
+      <div className="ds-segs" role="radiogroup" aria-label="O que fecha">
         <button role="radio" aria-checked={scope === 'matches'} className={`ds-seg${scope === 'matches' ? ' on' : ''}`} onClick={() => setScope('matches')}>
-          New matches
+          Novas partidas
         </button>
         <button role="radio" aria-checked={scope === 'site'} className={`ds-seg${scope === 'site' ? ' on' : ''}`} onClick={() => setScope('site')}>
-          Whole site
+          Site inteiro
         </button>
       </div>
       <label className="admin-field">
-        <span>Starts in</span>
+        <span>Começa em</span>
         <input type="number" className="ds-input" min={0} max={1440} value={mins} onChange={(e) => setMins(Math.max(0, Number(e.target.value) || 0))} />
-        <span>min, lasting</span>
+        <span>min, durando</span>
         <input type="number" className="ds-input" min={1} max={1440} value={dur} disabled={openEnded} onChange={(e) => setDur(Math.max(1, Number(e.target.value) || 1))} />
         <span>min</span>
       </label>
       <label className="ds-checkline">
         <input type="checkbox" checked={openEnded} onChange={(e) => setOpenEnded(e.target.checked)} />
-        Until lifted (no end time)
+        Até ser retirado (sem hora para acabar)
       </label>
       <label className="admin-field col">
-        <span>Message shown to players</span>
+        <span>Mensagem mostrada aos jogadores</span>
         <input type="text" className="ds-input" maxLength={200} value={msg} onChange={(e) => setMsg(e.target.value)} />
       </label>
       {scope === 'site' && (
         <div className="adm-pair">
           <label className="admin-field col">
-            <span>Button link (https)</span>
+            <span>Link do botão (https)</span>
             <input type="url" className="ds-input" placeholder="https://playdsim.com" value={redirect} aria-invalid={!redirectOk} onChange={(e) => setRedirect(e.target.value)} />
           </label>
           <label className="admin-field col">
-            <span>Button label</span>
-            <input type="text" className="ds-input" maxLength={40} placeholder="Go to DSIM" value={redirectLabel} onChange={(e) => setRedirectLabel(e.target.value)} />
+            <span>Texto do botão</span>
+            <input type="text" className="ds-input" maxLength={40} placeholder="Ir para o OTC Simulator" value={redirectLabel} onChange={(e) => setRedirectLabel(e.target.value)} />
           </label>
         </div>
       )}
       <fieldset className="adm-groups">
-        <legend>Also let through</legend>
+        <legend>Deixar passar também</legend>
         {ACCESS_GROUPS.map((g) => (
           <label key={g} className="ds-checkline">
             <input type="checkbox" checked={bypass.includes(g)} onChange={() => toggle(g)} />
-            {ACCESS_GROUP_LABEL[g]}s
+            {ACCESS_GROUP_LABEL[g]} 
           </label>
         ))}
       </fieldset>
       <div className="admin-buttons">
         <button className={mins > 0 ? 'ds-btn' : 'ds-btn danger'} disabled={busy || !redirectOk} onClick={schedule}>
-          {mins > 0 ? 'SCHEDULE LOCKDOWN' : 'LOCK DOWN NOW'}
+          {mins > 0 ? 'PROGRAMAR BLOQUEIO' : 'BLOQUEAR AGORA'}
         </button>
         <button className="ds-btn ghost" disabled={busy || !live} onClick={lift}>
-          LIFT LOCKDOWN
+          RETIRAR BLOQUEIO
         </button>
       </div>
       <p className="ds-hint">
-        {redirectOk ? 'Admins always get in. Matches already running finish.' : 'The link must start with https://.'}
+        {redirectOk ? 'Admins sempre entram. Partidas que já estão rolando terminam.' : 'O link precisa começar com https://.'}
       </p>
       {status && <p className="ds-hint">{status}</p>}
     </div>
@@ -617,9 +610,9 @@ function mergeMachines(d: AdminPresence): AdminPresence['machines'] {
 }
 
 function actLabel(p: AdminPresencePlayer | AdminPresenceGuest): string {
-  if (p.act === 'match') return `In a match${p.game ? ` · ${gameName(p.game)}` : ''}`;
-  if (p.act === 'lobby') return `In a lobby${p.game ? ` · ${gameName(p.game)}` : ''}`;
-  return 'Idle · in menus';
+  if (p.act === 'match') return `Em partida${p.game ? ` · ${gameName(p.game)}` : ''}`;
+  if (p.act === 'lobby') return `Num lobby${p.game ? ` · ${gameName(p.game)}` : ''}`;
+  return 'Parado · nos menus';
 }
 
 function waitLabel(s: number): string {
@@ -629,5 +622,5 @@ function waitLabel(s: number): string {
 function beatAge(iso?: string): string {
   if (!iso) return 'live';
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-  return s < 10 ? 'just now' : `${s}s ago`;
+  return s < 10 ? 'agora mesmo' : `${s}s ago`;
 }

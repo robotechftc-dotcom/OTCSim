@@ -37,14 +37,14 @@ export interface DesktopBuild {
 export const DESKTOP_BUILDS: DesktopBuild[] = [
   {
     os: 'windows',
-    label: 'Windows · Installer',
-    note: '.exe · installs with a Start-menu shortcut',
+    label: 'Windows · Instalador',
+    note: '.exe · instala com atalho no menu Iniciar',
     url: (env.VITE_DOWNLOAD_INSTALLER_URL as string | undefined) ?? `${DL}/DSIM-Setup.exe`,
   },
   {
     os: 'windows',
-    label: 'Windows · Portable',
-    note: '.exe · no install, runs from a folder or USB stick',
+    label: 'Windows · Portátil',
+    note: '.exe · sem instalar, roda de uma pasta ou pendrive',
     url: (env.VITE_DOWNLOAD_PORTABLE_URL as string | undefined) ?? `${DL}/DSIM-Portable.exe`,
   },
   {
@@ -56,14 +56,14 @@ export const DESKTOP_BUILDS: DesktopBuild[] = [
   {
     os: 'linux',
     label: 'Linux · AppImage',
-    note: '.AppImage · portable',
+    note: '.AppImage · portátil',
     url: (env.VITE_DOWNLOAD_LINUX_URL as string | undefined) ?? `${DL}/DSIM-linux.AppImage`,
   },
 ];
 
 export const OS_LABEL: Record<OS, string> = {
   windows: 'Windows 10 / 11 · 64-bit',
-  mac: 'macOS 11+ · Apple Silicon & Intel',
+  mac: 'macOS 11+ · Apple Silicon e Intel',
   linux: 'Linux · x86-64 AppImage',
 };
 

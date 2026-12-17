@@ -79,7 +79,7 @@ export interface Sponsor {
 export const SPONSOR: Sponsor = {
   name: 'Offset Robotics',
   url: 'https://offsetrobotics.com',
-  presents: 'Presented by',
+  presents: 'Apresentado por',
   logoW: 1735,
   logoH: 438,
   // BIOBUZZ kickoff (2026-09-12) through the day before the next season's.

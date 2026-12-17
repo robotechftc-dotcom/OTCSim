@@ -127,14 +127,14 @@ function explainNoConnect(pc: RTCPeerConnection, d: HandshakeDiag, who: 'host' |
   console.warn(`[lan] could not connect to the ${who}: ${d.answered ? 'answered' : 'NO ANSWER'}; ${state}`);
   if (!d.answered) {
     return who === 'host'
-      ? 'The host never answered. Check that the room is still open on their screen, then try again.'
-      : 'That player never sent a connection request.';
+      ? 'O anfitrião nunca respondeu. Confira se a sala ainda está aberta na tela dele e tente de novo.'
+      : 'Esse jogador nunca mandou um pedido de conexão.';
   }
-  if (d.remote === 0) return `The ${who} answered but sent no network address to connect to.`;
+  if (d.remote === 0) return `O ${who === 'host' ? 'anfitrião' : 'jogador'} respondeu, mas não mandou um endereço de rede para conectar.`;
   return (
-    `Found the ${who} but couldn’t connect over this network. Wi-Fi that keeps devices apart ` +
-    `(school, guest and hotel networks) blocks this, and so does a firewall that stops the browser ` +
-    `from finding devices nearby. (${state})`
+    `Encontramos o ${who === 'host' ? 'anfitrião' : 'jogador'}, mas não deu para conectar por esta rede. Wi-Fi que isola os dispositivos ` +
+    `(redes de escola, de visitantes e de hotel) bloqueia isso, assim como um firewall que impede o navegador ` +
+    `de achar dispositivos próximos. (${state})`
   );
 }
 
@@ -195,8 +195,8 @@ function waitOpen(ch: RTCDataChannel): Promise<void> {
   if (ch.readyState === 'open') return Promise.resolve();
   return new Promise((resolve, reject) => {
     ch.addEventListener('open', () => resolve(), { once: true });
-    ch.addEventListener('error', () => reject(new Error(`${ch.label} failed to open`)), { once: true });
-    ch.addEventListener('close', () => reject(new Error(`${ch.label} closed before opening`)), { once: true });
+    ch.addEventListener('error', () => reject(new Error(`${ch.label} não abriu`)), { once: true });
+    ch.addEventListener('close', () => reject(new Error(`${ch.label} fechou antes de abrir`)), { once: true });
   });
 }
 
@@ -267,7 +267,7 @@ export async function connectToLanHost(
   let offGone = (): void => {};
   const gone = new Promise<never>((_, reject) => {
     offGone = bus.onPeerGone((peer) => {
-      if (peer === hostId) reject(new Error('The host closed the game.'));
+      if (peer === hostId) reject(new Error('O anfitrião fechou o jogo.'));
     });
   });
 
@@ -379,7 +379,7 @@ export async function acceptLanGuest(
     offGone = bus.onPeerGone((peer) => {
       // see `channelsSeen` above: after that point this report says nothing the connection
       // itself does not say, and a successful join always produces one
-      if (peer === guestId && !channelsSeen) reject(new Error('That player left.'));
+      if (peer === guestId && !channelsSeen) reject(new Error('Esse jogador saiu.'));
     });
   });
 

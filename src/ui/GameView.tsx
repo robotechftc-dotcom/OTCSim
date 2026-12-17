@@ -62,7 +62,7 @@ function PowerGauge({ draw }: { draw: number }) {
     <span
       className="power-gauge"
       role="img"
-      aria-label={`Drive power draw: ${pct}% slower right now.`}
+      aria-label={`Consumo de energia da tração: ${pct}% mais lento agora.`}
     >
       <span className="v-gauge">
         {/* the LEVEL, not a height: the fill is full-size and clipped to it, so the bar
@@ -76,7 +76,7 @@ function PowerGauge({ draw }: { draw: number }) {
 
 const DT_LABEL: Record<DrivetrainType, string> = {
   mecanum: 'Mecanum',
-  tank: 'Tank',
+  tank: 'Tanque',
   swerve: 'Swerve',
   xdrive: 'X-drive',
   butterfly: 'Butterfly',
@@ -89,7 +89,7 @@ const DT_LABEL: Record<DrivetrainType, string> = {
  */
 function MotifDots({ motif, className }: { motif: readonly string[]; className?: string }) {
   return (
-    <span className={className} role="img" aria-label={`Motif: ${motif.join(', ')}`}>
+    <span className={className} role="img" aria-label={`Motivo: ${motif.join(', ')}`}>
       {motif.map((c, i) => (
         <span key={i} className={`motif-dot ${c}`} />
       ))}
@@ -151,14 +151,14 @@ function LoadingScreen({
   seen.current.physics ||= physics;
   seen.current.view ||= view;
   const steps: { k: string; busy: boolean }[] = [];
-  if (seen.current.physics) steps.push({ k: '3D physics', busy: physics });
-  if (seen.current.view) steps.push({ k: '3D view', busy: view });
+  if (seen.current.physics) steps.push({ k: 'Física 3D', busy: physics });
+  if (seen.current.view) steps.push({ k: 'Visão 3D', busy: view });
   const waiting = hold && hold.waiting > 0 ? hold : null;
   return (
     <div className="game-loading" role="status">
       <div className="game-loading-card">
         <div className="game-loading-game">{game}</div>
-        <div className="game-loading-title">Getting the field ready</div>
+        <div className="game-loading-title">Preparando o campo</div>
         <div className="game-loading-bar" aria-hidden="true">
           <span />
         </div>
@@ -166,13 +166,13 @@ function LoadingScreen({
           {steps.map((st) => (
             <li key={st.k} className={st.busy ? 'busy' : 'done'}>
               <span>{st.k}</span>
-              <span>{st.busy ? 'Loading…' : 'Ready'}</span>
+              <span>{st.busy ? 'Carregando…' : 'Pronto'}</span>
             </li>
           ))}
           {waiting && (
             <li className="busy">
-              <span>{waiting.waiting === 1 ? 'Another driver' : `${waiting.waiting} drivers`}</span>
-              <span>{`Loading… starts in ${waiting.secs}s`}</span>
+              <span>{waiting.waiting === 1 ? 'Outro piloto' : `${waiting.waiting} drivers`}</span>
+              <span>{`Carregando… começa em ${waiting.secs}s`}</span>
             </li>
           )}
         </ul>
@@ -448,7 +448,7 @@ export function GameView({
           // eslint-disable-next-line no-console
           console.warn('BIOBUZZ 3D physics failed to load; playing this practice on 2D physics.', err);
           effectiveSettings = { ...settings, practicePhysics: '2d' };
-          physicsFallbackNotice = 'Couldn’t load 3D physics. Playing this practice on 2D physics.';
+          physicsFallbackNotice = 'Não foi possível carregar a física 3D. Este treino vai rodar na física 2D.';
         }
       }
       if (cancelled) return;
@@ -684,7 +684,7 @@ export function GameView({
           visual difference defeats it. `aria-label` names the region instead, so
           a screen-reader user can skip past it knowingly. */}
       {ads && (
-        <aside className="game-ad" aria-label="Advertisement">
+        <aside className="game-ad" aria-label="Anúncio">
           <AdSlot unit="game" />
         </aside>
       )}
@@ -704,7 +704,7 @@ export function GameView({
           ref={canvasRef}
           className="game-canvas"
           role="img"
-          aria-label={`${seasonFor(hud?.game ?? 'decode').name} field, top-down view. Match state is announced in the event log.`}
+          aria-label={`Campo do ${seasonFor(hud?.game ?? 'decode').name}, visão de cima. O estado da partida é anunciado no registro de eventos.`}
         />
       </div>
       {/* THE LOADING SCREEN. Physics has two owners: solo decides before the controller
@@ -731,15 +731,15 @@ export function GameView({
       )}
       {editingLayout && (
         <div className="mobile-edit-bar">
-          <span className="meb-hint">Drag the sticks and buttons to reposition</span>
+          <span className="meb-hint">Arraste os sticks e botões para reposicioná-los</span>
           <button
             className="game-btn"
             onClick={() => onSettingsChange?.({ ...settings, mobileLayout: DEFAULT_MOBILE_LAYOUT })}
           >
-            RESET
+            RESETAR
           </button>
           <button className="game-btn primary" onClick={() => setEditingLayout(false)}>
-            DONE
+            PRONTO
           </button>
         </div>
       )}
@@ -747,10 +747,10 @@ export function GameView({
         <MatchOverlay titleId="gv-net-title" scrim="net-overlay" card="net-overlay-card">
           {hud.net.failed ? (
             <>
-              <h3 className="ds-dialog-title" id="gv-net-title">Connection lost</h3>
-              <p>The server may have restarted. Refresh the page to reconnect.</p>
+              <h3 className="ds-dialog-title" id="gv-net-title">Conexão perdida</h3>
+              <p>O servidor pode ter reiniciado. Recarregue a página para reconectar.</p>
               <div className="overlay-buttons">
-                <button onClick={() => window.location.reload()}>REFRESH</button>
+                <button onClick={() => window.location.reload()}>RECARREGAR</button>
                 <button className="secondary" onClick={onExit}>
                   MENU
                 </button>
@@ -759,8 +759,8 @@ export function GameView({
           ) : (
             <>
               <div className="net-spinner" />
-              <h3 className="ds-dialog-title" id="gv-net-title">Reconnecting…</h3>
-              <p>Your run keeps going.</p>
+              <h3 className="ds-dialog-title" id="gv-net-title">Reconectando…</h3>
+              <p>Sua corrida continua.</p>
             </>
           )}
         </MatchOverlay>
@@ -798,9 +798,9 @@ export function GameView({
           <button
             className="game-btn"
             onClick={() => controllerRef.current?.restart()}
-            title="Restart"
+            title="Reiniciar"
           >
-            <span aria-hidden="true">⟲</span> RESET
+            <span aria-hidden="true">⟲</span> RESETAR
           </button>
         )}
         {/* CO-OP (duo record): restarting is a VOTE — the run belongs to both
@@ -814,18 +814,18 @@ export function GameView({
             onClick={() => controllerRef.current?.toggleRematch()}
             title={
               hud.rematch.mine
-                ? 'You want a rematch. Press again to take it back'
-                : 'Vote to restart. Everyone still connected has to agree'
+                ? 'Você quer uma revanche. Aperte de novo para desistir'
+                : 'Votar para reiniciar. Todos que ainda estão conectados precisam concordar'
             }
           >
-            <span aria-hidden="true">⟲</span> REMATCH {hud.rematch.votes}/{hud.rematch.need}
+            <span aria-hidden="true">⟲</span> REVANCHE {hud.rematch.votes}/{hud.rematch.need}
           </button>
         )}
         {/* a SOLO record run is server-hosted, so RESET's local rebuild is unsafe
             here; this starts a whole fresh run instead (new room, new seed). */}
         {session && onRestartRun && !hud?.rematch?.need && (
           <button className="game-btn" onClick={onRestartRun}>
-            <span aria-hidden="true">⟲</span> NEW RUN
+            <span aria-hidden="true">⟲</span> NOVA CORRIDA
           </button>
         )}
         {/* FREE CAM's own on-field affordance (owner, 2026-09-21): the camera has no keyboard
@@ -833,8 +833,8 @@ export function GameView({
             only other way back to the default framing. Gated on `scene3d`, not the bare
             preference — a scene that failed to mount or fell back to 2D has nothing to reset. */}
         {scene3d && cameraPref === 'free' && (
-          <button className="game-btn" onClick={requestFreeCamReset} title="Double-click the field to do the same">
-            <span aria-hidden="true">⟲</span> RESET VIEW
+          <button className="game-btn" onClick={requestFreeCamReset} title="Clique duas vezes no campo para fazer o mesmo">
+            <span aria-hidden="true">⟲</span> RESETAR VISÃO
           </button>
         )}
         {/* THE IN-GAMEPLAY PLACEMENT, LAST on this line — after RESET, and after
@@ -854,18 +854,18 @@ export function GameView({
           {/* FILLED, not ink (design review 05-12): which side you are on is the one fact this
               panel exists for, and DESIGN reserves the alliance chip fill for exactly it. */}
           <h2 id="gv-pre-title">
-            <span className={`chip alliance-${hud.alliance}`}>{hud.alliance.toUpperCase()} ALLIANCE</span>
+            <span className={`chip alliance-${hud.alliance}`}>ALIANÇA {hud.alliance === 'red' ? 'VERMELHA' : 'AZUL'}</span>
           </h2>
           {hud.game === 'decode' && (
             <p>
               {/* the dots' own label says "Motif", so the visible word is not read twice */}
-              <span aria-hidden="true">MOTIF</span> <MotifDots motif={hud.motif} />
+              <span aria-hidden="true">MOTIVO</span> <MotifDots motif={hud.motif} />
             </p>
           )}
           {!coarsePointer && (
             <p className="big">
-              Press {keyLabel(effBindings.keys.start[0] ?? 'enter')} or{' '}
-              {padBindLabel(livePadBinds(effBindings.pad, 'start')[0] ?? [9])} to start
+              Aperte {keyLabel(effBindings.keys.start[0] ?? 'enter')} ou{' '}
+              {padBindLabel(livePadBinds(effBindings.pad, 'start')[0] ?? [9])} para começar
             </p>
           )}
           {/* `.overlay-buttons`, not `.ds-cta`: every other button in every
@@ -874,9 +874,9 @@ export function GameView({
               which is the wrong edge for a card floating on a dark scrim. */}
           {coarsePointer && (
             <div className="overlay-buttons stack">
-              <button onClick={() => controllerRef.current?.startMatch()}>START MATCH</button>
+              <button onClick={() => controllerRef.current?.startMatch()}>COMEÇAR PARTIDA</button>
               <button className="secondary" onClick={onExit}>
-                BACK TO MENU
+                VOLTAR AO MENU
               </button>
             </div>
           )}
@@ -884,7 +884,7 @@ export function GameView({
               MENU precisely because it has no keys to press. */}
           {!coarsePointer && (
             <p className="ds-hint">
-              Esc · menu &nbsp;·&nbsp; {keyLabel(effBindings.keys.restart[0] ?? '?')} · restart
+              Esc · menu &nbsp;·&nbsp; {keyLabel(effBindings.keys.restart[0] ?? '?')} · reiniciar
             </p>
           )}
         </MatchOverlay>
@@ -897,7 +897,7 @@ export function GameView({
           className={hud.countdown > 3 ? 'countdown-text' : 'countdown-num'}
           key={hud.countdown}
         >
-          {hud.countdown > 3 ? 'MATCH BEGINS IN' : hud.countdown}
+          {hud.countdown > 3 ? 'A PARTIDA COMEÇA EM' : hud.countdown}
         </div>
       )}
       {/* THE KEYS ARE GOING SOMEWHERE ELSE, AND NOTHING USED TO SAY SO.
@@ -912,7 +912,7 @@ export function GameView({
           so there is nothing left to drive. */}
       {hud && !hud.windowFocused && !coarsePointer && hud.phase !== 'post' && (
         <div className="focus-hint">
-          Your keystrokes are going somewhere else. Click the field to drive.
+          Suas teclas estão indo para outro lugar. Clique no campo para pilotar.
         </div>
       )}
       {hud?.phase === 'post' && (
@@ -940,7 +940,7 @@ export function GameView({
             session && signedIn
               ? session.setups
                   .filter((su) => su.id !== session.localRobotId)
-                  .map((su) => ({ robotId: su.id, name: su.spec.name || `Driver ${su.id}` }))
+                  .map((su) => ({ robotId: su.id, name: su.spec.name || `Piloto ${su.id}` }))
               : []
           }
           onReport={
@@ -973,7 +973,7 @@ export function GameView({
           visual difference defeats it. `aria-label` names the region instead, so
           a screen-reader user can skip past it knowingly. */}
       {ads && (
-        <aside className="game-ad" aria-label="Advertisement">
+        <aside className="game-ad" aria-label="Anúncio">
           <AdSlot unit="game" />
         </aside>
       )}
@@ -1026,8 +1026,8 @@ function Hud({
         <GameScoreBar hud={hud} />
       ) : hud.mode === 'match' ? (
         <div className="scorebar" data-hud-band>
-          <div className={`score-panel red ${hud.alliance === 'red' ? 'mine' : ''}`} role="group" aria-label="Red alliance score">
-            {hud.alliance === 'red' && <span className="you-tag">YOU</span>}
+          <div className={`score-panel red ${hud.alliance === 'red' ? 'mine' : ''}`} role="group" aria-label="Placar da aliança vermelha">
+            {hud.alliance === 'red' && <span className="you-tag">VOCÊ</span>}
             <span className="panel-score">{redScore}</span>
           </div>
           <div className={`timer-panel ${timer.cls}`}>
@@ -1039,15 +1039,15 @@ function Hud({
             <span className="timer-time">{timer.time}</span>
             {dec && <MotifDots className="timer-motif" motif={hud.motif} />}
           </div>
-          <div className={`score-panel blue ${hud.alliance === 'blue' ? 'mine' : ''}`} role="group" aria-label="Blue alliance score">
-            {hud.alliance === 'blue' && <span className="you-tag">YOU</span>}
+          <div className={`score-panel blue ${hud.alliance === 'blue' ? 'mine' : ''}`} role="group" aria-label="Placar da aliança azul">
+            {hud.alliance === 'blue' && <span className="you-tag">VOCÊ</span>}
             <span className="panel-score">{blueScore}</span>
           </div>
         </div>
       ) : (
         <div className="scorebar" data-hud-band>
           <div className="timer-panel">
-            <span className="timer-phase">FREE DRIVE</span>
+            <span className="timer-phase">PILOTAGEM LIVRE</span>
             {dec && <MotifDots className="timer-motif" motif={hud.motif} />}
           </div>
         </div>
@@ -1058,13 +1058,13 @@ function Hud({
           {/* artifact COUNTS, not points (points live in the score panels).
               PATTERN shows only BANKED points — it is assessed solely at the
               end of AUTO and the end of the match, never live. */}
-          <span>CLASSIFIED {hud.classifiedCount}</span>
-          <span>OVERFLOW {hud.overflowCount}</span>
+          <span>CLASSIFICADOS {hud.classifiedCount}</span>
+          <span>EXCEDENTES {hud.overflowCount}</span>
           <span>
-            PATTERN{' '}
+            PADRÃO{' '}
             {hud.score.autoPattern + (hud.phase === 'post' ? hud.score.telePattern : 0)} PTS
           </span>
-          <span>RAMP {hud.rampCount}/9</span>
+          <span>RAMPA {hud.rampCount}/9</span>
           <FoulChip hud={hud} />
         </div>
       )}
@@ -1076,9 +1076,9 @@ function Hud({
               the card is their one home. ASCENDED / PARKED is the `.park-status` card on a fine
               pointer and this chip on a coarse one, never both: a landscape gutter has no height
               for a third card, and this row is the one a phone renders at full size. */}
-          <span>PARTICLES {hud.chain.scored}</span>
+          <span>PARTÍCULAS {hud.chain.scored}</span>
           {coarsePointer && hud.chain.endgame !== 'none' && (
-            <span>{hud.chain.endgame === 'ascended' ? 'ASCENDED' : 'PARKED'}</span>
+            <span>{hud.chain.endgame === 'ascended' ? 'SUBIU' : 'ESTACIONADO'}</span>
           )}
           <FoulChip hud={hud} />
         </div>
@@ -1124,7 +1124,7 @@ function Hud({
                     <div
                       className="hopper vertical"
                       role="img"
-                      aria-label={`Hopper ${hud.hopper.length} of 3${hud.hopper.length ? `: ${hud.hopper.join(', ')}` : ''}.`}
+                      aria-label={`Depósito ${hud.hopper.length} de 3${hud.hopper.length ? `: ${hud.hopper.join(', ')}` : ''}.`}
                     >
                       {[0, 1, 2].map((i) => (
                         <span key={i} className={`hopper-pip ${hud.hopper[i] ?? 'empty'}`} />
@@ -1138,9 +1138,9 @@ function Hud({
                       aria-label={
                         hud.gateOpen
                           ? hud.gateForced
-                            ? 'Gate forced open by the opponent.'
-                            : 'Gate open.'
-                          : 'Gate closed.'
+                            ? 'Portão forçado aberto pelo adversário.'
+                            : 'Portão aberto.'
+                          : 'Portão fechado.'
                       }
                     />
                   </div>
@@ -1181,9 +1181,9 @@ function Hud({
             <div className="sub-hud">
               {hud.frontFlipped && (
                 <span className="sub-hud-item">
-                  <span className="reversed-icon" role="img" aria-label="Front flipped: driving reversed." />
+                  <span className="reversed-icon" role="img" aria-label="Frente invertida: pilotagem ao contrário." />
                   <span className="sub-hud-lbl" aria-hidden="true">
-                    REVERSED
+                    INVERTIDO
                   </span>
                 </span>
               )}
@@ -1192,10 +1192,10 @@ function Hud({
                   <span
                     className={`butterfly-icon ${hud.butterflyMode}`}
                     role="img"
-                    aria-label={`Butterfly drivetrain: ${hud.butterflyMode === 'tank' ? 'traction' : 'mecanum'} wheels down.`}
+                    aria-label={`Tração butterfly: rodas ${hud.butterflyMode === 'tank' ? 'de tração' : 'mecanum'} no chão.`}
                   />
                   <span className="sub-hud-lbl" aria-hidden="true">
-                    {hud.butterflyMode === 'tank' ? 'TRACTION' : 'MECANUM'}
+                    {hud.butterflyMode === 'tank' ? 'TRAÇÃO' : 'MECANUM'}
                   </span>
                 </span>
               )}
@@ -1204,14 +1204,14 @@ function Hud({
                   <span
                     className={`card-icon ${hud.card}`}
                     role="img"
-                    aria-label={`${hud.card === 'red' ? 'Red' : 'Yellow'} card issued.`}
+                    aria-label={`Cartão ${hud.card === 'red' ? 'vermelho' : 'amarelo'} aplicado.`}
                   >
                     {/* a LETTER as well as the fill (design review 17-06): yellow and red must not
                         be told apart by hue alone */}
                     {hud.card === 'red' ? 'R' : 'Y'}
                   </span>
                   <span className="sub-hud-lbl" aria-hidden="true">
-                    CARD
+                    CARTÃO
                   </span>
                 </span>
               )}
@@ -1226,7 +1226,7 @@ function Hud({
               there — see that row), because a landscape gutter has no height for a third card. */}
           {!coarsePointer && cr && hud.chain && (hud.chain.endgame === 'ascended' || hud.chain.endgame === 'parked') && (
             <div className={`park-status ${hud.chain.endgame}`}>
-              {hud.chain.endgame === 'ascended' ? 'ASCENDED' : 'PARKED'}
+              {hud.chain.endgame === 'ascended' ? 'SUBIU' : 'ESTACIONADO'}
             </div>
           )}
           {/* a phone gets the `simple` line at most, HERE: frame rate and ping fit the gutter,
@@ -1238,7 +1238,7 @@ function Hud({
               corner below); WATCHING and SERVER stay desktop-only. */}
           {coarsePointer && hud.net?.desync && (
             <span className="chip desync" role="status">
-              <span aria-hidden="true">⚠</span> DESYNC
+              <span aria-hidden="true">⚠</span> DESSINC.
             </span>
           )}
         </div>
@@ -1277,15 +1277,15 @@ function Hud({
                   noise, and the moment worth surfacing is the one where it stops being zero. */}
               {hud.spectators > 0 && (
                 // the WORD, not SPEC plus a `title` nobody could hover (`.hud` is pointer-events: none)
-                <span className="chip">WATCHING {hud.spectators}</span>
+                <span className="chip">ASSISTINDO {hud.spectators}</span>
               )}
               {hud.net?.desync && (
                 <span className="chip desync" role="status">
-                  <span aria-hidden="true">⚠</span> DESYNC
+                  <span aria-hidden="true">⚠</span> DESSINC.
                 </span>
               )}
               {/* plain `.chip`, like SPEC: both are neutral facts, and `.chip.on` is the ready/ok green */}
-              {hud.net?.server && <span className="chip">SERVER {hud.net.server}</span>}
+              {hud.net?.server && <span className="chip">SERVIDOR {hud.net.server}</span>}
             </div>
           )}
         </div>
@@ -1302,13 +1302,13 @@ function Hud({
       <div className="eventlog" aria-live="polite">
         {GamePinnedNotice && <GamePinnedNotice hud={hud} />}
         {hud.net?.waitingFor && (
-          <div className="eventlog-line eventlog-pinned">WAITING · {hud.net.waitingFor}</div>
+          <div className="eventlog-line eventlog-pinned">AGUARDANDO · {hud.net.waitingFor}</div>
         )}
         {/* the pre-match countdown, spoken: the big digits are keyed per tick and in no live
             region, so "3, 2, 1" was never announced (17-10). A changing text node in a polite
             region is. */}
         {hud.phase === 'pre' && hud.countdown !== null && (
-          <div className="ds-sr">{hud.countdown > 3 ? 'Match begins in' : hud.countdown}</div>
+          <div className="ds-sr">{hud.countdown > 3 ? 'A partida começa em' : hud.countdown}</div>
         )}
         {hud.toasts.map((t) => (
           <div key={t.id} className={showEventLog ? 'eventlog-line' : 'ds-sr'}>
@@ -1330,13 +1330,13 @@ function IntroCard({ p, index }: { p: IntroPlayer; index: number }) {
     >
       <div className="intro-card-head">
         <span className="intro-team">{p.teamNumber ? `#${p.teamNumber}` : '-'}</span>
-        {p.isLocal && <span className="intro-you">YOU</span>}
+        {p.isLocal && <span className="intro-you">VOCÊ</span>}
       </div>
-      <div className="intro-name">{p.name || 'Unnamed'}</div>
-      <div className="intro-sub">{p.teamName || 'No team'}</div>
+      <div className="intro-name">{p.name || 'Sem nome'}</div>
+      <div className="intro-sub">{p.teamName || 'Sem equipe'}</div>
       <div className="intro-meta">
         <span className="intro-dt">{DT_LABEL[p.drivetrain]}</span>
-        <span className="intro-elo">{p.elo === null ? 'UNRANKED' : elo}</span>
+        <span className="intro-elo">{p.elo === null ? 'SEM RANK' : elo}</span>
       </div>
     </div>
   );
@@ -1357,11 +1357,11 @@ function RankedIntro({
   // put the local player's alliance on the left so it reads as "us vs them"
   const [left, leftName, right, rightName] =
     viewAlliance === 'blue'
-      ? ([blue, 'BLUE', red, 'RED'] as const)
-      : ([red, 'RED', blue, 'BLUE'] as const);
+      ? ([blue, 'AZUL', red, 'VERMELHA'] as const)
+      : ([red, 'VERMELHA', blue, 'AZUL'] as const);
   return (
     <div className="intro-overlay">
-      <div className="intro-eyebrow">RANKED MATCH</div>
+      <div className="intro-eyebrow">PARTIDA RANQUEADA</div>
       <div className="intro-cols">
         <div className="intro-col">
           <div className={`intro-side-label ${leftName.toLowerCase()}`}>{leftName}</div>

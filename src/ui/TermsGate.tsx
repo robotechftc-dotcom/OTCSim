@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { LEGAL_UPDATED, LEGAL_VERSION, termsGateBlocks, termsGateState } from '../legalText';
+import { LEGAL_UPDATED_PT, LEGAL_VERSION, termsGateBlocks, termsGateState } from '../legalText';
 import { authClient } from '../lib/authClient';
 import { appUrl } from '../lib/authFlows';
 import { acceptTerms, fetchEntitlements } from '../net/api';
@@ -17,13 +17,13 @@ import { useDialog } from './useDialog';
 export function TermsAgreement() {
   return (
     <>
-      I agree to the{' '}
+      Eu concordo com os{' '}
       <a className="md-link" href={appUrl('/terms')} target="_blank" rel="noopener noreferrer">
-        Terms of Use
+        Termos de Uso
       </a>{' '}
-      and{' '}
+      e a{' '}
       <a className="md-link" href={appUrl('/privacy')} target="_blank" rel="noopener noreferrer">
-        Privacy Policy
+        Política de Privacidade
       </a>
       .
     </>
@@ -134,8 +134,8 @@ export function TermsGate({
       // because "try again" is wrong advice for a server that has not shipped yet.
       setError(
         e instanceof Error && /404|not found/i.test(e.message)
-          ? 'This server doesn’t record acceptances yet. It will work after the next update.'
-          : 'Couldn’t record that. Check your connection and try again.',
+          ? 'Este servidor ainda não registra aceites. Vai funcionar depois da próxima atualização.'
+          : 'Não foi possível registrar. Confira sua conexão e tente de novo.',
       );
       setBusy(false);
     }
@@ -147,13 +147,13 @@ export function TermsGate({
     <GateDialog titleId="ds-terms-gate-title">
       <div className="ds-modal-h">
         <h2 className="ds-dialog-title" id="ds-terms-gate-title">
-          {updated ? 'Our terms have changed' : 'Terms of Use'}
+          {updated ? 'Nossos termos mudaram' : 'Termos de Uso'}
         </h2>
       </div>
       <p className="ds-hint">
         {updated
-          ? `The Terms of Use and Privacy Policy were updated on ${LEGAL_UPDATED}. Accept the new version to carry on using your account.`
-          : 'Accepting these is part of having an account.'}
+          ? `Os Termos de Uso e a Política de Privacidade foram atualizados em ${LEGAL_UPDATED_PT}. Aceite a nova versão para continuar usando sua conta.`
+          : 'Aceitar isso faz parte de ter uma conta.'}
       </p>
       <p className="ds-hint">
         <TermsAgreement />
@@ -165,11 +165,11 @@ export function TermsGate({
           destructive action on anything, so it is `ghost`, not `danger`. */}
       <div className="ds-dialog-actions">
         <button className="ds-btn ghost" onClick={() => void authClient!.signOut()}>
-          Sign out
+          Sair
         </button>
         {/* autoFocus: the answer the dialog is asking for, so `useDialog` leaves it focused */}
         <button className={`ds-btn primary${busy ? ' busy' : ''}`} onClick={accept} disabled={busy} aria-busy={busy} autoFocus>
-          Accept
+          Aceitar
         </button>
       </div>
     </GateDialog>

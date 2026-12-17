@@ -89,7 +89,7 @@ export function ago(iso: string | number | null | undefined): string {
   const t = typeof iso === 'number' ? iso : new Date(iso).getTime();
   if (!Number.isFinite(t)) return '—';
   const s = Math.max(0, Math.round((Date.now() - t) / 1000));
-  if (s < 60) return 'just now';
+  if (s < 60) return 'agora mesmo';
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
   if (s < 86_400) return `${Math.floor(s / 3600)}h ago`;
   if (s < 2_592_000) return `${Math.floor(s / 86_400)}d ago`;
@@ -143,8 +143,8 @@ export function CopyId({ id, label }: { id: string; label?: string }) {
     <button
       type="button"
       className="adm-copy"
-      title={`Copy ${label ?? 'id'}: ${id}`}
-      aria-label={`Copy ${label ?? 'id'}`}
+      title={`Copiar ${label ?? 'ID'}: ${id}`}
+      aria-label={`Copiar ${label ?? 'ID'}`}
       onClick={() => {
         // `navigator.clipboard` is undefined on a non-secure origin (a LAN host reached by
         // ip, which is exactly how somebody runs this at an event), so the failure is
@@ -204,16 +204,16 @@ export function AccountName({
       {username ? (
         <span className="ds-muted"> @{username}</span>
       ) : username === null ? (
-        <span className="adm-nouser" title="This account has never claimed a username">
-          no username yet
+        <span className="adm-nouser" title="Esta conta nunca escolheu um nome de usuário">
+          sem nome de usuário ainda
         </span>
       ) : null}
     </>
   ) : known === false ? (
     <>
       <code className="adm-guest-id">{shortId(userId, 12)}</code>
-      <span className="adm-nouser" title="Signed in, but no profile row exists for this account yet">
-        no profile yet
+      <span className="adm-nouser" title="Logado, mas ainda não existe perfil para esta conta">
+        sem perfil ainda
       </span>
     </>
   ) : (
@@ -229,7 +229,7 @@ export function AccountName({
         body
       )}
       {role && <span className={`ds-badge ${role === 'owner' ? 'accent' : 'staff'}`}>{role === 'owner' ? 'owner' : 'admin'}</span>}
-      <CopyId id={userId} label="account id" />
+      <CopyId id={userId} label="ID da conta" />
     </span>
   );
 }
@@ -281,7 +281,7 @@ export function ListState({
   if (loading) return <div className="ds-loading">{loading}</div>;
   return (
     <div className="ds-empty">
-      <div className="big">{error ? `Couldn’t ${error}` : empty}</div>
+      <div className="big">{error ? `Não foi possível ${error}` : empty}</div>
       {error ? ADMIN_FAIL_WHY : children}
     </div>
   );

@@ -76,8 +76,8 @@ export function Profile({
         {head(null)}
         <div className="ds-panel">
           <div className="ds-empty">
-            <div className="big">Profiles aren’t available here</div>
-            This build isn’t connected to a game server.
+            <div className="big">Perfis não estão disponíveis aqui</div>
+            Esta versão não está conectada a um servidor de jogo.
           </div>
         </div>
       </>
@@ -87,7 +87,7 @@ export function Profile({
   const notFound = (
     <div className="ds-panel">
       <div className="ds-empty">
-        <div className="big">No such player</div>
+        <div className="big">Jogador não encontrado</div>
         <code>@{username}</code>
       </div>
     </div>

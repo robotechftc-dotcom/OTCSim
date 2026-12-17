@@ -436,7 +436,7 @@ export const CLIENT_CAPS: string[] = ['strategy', 'startpose', 'game', 'standing
  * saying something different depending on which door you came through.
  */
 export const BB3D_CAP = 'bb3d';
-export const BB3D_REFUSAL = 'Update DSIM to play this room.';
+export const BB3D_REFUSAL = 'Atualize o simulador para jogar nesta sala.';
 
 /** may a client advertising `caps` be seated in a room running `physics`? A `'2d'` room
  *  admits everyone, exactly as it always did — that is the back-compat rule this whole gate
@@ -1355,9 +1355,9 @@ export type LockdownScope = 'matches' | 'site';
 export type AccessGroup = 'beta' | 'dev' | 'contributor';
 export const ACCESS_GROUPS: readonly AccessGroup[] = ['beta', 'dev', 'contributor'];
 export const ACCESS_GROUP_LABEL: Record<AccessGroup, string> = {
-  beta: 'Beta tester',
-  dev: 'Developer',
-  contributor: 'Contributor',
+  beta: 'Testador beta',
+  dev: 'Desenvolvedor',
+  contributor: 'Colaborador',
 };
 
 /** the lockdown as every client sees it (no ids, nothing about who is in which group) */

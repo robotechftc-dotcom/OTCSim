@@ -170,8 +170,8 @@ export function RewardCard({
         <div className="rw-top">
           <span className="rw-eyebrow">{rewardEyebrow(grant)}</span>
           {position && position.of > 1 && (
-            <span className="rw-queue" aria-label={`Reward ${position.at} of ${position.of}`}>
-              {position.at} of {position.of}
+            <span className="rw-queue" aria-label={`Recompensa ${position.at} de ${position.of}`}>
+              {position.at} de {position.of}
             </span>
           )}
         </div>
@@ -191,14 +191,14 @@ export function RewardCard({
           ))}
         </ul>
 
-        {error && <p className="ds-hint warn rw-err">Couldn’t claim that. Check your connection and try again.</p>}
+        {error && <p className="ds-hint warn rw-err">Não foi possível resgatar. Confira sua conexão e tente de novo.</p>}
 
         <div className="rw-actions">
           <button className="ds-btn" disabled={busy} onClick={onClaim}>
-            Claim
+            Resgatar
           </button>
           <button ref={equipRef} className="ds-btn primary" disabled={busy} onClick={onEquip}>
-            Equip now
+            Equipar agora
           </button>
         </div>
       </div>
@@ -208,14 +208,14 @@ export function RewardCard({
 
 /** a delivered cosmetic's name, for the headline of its own card */
 function cosmeticName(id: string): string {
-  if (id === 'decal:star') return 'Star decal';
+  if (id === 'decal:star') return 'Adesivo de estrela';
   const [axis, key] = id.split(':');
   return `${key} ${axis}`;
 }
 
 /** how a delivered cosmetic reads under its card's headline — where it is picked */
 function cosmeticWords(id: string): string {
-  if (id === 'decal:star') return 'A star decal for your robot. Pick it in the robot builder, or Equip now.';
+  if (id === 'decal:star') return 'Um adesivo de estrela para seu robô. Escolha no montador de robô, ou Equipar agora.';
   const [axis, key] = id.split(':');
   return `${key} ${axis === 'decal' ? 'decal' : axis}`;
 }
@@ -233,7 +233,7 @@ export function DecalPreview({ id, size = 'sm' }: { id: string; size?: 'sm' | 'x
       .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)}`)
       .join(' ') + ' Z';
   return (
-    <span className={`rw-decal rw-decal-${size}`} role="img" aria-label="Star decal">
+    <span className={`rw-decal rw-decal-${size}`} role="img" aria-label="Adesivo de estrela">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d={d} />
       </svg>

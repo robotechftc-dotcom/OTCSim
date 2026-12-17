@@ -236,7 +236,7 @@ export function biobuzzStepMatch(world: World, dt: number): void {
       m.preCountdown = undefined;
       m.phase = 'auto';
       m.phaseTimeLeft = C.AUTO_DURATION;
-      world.events.push('AUTO');
+      world.events.push('AUTÔNOMO');
     }
     return;
   }
@@ -247,7 +247,7 @@ export function biobuzzStepMatch(world: World, dt: number): void {
   // `after <=` bracket it, so it fires exactly once and never on a tick that merely sits at
   // the boundary.
   if (m.phase === 'teleop' && before > BB_FLOWER_UNLOCK_S && m.phaseTimeLeft <= BB_FLOWER_UNLOCK_S) {
-    world.events.push('FLOWER OWNERSHIP UNLOCKED');
+    world.events.push('POSSE DAS FLOWERS LIBERADA');
   }
   if (m.phaseTimeLeft > 0) return;
   switch (m.phase) {
@@ -258,7 +258,7 @@ export function biobuzzStepMatch(world: World, dt: number): void {
       bbAssess(world, 'auto');
       m.phase = 'transition';
       m.phaseTimeLeft = C.TRANSITION_DURATION;
-      world.events.push('AUTO COMPLETE');
+      world.events.push('AUTÔNOMO ENCERRADO');
       break;
     case 'transition':
       m.phase = 'teleop';
@@ -267,14 +267,14 @@ export function biobuzzStepMatch(world: World, dt: number): void {
       // terminology ruling names (with the live HUD and the burned-in video overlay), and
       // `src/sim/match.ts:64` already says it for the other games. A season pushing its own
       // word here puts two names for one phase into the same event log.
-      world.events.push('DRIVER-CONTROLLED');
+      world.events.push('CONTROLADO PELO PILOTO');
       break;
     case 'teleop':
       // TELEOP PARK, the second of the two assessments. Same instant rule as AUTO's.
       bbAssess(world, 'match');
       m.phase = 'post';
       m.phaseTimeLeft = 0;
-      world.events.push('MATCH COMPLETE');
+      world.events.push('PARTIDA ENCERRADA');
       break;
   }
 }

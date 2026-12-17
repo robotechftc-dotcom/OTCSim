@@ -68,7 +68,7 @@ function parseServers(): GameServer[] {
     }
   }
   const single = import.meta.env.VITE_GAME_SERVER_URL as string | undefined;
-  if (single) return [{ id: 'default', label: 'Default', region: '', url: single }];
+  if (single) return [{ id: 'default', label: 'Padrão', region: '', url: single }];
   return [];
 }
 
@@ -175,7 +175,7 @@ export const appBuild = (): string =>
  * reports that raw code back at matchStart. This is a CLIENT file, so a fix here ships on
  * a Vercel deploy, not a Fly one. */
 const REGION_LABELS: Record<string, string> = {
-  iad: 'US East',
+  iad: 'Leste dos EUA',
   ord: 'US Central',
   sjc: 'US West',
   lhr: 'Europe',

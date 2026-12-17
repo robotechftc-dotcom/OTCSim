@@ -652,13 +652,15 @@ export function createCameras(): BbCameras {
     if (tunedDriverHeightIn == null) return null;
     const robot = localRobot(world, frame);
     if (!robot) return null;
-    const role = bbRoleLabel(frame.localStartCat, robot.alliance);
-    if (role !== 'TOP' && role !== 'BOTTOM') return null;
+    // o rótulo é para a tela (TOPO / BASE); a câmera trabalha com o papel interno TOP / BOTTOM
+    const label = bbRoleLabel(frame.localStartCat, robot.alliance);
+    const role: DriverRole | null = label === 'TOPO' ? 'TOP' : label === 'BASE' ? 'BOTTOM' : null;
+    if (!role) return null;
     const key = `${robot.alliance}|${role}|${tunedDriverHeightIn}|${aspect}|${vFovDeg}`;
     if (key !== eyeKey || !eyeFrame) {
       eyeKey = key;
       eyeHave = false;
-      eyeFrame = fitDriverEyeFrame(robot.alliance, role as DriverRole, tunedDriverHeightIn, EYE_FIT_POINTS, aspect, (vFovDeg * Math.PI) / 180);
+      eyeFrame = fitDriverEyeFrame(robot.alliance, role, tunedDriverHeightIn, EYE_FIT_POINTS, aspect, (vFovDeg * Math.PI) / 180);
     }
     return eyeFrame;
   }

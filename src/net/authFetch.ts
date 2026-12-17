@@ -58,8 +58,8 @@ export interface JsonResponse {
  * already lets a later render retry.
  */
 export async function readAccountSettings(res: JsonResponse | null): Promise<unknown | null> {
-  if (!res) throw new Error('Couldn’t read your account settings: no sign-in token yet.');
-  if (!res.ok) throw new Error(`Couldn’t read your account settings (status ${res.status}).`);
+  if (!res) throw new Error('Não foi possível ler as configurações da sua conta: ainda não há token de login.');
+  if (!res.ok) throw new Error(`Não foi possível ler as configurações da sua conta (status ${res.status}).`);
   const data = (await res.json().catch(() => ({}))) as { settings?: unknown } | null;
   return data?.settings ?? null;
 }

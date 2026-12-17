@@ -77,7 +77,7 @@ function StandingGauge({ score }: { score: number }) {
       // stylesheet rule for the same element, so setting `--gauge-w` here silently defeated
       // the media query meant to shrink it on a phone. CSS owns the size outright.
       role="img"
-      aria-label={`${score} out of ${STANDING_MAX}`}
+      aria-label={`${score} de ${STANDING_MAX}`}
     >
       <path className="ds-gauge-track" d={d} strokeWidth={GAUGE_W} fill="none" strokeLinecap="round" />
       <path
@@ -177,8 +177,8 @@ export function StandingCard({ compact = false }: { compact?: boolean }) {
         <div className="ds-standing-head">
           <StandingGauge score={score} />
           <div className="ds-standing-headtext">
-            <span className="ds-standing-cap">Account standing</span>
-            <span className="ds-standing-name">Good standing</span>
+            <span className="ds-standing-cap">Reputação da conta</span>
+            <span className="ds-standing-name">Boa reputação</span>
           </div>
         </div>
       </div>
@@ -190,20 +190,20 @@ export function StandingCard({ compact = false }: { compact?: boolean }) {
       <div className="ds-standing-head">
         <StandingGauge score={score} />
         <div className="ds-standing-headtext">
-          <span className="ds-standing-cap">Account standing</span>
+          <span className="ds-standing-cap">Reputação da conta</span>
           <span className="ds-standing-name">{tier.name}</span>
         </div>
       </div>
 
       {locked && (
         <p className="ds-standing-lock">
-          Ranked is locked for another <b>{lockRemaining(until as number, now)}</b>.
+          O ranqueado está bloqueado por mais <b>{lockRemaining(until as number, now)}</b>.
         </p>
       )}
 
       {!compact && data.events.length > 0 && (
         <>
-          <span className="ds-standing-cap">What happened</span>
+          <span className="ds-standing-cap">O que aconteceu</span>
           <ul className="ds-standing-log">
             {/* A PARDON HAS TO BE VISIBLE HERE or it is not a pardon, it is a number that
                 moved. A voided row keeps its place struck through and says so, and an
@@ -214,11 +214,11 @@ export function StandingCard({ compact = false }: { compact?: boolean }) {
                 <span className="ds-standing-what">{standingEventLabel(e.kind, e.points)}</span>
                 <span className="ds-standing-cost ds-muted">
                   {standingDelta(e.points)}
-                  {e.cooldownMin > 0 && ` · ${e.cooldownMin}min queue lock`}
+                  {e.cooldownMin > 0 && ` · ${e.cooldownMin}min de bloqueio na fila`}
                   {e.ratingCharge > 0 && ` · −${e.ratingCharge} rating`}
                   {' · '}
                   {ago(e.at)}
-                  {e.voidedAt && ' · removed by a moderator'}
+                  {e.voidedAt && ' · removido por um moderador'}
                 </span>
                 {/* the REASON, where the penalty is. A moderator's edit a player can see but
                     not understand is the same arbitrary act as one they cannot see. */}
@@ -236,7 +236,7 @@ export function StandingCard({ compact = false }: { compact?: boolean }) {
 
 function ago(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-  if (s < 60) return 'just now';
+  if (s < 60) return 'agora mesmo';
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
   return `${Math.floor(s / 86400)}d ago`;

@@ -11,7 +11,7 @@ const roleLabel = (r: StartCat | undefined, game?: GameId, alliance?: Alliance) 
   if (game === 'chain') return chainRoleLabel(r);
   const byModule = simModuleFor(game).startRoleLabel;
   if (byModule) return byModule(r, alliance);
-  return r === 'close' ? 'CLOSE' : r === 'far' ? 'FAR' : '—';
+  return r === 'close' ? 'PERTO' : r === 'far' ? 'LONGE' : '—';
 };
 
 /**
@@ -41,31 +41,31 @@ export function RoleSwapBar({
   return (
     <div className="ds-roleswap">
       <span className="ds-roleswap-role">
-        You are the <b>{roleLabel(role, game, alliance)}</b> robot
+        Você é o robô <b>{roleLabel(role, game, alliance)}</b> 
       </span>
       <div className="ds-roleswap-ctl">
         {rs.swapping ? (
-          <span className="ds-roleswap-note">Swapping roles…</span>
+          <span className="ds-roleswap-note">Trocando funções…</span>
         ) : rs.incoming && !dismissed ? (
           <>
-            <span className="ds-roleswap-note">{partnerName} wants to swap roles</span>
+            <span className="ds-roleswap-note">{partnerName} quer trocar de função</span>
             <button type="button" className="ds-btn small" onClick={rs.acceptSwap}>
-              Accept
+              Aceitar
             </button>
             <button type="button" className="ds-btn ghost small" onClick={onDismiss}>
-              Decline
+              Recusar
             </button>
           </>
         ) : rs.requesting ? (
           <>
-            <span className="ds-roleswap-note">Waiting for {partnerName} to accept…</span>
+            <span className="ds-roleswap-note">Esperando {partnerName} aceitar…</span>
             <button type="button" className="ds-btn ghost small" onClick={rs.cancelSwap}>
-              Cancel
+              Cancelar
             </button>
           </>
         ) : (
           <button type="button" className="ds-btn ghost small" onClick={rs.requestSwap}>
-            Swap roles
+            Trocar funções
           </button>
         )}
       </div>

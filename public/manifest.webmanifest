@@ -1,7 +1,8 @@
 {
-  "name": "DSIM: Online FTC Driving Simulator",
-  "short_name": "DSIM",
-  "description": "An online driving simulator for FIRST Tech Challenge.",
+  "name": "OTC Simulator",
+  "short_name": "OTC Sim",
+  "description": "Simulador de pilotagem on-line da Online Tech Challenge (FIRST Tech Challenge).",
+  "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

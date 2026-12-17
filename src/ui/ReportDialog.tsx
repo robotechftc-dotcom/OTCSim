@@ -60,13 +60,13 @@ export function ReportDialog({
   if (sent) {
     return (
       <div className="ds-report" role="group" aria-labelledby={`${id}-sent`} onKeyDown={onKeyDown}>
-        <h3 className="ds-report-h" id={`${id}-sent`}>Report submitted</h3>
+        <h3 className="ds-report-h" id={`${id}-sent`}>Denúncia enviada</h3>
         <p className="ds-hint">
-          A moderator will check it against the match. One report is enough.
+          Um moderador vai conferir com a partida. Uma denúncia basta.
         </p>
         <div className="ds-report-actions">
           {/* SUBMIT unmounted under the focus; this takes it over */}
-          <button className="ds-btn" onClick={onClose} autoFocus>CLOSE</button>
+          <button className="ds-btn" onClick={onClose} autoFocus>FECHAR</button>
         </div>
       </div>
     );
@@ -74,11 +74,11 @@ export function ReportDialog({
 
   return (
     <div className="ds-report" ref={root} role="group" aria-labelledby={`${id}-h`} onKeyDown={onKeyDown}>
-      <h3 className="ds-report-h" id={`${id}-h`}>Report a player</h3>
+      <h3 className="ds-report-h" id={`${id}-h`}>Denunciar um jogador</h3>
 
       {drivers.length > 1 && (
         <>
-          <span className="ds-report-cap" id={`${id}-who`}>Who</span>
+          <span className="ds-report-cap" id={`${id}-who`}>Quem</span>
           {/* role=group + aria-pressed, the house spelling of a pick (the badge picker) — 06-02 */}
           <div className="ds-opts" role="group" aria-labelledby={`${id}-who`}>
             {drivers.map((d) => (
@@ -96,7 +96,7 @@ export function ReportDialog({
         </>
       )}
 
-      <span className="ds-report-cap" id={`${id}-why`}>Why</span>
+      <span className="ds-report-cap" id={`${id}-why`}>Por quê</span>
       {/* MINI, and no blurb. Six full option cards each carrying a sentence turned a
           dialog into a page — and every one of those sentences restated its own label
           ("Not playing / AFK" / "Present but not driving, for most of the match"). The
@@ -117,7 +117,7 @@ export function ReportDialog({
 
       <label className="ds-field col">
         <span className="cap">
-          What happened {needsDetail ? <b>(required)</b> : <span className="ds-muted">(optional)</span>}
+          O que aconteceu {needsDetail ? <b>(obrigatório)</b> : <span className="ds-muted">(opcional)</span>}
         </span>
         <textarea
           className="ds-input"
@@ -125,7 +125,7 @@ export function ReportDialog({
           maxLength={REPORT_DETAIL_MAX}
           value={detail}
           onChange={(e) => setDetail(e.target.value)}
-          placeholder="Anything that helps a moderator find it in the replay"
+          placeholder="Qualquer coisa que ajude um moderador a achar no replay"
         />
         <span className="ds-hint">
           {detail.length}/{REPORT_DETAIL_MAX}
@@ -133,7 +133,7 @@ export function ReportDialog({
       </label>
 
       <div className="ds-report-actions">
-        <button className="ds-btn ghost" onClick={onClose}>CANCEL</button>
+        <button className="ds-btn ghost" onClick={onClose}>CANCELAR</button>
         <button
           className="ds-btn"
           disabled={!ready}
@@ -143,7 +143,7 @@ export function ReportDialog({
             setSent(true);
           }}
         >
-          SUBMIT REPORT
+          ENVIAR DENÚNCIA
         </button>
       </div>
     </div>

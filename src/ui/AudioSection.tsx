@@ -54,17 +54,17 @@ function VolumeRow({
 }
 
 const THEMES: { id: ThemePref; title: string }[] = [
-  { id: 'system', title: 'System' },
-  { id: 'light', title: 'Light' },
-  { id: 'dark', title: 'Dark' },
+  { id: 'system', title: 'Sistema' },
+  { id: 'light', title: 'Claro' },
+  { id: 'dark', title: 'Escuro' },
 ];
 
 /** the performance read-out's four levels. Sentence case, like every other `ds-opt`. */
 const PERF_DISPLAY_LABEL: Record<PerfDisplay, string> = {
-  off: 'Off',
-  simple: 'Simple',
-  detailed: 'Detailed',
-  graphs: 'Graphs',
+  off: 'Desligado',
+  simple: 'Simples',
+  detailed: 'Detalhado',
+  graphs: 'Gráficos',
 };
 
 /**
@@ -75,10 +75,10 @@ const PERF_DISPLAY_LABEL: Record<PerfDisplay, string> = {
  * "Detailed" cannot say what it details, and picking between them IS the task.
  */
 const PERF_DISPLAY_BLURB: Record<PerfDisplay, string> = {
-  off: 'Nothing over the field',
-  simple: 'Frame rate, and ping when online',
-  detailed: 'Frame, sim and draw times, 3D counters, link',
-  graphs: 'Detailed, plus frame-time and ping traces',
+  off: 'Nada sobre o campo',
+  simple: 'Taxa de quadros, e ping quando on-line',
+  detailed: 'Tempos de quadro, simulação e desenho, contadores 3D, conexão',
+  graphs: 'Detalhado, mais gráficos de tempo de quadro e ping',
 };
 
 /**
@@ -131,24 +131,24 @@ export function AudioSection({
     <>
       <section className="ds-panel">
         <div className="ds-panel-h">
-          <h2 className="ds-panel-title">Audio</h2>
+          <h2 className="ds-panel-title">Áudio</h2>
         </div>
         <div className="ds-panel-body stack">
           <VolumeRow
-            label="Master"
+            label="Geral"
             value={vol.master}
             onChange={(master) => setVolume({ master })}
             onAudition={() => audio.beep()}
           />
           <VolumeRow
-            label="Game sounds"
+            label="Sons do jogo"
             value={vol.game}
             muted={silent}
             onChange={(game) => setVolume({ game })}
             onAudition={() => audio.play('resume')}
           />
           <VolumeRow
-            label="Voice lines"
+            label="Falas"
             value={vol.voice}
             muted={silent}
             onChange={(voice) => setVolume({ voice })}
@@ -162,10 +162,10 @@ export function AudioSection({
               actually moves. `.inset`: this is inside a panel body, and a card in a card is
               what the fold is meant to avoid. */}
           <details className="ds-fold inset">
-            <summary>Individual sounds</summary>
+            <summary>Sons individuais</summary>
             <div className="ds-fold-body">
               <VolumeRow
-                label="Shooter"
+                label="Lançador"
                 value={vol.shoot}
                 muted={silent}
                 onChange={(shoot) => setVolume({ shoot })}
@@ -179,21 +179,21 @@ export function AudioSection({
                 onAudition={() => audio.sfxIntake()}
               />
               <VolumeRow
-                label="Classifier gate"
+                label="Portão do classificador"
                 value={vol.gate}
                 muted={silent}
                 onChange={(gate) => setVolume({ gate })}
                 onAudition={() => audio.sfxGate()}
               />
               <VolumeRow
-                label="Countdown beeps"
+                label="Bipes da contagem"
                 value={vol.beep}
                 muted={silent}
                 onChange={(beep) => setVolume({ beep })}
                 onAudition={() => audio.beep()}
               />
               <VolumeRow
-                label="Match alerts"
+                label="Alertas da partida"
                 value={vol.alert}
                 muted={silent}
                 onChange={(alert) => setVolume({ alert })}
@@ -213,7 +213,7 @@ export function AudioSection({
         </div>
         <div className="ds-panel-body stack">
           <OptRow<ThemePref>
-            label="Theme"
+            label="Tema"
             value={theme}
             cols="three"
             onPick={pickTheme}
@@ -223,7 +223,7 @@ export function AudioSection({
               (scoring, gate, penalties). It is a read-out and never a control, so
               turning it off costs nothing but the reading. */}
           <ToggleRow
-            label="In-match messages"
+            label="Mensagens na partida"
             value={settings.showEventLog}
             onPick={(showEventLog) => onChange({ ...settings, showEventLog })}
           />
@@ -241,7 +241,7 @@ export function AudioSection({
             * that ONE setting decides what is drawn, with nothing to click on the field.
             */}
           <OptRow<PerfDisplay>
-            label="Performance read-out"
+            label="Indicador de desempenho"
             value={settings.perfDisplay}
             cols="four"
             onPick={(perfDisplay) => onChange({ ...settings, perfDisplay })}

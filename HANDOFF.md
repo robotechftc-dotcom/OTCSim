@@ -1,3 +1,15 @@
+# HANDOFF — 2026-12-17c (OTC: só BIOBUZZ, tudo em pt-BR, marca "OTC Simulator")
+
+**State: branch `otc-torneio` (e `main`).** `build`, `server:check`, `uiaudit`, `docaudit`, `contrast`, `bundleaudit`, `test:mm`, `test:otc`, `dbtest` passam. `npm test`: só `fieldDims.gen.ts` (já falhava no upstream).
+
+- **DECODE e Chain Reaction ocultos:** `channels: []` nas duas temporadas em `src/seasons.ts`. A DECODE CONTINUA REGISTRADA (é o fallback obrigatório de replays/snapshots antigos); um jogo oculto salvo nas configurações vira BIOBUZZ no `App.tsx`. `robots.txt`/`sitemap.xml` não citam mais `/decode` nem `/chain`.
+- **Marca:** `APP_NAME = 'OTC Simulator'`, `APP_CREDIT` (crédito ao DSIM, de Dohun Kim — exigência da licença PolyForm Noncommercial) aparece na home.
+- **Tradução:** feita por script (extrai literais com o compilador do TS, aplica por posição). Termos do jogo (POLLEN, NECTAR, HIVE, FLOWER, CELL, GARDEN, loading zone, box tube) ficam em inglês, como no manual. Voz do locutor continua em inglês (é áudio gravado).
+- **Formatos que são LIDOS de volta ficam em inglês de propósito:** a linha de falta em `world.events` (`MAJOR FOUL - BLUE +20 (…)`, lida por `parsePenaltyEvent`); só a tela passa por `penaltyTextPt` (`src/sim/penaltyLog.ts`, chamado no `game.ts`). O papel interno da câmera do piloto é `TOP/BOTTOM`; o rótulo da tela é `TOPO/BASE` (mapeado em `renderCameras.ts`). A confirmação de exclusão de conta: o jogador digita EXCLUIR, a API continua recebendo `DELETE`.
+- **Fica em inglês:** o PDF de relatório do patrocinador (`AdminSponsorPdf.ts`, `adminAnalyticsTime.ts` em `en-US`) e as telas só de DECODE/Chain.
+- **Termos e privacidade:** traduzidos e adaptados (LGPD no lugar das leis dos EUA). `LEGAL_OPERATOR` e `LEGAL_JURISDICTION` estão como `[… a definir]`, o que mostra o aviso de "termos incompletos" — A ROBOTECH PRECISA PREENCHER (e trocar `LEGAL_CONTACT`, que ainda é o e-mail do DSIM).
+- **Testes:** as checagens que fixavam textos em inglês foram atualizadas para o português.
+
 # HANDOFF — 2026-12-17b (OTC Fase 2: seleção de alianças ao vivo + dupla eliminação)
 
 **State: branch `otc-torneio`.** `build`, `server:check`, `uiaudit`, `docaudit`, `contrast`, `bundleaudit`, `test:mm`, `test:otc` passam. `npm test`: só a checagem de `fieldDims.gen.ts` (já falhava no upstream).

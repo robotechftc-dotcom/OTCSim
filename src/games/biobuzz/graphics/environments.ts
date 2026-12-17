@@ -277,8 +277,8 @@ export const BASE_RIG: EnvironmentRig = {
 export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
   {
     id: 'room',
-    name: 'Practice room',
-    note: 'Generated, nothing to download',
+    name: 'Sala de treino',
+    note: 'Gerado, nada para baixar',
     rig: BASE_RIG,
     // THE DEFAULT ON LOW AND MEDIUM, and therefore the venue most players will ever see. A
     // light neutral room with a sports floor: the brightest mat in the list (0.097) wants a
@@ -295,8 +295,8 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
      * is also what an overhead truss does.
      */
     id: 'arena',
-    name: 'Competition arena',
-    note: 'Dark house, truss overhead',
+    name: 'Arena de competição',
+    note: 'Ginásio escuro, treliça no teto',
     rig: {
       hemiSky: 0xdfe8ff,
       hemiGround: 0x2a2f38,
@@ -333,8 +333,8 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
      * well short of a saturated brown — see `EnvironmentRig`'s own warning.
      */
     id: 'gym',
-    name: 'School gym',
-    note: 'Warm ceiling light off a wood floor',
+    name: 'Ginásio da escola',
+    note: 'Luz quente do teto num piso de madeira',
     rig: {
       hemiSky: 0xfff6e6,
       hemiGround: 0x6b5c45,
@@ -371,8 +371,8 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
      * neutral-dark ground is where the yellow POLLEN reads at its very best.
      */
     id: 'workshop',
-    name: 'Workshop',
-    note: 'Strip lights over dark walls',
+    name: 'Oficina',
+    note: 'Luzes tubulares sobre paredes escuras',
     rig: {
       hemiSky: 0xffeedd,
       hemiGround: 0x3a3a3e,
@@ -409,8 +409,8 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
      * reading a field, which is why it is in the list at all.
      */
     id: 'overcast',
-    name: 'Overcast day',
-    note: 'Flat daylight, soft shadows',
+    name: 'Dia nublado',
+    note: 'Luz do dia uniforme, sombras suaves',
     rig: {
       hemiSky: 0xeef4fa,
       hemiGround: 0x7c828a,
@@ -458,8 +458,8 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
      * legibility, and they are allowed to disagree.
      */
     id: 'sunset',
-    name: 'Sunset',
-    note: 'Warm key, long shadows',
+    name: 'Pôr do sol',
+    note: 'Luz principal quente, sombras longas',
     rig: {
       hemiSky: 0xffd9b0,
       hemiGround: 0x3a3140,
@@ -497,8 +497,8 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
      * does nothing for the lighting; they are what says "outdoors" rather than "a dark room".
      */
     id: 'night',
-    name: 'Night',
-    note: 'Floodlit under a dark sky',
+    name: 'Noite',
+    note: 'Holofotes sob um céu escuro',
     rig: {
       hemiSky: 0xc8d8ff,
       hemiGround: 0x1a1f2a,
@@ -536,8 +536,8 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
      * against its own letterbox.
      */
     id: 'cyc-light',
-    name: 'Light studio',
-    note: 'Bright neutral surround',
+    name: 'Estúdio claro',
+    note: 'Ambiente neutro claro',
     rig: {
       hemiSky: 0xffffff,
       hemiGround: 0xa8adb4,
@@ -574,8 +574,8 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
      * the difference between the two really is only the ground the field is standing on.
      */
     id: 'cyc-dark',
-    name: 'Dark studio',
-    note: 'Dark neutral surround',
+    name: 'Estúdio escuro',
+    note: 'Ambiente neutro escuro',
     rig: {
       hemiSky: 0xffffff,
       hemiGround: 0x33373d,
@@ -610,8 +610,8 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
      * bounce light back under a chassis. A weights room lights a robot from one wall.
      */
     id: 'school-hall',
-    name: 'School hall',
-    note: 'Overhead hall lighting, 1.7 MB',
+    name: 'Salão da escola',
+    note: 'Iluminação de teto do salão, 1,7 MB',
     // the photographed rooms keep the SHARED rig they were tuned against — a fetched HDRI is
     // already the ambient term, and giving it a second opinion about the key light would change
     // two pictures that nothing asked to change (this is also the EXPORT's environment; see
@@ -632,8 +632,8 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
       bytes: 1_693_261,
       page: PH_PAGE('school_hall'),
       authors: [
-        { name: 'Dimitrios Savva', role: 'Photography' },
-        { name: 'Jarod Guest', role: 'Processing' },
+        { name: 'Dimitrios Savva', role: 'Fotografia' },
+        { name: 'Jarod Guest', role: 'Processamento' },
       ],
       license: 'CC0 1.0',
       licenseUrl: PH_LICENSE,
@@ -648,8 +648,8 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
      * colourless by construction, so what it adds is shape, not a tint.
      */
     id: 'monochrome-studio',
-    name: 'Photo studio',
-    note: 'Neutral softboxes, 1.6 MB',
+    name: 'Estúdio fotográfico',
+    note: 'Softboxes neutros, 1,6 MB',
     rig: BASE_RIG,
     // Softboxes over a neutral sweep — the geometry of the photograph it is lit by, so the
     // reflections on a frame rail and the room they appear to come from agree.
@@ -662,7 +662,7 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
       fallback: 'cyc-dark',
       bytes: 1_562_415,
       page: PH_PAGE('monochrome_studio_02'),
-      authors: [{ name: 'Grzegorz Wronkowski', role: 'All' }],
+      authors: [{ name: 'Grzegorz Wronkowski', role: 'Tudo' }],
       license: 'CC0 1.0',
       licenseUrl: PH_LICENSE,
     },

@@ -12,8 +12,8 @@ export function isRecordsTab(s: string | null): s is RecordsTab {
 }
 
 const LABELS: Record<RecordsTab, string> = {
-  leaderboard: 'Leaderboard',
-  career: 'Career',
+  leaderboard: 'Ranking',
+  career: 'Carreira',
 };
 
 /**
@@ -42,7 +42,7 @@ export function Records({
 }) {
   return (
     <>
-      <h1 className="ds-h1">Records</h1>
+      <h1 className="ds-h1">Recordes</h1>
 
       <UserSearchBar onOpenProfile={onOpenProfile} />
 
@@ -51,7 +51,7 @@ export function Records({
           partial tabs pattern — worse than none: a screen reader announced "tab, 1 of 2",
           the user pressed → expecting to move, and nothing happened (no tabpanel, no
           aria-controls, no roving tabindex). Matches Configure's sub-nav and NavRail. */}
-      <nav className="ds-tabs" aria-label="Records sections">
+      <nav className="ds-tabs" aria-label="Seções de recordes">
         {RECORDS_TABS.map((t) => (
           <button
             key={t}

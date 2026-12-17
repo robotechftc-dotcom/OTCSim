@@ -53,15 +53,15 @@ export function RobotCard({
   /** present ⇒ a delete ✕ beside the card, in a `.ds-opt-slot` */
   onDelete?: () => void;
 }) {
-  const cls = `ds-opt ds-robot-card${on ? ' on' : ''}`;
+  const cls = `ds-opt ds-robot-card${on ? ' em uso' : ''}`;
   const body = (
     <>
       {thumb}
       {/* the NAME and the TEAM are one line each and scroll when they do not fit (`Marquee`, the
           results roster's). The badge is a SIBLING of the clip: the clip is what gets measured. */}
       <span className="ot">
-        <Marquee text={spec.name || 'Unnamed'} />
-        {real ? <span className="ds-badge">Real robot</span> : null}
+        <Marquee text={spec.name || 'Sem nome'} />
+        {real ? <span className="ds-badge">Robô real</span> : null}
       </span>
       {team ? (
         <span className="od">
@@ -85,8 +85,8 @@ export function RobotCard({
       <button
         type="button"
         className="ds-opt-del"
-        title="Delete this robot"
-        aria-label={`Delete ${spec.name || 'this robot'}`}
+        title="Apagar este robô"
+        aria-label={`Apagar ${spec.name || 'este robô'}`}
         onClick={onDelete}
       >
         ✕

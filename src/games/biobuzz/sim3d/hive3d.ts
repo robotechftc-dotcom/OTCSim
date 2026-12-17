@@ -394,7 +394,7 @@ function hiveDynamicTick(world: World, engine: Engine3d): void {
           angVel: hive.angVel,
         };
         bb.nectarDue[a] += 1;
-        world.events.push(`${a.toUpperCase()} HIVE TIP`);
+        world.events.push(`HIVE ${a === 'red' ? 'VERMELHA' : 'AZUL'} INCLINOU`);
         continue;
       }
       const wasReleased = hive.released;
@@ -409,7 +409,7 @@ function hiveDynamicTick(world: World, engine: Engine3d): void {
         // `BB3_CELL_SEAT_DEPTH` and is leaving with the rest. `|| contents.length` is the fallback
         // for a kinematic-tray world that never wrote a tag.
         const n = Object.values(bb.spill ?? {}).filter((x) => x === a).length;
-        world.events.push(`${a.toUpperCase()} HIVE SPILLS ${n || hive.contents.length}`);
+        world.events.push(`HIVE ${a === 'red' ? 'VERMELHA' : 'AZUL'} DERRUBA ${n || hive.contents.length}`);
       }
       bb.hives[a] = { ...hive, tipping: tippingFromAngle(theta, upSign), released };
       continue;
@@ -472,11 +472,11 @@ export function hive3dTick(world: World, dt: number): void {
     const r = hiveTimerStep(hive, dt, kindOf);
     bb.hives[a] = { ...r.hive, contents };
     if (r.releasing) {
-      world.events.push(`${a.toUpperCase()} HIVE SPILLS ${contents.length}`);
+      world.events.push(`HIVE ${a === 'red' ? 'VERMELHA' : 'AZUL'} DERRUBA ${contents.length}`);
     }
     if (r.tipped) {
       bb.nectarDue[a] += 1;
-      world.events.push(`${a.toUpperCase()} HIVE TIP`);
+      world.events.push(`HIVE ${a === 'red' ? 'VERMELHA' : 'AZUL'} INCLINOU`);
     }
   }
 }

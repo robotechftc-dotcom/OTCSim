@@ -44,7 +44,7 @@ export function DesktopUpdate() {
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
-        <span className="ds-panel-title">Desktop app</span>
+        <span className="ds-panel-title">App para computador</span>
         {version && <span className="ds-chip">v{version}</span>}
       </div>
       {/* `.ds-panel-body.stack` — the four properties written out here
@@ -53,17 +53,17 @@ export function DesktopUpdate() {
       <div className="ds-panel-body stack">
         {/* the shared Off/On pick — this was one tile whose label carried the state
             ("Auto-check for updates ON"), the pattern docs/area/ui.md rules out */}
-        <ToggleRow label="Auto-check for updates" value={autoCheck} onPick={setAuto} />
+        <ToggleRow label="Procurar atualizações automaticamente" value={autoCheck} onPick={setAuto} />
 
         {/* `.ds-actions` already IS this row (flex, wrap, centred) — no need for a
             fourth hand-written copy of it. */}
         <div className="ds-actions">
           <button className="ds-btn" onClick={check} disabled={checking}>
-            {checking ? 'Checking…' : 'Check for updates'}
+            {checking ? 'Verificando…' : 'Procurar atualizações'}
           </button>
           {result?.updateAvailable && (
             <button className="ds-btn primary" onClick={() => void d.openDownload()}>
-              Download v{result.latest} ↓
+              Baixar v{result.latest} ↓
             </button>
           )}
         </div>
@@ -71,9 +71,9 @@ export function DesktopUpdate() {
         {/* the colour is a CLASS. `.ds-hint` is already `margin: 0`, so both inline
             `margin: 0` were no-ops kept alive next to a colour literal — and
             `.ds-claim-msg.ok/.err` already exist for exactly this status pair. */}
-        {error && <p className="ds-hint err">Couldn’t reach the update server. Try again.</p>}
+        {error && <p className="ds-hint err">Não foi possível conectar ao servidor de atualizações. Tente de novo.</p>}
         {result && !result.updateAvailable && (
-          <p className="ds-hint ok">You’re on the latest version.</p>
+          <p className="ds-hint ok">Você está na versão mais recente.</p>
         )}
       </div>
     </div>

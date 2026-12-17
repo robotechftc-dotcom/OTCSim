@@ -141,7 +141,7 @@ export function bbAwardFoul(
 export function bbBillG409(world: World, spilledBy: Alliance, robotId: number): void {
   const robot = world.robots.find((r) => r.id === robotId);
   if (!robot) return;
-  bbAwardFoul(world, robot.alliance, 'warning', `G409 caught ${spilledBy.toUpperCase()}'s spilling SCORING ELEMENT`);
+  bbAwardFoul(world, robot.alliance, 'warning', `G409 pegou ${spilledBy.toUpperCase()} derrubando SCORING ELEMENT`);
 }
 
 /**
@@ -429,7 +429,7 @@ export function updateBiobuzzPenalties(
         // The OFFENDER is the alliance whose NECTAR it is. A nectar is only ever handled by
         // its own alliance (G408 refuses the opponent's at the intake), so its colour names
         // who put it there without the sim having to remember who carried it.
-        fire(`g410-${id}`, k, 'major', 'G410 NECTAR in a FLOWER before 1:00');
+        fire(`g410-${id}`, k, 'major', 'G410 NECTAR numa FLOWER antes de 1:00');
       }
     }
   }
@@ -532,7 +532,7 @@ export function updateBiobuzzPenalties(
     if (!r.passive && strategic) {
       // a HUD marker, not a gate: `hud.ts` reads it for the `controlMajor` chip.
       (bb.held[r.id] ??= {}).g407billed = true;
-      bbAwardFoul(world, r.alliance, 'major', `G407 STRATEGIC CONTROL of ${BB_CONTROL_LIMIT + 1}+ elements`);
+      bbAwardFoul(world, r.alliance, 'major', `G407 CONTROLE ESTRATÉGICO de ${BB_CONTROL_LIMIT + 1}+ elementos`);
     }
 
     if (r.passive) continue;
@@ -540,7 +540,7 @@ export function updateBiobuzzPenalties(
     const key = `g407-${r.id}`;
     if (!bb.foulEdge[key]) {
       pen.controlInstances[r.id] = (pen.controlInstances[r.id] ?? 0) + 1;
-      bbAwardFoul(world, r.alliance, 'warning', `G407 CONTROL of ${BB_CONTROL_LIMIT + 1}+ elements`);
+      bbAwardFoul(world, r.alliance, 'warning', `G407 CONTROLE de ${BB_CONTROL_LIMIT + 1}+ elementos`);
     }
     seen[key] = true;
   }
@@ -641,7 +641,7 @@ export function updateBiobuzzPenalties(
         const key = `g402-${x.id}-${y.id}`;
         const last = pen.episodes[key];
         if (last === undefined || world.time - last > BB_G402_REARM_S) {
-          bbAwardFoul(world, x.alliance, 'major', 'G402 crossing into the opponent’s half in AUTO');
+          bbAwardFoul(world, x.alliance, 'major', 'G402 invadiu a metade adversária no AUTÔNOMO');
         }
         pen.episodes[key] = world.time;
       }
@@ -854,7 +854,7 @@ function bbUpdatePins(world: World, dt: number, commands: Map<number, RobotComma
       // tick, and a pin is not cheaper for having been stepped at 10 Hz.
       while (st.seconds >= PIN_SECONDS * (st.billed + 1)) {
         st.billed += 1;
-        bbAwardFoul(world, pinner.alliance, 'major', 'G421 PINNING an opponent for more than 3 s');
+        bbAwardFoul(world, pinner.alliance, 'major', 'G421 PRENDEU um adversário por mais de 3 s');
         pen.pinFouls[pinner.id] = (pen.pinFouls[pinner.id] ?? 0) + 1;
       }
     }

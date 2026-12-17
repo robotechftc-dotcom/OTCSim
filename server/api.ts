@@ -716,7 +716,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       // hint from the same check, but any client value is spoofable — the server is
       // the authority). Fails open on an outage; the admin console is the backstop.
       if (!(await moderateName(clean)).allowed) {
-        return json(400, { error: 'That name isn’t allowed. Please choose another.' }), true;
+        return json(400, { error: 'Esse nome não é permitido. Escolha outro.' }), true;
       }
       if (dbEnabled) {
         await ensureProfile(user.userId, clean);
@@ -743,7 +743,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       }
       // authoritative content moderation (fails open on an outage; admin is backstop)
       if (!(await moderateName(username)).allowed) {
-        return json(400, { error: 'That username isn’t allowed. Please choose another.' }), true;
+        return json(400, { error: 'Esse nome de usuário não é permitido. Escolha outro.' }), true;
       }
       if (dbEnabled) {
         await ensureProfile(user.userId, user.handle);
@@ -751,7 +751,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
           await setUsername(user.userId, username);
         } catch (e) {
           if (e instanceof UsernameTakenError) {
-            return json(409, { error: 'That username is taken.' }), true;
+            return json(409, { error: 'Esse nome de usuário já está em uso.' }), true;
           }
           throw e;
         }
@@ -823,7 +823,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       } catch {
         return json(400, { error: 'bad json' }), true;
       }
-      if (body.title !== null) return json(403, { error: 'Titles are now badges. Pick one under Profile, Appearance.' }), true;
+      if (body.title !== null) return json(403, { error: 'Títulos agora são emblemas. Escolha um em Perfil, Aparência.' }), true;
       return json(200, { title: null }), true;
     }
 
@@ -851,7 +851,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     if (url.pathname === '/api/user/rewards/claim' && req.method === 'POST') {
       const user = await verifyAuthToken(bearer(req));
       if (!user) return json(401, { error: 'sign in required' }), true;
-      if (!dbEnabled) return json(503, { error: 'Rewards need the database.' }), true;
+      if (!dbEnabled) return json(503, { error: 'As recompensas precisam do banco de dados.' }), true;
       let body: Record<string, unknown>;
       try {
         body = JSON.parse(await readBody(req)) as Record<string, unknown>;
@@ -863,7 +863,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       const id = typeof body.id === 'string' && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : null;
       if (!id) return json(400, { error: 'id must be a reward id' }), true;
       const state = await claimReward(user.userId, id, body.equip === true);
-      if (!state) return json(404, { error: 'That reward is not yours to claim.' }), true;
+      if (!state) return json(404, { error: 'Essa recompensa não é sua para resgatar.' }), true;
       return json(200, { ...state, ...RETIRED_TITLE_FIELDS }), true;
     }
     /** WEAR these badges, in this order. The server decides what is held (`setEquippedBadges`):
@@ -871,7 +871,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     if (url.pathname === '/api/user/badges' && req.method === 'POST') {
       const user = await verifyAuthToken(bearer(req));
       if (!user) return json(401, { error: 'sign in required' }), true;
-      if (!dbEnabled) return json(503, { error: 'Badges need the database.' }), true;
+      if (!dbEnabled) return json(503, { error: 'Os emblemas precisam do banco de dados.' }), true;
       let body: Record<string, unknown>;
       try {
         body = JSON.parse(await readBody(req)) as Record<string, unknown>;
@@ -881,7 +881,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       const ids = Array.isArray(body.badges) && body.badges.every((b) => typeof b === 'string') ? (body.badges as string[]) : null;
       if (!ids) return json(400, { error: 'badges must be a list of badge ids' }), true;
       const worn = await setEquippedBadges(user.userId, ids);
-      if (!worn) return json(403, { error: 'You have not earned one of those badges.' }), true;
+      if (!worn) return json(403, { error: 'Você não conquistou um desses emblemas.' }), true;
       return json(200, { equippedBadges: worn }), true;
     }
 
@@ -972,7 +972,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
         const user = await verifyAuthToken(bearer(req));
         if (!user) return json(401, { error: 'sign in required' }), true;
         const to = authorizeUrl(provider, origin, user.userId);
-        if (!to) return json(503, { error: 'That provider is not configured on this server.' }), true;
+        if (!to) return json(503, { error: 'Esse provedor não está configurado neste servidor.' }), true;
         return json(200, { url: to }), true;
       }
 
@@ -1234,7 +1234,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
         if (refusal) {
           return (
             json(403, {
-              error: 'Verify your email to save practice runs. Enter the code we emailed you on your Profile page.',
+              error: 'Confirme seu e-mail para salvar corridas de treino. Digite o código que mandamos por e-mail na sua página de Perfil.',
               code: 'email_unverified',
             }),
             true
@@ -1386,13 +1386,13 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       if (r.outcome === 'not-found') {
         return (
           json(404, {
-            error: "We can't find that transaction. Ko-fi payments can take a minute to arrive - try again shortly.",
+            error: "Não encontramos essa transação. Pagamentos do Ko-fi podem levar um minuto para chegar - tente de novo em instantes.",
           }),
           true
         );
       }
       if (r.outcome === 'already-claimed') {
-        return json(409, { error: 'That payment has already been claimed.' }), true;
+        return json(409, { error: 'Esse pagamento já foi resgatado.' }), true;
       }
       // Below the tier: say exactly WHY, with the real numbers. A bare "no" on a
       // payment someone genuinely made is the worst possible support experience,
@@ -1411,7 +1411,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
                   },
                   policyFromEnv(),
                 )
-              : "That payment doesn't meet the membership tier.",
+              : "Esse pagamento não atinge o valor da assinatura.",
           }),
           true
         );
@@ -1420,13 +1420,13 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
         return (
           json(409, {
             error:
-              'That payment came from a Ko-fi account already linked to a different DSIM account. One membership covers one account - email us if this is wrong.',
+              'Esse pagamento veio de uma conta Ko-fi já ligada a outra conta. Uma assinatura cobre uma conta - mande um e-mail se isso estiver errado.',
           }),
           true
         );
       }
       if (r.outcome === 'refunded') {
-        return json(409, { error: 'That payment was refunded.' }), true;
+        return json(409, { error: 'Esse pagamento foi reembolsado.' }), true;
       }
       return (
         json(200, { ok: true, supporterUntil: r.until ?? null, months: r.months ?? 0 }),
@@ -1461,7 +1461,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       if (!exportRateOk(user.userId)) {
         return (
           json(429, {
-            error: 'One export a minute. Try again shortly — the file you already asked for is the same one.',
+            error: 'Uma exportação por minuto. Tente de novo em instantes — o arquivo que você já pediu é o mesmo.',
           }),
           true
         );
@@ -1667,11 +1667,11 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       // not a claim — see `lookupUsername` (a claim-time validator here made every
       // action against a legacy short username fail with an opaque 400).
       const username = lookupUsername(body.username);
-      if (!username) return json(400, { error: 'No player named.' }), true;
+      if (!username) return json(400, { error: 'Nenhum jogador informado.' }), true;
       const target = await getProfileByUsername(username);
       if (!target) return json(404, { error: 'no such user' }), true;
       if (target.userId === user.userId) {
-        return json(400, { error: "That's you." }), true;
+        return json(400, { error: "Esse é você." }), true;
       }
       const other = target.userId;
 
@@ -1683,35 +1683,35 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
           // past it (a failed profile fetch there deliberately doesn't trap the
           // user, which leaves exactly this hole).
           const me = await getProfile(user.userId);
-          if (!me?.username) return json(400, { error: 'Pick a username first.' }), true;
+          if (!me?.username) return json(400, { error: 'Escolha um nome de usuário primeiro.' }), true;
           const outcome = await sendFriendRequest(user.userId, other);
           // 'blocked' deliberately reports the same generic failure as any other
           // refusal: a distinct message would let someone confirm they've been
           // blocked, which is exactly what the block exists to withhold.
-          if (outcome === 'blocked') return json(409, { error: "Couldn't send that request." }), true;
-          if (outcome === 'already-friends') return json(409, { error: 'Already friends.' }), true;
-          if (outcome === 'duplicate') return json(409, { error: 'Request already sent.' }), true;
+          if (outcome === 'blocked') return json(409, { error: "Não foi possível enviar esse pedido." }), true;
+          if (outcome === 'already-friends') return json(409, { error: 'Vocês já são amigos.' }), true;
+          if (outcome === 'duplicate') return json(409, { error: 'Pedido já enviado.' }), true;
           return json(200, { outcome }), true;
         }
         case '/api/friends/accept': {
           const ok = await acceptFriendRequest(user.userId, other);
           // no pending request from that person ⇒ 404, never a silent success
-          if (!ok) return json(404, { error: 'No pending request from that player.' }), true;
+          if (!ok) return json(404, { error: 'Nenhum pedido pendente desse jogador.' }), true;
           return json(200, { ok: true }), true;
         }
         case '/api/friends/decline': {
           const ok = await declineFriendRequest(user.userId, other);
-          if (!ok) return json(404, { error: 'No pending request from that player.' }), true;
+          if (!ok) return json(404, { error: 'Nenhum pedido pendente desse jogador.' }), true;
           return json(200, { ok: true }), true;
         }
         case '/api/friends/cancel': {
           const ok = await cancelFriendRequest(user.userId, other);
-          if (!ok) return json(404, { error: 'No pending request to that player.' }), true;
+          if (!ok) return json(404, { error: 'Nenhum pedido pendente para esse jogador.' }), true;
           return json(200, { ok: true }), true;
         }
         case '/api/friends/remove': {
           const ok = await removeFriend(user.userId, other);
-          if (!ok) return json(404, { error: 'Not friends with that player.' }), true;
+          if (!ok) return json(404, { error: 'Vocês não são amigos.' }), true;
           return json(200, { ok: true }), true;
         }
         case '/api/friends/block':
@@ -1745,7 +1745,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
           const region =
             typeof body.region === 'string' && /^[a-z]{2,4}$/.test(body.region) ? body.region : null;
           const outcome = await inviteToRoom(user.userId, other, room, game, kind, record, format, region);
-          if (outcome === 'not-friends') return json(409, { error: 'Not friends with that player.' }), true;
+          if (outcome === 'not-friends') return json(409, { error: 'Vocês não são amigos.' }), true;
           return json(200, { ok: true }), true;
         }
         default:

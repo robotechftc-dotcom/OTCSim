@@ -1,4 +1,4 @@
-# OTC (Online Tech Challenge) — servidor do jogo, SÓ em São Paulo (gru).
+# OTC (Online Tech Challenge) — servidor do jogo, SÓ em iad (Virgínia): a Fly não cria mais máquinas em gru (dez/2026).
 #
 # Uma região, uma máquina. Deploy SEMPRE pelo script:
 #   ./scripts/fly-deploy.sh --otc
@@ -9,15 +9,15 @@
 # Segredos (fly secrets set -a <app> ...): DATABASE_URL, NEON_AUTH_URL, OTC_ADMIN_KEY.
 
 app = 'otcsim'
-primary_region = 'gru'
+primary_region = 'iad'
 
 [build]
   dockerfile = 'Dockerfile'
 
 [env]
   # a frota inteira é uma região: o matchmaker e todo host de partida ficam em gru
-  DEPLOY_REGIONS = 'gru'
-  MATCHMAKER_REGION = 'gru'
+  DEPLOY_REGIONS = 'iad'
+  MATCHMAKER_REGION = 'iad'
   # 0 = rooms in-process: the referee's START/ABORT reach a tournament room directly
   # (server/otc.ts). One shared-cpu-4x core holds several 2v2 rooms of a regional.
   SIM_WORKERS = '0'

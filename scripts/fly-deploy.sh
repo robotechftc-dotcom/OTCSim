@@ -57,13 +57,13 @@ fi
 # OTC: one app, one region (gru), one machine. Same shape as the alpha preview below.
 if [ "$OTC" -eq 1 ]; then
   APP="${FLY_OTC_APP:-$(sed -n "s/^app = '\(.*\)'/\1/p" fly.otc.toml)}"
-  echo "==> OTC deploy ($APP, região gru)"
+  echo "==> OTC deploy ($APP, região iad)"
   if ! fly status -a "$APP" >/dev/null 2>&1; then
     echo "==> criando o app $APP"
     fly apps create "$APP" --org "${FLY_ORG:-personal}"
   fi
   fly deploy --remote-only --ha=false -c fly.otc.toml -a "$APP" "$@"
-  echo "==> pronto. confira: fly machine list -a $APP   (UMA máquina, em gru)"
+  echo "==> pronto. confira: fly machine list -a $APP   (UMA máquina, em iad)"
   echo "    health:  curl -sI https://$APP.fly.dev/health   (x-region: gru)"
   exit 0
 fi

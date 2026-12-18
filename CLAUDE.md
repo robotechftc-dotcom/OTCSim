@@ -170,6 +170,7 @@ future session read it.
 Full protocol in `docs/deploy.md`; the netcode half in `docs/area/netcode.md`. These four stay
 here because getting them wrong is expensive and none of them is obvious from the code.
 
+- **The game server is an Eletrichost VPS now, not Fly**: a push to `main` deploys it (`docs/deploy.md`).
 - **Production is `main`.** `scripts/fly-deploy.sh` builds from whatever tree it runs in, so
   running it in the usual checkout (branch `alpha`) ships alpha. Deploy from a `main` worktree,
   and say which branch you are deploying when you ask.

@@ -1,0 +1,69 @@
+name: Deploy do servidor de jogo (VPS)
+
+# A cada push no `main` que mexe no servidor ou no sim, entra na VPS da Eletrichost por SSH e
+# roda scripts/vps-deploy.sh (git pull + reinício + checagem de /health). O site continua
+# sendo publicado pela Vercel; este workflow cuida só do servidor de jogo.
+#
+# Secrets do repositório (Settings → Secrets and variables → Actions):
+#   VPS_HOST         IP ou domínio da VPS                       (obrigatório)
+#   VPS_USER         usuário SSH                                 (obrigatório)
+#   VPS_SSH_KEY      chave PRIVADA SSH desse usuário             (obrigatório)
+#   VPS_PATH         pasta do checkout do OTCSim na VPS          (obrigatório)
+#   VPS_PORT         porta SSH                                   (opcional, padrão 22)
+#   VPS_RESTART_CMD  comando de reinício                         (opcional, senão detecta)
+# Sem os obrigatórios, o job termina avisando e não falha.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/vps-deploy.sh'
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      VPS_PATH: ${{ secrets.VPS_PATH }}
+      VPS_PORT: ${{ secrets.VPS_PORT }}
+      VPS_RESTART_CMD: ${{ secrets.VPS_RESTART_CMD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir secrets
+        id: cfg
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ] || [ -z "$VPS_PATH" ]; then
+            echo "::warning::Secrets da VPS não configurados (VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_PATH). Deploy pulado."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy por SSH
+        if: steps.cfg.outputs.ok == 'true'
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          port="${VPS_PORT:-22}"
+          ssh-keyscan -p "$port" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # O script vai pelo stdin, então a VPS não precisa tê-lo antes do primeiro deploy.
+          ssh -i ~/.ssh/id_deploy -p "$port" -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
+            "VPS_PATH=$(printf %q "$VPS_PATH") VPS_RESTART_CMD=$(printf %q "$VPS_RESTART_CMD") bash -s" \
+            < scripts/vps-deploy.sh

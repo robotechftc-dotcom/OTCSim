@@ -10,8 +10,8 @@ The game server now runs on a VPS bought from Eletrichost. The Fly sections belo
 history unless Fly is brought back. Deploys are automatic:
 `.github/workflows/deploy-vps.yml` runs on every push to `main` that touches `server/`, `src/`
 or the lockfile, SSHes into the VPS and runs `scripts/vps-deploy.sh` (fast-forward `git pull`,
-restart, then poll `/health`). It needs the repo secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`,
-`VPS_PATH` (optional `VPS_PORT`, `VPS_RESTART_CMD`); without them the job skips with a warning.
+restart, then poll `/health`). It needs the repo secrets `VPS_HOST`, `VPS_USER` and `VPS_PASSWORD` or `VPS_SSH_KEY`
+(optional `VPS_PATH` — auto-found otherwise — `VPS_PORT`, `VPS_RESTART_CMD`); without them the job skips with a warning.
 The restart is auto-detected (docker compose → pm2 → a systemd unit named otcsim/dsim/game);
 set `VPS_RESTART_CMD` if none of those match. Manual run, on the VPS:
 `VPS_PATH=/path/to/OTCSim bash scripts/vps-deploy.sh`. Run it by hand from the Actions tab

@@ -5,8 +5,8 @@
 # `main` (ele não precisa existir na VPS antes), mas também pode ser rodado à mão:
 #   VPS_PATH=/opt/OTCSim bash scripts/vps-deploy.sh
 #
-# Variáveis (todas opcionais, exceto VPS_PATH):
-#   VPS_PATH         pasta do checkout do OTCSim na VPS
+# Variáveis (todas opcionais):
+#   VPS_PATH         pasta do checkout do OTCSim na VPS (se vazio, procura sozinho)
 #   VPS_BRANCH       branch a publicar (padrão: main)
 #   VPS_RESTART_CMD  comando de reinício; se vazio, o script detecta docker compose, pm2 ou systemd
 #   VPS_PM2_NAME     nome do processo no pm2 (padrão: reinicia todos)
@@ -14,8 +14,25 @@
 #   VPS_HEALTH_URL   URL de saúde (padrão: http://127.0.0.1:${PORT:-8787}/health)
 set -euo pipefail
 
-: "${VPS_PATH:?defina VPS_PATH com a pasta do OTCSim na VPS}"
 BRANCH="${VPS_BRANCH:-main}"
+
+# Sem VPS_PATH, procura o checkout: uma pasta com server/roomWorker.ts e .git.
+if [ -z "${VPS_PATH:-}" ]; then
+  for root in /root /home /opt /srv /var/www /app; do
+    [ -d "$root" ] || continue
+    hit=$(find "$root" -maxdepth 4 -path '*/node_modules' -prune -o \
+      -path '*/server/roomWorker.ts' -print 2>/dev/null | head -1 || true)
+    if [ -n "$hit" ] && [ -d "$(dirname "$(dirname "$hit")")/.git" ]; then
+      VPS_PATH=$(dirname "$(dirname "$hit")")
+      break
+    fi
+  done
+  if [ -z "${VPS_PATH:-}" ]; then
+    echo "ERRO: não achei a pasta do OTCSim na VPS. Defina o secret VPS_PATH." >&2
+    exit 1
+  fi
+  echo "==> pasta encontrada: $VPS_PATH"
+fi
 
 cd "$VPS_PATH"
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then

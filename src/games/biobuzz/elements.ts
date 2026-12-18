@@ -1,3 +1,4 @@
+import { bbNoteLaunch } from './penalties';
 import type { Alliance, Artifact, RobotSpec, RobotState, StartPose, Vec2, World } from '../../types';
 import { rot } from '../../math';
 import {
@@ -190,6 +191,8 @@ export function releasePollen(
   held.vel = { x: v.x, y: v.y };
   held.z = z ?? BB_LAUNCH_Z0;
   held.vz = v.z;
+  // G407 counts LAUNCHES (SIM_PATCH 10): this is the one place an element leaves a robot.
+  bbNoteLaunch(world, r);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

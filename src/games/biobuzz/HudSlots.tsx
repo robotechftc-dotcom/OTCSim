@@ -131,8 +131,8 @@ const soonestPin = (pins: readonly BbPinHud[] | undefined): BbPinHud | null => {
  * and a PIN that has is a running bill, and the driver reaction to the two is different.
  */
 const pinLine = (p: BbPinHud): string =>
-  `PIN · ${BB_PTS.foulMajor} IN ${p.nextIn.toFixed(1)} S` +
-  (p.billed > 0 ? ` · ${p.billed * BB_PTS.foulMajor} BILLED` : '');
+  `PIN · +${BB_PTS.foulMajor} EM ${p.nextIn.toFixed(1)} S` +
+  (p.billed > 0 ? ` · ${p.billed * BB_PTS.foulMajor} COBRADOS` : '');
 
 // 8 NECTAR/alliance = 3 staged in the HIVE at kickoff + 5 stock (spawn.ts's NECTAR_PER_CELL /
 // NECTAR_STOCK — Lane A constants, not exported, so this total is kept in sync by comment
@@ -364,7 +364,7 @@ export function BiobuzzPinnedNotice({ hud }: GameHudProps) {
           the line stays up for the rest of the match once it is true. */}
       {(warned || majored) && (
         <div className={`eventlog-line eventlog-pinned${majored ? ' bad' : ''}`}>
-          {majored ? 'CONTROLE 5+ GRAVE' : 'CONTROLE 5+'}
+          {majored ? 'LANÇOU 5+ SEGUIDAS · GRAVE' : 'LANÇOU 5+ SEGUIDAS'}
         </div>
       )}
       {/* G421 — a PIN, counting. 20 points every three seconds, and the clock runs in a

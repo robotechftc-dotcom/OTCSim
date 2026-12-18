@@ -1,3 +1,15 @@
+# HANDOFF — 2026-12-18b (BIOBUZZ: faltas contra o Boneco passam a contar)
+
+**State: branch `feat/imprecisao-em-movimento`, nada commitado.** `build`, `server:check` e `test:bb` (5189) passam. `npm test` shared: só `theme: COLORS.backdrop` (já falhava desde a troca de paleta Robotech, sem relação).
+
+- **Causa do "as penalidades não estão sendo aplicadas":** o motor (G410, G402, G421, G407, G409) funciona; medido com física real 2D e 3D, um pin de 12 s gera 3 MAJORs (+60). Mas robôs `passive` (o **Boneco** do treino) eram isentos como VÍTIMA, então prender ou invadir um Boneco não custava nada.
+- **Agora:** Boneco é vítima de G421 e G402 (nunca infrator). Gated em `SIM_PATCH` 10 (`bbDummyIsVictim`), replays antigos seguem iguais. 8 checks novos em `smoke-biobuzz/rules.ts` ("DUMMY").
+- **G407 agora conta LANÇAMENTOS, não bolas empurradas (dono, 2026-12-18), em `SIM_PATCH` 10:** `bbNoteLaunch` (penalties.ts), chamado por `releasePollen` (o único ponto onde um elemento sai do robô, 2D e 3D). RAJADA = lançamentos sem pausa maior que `BB_G407_BURST_GAP_S` (1 s); a 5ª da rajada é uma INSTÂNCIA: 1ª = advertência, 2ª em diante = MAJOR. **Sem cartão automático** (cartões são do árbitro). Medido: segurando intake + disparo numa fila de 8 POLLEN o robô lança 12 em 1,6 s (pausas ≤ 0,25 s). O contador de herding (`controlledArtifacts`) só roda em replay < 10; os testes antigos dele rodam com `simPatch = 9` (o helper `scene` usa 9 por padrão, `patch: null` = mundo ao vivo). Chip do HUD: "LANÇOU 5+ SEGUIDAS". No navegador não consegui provocar a rajada pelo teclado (robô travou); validado só nos testes dirigidos 2D/3D ("G407 LIVE").
+- **Auditoria das outras regras:** G403/G404 impossíveis (robôs desabilitados fora de AUTO/TELEOP), G405/G428 impossíveis (elementos nunca saem do campo), G426/G427 o human player é do sim, G408 a intake recusa NECTAR adversário.
+- **Continua fora (árbitro humano):** G419/G420 (tombar/danificar), G204, G411, G418, G403/G404 (robôs ficam desabilitados entre períodos), G405/G428 (elemento sai do campo), G426/G427 (human player é do sim).
+- **Servidor:** mudança de sim, precisa deploy do servidor de jogo junto com o site.
+- **Testado no navegador (dev local, treino solo com Bonecos):** invadir um Boneco no AUTO deu MAJOR G402; prender um Boneco mostrou o contador e cobrou 20 a cada 3 s; placar do adversário somou ao vivo; console sem erros. O contador de PIN agora está em português ("PIN · +20 EM 2.1 S · 40 COBRADOS").
+
 # HANDOFF — 2026-12-18 (BIOBUZZ: imprecisão de arremesso em movimento)
 
 **State: branch `feat/imprecisao-em-movimento` (saiu de `main`), nada commitado.** `tsc` passa; `test:bb` inteiro passou (5175 checks) e a lane `robot` com os testes novos também (606).

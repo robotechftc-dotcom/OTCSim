@@ -455,6 +455,10 @@ export function updateBiobuzzPenalties(
    * `BB_MOMENTARY_S` is the manual's own number for both clocks, so a one-tick contact-chain
    * blip to six is not a MAJOR — a referee could not see it either.
    *
+   * ⚠️ SUPERSEDED FROM SIM_PATCH 10 by the OTC ladder below (`bbG407Ladder`): WARNING on the first
+   * instance, MAJOR on every later one, and still no card (the referee gives cards). What follows
+   * describes the pre-10 rule, kept for replays.
+   *
    * ⚠️ THE YELLOW CARD IS NOT MODELLED. BIOBUZZ has no card machinery at all — `bbAwardFoul`
    * awards points and nothing else, and a card carries DQ consequences through scoring and the
    * results screen that no BIOBUZZ lane has built. The FOUL is the half that changes a score,
@@ -492,9 +496,15 @@ export function updateBiobuzzPenalties(
    * The clock sweep runs ONCE, before the per-robot loop, because it is keyed on every
    * (robot, element) pair and would otherwise redo the whole scan per robot.
    */
-  bbSweepControlClocks(world);
   const pen = world.penalties;
+  /**
+   * ⚠️ FROM SIM_PATCH 10, G407 IS NOT COUNTED HERE AT ALL. The owner ruled (2026-12-18) that
+   * PUSHING elements is not CONTROL and LAUNCHING five is — so the herd count below runs only for
+   * a replay recorded before it, and the live rule is billed at the launch (`bbNoteLaunch`).
+   */
+  if (!bbG407Ladder(world)) bbSweepControlClocks(world);
   for (const r of world.robots) {
+    if (bbG407Ladder(world)) break;
     /**
      * THE COUNT AND BOTH STRATEGIC CLOCKS RUN FOR EVERY ROBOT, passive included, and only the
      * SANCTIONS are skipped. `controlledArtifacts` is not a pure reader — it advances and
@@ -557,10 +567,12 @@ export function updateBiobuzzPenalties(
       const A = world.robots[i];
       const B = world.robots[j];
       if (A.alliance === B.alliance) continue;
-      // `passive` robots — free-drive dummies — draw no sanction, the same way G407 and
-      // the pin accumulator skip them. Billing a MAJOR to whichever colour a dummy was spawned
-      // as is a foul awarded to nobody. This loop was the one place that did not skip them.
-      if (A.passive || B.passive) continue;
+      // `passive` robots — practice dummies — are never the OFFENDER (skipped per side below),
+      // but they ARE a victim: a driver who crosses into a Boneco in AUTO practice must see the
+      // MAJOR a real opponent would have earned them (owner report 2026-12-18: "as penalidades
+      // não estão sendo aplicadas" — every foul against a dummy used to be silently dropped).
+      if ((A.passive || B.passive) && !bbDummyIsVictim(world)) continue;
+      if (A.passive && B.passive) continue;
       if (!bbRobotsContact(A, B)) continue;
       /**
        * G402: during AUTO, red plays columns A–C (x < 0) and blue D–F (x > 0). The foul is on
@@ -622,6 +634,8 @@ export function updateBiobuzzPenalties(
         [A, B, depthA, depthB],
         [B, A, depthB, depthA],
       ] as const) {
+        // a dummy commits nothing — it only drives where it is shoved.
+        if (x.passive) continue;
         // NOT ACROSS, or not the one who came over.
         if (dx <= BB_G402_CROSS_IN || dx < dy) continue;
         /**
@@ -726,6 +740,72 @@ export function updateBiobuzzPenalties(
  *    in (field-plan §6, a request-5 follow-on). Until then a pin in a BIOBUZZ corner is free,
  *    and a pin against a HIVE frame bar is billed on the pinner's press alone.
  */
+/**
+ * CAN A DUMMY BE THE VICTIM OF A FOUL? Yes on every live world; a replay recorded before
+ * `SIM_PATCH` 10 re-runs the old rule (dummies exempt on both sides), so its score replays as
+ * it was recorded.
+ */
+function bbDummyIsVictim(world: World): boolean {
+  return world.simPatch === undefined || world.simPatch >= 10;
+}
+
+/**
+ * Does G407 run the OTC ladder (WARNING on the 1st instance, MAJOR on every later one)? Yes on
+ * every live world; a replay recorded before `SIM_PATCH` 10 re-runs the STRATEGIC test it was
+ * played under (see the G407 block in `updateBiobuzzPenalties`).
+ */
+export function bbG407Ladder(world: World): boolean {
+  return world.simPatch === undefined || world.simPatch >= 10;
+}
+
+/**
+ * THE LONGEST PAUSE BETWEEN TWO LAUNCHES THAT STILL KEEPS THEM IN ONE G407 BURST (s).
+ *
+ * MEASURED (2026-12-18, both pipelines, default turret, intake + fire held while driving through
+ * a line of eight POLLEN): twelve launches in 1.6 s, the four preloaded at `BB_FIRE_INTERVAL`
+ * (0.08 s) and each one picked up on the way at 0.17–0.25 s. One second is four times the
+ * longest of those and still short of a driver emptying the hopper, driving to another pile and
+ * collecting again — that is a new burst, which starts counting from one.
+ */
+export const BB_G407_BURST_GAP_S = 1; // APPROX, s
+
+/**
+ * G407 FROM SIM_PATCH 10 — "considere lançar 5 bolas como manipular bolas e não considere empurrar
+ * bolas como manipular" (owner, 2026-12-18). Called by `releasePollen` (`elements.ts`), the ONE
+ * place an element leaves a robot in both pipelines, every time one does.
+ *
+ * A BURST is a run of launches by one robot with no gap longer than `BB_G407_BURST_GAP_S`. The
+ * hopper holds 4 (`bbHopperCap`), so a fifth launch in the same burst means the robot took an
+ * element in WHILE it was firing — handling more than 4 in one go. The burst becomes an INSTANCE
+ * on its fifth launch, once, however long it runs after that:
+ *   1st instance → WARNING · 2nd and every one after → MAJOR. No card: cards are the referee's
+ *   (owner, same day: "não quero que os cartões sejam dados automaticamente").
+ *
+ * State rides the two maps a BIOBUZZ world already ships and that the pre-10 rule used for the
+ * same robot: `pen.episodes['g407shot-<id>']` is the last launch's `world.time`, and
+ * `pen.controlHeld[id]` is the burst's length so far. Both are plain JSON on every snapshot.
+ */
+export function bbNoteLaunch(world: World, r: RobotState): void {
+  if (!bbG407Ladder(world) || r.passive) return;
+  const pen = world.penalties;
+  const key = `g407shot-${r.id}`;
+  const last = pen.episodes[key];
+  const run = last === undefined || world.time - last > BB_G407_BURST_GAP_S ? 1 : (pen.controlHeld[r.id] ?? 0) + 1;
+  pen.controlHeld[r.id] = run;
+  pen.episodes[key] = world.time;
+  if (run !== BB_CONTROL_LIMIT + 1) return;
+  const n = (pen.controlInstances[r.id] = (pen.controlInstances[r.id] ?? 0) + 1);
+  const base = `G407 LANÇOU ${BB_CONTROL_LIMIT + 1}+ elementos seguidos`;
+  const rule = n === 1 ? base : `${base} (${n}ª vez)`;
+  if (n === 1) {
+    bbAwardFoul(world, r.alliance, 'warning', rule);
+  } else {
+    const bb = world.biobuzz;
+    if (bb) (bb.held[r.id] ??= {}).g407billed = true; // HUD marker for the `controlMajor` chip
+    bbAwardFoul(world, r.alliance, 'major', rule);
+  }
+}
+
 function bbUpdatePins(world: World, dt: number, commands: Map<number, RobotCommand>): void {
   const pen = world.penalties;
 
@@ -733,15 +813,17 @@ function bbUpdatePins(world: World, dt: number, commands: Map<number, RobotComma
    * EVERY ORDERED OPPOSING PAIR'S VERDICT FIRST, because criterion C is about BOTH of them:
    * whether A is pinning B cannot be settled until it is known whether B is pinning A.
    *
-   * `passive` robots — free-drive practice dummies — are skipped on both sides, the same way
-   * G407 and `bbAssess` skip them. They have no alliance in any meaningful sense, and billing
-   * a MAJOR to whichever colour a dummy happened to be spawned as is a foul awarded to nobody.
+   * `passive` robots — practice dummies — are skipped as the PINNER only: a dummy drives
+   * nowhere and can pin nobody. As the PINNED they count, because pinning a Boneco is exactly
+   * the defence a driver practises against one, and the MAJOR it would cost in a match is the
+   * lesson (owner report 2026-12-18 — every pin on a dummy used to bill nothing).
    */
   const verdict = new Map<string, boolean>();
   for (const pinner of world.robots) {
     if (pinner.passive) continue;
     for (const pinned of world.robots) {
-      if (pinned.passive || pinner.id === pinned.id || pinner.alliance === pinned.alliance) continue;
+      if (pinner.id === pinned.id || pinner.alliance === pinned.alliance) continue;
+      if (pinned.passive && !bbDummyIsVictim(world)) continue;
       verdict.set(
         `${pinner.id}-${pinned.id}`,
         isPinning(
@@ -770,7 +852,8 @@ function bbUpdatePins(world: World, dt: number, commands: Map<number, RobotComma
   for (const pinner of world.robots) {
     if (pinner.passive) continue;
     for (const pinned of world.robots) {
-      if (pinned.passive || pinner.id === pinned.id || pinner.alliance === pinned.alliance) continue;
+      if (pinner.id === pinned.id || pinner.alliance === pinned.alliance) continue;
+      if (pinned.passive && !bbDummyIsVictim(world)) continue;
       const key = `${pinner.id}-${pinned.id}`;
       const held = verdict.get(key) === true;
       /** criterion C: "the PINNING ROBOT gets PINNED" — a mutual hold is nobody's foul */

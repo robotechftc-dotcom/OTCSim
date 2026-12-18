@@ -40,6 +40,8 @@ import {
 } from '../../src/games/biobuzz/score';
 import {
   BB_CONTROL_LIMIT,
+  BB_G407_BURST_GAP_S,
+  bbNoteLaunch,
   BB_CONTROL_SKITTER_Z,
   BB_G402_CROSS_IN,
   BB_G402_REARM_S,
@@ -1399,7 +1401,7 @@ function g407DrivenChecks(check: Check): void {
     physics: '2d' | '3d',
     phase: 'auto' | 'teleop' | 'freeplay',
     n: number,
-    opts: { hopper?: number; intake?: boolean; gap?: number; lateral?: number } = {},
+    opts: { hopper?: number; intake?: boolean; gap?: number; lateral?: number; patch?: number | null } = {},
   ): { w: World; drive: (dir: number, s: number) => void; lines: () => string[] } => {
     const w = createBiobuzzWorld(
       phase === 'freeplay' ? 'free' : 'match',
@@ -1410,6 +1412,9 @@ function g407DrivenChecks(check: Check): void {
     );
     w.match.phase = phase;
     w.match.phaseTimeLeft = phase === 'teleop' ? 90 : 30;
+    // These scenes test the HERDING count, which from SIM_PATCH 10 runs only for an older replay
+    // (G407 now counts launches, `bbNoteLaunch`). `patch: null` runs them as a live world.
+    if (opts.patch !== null) w.simPatch = opts.patch ?? 9;
     const r = w.robots[0];
     r.autoIntake = opts.intake ?? false;
     r.autoFire = false;
@@ -1464,9 +1469,9 @@ function g407DrivenChecks(check: Check): void {
       check(`G407 DRIVEN (${physics}): ...and the line names the rule and the count`,
         warn[0] === `WARNING - BLUE (G407 CONTROLE de ${BB_CONTROL_LIMIT + 1}+ elementos)`, warn[0] ?? '(none)');
       /**
-       * ...AND IT ESCALATES. Six sustained past `BB_MOMENTARY_S` is Table 10-4's clause (A)
-       * outright — "picks up and CONTROLS 6 or more SCORING ELEMENTS, moving them to a scoring
-       * location" — so a six-second shove is a MAJOR on the first instance, not a second one.
+       * ...AND IT ESCALATES (the pre-SIM_PATCH-10 rule this scene runs). Six sustained past
+       * `BB_MOMENTARY_S` is Table 10-4's clause (A) outright, so a six-second shove is a MAJOR
+       * on the first instance, not a second one.
        */
       check(`G407 DRIVEN (${physics}): a sustained 6+ shove escalates to the STRATEGIC MAJOR`,
         major.length === 1 && s.w.match.fouls.blue.major === 1,
@@ -1550,6 +1555,42 @@ function g407DrivenChecks(check: Check): void {
     check(`G407 FREE DRIVE (${physics}): ...and the carve-outs come with it`,
       quiet.lines().length === 0, quiet.lines().join(' | '));
   }
+  /**
+   * THE LIVE RULE ON A ROBOT THAT DRIVES (SIM_PATCH 10). Pushing a pile is NOT CONTROL any more,
+   * and launching a stream of 5+ while the intake refills the hopper IS — measured, holding intake
+   * and fire through a line of eight POLLEN launches twelve in 1.6 s.
+   */
+  for (const physics of ['2d', '3d'] as const) {
+    const herd = scene(physics, 'teleop', 8, { hopper: BB_CONTROL_LIMIT, patch: null });
+    herd.drive(1, 6);
+    check(`G407 LIVE (${physics}): plowing eight with a full hopper bills nothing — pushing is not CONTROL`,
+      herd.lines().length === 0 && herd.w.match.fouls.blue.major === 0, herd.lines().join(' | '));
+
+    const w = createBiobuzzWorld('match', 1234, [setup(0, 'blue', {}, 0)], undefined, physics);
+    w.match.phase = 'teleop';
+    w.match.phaseTimeLeft = 120;
+    const preload = w.balls.filter((b) => b.state.kind === 'held');
+    w.balls = [...preload];
+    place(w, 0, -60, -40);
+    for (let i = 0; i < 8; i++) {
+      w.balls.push({
+        id: 900 + i,
+        color: 'yellow',
+        r: BB_POLLEN_R,
+        state: { kind: 'ground' },
+        pos: { x: -40 + i * 7, y: -40 },
+        vel: { x: 0, y: 0 },
+        z: physics === '3d' ? 0 : BB_POLLEN_R,
+        vz: 0,
+      });
+    }
+    const c = new Map([[0, cmd({ driveY: 0.4, intake: true, fire: true })]]);
+    for (let i = 0; i < ticks(4); i++) biobuzzStep(w, SIM_DT, c);
+    const lines = w.events.filter((e) => e.includes('G407'));
+    check(`G407 LIVE (${physics}): firing while the intake refills — a stream of 5+ — WARNS`,
+      preload.length === BB_CONTROL_LIMIT && lines.length === 1 && lines[0].startsWith('WARNING - BLUE (G407 LANÇOU'),
+      `preload ${preload.length} :: ${lines.join(' | ') || '(none)'}`);
+  }
   {
     /**
      * ...AND G410 IS THE ONE RULE THAT MUST NOT COME WITH IT. Its cue is written as "unlocked
@@ -1593,6 +1634,7 @@ function g407DrivenChecks(check: Check): void {
       const bb = w.biobuzz;
       if (bb) bb.physics = physics;
       w.match.phase = 'teleop';
+      w.simPatch = 9; // the herding count (pre-SIM_PATCH 10) is what this measures
       w.match.phaseTimeLeft = 90;
       const r = w.robots[0];
       r.autoIntake = false;
@@ -1906,6 +1948,79 @@ function penaltyChecks(check: Check): void {
   g402DrivenChecks(check);
   hiveRamRemovedChecks(check);
 
+  // ── G407: THE OTC LADDER (SIM_PATCH 10, owner rulings 2026-12-18) ────────
+  /**
+   * "considere lançar 5 bolas como manipular bolas e não considere empurrar bolas como
+   * manipular": an INSTANCE is a BURST of 5+ launches with no gap over `BB_G407_BURST_GAP_S`.
+   * 1st instance → WARNING, every later one → MAJOR, and no automatic card ever.
+   */
+  {
+    const w = bare([{ id: 0, alliance: 'red' }]);
+    w.match.phase = 'teleop';
+    w.match.phaseTimeLeft = 110;
+    const r = w.robots[0];
+    const cards = () => w.match.cards?.red ?? { yellow: 0, red: 0 };
+    /** `k` launches 0.1 s apart, then a pause longer than the gap */
+    const burst = (k: number) => {
+      for (let i = 0; i < k; i++) {
+        bbNoteLaunch(w, r);
+        w.time += 0.1;
+      }
+      w.time += BB_G407_BURST_GAP_S + 0.5;
+    };
+    const g407 = () => w.events.filter((e) => e.includes('G407'));
+
+    burst(4);
+    check('G407 LADDER: a burst of 4 launches is legal', g407().length === 0, g407().join(' | '));
+    burst(5);
+    check('G407 LADDER: the 1st burst of 5 is a WARNING and moves no points',
+      w.match.fouls.red.major === 0 && w.match.scores.blue.foulPoints === 0 &&
+        g407().length === 1 && g407()[0].startsWith('WARNING - RED (G407'),
+      g407().join(' | '));
+    burst(12);
+    check('G407 LADDER: a long burst is ONE instance — the 2nd is one MAJOR, not eight',
+      w.match.fouls.red.major === 1, String(w.match.fouls.red.major));
+    check(`G407 LADDER: ...+${BB_PTS.foulMajor} to the opponent`,
+      w.match.scores.blue.foulPoints === BB_PTS.foulMajor, String(w.match.scores.blue.foulPoints));
+    // a pause LONGER than the gap splits two runs of 3: neither reaches 5
+    burst(3);
+    burst(3);
+    check('G407 LADDER: two runs of 3 split by a pause are not a burst of 6',
+      w.match.fouls.red.major === 1, String(w.match.fouls.red.major));
+    // a pause SHORTER than the gap does not
+    for (let i = 0; i < 3; i++) { bbNoteLaunch(w, r); w.time += 0.1; }
+    w.time += BB_G407_BURST_GAP_S * 0.8;
+    burst(3);
+    check('G407 LADDER: a pause shorter than the gap keeps one burst (3 + 3 = a MAJOR)',
+      w.match.fouls.red.major === 2, String(w.match.fouls.red.major));
+    burst(5);
+    burst(5);
+    check('G407 LADDER: every later instance is a MAJOR (5 instances = 4 MAJORs, 80 points)',
+      w.match.fouls.red.major === 4 && w.match.scores.blue.foulPoints === 4 * BB_PTS.foulMajor,
+      `${w.match.fouls.red.major} / ${w.match.scores.blue.foulPoints}`);
+    check('G407 LADDER: NO card is ever given automatically — cards are the referee\'s',
+      !w.penalties.carded[0] && cards().yellow === 0 && cards().red === 0 && !w.events.some((e) => e.includes('CARD')),
+      String(w.penalties.carded[0]));
+    check('G407 LADDER: ...so the alliance is never voided by it', !w.match.scores.red.voided);
+    check('HUD: the G407 instance count reaches the slice', biobuzzFieldHud(w).warnings.red === 5,
+      String(biobuzzFieldHud(w).warnings.red));
+  }
+  {
+    const w = bare([{ id: 0, alliance: 'red' }]);
+    w.match.phase = 'teleop';
+    w.robots[0].passive = true;
+    for (let i = 0; i < 20; i++) { bbNoteLaunch(w, w.robots[0]); w.time += 0.1; }
+    check('G407 LADDER: a Boneco is never billed', w.events.every((e) => !e.includes('G407')));
+  }
+  {
+    // ...and a replay recorded before SIM_PATCH 10 does not count launches at all
+    const w = bare([{ id: 0, alliance: 'red' }]);
+    w.match.phase = 'teleop';
+    w.simPatch = 9;
+    for (let i = 0; i < 20; i++) { bbNoteLaunch(w, w.robots[0]); w.time += 0.1; }
+    check('G407 LADDER: a SIM_PATCH 9 replay does not count launches', w.events.every((e) => !e.includes('G407')));
+  }
+
   // ── G407: CONTROL of a fifth element — the base WARNING, held briefly ─────
   /**
    * Table 10-4's base sanction is a VERBAL WARNING, with MAJOR + YELLOW when STRATEGIC — every
@@ -1920,6 +2035,7 @@ function penaltyChecks(check: Check): void {
   {
     const w = bare([{ id: 0, alliance: 'red' }]);
     w.match.phase = 'teleop';
+    w.simPatch = 9; // the pre-ladder G407 (STRATEGIC test), as an older replay runs it
     w.match.phaseTimeLeft = 90;
     const r = w.robots[0];
     const warnings = () => w.events.filter((e) => e.includes('G407')).length;
@@ -1972,6 +2088,7 @@ function penaltyChecks(check: Check): void {
   {
     const w = bare([{ id: 0, alliance: 'red' }]);
     w.match.phase = 'teleop';
+    w.simPatch = 9; // the pre-ladder G407 (STRATEGIC test), as an older replay runs it
     w.match.phaseTimeLeft = 90;
     const r = w.robots[0];
     const majors = () => w.match.fouls.red.major;
@@ -2017,6 +2134,7 @@ function penaltyChecks(check: Check): void {
   {
     const w = bare([{ id: 0, alliance: 'blue' }]);
     w.match.phase = 'teleop';
+    w.simPatch = 9; // the pre-ladder G407 (STRATEGIC test), as an older replay runs it
     w.match.phaseTimeLeft = 90;
 
     // 6, held PAST MOMENTARY: rule (A) MAJORS on the very FIRST instance — no second 5+
@@ -2055,6 +2173,7 @@ function penaltyChecks(check: Check): void {
     // a PASSIVE robot is counted (its clocks still drain) but never sanctioned.
     const w = bare([{ id: 0, alliance: 'red' }]);
     w.match.phase = 'teleop';
+    w.simPatch = 9; // the pre-ladder G407 (STRATEGIC test), as an older replay runs it
     w.match.phaseTimeLeft = 90;
     w.robots[0].passive = true;
     w.robots[0].hopper = Array(6).fill('yellow');
@@ -2070,6 +2189,7 @@ function penaltyChecks(check: Check): void {
       { id: 1, alliance: 'red' },
     ]);
     w.match.phase = 'teleop';
+    w.simPatch = 9; // the pre-ladder G407 (STRATEGIC test), as an older replay runs it
     w.match.phaseTimeLeft = 90;
     w.robots[0].hopper = Array(6).fill('yellow');
     w.robots[1].hopper = [];
@@ -2104,6 +2224,7 @@ function penaltyChecks(check: Check): void {
   {
     const w = bare([{ id: 0, alliance: 'blue' }]);
     w.match.phase = 'teleop';
+    w.simPatch = 9; // the pre-ladder G407 (STRATEGIC test), as an older replay runs it
     w.match.phaseTimeLeft = 90;
     const r = w.robots[0];
     r.autoIntake = false;
@@ -2257,6 +2378,7 @@ function penaltyChecks(check: Check): void {
   {
     const w = bare([{ id: 0, alliance: 'blue' }]);
     w.match.phase = 'teleop';
+    w.simPatch = 9; // the herding count (pre-SIM_PATCH 10) is what this measures
     w.match.phaseTimeLeft = 90;
     const r = w.robots[0];
     r.autoIntake = false;
@@ -2487,6 +2609,55 @@ function pinChecks(check: Check): void {
     const second = bill(w, ticks(3.0), press); // 6.3 s
     check('G421: another MAJOR for every further 3 s', second.major.red === 2, String(second.major.red));
     check('G421: two majors are 40 to blue', second.pts.blue === 2 * BB_PTS.foulMajor, String(second.pts.blue));
+  }
+
+  /**
+   * A BONECO (passive dummy) IS A VICTIM — SIM_PATCH 10 (owner report 2026-12-18: "as penalidades
+   * não estão sendo aplicadas"). Practising defence against a dummy and never seeing the MAJOR
+   * a match would cost is the opposite of practice. The dummy is still never an OFFENDER.
+   */
+  {
+    const w = frame();
+    w.robots[1].passive = true; // blue is a Boneco
+    const out = bill(w, ticks(6.3), press);
+    check('G421 DUMMY: pinning a Boneco for 6.3 s bills 2 MAJORs', out.major.red === 2, String(out.major.red));
+    check('G421 DUMMY: ...and the 40 points go to the Boneco\'s alliance',
+      out.pts.blue === 2 * BB_PTS.foulMajor, String(out.pts.blue));
+  }
+  {
+    const w = frame();
+    w.robots[0].passive = true; // the PRESSER is the dummy: it commits nothing
+    const out = bill(w, ticks(6.3), press);
+    check('G421 DUMMY: a Boneco is never the pinner', out.major.red === 0, String(out.major.red));
+  }
+  {
+    const w = frame();
+    w.robots[1].passive = true;
+    w.simPatch = 9; // a replay recorded before the fix re-runs the old exemption
+    const out = bill(w, ticks(6.3), press);
+    check('G421 DUMMY: a SIM_PATCH 9 replay still bills nothing on a Boneco', out.major.red === 0,
+      String(out.major.red));
+  }
+  // ...and G402: crossing into a Boneco in AUTO is the MAJOR it would be against a real robot.
+  for (const patch of [undefined, 9] as const) {
+    const w = bare([
+      { id: 0, alliance: 'red' },
+      { id: 1, alliance: 'blue' },
+    ], PIN_BUILD);
+    w.match.phase = 'auto';
+    w.match.phaseTimeLeft = 20;
+    if (patch !== undefined) w.simPatch = patch;
+    place(w, 0, 20, -40, 0); // red, deep in blue's half
+    place(w, 1, 40.5, -40, 180); // a blue Boneco it is touching
+    w.robots[1].passive = true;
+    const out = bill(w, 2);
+    if (patch === undefined) {
+      check('G402 DUMMY: crossing into a Boneco in AUTO bills the crosser a MAJOR',
+        out.major.red === 1 && out.pts.blue === BB_PTS.foulMajor, `${out.major.red} / ${out.pts.blue}`);
+      check('G402 DUMMY: ...and the Boneco itself is never billed', out.major.blue === 0, String(out.major.blue));
+    } else {
+      check('G402 DUMMY: a SIM_PATCH 9 replay still bills nothing', out.major.red === 0, String(out.major.red));
+    }
   }
 
   /**

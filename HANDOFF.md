@@ -1,4 +1,13 @@
-# HANDOFF — 2026-12-18b (BIOBUZZ: faltas contra o Boneco passam a contar)
+# HANDOFF — 2026-12-18c (penalidades em produção + deploy automático na VPS)
+
+**State: `main` = `feat/imprecisao-em-movimento-et25vp` = 0634c28, tudo enviado.** `build` e `server:check` passam. `npm test`: só falhas antigas, já presentes no main antes desta sessão — `theme: COLORS.backdrop` e `fieldDims.gen.ts` (o hash de `field-measurements.json` gravado no arquivo gerado não bate; rodar `npm run field-cad`).
+
+- **Penalidades (175eb918) em produção:** site pela Vercel (deploy READY) e servidor de jogo na VPS.
+- **O servidor de jogo agora fica numa VPS da Eletrichost, não no Fly.** Em `/opt/otcsim`, contêiner Docker `otcsim` (imagem `otcsim`, criado com `docker run`, health em `127.0.0.1:8080`). A VPS não tem `npm` no host.
+- **Deploy automático:** `.github/workflows/deploy-vps.yml` roda a cada push no `main` que mexa em `server/`, `src/`, lockfile ou no script, e roda `scripts/vps-deploy.sh` pela conexão SSH: `git pull --ff-only`, reconstrói a imagem, recria o contêiner com o mesmo nome, variáveis, portas, volumes e política de reinício, e volta ao anterior se `/health` não responder. Secrets: `VPS_HOST`, `VPS_USER`, `VPS_PASSWORD` (cadastrados pelo dono). Primeiro deploy real: 0634c28, OK. Testado localmente com Docker, incluindo a volta ao anterior.
+- **Pendente:** a partida 2v2 com 4 agentes (um por robô, regra do dono) não rodou nesta sessão; preenchimento automático dos cartões na revisão do árbitro.
+
+# (anterior) HANDOFF — 2026-12-18b (BIOBUZZ: faltas contra o Boneco passam a contar)
 
 **State: branch `feat/imprecisao-em-movimento`, nada commitado.** `build`, `server:check` e `test:bb` (5189) passam. `npm test` shared: só `theme: COLORS.backdrop` (já falhava desde a troca de paleta Robotech, sem relação).
 

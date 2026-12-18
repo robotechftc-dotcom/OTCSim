@@ -1,3 +1,13 @@
+# HANDOFF — 2026-12-18 (BIOBUZZ: imprecisão de arremesso em movimento)
+
+**State: branch `feat/imprecisao-em-movimento` (saiu de `main`), nada commitado.** `tsc` passa; `test:bb` inteiro passou (5175 checks) e a lane `robot` com os testes novos também (606).
+
+- **Regra:** cada elemento que sai do lançador (turret, twin, dumper, passe) sorteia erro pela velocidade do chassi |r.vel|: ≥ 70 in/s → 65 %; > 30 e < 70 → 35 %; ≤ 30 → nunca. Constantes `BB_MISS_*` em `games/biobuzz/config.ts`; lógica em `bbMotionMiss`/`bbMotionMissChance` (`games/biobuzz/robot.ts`), chamada em todo `releasePollen` do `bbLaunch`. O catapulta 3D sorteia uma vez por arremesso (o balde sai junto).
+- **Erro = desvio de 18–30° para um lado sorteado + componente horizontal × 0,75–0,90** (cai curto e de lado). Não é checado contra a célula: à queima-roupa um "erro" ainda pode entrar.
+- **Determinismo:** sorteio na cadeia semeada do mundo (`world.rngState`); robô a ≤ 30 in/s não sorteia nada. Gated em `SIM_PATCH` 9 (`src/config.ts`), então replays antigos seguem tocando.
+- **Medido (N=2000):** 0 % parado e a 30 in/s, 34,4 % a 50 in/s, 65,5 % a 80 in/s.
+- **Não testado ao vivo** no navegador nem online (servidor Fly precisa do mesmo build, senão cliente e servidor divergem no sorteio).
+
 # HANDOFF — 2026-12-17c (OTC: só BIOBUZZ, tudo em pt-BR, marca "OTC Simulator")
 
 **State: branch `otc-torneio` (e `main`).** `build`, `server:check`, `uiaudit`, `docaudit`, `contrast`, `bundleaudit`, `test:mm`, `test:otc`, `dbtest` passam. `npm test`: só `fieldDims.gen.ts` (já falhava no upstream).

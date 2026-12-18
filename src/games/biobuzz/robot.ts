@@ -2,7 +2,7 @@ import type { Artifact, RobotCommand, RobotSpec, RobotState, Vec2, World } from 
 import { INTAKE_RAIL_T, SIM_DT } from '../../config';
 import type { RobotSolids, SolidShape } from '../../sim/artifactSolids';
 import { debouncedPress } from '../../sim/robot';
-import { clamp, datan2, dcos, dsin, hyp, rot, wrapAngle } from '../../math';
+import { clamp, datan2, dcos, dsin, hyp, nextRandom, rot, wrapAngle } from '../../math';
 import { GRAVITY } from '../../config';
 import {
   BB3_INTAKE_Z,
@@ -16,6 +16,14 @@ import {
   BB_FIRE_BURST_MAX,
   BB_FIRE_INTERVAL,
   BB_FLOWERS,
+  BB_MISS_FAST_CHANCE,
+  BB_MISS_FAST_SPEED,
+  BB_MISS_SLOW_CHANCE,
+  BB_MISS_SLOW_SPEED,
+  BB_MISS_SPEED_MAX,
+  BB_MISS_SPEED_MIN,
+  BB_MISS_YAW_MAX_DEG,
+  BB_MISS_YAW_MIN_DEG,
   bbHead,
   BB_INTAKES,
   BB_LAUNCH_LINE_FRAC,
@@ -787,8 +795,42 @@ export interface BbShot {
  * feed is what a shared hopper physically is — but every exit that is loaded and on target
  * fires on it, so the two turrets of a double start together and each keeps its own 13/s
  * afterwards. The idle guard (clamp forward when the hopper is empty) stops a burst catch-up on
- * refill; `BB_FIRE_BURST_MAX` bounds any that remains. DETERMINISM: no jitter.
+ * refill; `BB_FIRE_BURST_MAX` bounds any that remains. DETERMINISM: the only randomness is the
+ * moving-launch miss (`bbMotionMiss`), drawn on the world's seeded chain.
  */
+/** a chance (0..1) that a launch made with the chassis moving at `speed` in/s goes wide — see
+ * `BB_MISS_FAST_SPEED`'s header. Pure, exported for the smoke lanes. */
+export function bbMotionMissChance(speed: number): number {
+  if (speed >= BB_MISS_FAST_SPEED) return BB_MISS_FAST_CHANCE;
+  if (speed > BB_MISS_SLOW_SPEED) return BB_MISS_SLOW_CHANCE;
+  return 0;
+}
+
+/**
+ * IMPRECISÃO EM MOVIMENTO — `vel` as it leaves, or the same launch thrown wide (rotated in the
+ * plane and short) if this launch's roll says it misses. One roll per LAUNCH, on the world's
+ * seeded chain, so server, client and replay draw the same sequence; a robot at or under
+ * `BB_MISS_SLOW_SPEED` draws nothing at all, which keeps a parked robot's rng untouched.
+ * Gated on `SIM_PATCH` 9: an older replay runs the launch exactly as it was recorded.
+ */
+function bbMotionMiss(world: World, r: RobotState, vel: Vec3): Vec3 {
+  if (!(world.simPatch === undefined || world.simPatch >= 9)) return vel;
+  const p = bbMotionMissChance(hyp(r.vel.x, r.vel.y));
+  if (p <= 0) return vel;
+  const roll = (): number => {
+    const n = nextRandom(world.rngState);
+    world.rngState = n.state;
+    return n.value;
+  };
+  if (roll() >= p) return vel;
+  const side = roll() < 0.5 ? -1 : 1;
+  const yaw = side * (BB_MISS_YAW_MIN_DEG + (BB_MISS_YAW_MAX_DEG - BB_MISS_YAW_MIN_DEG) * roll()) * (Math.PI / 180);
+  const k = BB_MISS_SPEED_MIN + (BB_MISS_SPEED_MAX - BB_MISS_SPEED_MIN) * roll();
+  const c = dcos(yaw);
+  const s = dsin(yaw);
+  return { x: (vel.x * c - vel.y * s) * k, y: (vel.x * s + vel.y * c) * k, z: vel.z };
+}
+
 export function bbLaunch(world: World, r: RobotState, cmd: RobotCommand, enabled: boolean, shot?: BbShot): void {
   const launcher = bbLauncherOf(r.spec, BB_HOOD_DEFAULT_DEG);
   const dumper = launcher.kind === 'dumper';
@@ -842,10 +884,12 @@ export function bbLaunch(world: World, r: RobotState, cmd: RobotCommand, enabled
       // ONE ARM, ONE VELOCITY: every seat leaves on the same vector, so the bucket's own
       // footprint is what arrives at the opening and the cluster cannot collide with itself.
       // The SEAT's own height travels with it — the bucket is two across and two high.
-      for (const st of fling.seats) releasePollen(world, r, fling.vel, target ?? undefined, st.pos, undefined, st.z);
+      // ONE FLING, ONE ROLL: the bucket leaves together, so it goes wide together.
+      const flingVel = bbMotionMiss(world, r, fling.vel);
+      for (const st of fling.seats) releasePollen(world, r, flingVel, target ?? undefined, st.pos, undefined, st.z);
     } else if (throws) {
-      // LIFO, each element onto its own converging arc
-      for (const t of throws) releasePollen(world, r, t.vel, target ?? undefined, t.origin);
+      // LIFO, each element onto its own converging arc — and its own miss roll
+      for (const t of throws) releasePollen(world, r, bbMotionMiss(world, r, t.vel), target ?? undefined, t.origin);
     } else {
       // aim assist off and out of range: straight over the edge, a parallel line, lobbed as far
       // as a dumper throws
@@ -856,7 +900,7 @@ export function bbLaunch(world: World, r: RobotState, cmd: RobotCommand, enabled
         releasePollen(
           world,
           r,
-          { x: dir.x * lob.vh, y: dir.y * lob.vh, z: lob.vz },
+          bbMotionMiss(world, r, { x: dir.x * lob.vh, y: dir.y * lob.vh, z: lob.vz }),
           undefined,
           { x: origin.x + perp.x * t * half, y: origin.y + perp.y * t * half },
         );
@@ -887,7 +931,7 @@ export function bbLaunch(world: World, r: RobotState, cmd: RobotCommand, enabled
       // THE HEIGHT TRAVELS WITH THE POINT. `rel.z` is the hood lip at this turret's CURRENT
       // pitch, not `BB_LAUNCH_Z0` — a turret at full elevation releases ~2.1 in lower than one
       // at rest.
-      releasePollen(world, r, rel.vel, undefined, rel.origin, colour, rel.z);
+      releasePollen(world, r, bbMotionMiss(world, r, rel.vel), undefined, rel.origin, colour, rel.z);
       released = true;
     }
     if (!released) break; // nothing left either exit can fire: stop, and leave the clock alone

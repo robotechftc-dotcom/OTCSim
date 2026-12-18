@@ -88,6 +88,7 @@ import {
   BB_TURRET_BRACES,
   BB_TURRET_MOTOR_R,
   BB_TURRET_PLATE_TOP_Z,
+  BB_MISS_YAW_MIN_DEG,
 } from '../../src/games/biobuzz/config';
 import { biobuzzColliders } from '../../src/games/biobuzz/colliders';
 import { bbEvalStart, bbStartBox } from '../../src/games/biobuzz/start';
@@ -110,6 +111,7 @@ import {
   bbFlowerInReach,
   bbFootprint,
   bbLaunch,
+  bbMotionMissChance,
   bbLobThrow,
   bbHopperCap,
   bbMouths,
@@ -1842,6 +1844,68 @@ export function robotChecks(check: Check): void {
         `flew=${w.balls.filter((b) => b.state.kind === 'flight').length} hopper=${r.hopper.length}`,
       );
     }
+  }
+
+  // ── IMPRECISÃO EM MOVIMENTO (dono, 2026-12-18) ───────────────────────────
+  /**
+   * 65 % de chance de erro a ≥ 70 in/s, 35 % acima de 30 e abaixo de 70, nada até 30. Cada
+   * lançamento é comparado com O MESMO lançamento num mundo gêmeo com `simPatch` 8 (onde a regra
+   * não existe): mesma semente, mesma pose, mesma velocidade de chassi, então a única diferença
+   * possível é o desvio sorteado.
+   */
+  {
+    check(
+      'imprecisão: faixas de velocidade',
+      bbMotionMissChance(0) === 0 && bbMotionMissChance(30) === 0 && bbMotionMissChance(30.01) === 0.35 &&
+        bbMotionMissChance(69.99) === 0.35 && bbMotionMissChance(70) === 0.65 && bbMotionMissChance(120) === 0.65,
+    );
+    const target = hiveCellTarget('blue', 'north');
+    const TURRET = { kind: 'turret', mount: 'front', hoodDeg: 75 };
+    /** one turret launch at chassis speed `v`; the flight element's velocity and launch heading */
+    const launch = (seed: number, v: number, patch?: number): { x: number; y: number; z: number } => {
+      const w = mkWorld('free', seed, mech({ launcher: TURRET, lift: null }));
+      if (patch !== undefined) w.simPatch = patch;
+      const r = w.robots[0];
+      emptyHopper(w, r);
+      park(r, 40, 50, Math.PI);
+      r.vel = { x: v, y: 0 };
+      give(w, r, ['yellow']);
+      w.time = 10;
+      r.fireReadyAt = 10;
+      bbLaunch(w, r, cmd({ fire: true }), true, { target, speed: [undefined], lands: [true] });
+      const b = w.balls.find((e) => e.state.kind === 'flight')!;
+      return { x: b.vel.x, y: b.vel.y, z: b.vz };
+    };
+    const N = 2000;
+    const rate = (v: number): { rate: number; minYawDeg: number } => {
+      let missed = 0;
+      let minYaw = Infinity;
+      for (let s = 0; s < N; s++) {
+        const a = launch(1000 + s, v);
+        const b = launch(1000 + s, v, 8);
+        if (Math.abs(a.x - b.x) > 1e-9 || Math.abs(a.y - b.y) > 1e-9) {
+          missed++;
+          minYaw = Math.min(minYaw, Math.abs(wrapAngle(datan2(a.y, a.x) - datan2(b.y, b.x))) * (180 / Math.PI));
+        }
+      }
+      return { rate: missed / N, minYawDeg: minYaw };
+    };
+    const parked = rate(0);
+    const edge = rate(30);
+    const mid = rate(50);
+    const fast = rate(80);
+    check('imprecisão: parado nunca erra', parked.rate === 0, `taxa=${parked.rate}`);
+    check('imprecisão: a exatamente 30 in/s nunca erra', edge.rate === 0, `taxa=${edge.rate}`);
+    check('imprecisão: a 50 in/s erra ~35 %', Math.abs(mid.rate - 0.35) < 0.04, `taxa=${mid.rate.toFixed(3)} (N=${N})`);
+    check('imprecisão: a 80 in/s erra ~65 %', Math.abs(fast.rate - 0.65) < 0.04, `taxa=${fast.rate.toFixed(3)} (N=${N})`);
+    check(
+      'imprecisão: um erro sai pelo menos BB_MISS_YAW_MIN_DEG de lado',
+      fast.minYawDeg >= BB_MISS_YAW_MIN_DEG - 1e-6,
+      `menor desvio=${fast.minYawDeg.toFixed(2)}°`,
+    );
+    const again = launch(4242, 80);
+    const again2 = launch(4242, 80);
+    check('imprecisão: mesma semente, mesmo lançamento (determinístico)', again.x === again2.x && again.y === again2.y && again.z === again2.z);
   }
 
   // ── THE INTAKE RULE ───────────────────────────────────────────────────────

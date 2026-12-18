@@ -2545,6 +2545,31 @@ export const BB_TURRET_SOLVE_PASSES = 4;
  * the long-run rate averages exactly 13/s instead of tick-quantizing to 12 or 15. APPROX. */
 export const BB_FIRE_INTERVAL = 1 / 13;
 
+/**
+ * ⚠️ **IMPRECISÃO EM MOVIMENTO** (dono, 2026-12-18): arremessar com o chassi andando rápido erra.
+ * Cada elemento que sai do lançador (turret, dumper, passe) sorteia, na cadeia SEMEADA do mundo,
+ * se este lançamento vai errar. A chance depende da velocidade do chassi |r.vel| (in/s):
+ *
+ *   |v| ≥ `BB_MISS_FAST_SPEED` (70)               → `BB_MISS_FAST_CHANCE` (65 %)
+ *   `BB_MISS_SLOW_SPEED` (30) < |v| < 70          → `BB_MISS_SLOW_CHANCE` (35 %)
+ *   |v| ≤ 30                                       → nunca erra por isso
+ *
+ * Um lançamento sorteado como erro sai GIRADO no plano por `BB_MISS_YAW_MIN_DEG`..`MAX` (lado
+ * sorteado) e com a componente horizontal multiplicada por `BB_MISS_SPEED_MIN`..`MAX`: cai curto e
+ * de lado, que é o que um tiro em movimento faz. A célula aceita ~20 in de largura; 18° de desvio
+ * já tira ≥ 10 in de lado a 32 in de distância, e o arco curto encurta o alcance em 20–44 %, então
+ * fora de queima-roupa o elemento não entra. Gated em `SIM_PATCH` 9, para replays antigos
+ * continuarem rodando sem isso. APPROX.
+ */
+export const BB_MISS_FAST_SPEED = 70;
+export const BB_MISS_SLOW_SPEED = 30;
+export const BB_MISS_FAST_CHANCE = 0.65;
+export const BB_MISS_SLOW_CHANCE = 0.35;
+export const BB_MISS_YAW_MIN_DEG = 18;
+export const BB_MISS_YAW_MAX_DEG = 30;
+export const BB_MISS_SPEED_MIN = 0.75;
+export const BB_MISS_SPEED_MAX = 0.9;
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ROBOT — chassis envelope
 // ─────────────────────────────────────────────────────────────────────────────

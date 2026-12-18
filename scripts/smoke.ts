@@ -489,6 +489,7 @@ import {
   chainMassFloorBump,
   chainStorageMax,
 } from '../src/games/chain/config';
+import { HOST_STEPS, OTC_REPO, cloneFolder, lanPaths } from '../src/lan/lanOptions';
 import { CHAIN_CATALYST_MOUNTS, CHAIN_INTAKE_MOUNTS, CHAIN_TURRET_POSITIONS, MOUNT_ANGLE, RAIL_DIR, catalystMountOf, catalystMountPositions, catalystSwingOf, isSwingMount, swingAxesFor, intakeMountOf, isEdgePos, isTurreted, mountsClash, shooterMountOf, turretLocal, turretRadius } from '../src/games/chain/mounts';
 
 // the sim now steps a Rapier physics world (robots) — load the WASM before any
@@ -8543,17 +8544,21 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
     );
 
     // the four commands, and that the clone URL is not a second copy of the repo address
+    /* OTC (2026-12-18): the four commands moved to `src/lan/lanOptions.ts` and clone the OTC
+       FORK (`OTC_REPO`), not `LINKS.repo` — that is upstream DSIM, and its `npm run lan` serves
+       a different client from the one OTC players are on. The panel renders them from there. */
+    const lanOpts = readFileSync('src/lan/lanOptions.ts', 'utf8');
     check(
-      'lan guide: the clone command is built from LINKS.repo, not a hardcoded URL',
-      lan.includes('git clone ${LINKS.repo}') && /import \{[^}]*\bLINKS\b[^}]*\} from '\.\.\/seasons'/.test(lan),
+      'lan guide: the clone command is built from OTC_REPO, not a second hardcoded URL',
+      lanOpts.includes('git clone ${OTC_REPO}') && /import \{[^}]*\bHOST_STEPS\b[^}]*\} from '\.\.\/lan\/lanOptions'/.test(lan),
     );
     check(
       'lan guide: the printed command is the one package.json actually defines',
-      lan.includes("cmd: 'npm run lan'") && pkg.scripts?.lan === 'node scripts/lan.mjs',
+      lanOpts.includes("cmd: 'npm run lan'") && pkg.scripts?.lan === 'node scripts/lan.mjs',
     );
     check(
       'lan guide: `npm ci` (the lockfile is committed; a host is not resolving versions)',
-      lan.includes("cmd: 'npm ci'"),
+      lanOpts.includes("cmd: 'npm ci'"),
     );
     check('lan guide: a dsim-lan bin exists, so a one-liner stays possible later',
       pkg.bin?.['dsim-lan'] === 'scripts/lan.mjs');
@@ -30185,6 +30190,75 @@ const scoreScreenCharged = (x: { dodges: DodgeReport[]; behaviour: ScoreScreenBe
       back !== null && after === before,
       JSON.stringify({ back: back !== null, before, after }),
     );
+  }
+}
+
+
+/* LAN PLAY (OTC, 2026-12-18): the entry is always on, the panel offers what the server can do,
+   and a code-joined custom room — what a LAN server runs — plays a 2v2 in all three games. */
+{
+  const noRdv = lanPaths({ rendezvous: false, desktop: false });
+  check(
+    'lan otc: with no rendezvous (the OTC VPS) the code paths are not offered and the address field is open',
+    !noRdv.tabHost && !noRdv.codeJoin && noRdv.addressOpen && noRdv.terminalHost,
+    JSON.stringify(noRdv),
+  );
+  const rdv = lanPaths({ rendezvous: true, desktop: true });
+  check(
+    'lan otc: a server that introduces players offers tab hosting + code join, address behind the disclosure',
+    rdv.tabHost && rdv.codeJoin && !rdv.addressOpen && rdv.desktopHost,
+    JSON.stringify(rdv),
+  );
+  check('lan otc: the desktop host button follows the bridge alone', lanPaths({ rendezvous: false, desktop: true }).desktopHost);
+  check(
+    'lan otc: the terminal steps clone the OTC fork and cd into the folder the clone creates',
+    HOST_STEPS[0].cmd === `git clone ${OTC_REPO}` &&
+      HOST_STEPS[1].cmd === 'cd OTCSim' &&
+      cloneFolder('https://x/y/OTCSim.git') === 'OTCSim' &&
+      cloneFolder('https://x/y/z/') === 'z' &&
+      HOST_STEPS[3].cmd === 'npm run lan',
+    JSON.stringify(HOST_STEPS),
+  );
+  const envSrc = readFileSync('src/net/env.ts', 'utf8');
+  check(
+    'lan otc: the LAN entry is ON unless the build says VITE_LAN_ENABLED=0',
+    /VITE_LAN_ENABLED as string \| undefined\)\?\.trim\(\) !== '0'/.test(envSrc),
+  );
+  const modes = readFileSync('src/ui/ModeSelect.tsx', 'utf8');
+  check('lan otc: the Play screen tile reads "Jogar em LAN" and says it is not ranked', /Jogar em LAN/.test(modes) && /Não conta para o ranking/.test(modes));
+  const panel = readFileSync('src/ui/LanPanel.tsx', 'utf8');
+  check(
+    'lan otc: the panel reads the rendezvous from the server caps, starting closed',
+    /const \[rendezvous, setRendezvous\] = useState\(false\);/.test(panel) && /setRendezvous\(c\.includes\('lan'\)\)/.test(panel),
+  );
+  check('lan otc: hosting on this computer from the desktop app is not gated on an account', !/disabled=\{hostBusy \|\| !signedIn\}/.test(panel));
+
+  for (const game of ['decode', 'chain', 'biobuzz'] as const) {
+    if (serverPhysics(simModuleFor(game)) === '3d') await initPhysics3d();
+    const ids = ['red', 'red2', 'blue', 'blue2'];
+    const sent: Record<string, ServerMsg[]> = {};
+    const outcomes: MatchOutcome[] = [];
+    const room = new Room(`lan-2v2-${game}`, () => {}, { kind: 'versus', game }, (o) => { outcomes.push(o); });
+    for (const id of ids) {
+      sent[id] = [];
+      room.add({
+        id, send: (m) => sent[id].push(m),
+        player: { clientId: id, name: id, teamName: 'T', teamNumber: 1, alliance: id.startsWith('red') ? 'red' : 'blue', startIndex: 0, ready: false, spec: { ...DEFAULT_SPEC }, assists: { ...DEFAULT_ASSISTS } },
+        connected: true, disconnectAt: 0, caps: ['strategy', 'seat', 'bb3d'],
+      } as Client);
+    }
+    const host = ids.find((id) => sent[id].some((m) => m.t === 'roster' && (m as { hostId?: string }).hostId === id)) ?? 'red';
+    for (const id of ids) if (id !== host) room.onMessage(id, { t: 'update', patch: { ready: true } });
+    room.onMessage(host, { t: 'start' });
+    room.advanceForTest(30);
+    const w = room.worldForTest();
+    const started = ids.every((id) => sent[id].some((m) => m.t === 'matchStart'));
+    check(
+      `lan otc: a custom (code/LAN) room starts a 2v2 ${game} match for all four drivers`,
+      started && !!w && w.robots.length === 4 && (w.game ?? 'decode') === game,
+      JSON.stringify({ started, robots: w?.robots.length, game: w?.game, errs: ids.flatMap((id) => sent[id].filter((m) => m.t === 'error')) }),
+    );
+    room.stop?.();
   }
 }
 

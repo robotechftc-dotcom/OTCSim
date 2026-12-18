@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LINKS } from '../seasons';
 import type { GameId } from '../games/types';
 import { desktop, type LanHostStatus } from '../desktop';
 import { LanHost, type HostHealth } from '../lan/hostRuntime';
@@ -7,6 +6,7 @@ import { joinLanRoom } from '../lan/joinLan';
 import { setPendingLanRoom } from '../lan/pending';
 import { setTabHosting } from '../lan/hosting';
 import { keepHostedRoom, takeHostedRoom } from '../lan/hostKeeper';
+import { HOST_STEPS, lanPaths } from '../lan/lanOptions';
 import { generateRoomCode, normalizeRoomCode } from '../net/roomCode';
 import { serverCaps } from '../net/api';
 import type { RoomInvite } from '../net/api';
@@ -48,24 +48,6 @@ import { RoomFriendsLayout } from './Lobby';
  * modeled on (`Lobby.tsx`'s `phase === 'entry'`). LAN has one machine; offering a region
  * would be offering a choice that does not exist.
  */
-/**
- * THE FOUR COMMANDS, in the order a person types them.
- *
- * `git clone` rather than `npx github:...`, which would be one line instead of four. The
- * one-liner needs this package to carry a `prepare` script so npm builds it after cloning,
- * and `prepare` ALSO runs on every ordinary `npm install` — so every contributor would pay a
- * full client build on every install to save a host three lines once. The `bin` entry
- * (`dsim-lan`) exists so the one-liner can be added later if that trade ever changes.
- *
- * `npm ci` rather than `npm install`: the lockfile is committed, and a host is not trying to
- * resolve new versions, they are trying to run the thing.
- */
-const HOST_STEPS = [
-  { what: 'Clone o código', cmd: `git clone ${LINKS.repo}` },
-  { what: 'Abra a raiz do código', cmd: 'cd dsim' },
-  { what: 'Instale uma vez', cmd: 'npm ci' },
-  { what: 'Hospedar', cmd: 'npm run lan' },
-] as const;
 export function LanPanel({
   signedIn,
   game,
@@ -165,16 +147,26 @@ export function LanPanel({
    * cursor already moving toward it.
    */
   const [anonHostOk, setAnonHostOk] = useState(false);
+  /**
+   * DOES THE GAME SERVER INTRODUCE LAN PLAYERS? (`lan` in its caps — `LAN_SIGNALLING`.)
+   *
+   * Only then can a room be hosted in this tab or joined by code. The OTC server does not, so
+   * without this the screen led with a HOSPEDAR SALA that was refused with "LAN is closed".
+   * Starts FALSE: the address paths, which need no cloud, are what shows until the read lands.
+   */
+  const [rendezvous, setRendezvous] = useState(false);
   useEffect(() => {
     let alive = true;
     void serverCaps().then((c) => {
       if (alive) setAnonHostOk(c.includes('lanAnon'));
+      if (alive) setRendezvous(c.includes('lan'));
     });
     return () => {
       alive = false;
     };
   }, []);
   const mayTabHost = signedIn || anonHostOk;
+  const paths = lanPaths({ rendezvous, desktop: !!desktop()?.lan });
 
   /**
    * LEAVING THIS SCREEN STOPS HOSTING — **unless the host is leaving it to go and PLAY.**
@@ -444,6 +436,11 @@ export function LanPanel({
                 Conectado a <b>{lanServerUrl().replace(/^wss?:\/\//, '')}</b>
               </p>
               <div className="ds-actions">
+                {/* A guest who opened the host's address is ALREADY connected (`lanAdopt`), so
+                    the one thing left to do is go and create or join a room on that server. */}
+                <button className="ds-cta" onClick={() => onConnected(undefined, undefined, name)}>
+                  IR PARA A SALA
+                </button>
                 <button className="ds-btn" onClick={leave}>
                   Desconectar
                 </button>
@@ -488,7 +485,12 @@ export function LanPanel({
                     people it is the only one they can use: the desktop app needs a download
                     and the terminal needs Node and git, and neither exists on a school
                     Chromebook. */}
-                {!tabHost && (
+                {!paths.tabHost && !tabHost && (
+                  <p className="ds-hint">
+                    Uma aba do navegador não consegue ser o servidor. O anfitrião roda o servidor de jogo neste computador, pelo app de desktop ou pelo terminal (abaixo), e os outros jogadores abrem no navegador o endereço que ele mostra. Funciona sem internet.
+                  </p>
+                )}
+                {paths.tabHost && !tabHost && (
                   <>
                     <p className="ds-hint">
                       Precisa de internet por um momento no começo para os jogadores se encontrarem. Depois disso a partida fica na sua rede.
@@ -542,6 +544,8 @@ export function LanPanel({
                     room and an ADDRESS reaches a machine running the server. The code is
                     primary because it is the one that needs nothing explained; the address
                     path is tucked behind the disclosure below for the no-internet case. */}
+                {paths.codeJoin && (
+                  <>
                 <label className="ds-field">
                   <span className="cap">Código da sala</span>
                   <input
@@ -563,10 +567,19 @@ export function LanPanel({
                   </button>
                 </div>
 
+                {paths.codeJoin && (
                 <button className="ds-btn ghost small" onClick={() => setAddrOpen((v) => !v)}>
                   {addrOpen ? 'Esconder' : 'Vai entrar num servidor hospedado pelo terminal?'}
                 </button>
-                {addrOpen && (
+                )}
+                  </>
+                )}
+                {!paths.codeJoin && (
+                  <p className="ds-hint">
+                    Digite o endereço que aparece na tela do anfitrião. Os dois computadores precisam estar na mesma rede.
+                  </p>
+                )}
+                {(addrOpen || paths.addressOpen) && (
                   <>
                     <label className="ds-field">
                       <span className="cap">Endereço do anfitrião</span>
@@ -595,6 +608,11 @@ export function LanPanel({
                       <button className="ds-cta" onClick={join}>
                         CONECTAR
                       </button>
+                      {openInstead && (
+                        <a className="ds-btn" href={openInstead} target="_blank" rel="noopener noreferrer">
+                          Abrir endereço
+                        </a>
+                      )}
                       {openInstead && (
                         <button className="ds-btn" onClick={() => copy(openInstead)}>
                           {copied === openInstead ? 'Copiado' : 'Copiar endereço'}
@@ -628,40 +646,23 @@ export function LanPanel({
                   GUESTS ARE UNAFFECTED either way, which is the part people assume wrong:
                   only the HOST needs any of this. `docs/lan-selfhost.md` carries the long
                   version. ---------------------------------------------------------------- */}
-              <div className="ds-panel ds-panel-body stack">
-                <p className="ds-lan-state">Hospedar sem navegador</p>
-                <p className="ds-hint">
-                  Roda o servidor de jogo pelo terminal, então funciona sem nenhuma internet. Os jogadores entram pelo endereço em vez de um código. Precisa de Node.js e Git, no macOS, Windows ou Linux.
-                </p>
-                <ol className="ds-lan-steps">
-                  {HOST_STEPS.map((step) => (
-                    <li key={step.cmd}>
-                      <span className="s">{step.what}</span>
-                      <button className="ds-lan-url compact" onClick={() => copy(step.cmd)} title="Copiar">
-                        <span className="u">{step.cmd}</span>
-                        <span className="c">{copied === step.cmd ? 'Copiado' : 'Copiar'}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-                <p className="ds-hint">
-                  Ele mostra os endereços para compartilhar e hospeda até você apertar Ctrl-C. A primeira vez leva um minuto para compilar. Os jogadores não instalam nada.
-                </p>
-              </div>
-
               {bridge?.lan && (
                 <div className="ds-panel ds-panel-body stack">
                   {!running && (
                     <>
                       <p className="ds-hint">
-                        Inicia um servidor de jogo neste computador. Os jogadores abrem no navegador o endereço que ele mostra.
+                        Inicia um servidor de jogo neste computador. Os jogadores abrem no navegador o endereço que ele mostra. Funciona sem internet.
                       </p>
+                      {/* OTC: NO SIGN-IN GATE HERE. This server runs on this computer with no
+                          internet at all, which is the point of it; requiring an account only
+                          decided whether the replay is filed afterwards, and a signed-out host's
+                          match simply stays on this device (`keepLanRun` drains when they sign in). */}
                       {!signedIn && (
-                        <p className="ds-hint warn">Entre para hospedar. As partidas são salvas na sua conta.</p>
+                        <p className="ds-hint">Sem entrar numa conta, as partidas ficam só neste computador.</p>
                       )}
                       {hostErr && <p className="ds-form-err">⚠ {hostErr}</p>}
                       <div className="ds-actions">
-                        <button className="ds-cta" disabled={hostBusy || !signedIn} onClick={startHost}>
+                        <button className="ds-cta" disabled={hostBusy} onClick={startHost}>
                           {hostBusy ? 'INICIANDO…' : 'HOSPEDAR SALA'}
                         </button>
                       </div>
@@ -728,6 +729,27 @@ export function LanPanel({
                   )}
                 </div>
               )}
+
+              <div className="ds-panel ds-panel-body stack">
+                <p className="ds-lan-state">Hospedar sem navegador</p>
+                <p className="ds-hint">
+                  Roda o servidor de jogo pelo terminal, então funciona sem nenhuma internet. Os jogadores entram pelo endereço em vez de um código. Precisa de Node.js e Git, no macOS, Windows ou Linux.
+                </p>
+                <ol className="ds-lan-steps">
+                  {HOST_STEPS.map((step) => (
+                    <li key={step.cmd}>
+                      <span className="s">{step.what}</span>
+                      <button className="ds-lan-url compact" onClick={() => copy(step.cmd)} title="Copiar">
+                        <span className="u">{step.cmd}</span>
+                        <span className="c">{copied === step.cmd ? 'Copiado' : 'Copiar'}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                <p className="ds-hint">
+                  Ele mostra os endereços para compartilhar e hospeda até você apertar Ctrl-C. A primeira vez leva um minuto para compilar. Os jogadores não instalam nada.
+                </p>
+              </div>
             </>
           )}
         </div>

@@ -389,8 +389,16 @@ export const SUPPORT_ENABLED =
  * laptop sets to become a LAN server. It has never been set on a cloud deployment and is
  * not affected by any of this.
  */
+/*
+ * ⚠️ OTC: ON BY DEFAULT (2026-12-18). The OTC game server (the VPS) sets neither
+ * `LAN_SIGNALLING` nor `LAN_UPLOADS`, so reading the switch from the server kept the whole
+ * feature dark — and the path a venue actually needs, a game server on a laptop on the same
+ * network (`npm run lan` or the desktop app), needs NOTHING from the cloud. The entry points
+ * are therefore always shown; `VITE_LAN_ENABLED=0` still hides them. What the server says now
+ * only decides whether the TAB-hosted (code) path is offered — see `LanPanel`'s `rendezvous`.
+ */
 const LAN_BUILD_ENABLED =
-  (import.meta.env.VITE_LAN_ENABLED as string | undefined)?.trim() === '1';
+  (import.meta.env.VITE_LAN_ENABLED as string | undefined)?.trim() !== '0';
 
 /**
  * THE RUNTIME HALF OF THE SAME SWITCH, and the reason this is no longer a plain const.

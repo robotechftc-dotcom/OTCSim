@@ -15,6 +15,7 @@ import { LocalPlayersPicker } from './LocalPlayersPicker';
  */
 export function ModeSelect({
   multiplayer,
+  rooms = multiplayer,
   signedIn,
   onLan,
   activeGame,
@@ -34,6 +35,13 @@ export function ModeSelect({
   onSettings,
 }: {
   multiplayer: boolean;
+  /**
+   * A CUSTOM ROOM can be opened: the cloud server, OR a LAN server this page is connected to
+   * (`roomServerConfigured`). Not the same as `multiplayer`: a client built with no cloud URL —
+   * which is exactly what `npm run lan` serves to guests from a fresh clone — still plays rooms
+   * on the LAN server it was served by. Ranked, records and tournaments stay on `multiplayer`.
+   */
+  rooms?: boolean;
   signedIn: boolean;
   /** show the "Compete · online" tileset (ranked + records). Off inside a Discord
    * Activity, which has no account (auth is CSP-blocked in the embed) and is meant
@@ -104,7 +112,7 @@ export function ModeSelect({
       {/* NO GAME SERVER is said ONCE, as the page's sub-line, not as a "Needs the game server"
           line on each of the five online tiles (design review 02-04). `multiplayer` is a
           build-time flag, so in practice only dev and audit builds ever show this. */}
-      {!multiplayer && (
+      {!multiplayer && !rooms && (
         <p className="ds-sub" role="status">
           O jogo on-line não está disponível: esta versão não tem servidor de jogo.
         </p>
@@ -229,7 +237,7 @@ export function ModeSelect({
               </span>
             </button>
           )}
-          <button className="ds-tile" onClick={onCustomRoom} disabled={!multiplayer}>
+          <button className="ds-tile" onClick={onCustomRoom} disabled={!rooms}>
             <span>
               <span className="t">Sala personalizada</span>
             </span>
@@ -281,7 +289,8 @@ export function ModeSelect({
           <div className="ds-tiles">
             <button className="ds-tile" onClick={onLan}>
               <span>
-                <span className="t">Criar ou entrar</span>
+                <span className="t">Jogar em LAN</span>
+                <span className="d">Crie ou entre numa sala com computadores da mesma rede. Não conta para o ranking.</span>
               </span>
             </button>
           </div>

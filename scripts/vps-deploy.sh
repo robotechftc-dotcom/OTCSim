@@ -86,7 +86,59 @@ restart() {
     fi
   fi
 
+  # Último recurso: o processo do servidor rodando solto (nohup, screen, tmux, à mão).
+  # Guarda o comando, a pasta e as variáveis de ambiente dele, encerra e sobe de novo igual.
+  pid=""
+  for p in $(pgrep -f 'server/index\.ts|dist-server/index\.js|server:start|server:prod' 2>/dev/null); do
+    [ "$p" = "$$" ] && continue
+    cmd=$(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null || true)
+    case "$cmd" in *bash\ -s*|*vps-deploy*|*pgrep*) continue ;; esac
+    case "$cmd" in *node*|*tsx*|*npm*) pid=$p; break ;; esac
+  done
+  if [ -n "$pid" ]; then
+    # Sobe até o processo raiz da árvore do servidor (npm -> sh -> node), sem passar do shell/login.
+    while :; do
+      pp=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+      { [ -z "$pp" ] || [ "$pp" -le 1 ]; } && break
+      pcmd=$(tr '\0' ' ' < /proc/$pp/cmdline 2>/dev/null || true)
+      case "$pcmd" in *node*|*tsx*|*npm*) pid=$pp ;; *) break ;; esac
+    done
+    cwd=$(readlink /proc/$pid/cwd)
+    mapfile -d '' envv < /proc/$pid/environ
+    # O npm reescreve a própria linha de comando, então não dá para repeti-la; relança pelo tipo.
+    alltree=$(for q in $pid $(pgrep -P "$pid") $(for c in $(pgrep -P "$pid"); do pgrep -P "$c"; done); do
+      tr '\0' ' ' < /proc/$q/cmdline 2>/dev/null; echo; done)
+    echo "==> processo do servidor: pid $pid em $cwd"
+    npm ci --no-audit --no-fund
+    if printf '%s' "$alltree" | grep -q 'dist-server\|server:prod'; then
+      npm run server:build
+      argv=(node dist-server/index.js)
+    else
+      argv=(npx tsx server/index.ts)
+    fi
+    echo "    relançando: ${argv[*]}"
+    # Encerra a árvore inteira (npm -> sh -> node): matar só o npm deixa o node segurando a porta.
+    tree() { echo "$1"; for c in $(pgrep -P "$1" 2>/dev/null); do tree "$c"; done; }
+    pids=$(tree "$pid")
+    kill $pids 2>/dev/null || true
+    for i in $(seq 1 20); do
+      alive=""; for q in $pids; do kill -0 "$q" 2>/dev/null && alive=1; done
+      [ -z "$alive" ] && break; sleep 0.5
+    done
+    kill -9 $pids 2>/dev/null || true
+    log="$VPS_PATH/server.log"
+    # exec + todas as saídas redirecionadas: nada fica segurando a conexão SSH aberta.
+    ( cd "$cwd" && exec setsid env -i "${envv[@]}" nohup "${argv[@]}" ) >>"$log" 2>&1 < /dev/null &
+    disown
+    echo "    reiniciado; saída em $log"
+    return
+  fi
+
   echo "ERRO: não sei como o servidor roda aqui. Defina VPS_RESTART_CMD (secret do GitHub)." >&2
+  echo "---- diagnóstico ----" >&2
+  ps -eo pid,ppid,user,cmd 2>/dev/null | grep -Ei 'node|tsx|npm|docker|pm2' | grep -v grep >&2 || true
+  command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}} {{.Image}} {{.Status}}' >&2 || true
+  ls -la "$VPS_PATH" >&2 || true
   exit 1
 }
 

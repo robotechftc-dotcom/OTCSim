@@ -52,7 +52,8 @@
     "field-cad": "node scripts/field-cad.mjs",
     "element-cad": "node scripts/field-cad/elements.mjs",
     "hive-calibrate": "tsx scripts/hive-calibrate.ts",
-    "test:otc": "tsx scripts/otcsmoke.ts && tsx scripts/otcdbtest.ts && tsx scripts/otcroomtest.ts"
+    "test:otc": "tsx scripts/otcsmoke.ts && tsx scripts/otcdbtest.ts && tsx scripts/otcroomtest.ts",
+    "lan:addrprobe": "electron scripts/lanaddrprobe.cjs"
   },
   "build": {
     "appId": "com.decodesim.app",

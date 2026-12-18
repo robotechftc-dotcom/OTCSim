@@ -69,6 +69,30 @@
       ],
       "port": 5186,
       "autoPort": false
+    },
+    {
+      "name": "game-server",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "server/index.ts"
+      ],
+      "port": 8787,
+      "autoPort": false
+    },
+    {
+      "name": "dev-net",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--mode",
+        "localnet",
+        "--port",
+        "5190",
+        "--strictPort"
+      ],
+      "port": 5190,
+      "autoPort": false
     }
   ]
 }

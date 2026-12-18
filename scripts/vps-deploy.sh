@@ -49,6 +49,108 @@ git merge --ff-only "origin/$BRANCH"
 after=$(git rev-parse HEAD)
 echo "    $before -> $after"
 
+# ---------------------------------------------------------------- Docker
+# O contêiner do servidor: o que roda dist-server/index.js ou server/index.ts.
+find_container() {
+  local id
+  for id in $(docker ps -q); do
+    if docker top "$id" 2>/dev/null | grep -q 'dist-server/index\.js\|server/index\.ts'; then
+      echo "$id"; return
+    fi
+  done
+}
+
+# Porta do host que leva à porta interna do servidor, para a checagem de /health.
+host_port() {
+  docker inspect -f '{{range $p, $b := .HostConfig.PortBindings}}{{range $b}}{{.HostPort}}{{"\n"}}{{end}}{{end}}' "$1" \
+    | grep -m1 . || true
+}
+
+wait_health() {
+  local url=$1 i
+  for i in $(seq 1 30); do
+    curl -fsS -o /dev/null "$url" && return 0
+    sleep 2
+  done
+  return 1
+}
+
+restart_docker() {
+  local id=$1 dir proj files svc
+  dir=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$id")
+  if [ -n "$dir" ]; then
+    proj=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$id")
+    files=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$id")
+    svc=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' "$id")
+    echo "==> docker compose (projeto $proj, serviço $svc em $dir): reconstruindo e subindo"
+    local fargs=() f
+    IFS=',' read -ra fl <<< "$files"
+    for f in "${fl[@]}"; do fargs+=(-f "$f"); done
+    (cd "$dir" && docker compose -p "$proj" "${fargs[@]}" up -d --build "$svc")
+    hp=$(host_port "$(docker compose -p "$proj" "${fargs[@]}" ps -q "$svc" 2>/dev/null | head -1)")
+    [ -z "${VPS_HEALTH_URL:-}" ] && [ -n "$hp" ] && VPS_HEALTH_URL="http://127.0.0.1:$hp/health"
+    return 0
+  fi
+
+  # Contêiner criado com `docker run`: reconstrói a imagem a partir do checkout e recria o
+  # contêiner com o mesmo nome, variáveis, portas, volumes, rede e política de reinício.
+  local name img
+  name=$(docker inspect -f '{{.Name}}' "$id" | sed 's#^/##')
+  img=$(docker inspect -f '{{.Config.Image}}' "$id")
+  echo "==> docker: contêiner $name (imagem $img); reconstruindo a imagem a partir de $VPS_PATH"
+  docker build -t "$img" "$VPS_PATH"
+
+  local args=(-d --name "$name") line
+  while IFS= read -r line; do [ -n "$line" ] && args+=(-e "$line"); done \
+    < <(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id")
+  while IFS= read -r line; do
+    [ -z "$line" ] && continue
+    args+=(-p "${line#:}")
+  done < <(docker inspect -f '{{range $p, $b := .HostConfig.PortBindings}}{{range $b}}{{.HostIp}}:{{.HostPort}}:{{$p}}{{"\n"}}{{end}}{{end}}' "$id")
+  while IFS=' ' read -r typ src dst vname; do
+    case "$typ" in
+      bind) args+=(-v "$src:$dst") ;;
+      volume) args+=(-v "$vname:$dst") ;;
+    esac
+  done < <(docker inspect -f '{{range .Mounts}}{{.Type}} {{.Source}} {{.Destination}} {{.Name}}{{"\n"}}{{end}}' "$id")
+  local rp rc net
+  rp=$(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$id")
+  rc=$(docker inspect -f '{{.HostConfig.RestartPolicy.MaximumRetryCount}}' "$id")
+  case "$rp" in
+    ''|no) ;;
+    on-failure) args+=(--restart "on-failure:${rc:-0}") ;;
+    *) args+=(--restart "$rp") ;;
+  esac
+  net=$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$id")
+  case "$net" in ''|default|bridge) ;; *) args+=(--network "$net") ;; esac
+
+  local hp url
+  hp=$(host_port "$id")
+  if [ "$net" = host ]; then
+    hp=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id" | sed -n 's/^PORT=//p' | head -1)
+  fi
+  url="${VPS_HEALTH_URL:-http://127.0.0.1:${hp:-8080}/health}"
+  VPS_HEALTH_URL=$url
+
+  # Troca segura: o antigo é parado e guardado; se o novo não responder, ele volta.
+  local old="${name}-anterior"
+  docker rm -f "$old" >/dev/null 2>&1 || true
+  docker rename "$id" "$old"
+  docker stop "$old" >/dev/null
+  if docker run "${args[@]}" "$img" >/dev/null && wait_health "$url"; then
+    docker rm "$old" >/dev/null
+    docker image prune -f >/dev/null 2>&1 || true
+    echo "    contêiner $name recriado"
+  else
+    echo "ERRO: o contêiner novo não subiu; voltando ao anterior." >&2
+    docker logs --tail 40 "$name" >&2 2>&1 || true
+    docker rm -f "$name" >/dev/null 2>&1 || true
+    docker rename "$old" "$name"
+    docker start "$name" >/dev/null
+    exit 1
+  fi
+}
+
 restart() {
   if [ -n "${VPS_RESTART_CMD:-}" ]; then
     echo "==> reiniciando com VPS_RESTART_CMD"
@@ -56,10 +158,17 @@ restart() {
     return
   fi
 
-  if command -v docker >/dev/null 2>&1 && ls docker-compose.y*ml compose.y*ml >/dev/null 2>&1; then
-    echo "==> docker compose: reconstruindo e subindo"
-    docker compose up -d --build
-    return
+  if command -v docker >/dev/null 2>&1 && docker ps >/dev/null 2>&1; then
+    cid=$(find_container)
+    if [ -n "$cid" ]; then
+      restart_docker "$cid"
+      return
+    fi
+    if ls docker-compose.y*ml compose.y*ml >/dev/null 2>&1; then
+      echo "==> docker compose: reconstruindo e subindo"
+      docker compose up -d --build
+      return
+    fi
   fi
 
   if command -v pm2 >/dev/null 2>&1 && pm2 jlist 2>/dev/null | grep -q '"name"'; then
@@ -95,7 +204,7 @@ restart() {
     case "$cmd" in *bash\ -s*|*vps-deploy*|*pgrep*) continue ;; esac
     case "$cmd" in *node*|*tsx*|*npm*) pid=$p; break ;; esac
   done
-  if [ -n "$pid" ]; then
+  if [ -n "$pid" ] && command -v npm >/dev/null 2>&1; then
     # Sobe até o processo raiz da árvore do servidor (npm -> sh -> node), sem passar do shell/login.
     while :; do
       pp=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
@@ -146,12 +255,9 @@ restart
 
 url="${VPS_HEALTH_URL:-http://127.0.0.1:${PORT:-8787}/health}"
 echo "==> conferindo $url"
-for i in $(seq 1 30); do
-  if curl -fsS -o /dev/null "$url"; then
-    echo "OK: servidor no ar em $after"
-    exit 0
-  fi
-  sleep 2
-done
+if wait_health "$url"; then
+  echo "OK: servidor no ar em $after"
+  exit 0
+fi
 echo "ERRO: $url não respondeu em 60 s depois do reinício." >&2
 exit 1

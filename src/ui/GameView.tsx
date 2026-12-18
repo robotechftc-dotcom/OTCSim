@@ -1177,8 +1177,15 @@ function Hud({
               a new driver could not learn what two amber rings meant. The word is `aria-hidden`
               because the glyph's own `aria-label` already says it in full. This card is NOT in
               `[data-hud-band]`, so a word here never re-frames the 3D field. */}
-          {(hud.frontFlipped || hud.butterflyMode || hud.card) && (
+          {(hud.frontFlipped || hud.butterflyMode || hud.card || hud.localPlayers) && (
             <div className="sub-hud">
+              {/* TWO PEOPLE ON THIS COMPUTER: who drives on what, and a warning chip the moment a
+                  player's controller is gone (their robot stands still until one comes back) */}
+              {hud.localPlayers?.map((p) => (
+                <span key={p.label} className={`chip ${p.ok ? 'on' : 'warn'}`}>
+                  {p.label.toUpperCase()} · {p.device.toUpperCase()}
+                </span>
+              ))}
               {hud.frontFlipped && (
                 <span className="sub-hud-item">
                   <span className="reversed-icon" role="img" aria-label="Frente invertida: pilotagem ao contrário." />

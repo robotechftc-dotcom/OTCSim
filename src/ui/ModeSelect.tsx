@@ -5,6 +5,8 @@ import { useLanEnabled } from './useLanEnabled';
 import { discordInstanceId, inDiscordActivity, roomCodeForInstance } from '../net/discordActivity';
 import { markTutorialSeen, tutorialSeen } from '../tutorial/flag';
 import type { GameId } from '../games/types';
+import type { GameSettings } from '../types';
+import { LocalPlayersPicker } from './LocalPlayersPicker';
 
 /**
  * Game-mode select — reached from PLAY. These are the tiles that used to live on
@@ -28,6 +30,8 @@ export function ModeSelect({
   compete = true,
   onTutorial,
   game,
+  settings,
+  onSettings,
 }: {
   multiplayer: boolean;
   signedIn: boolean;
@@ -62,6 +66,9 @@ export function ModeSelect({
   /** the season the offer is for: the seen flag is kept PER GAME (design review 12-12).
    *  Absent ⇒ the legacy reading, "has this device been through any tutorial". */
   game?: GameId;
+  /** the settings the two-local-players picker reads and writes (absent ⇒ no picker) */
+  settings?: GameSettings;
+  onSettings?: (s: GameSettings) => void;
 }) {
   const lanOn = useLanEnabled();
   /**
@@ -164,6 +171,9 @@ export function ModeSelect({
           </button>
         </div>
       </section>
+
+      {/* TWO PEOPLE ON THIS COMPUTER — right under the two tiles it applies to */}
+      {settings && onSettings && <LocalPlayersPicker settings={settings} onChange={onSettings} />}
 
       {/* Online — ranked + score-attack records (need the game server / sign-in) */}
       {compete && (

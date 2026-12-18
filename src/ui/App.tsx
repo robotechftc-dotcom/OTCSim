@@ -2235,6 +2235,8 @@ export function App() {
       {screen === 'modes' && (
         <ModeSelect
           game={settings.game}
+          settings={settings}
+          onSettings={update}
           multiplayer={multiplayer}
           signedIn={signedIn}
           activeGame={activeGame ? { kind: activeGame.kind } : null}

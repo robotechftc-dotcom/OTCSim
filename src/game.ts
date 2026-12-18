@@ -50,6 +50,7 @@ import { practiceSaveDecision } from './replaySavePolicy';
 import { readRenderStats } from './perfStats';
 import { robotInLaunchZone } from './sim/robot';
 import { InputManager } from './input/input';
+import { playerLabel, stickToScreenFrame } from './input/localPlayers';
 import { effectiveBindings, type ControlBindings } from './input/bindings';
 import { Renderer } from './render/renderer';
 import { MatchAudio } from './audio';
@@ -422,6 +423,10 @@ export interface HudSnapshot {
   powerDraw: number;
   inLaunchZone: boolean;
   gamepadConnected: boolean;
+  /** TWO PEOPLE ON THIS COMPUTER: one line per player — who, on which device, and whether that
+   *  device is actually there (a controller that came unplugged reads `ok: false`). Null with one
+   *  player, which is every room. */
+  localPlayers: { label: string; device: string; ok: boolean }[] | null;
   /** FALSE while this window is not the one receiving keystrokes — the driver clicked away
    * (in a Discord Activity, onto the chat box beside the iframe) and their keys are going
    * somewhere else while the match runs on without them. `Keyboard` has always cleared its
@@ -489,7 +494,15 @@ export class GameController {
    * `drivers` on the session) needs nothing here.
    */
   private readonly driverName = (robotId: number): string | undefined =>
-    this.session?.driverName?.(robotId);
+    this.session
+      ? this.session.driverName?.(robotId)
+      : this.localRobotId2 === null
+        ? undefined
+        : robotId === this.localRobotId
+          ? playerLabel(1)
+          : robotId === this.localRobotId2
+            ? playerLabel(2)
+            : undefined;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly audio = new MatchAudio();
   private raf = 0;
@@ -560,6 +573,15 @@ export class GameController {
   private frontFlipped = false;
   /** park mode: caps drive command magnitude to settings.parkSpeedPct while on */
   private parked = false;
+  /**
+   * TWO PEOPLE ON THIS COMPUTER (`src/input/localPlayers.ts`). `localP2` is decided once, in the
+   * constructor: solo only (a room is one player per client), never the tutorial, and only when
+   * the player asked for two. `localRobotId2` is player 2's robot in the CURRENT world (set by
+   * `makeWorld`), and `p2Drive` their own flip/park state.
+   */
+  private readonly localP2: boolean = false;
+  private localRobotId2: number | null = null;
+  private p2Drive = { flipped: false, parked: false };
   // action-SFX edge trackers per robot id, in TICKS (seeded in seedActionAudio)
   private prevFireTick: Record<number, number> = {};
   private prevIntakeTick: Record<number, number> = {};
@@ -984,6 +1006,9 @@ export class GameController {
      */
     this.bindings = effectiveBindings(settings.bindings, this.gameId);
     this.input = new InputManager(this.bindings);
+    // TWO LOCAL PLAYERS — solo only, never a lesson (see `localP2`)
+    this.localP2 = !session && !opts?.tutorial && settings.localPlayers?.count === 2;
+    this.input.setLocalPlayers(this.localP2 ? (settings.localPlayers ?? null) : null);
 
     // NO mobile assist override. A touch device used to have autoFire/autoIntake FORCED on
     // here, which dates from before every assist defaulted on and before they lived on the
@@ -1177,7 +1202,8 @@ export class GameController {
     ];
     // THE PRACTICE SEATS — partner, opponent 1, opponent 2 — in Solo practice AND Free drive
     // (`practiceSetups`, DOM-free so `npm test` holds the line-up it builds)
-    const { setups: others, botTiers } = practiceSetups(s, this.gameId, seed);
+    const { setups: others, botTiers, player2Id } = practiceSetups(s, this.gameId, seed, this.localP2);
+    this.localRobotId2 = player2Id;
     setups.push(...others);
     this.soloSetups = setups;
     const world = build(s.mode, seed, setups, this.settings);
@@ -1460,6 +1486,8 @@ export class GameController {
    * (the 2D fit), everyone else the driver's-eye view (plan §4.3), mirroring the same
    * `(pointer: coarse)` query `useCoarsePointer` uses to pick `MobileControls`. */
   private sceneCameraFor(): SceneCamera {
+    // two people share one screen: nobody gets a driver's-eye view, everybody sees the field
+    if (this.localRobotId2 !== null) return 'overhead';
     return this.mqCoarse?.matches ? 'overhead' : 'driver';
   }
 
@@ -1639,47 +1667,31 @@ export class GameController {
 
   /** everything a frame does EXCEPT render: sample input, step, audio, toasts */
   private frameLogic(dtMs: number): void {
-    const cmd = this.input.poll();
-    // "flip front": reverse robot-centric drive so the shooter side leads.
-    // Meaningless in field-centric (translation is driver-frame there).
-    if (!this.localRobot().fieldCentric) {
-      if (this.input.flipPressed) this.frontFlipped = !this.frontFlipped;
-      if (this.frontFlipped) {
-        cmd.driveX = -cmd.driveX;
-        cmd.driveY = -cmd.driveY;
+    // TWO LOCAL PLAYERS: each command is composed from that player's own devices
+    // (`InputManager.pollLocal`), then shaped exactly like player 1's, with its OWN flip and park
+    // state — the per-driver preferences below belong to a driver, not to the keyboard.
+    let cmd2: RobotCommand | null = null;
+    let cmd: RobotCommand;
+    if (this.localRobotId2 !== null) {
+      const [c1, c2] = this.input.pollLocal();
+      cmd = c1;
+      const r2 = this.world.robots.find((r) => r.id === this.localRobotId2);
+      if (r2) {
+        const st = this.p2Drive;
+        const shaped = this.shapeDriverCommand(c2, r2, this.input.localFlip[1], this.input.localPark[1], st);
+        st.flipped = shaped.flipped;
+        st.parked = shaped.parked;
+        // one screen, one "up": an opposing player 2 drives in the screen's frame
+        cmd2 = stickToScreenFrame(shaped.cmd, r2.alliance, this.viewAlliance(), r2.fieldCentric);
       }
-    }
-    // park mode: toggle on press. Turning it ON is gated to when the robot can
-    // drive (auto/teleop/free drive); turning it back OFF is always allowed. While
-    // on, cap the drive command's magnitude to the configured percentage for
-    // precision, low-speed control.
-    if (this.input.parkPressed) {
-      if (this.parked) this.parked = false;
-      else if (this.canPark()) this.parked = true;
-    }
-    if (this.parked) {
-      const k = Math.max(0, Math.min(100, this.settings.parkSpeedPct)) / 100;
-      cmd.driveX *= k;
-      cmd.driveY *= k;
-      cmd.rotate *= k;
-    }
-    // Tank control style is a PER-DRIVER input preference (not a shared world
-    // setting), so resolve it here: "Normal" tank derives side-drive from arcade
-    // driveY/rotate, "Traditional" keeps the raw separate-stick leftDrive/rightDrive.
-    // The sim's tank branch then always reads leftDrive/rightDrive, so the choice
-    // works identically in solo and multiplayer (the server never sees these
-    // settings). Runs after flip/park so both still apply in Normal tank.
-    // A BUTTERFLY that currently has its traction set down drives as a tank, so it takes
-    // the same control-style resolution — otherwise swapping wheel sets mid-match would
-    // silently stop responding (the sim's tank branch reads ONLY leftDrive/rightDrive,
-    // which nothing would have been filling).
-    const lr = this.localRobot();
-    const drivingTank =
-      lr.spec.drivetrain === 'tank' || (lr.spec.drivetrain === 'butterfly' && lr.butterflyTank);
-    if (drivingTank && this.settings.tankControlMode === 'normal') {
-      cmd.leftDrive = clamp(cmd.driveY - cmd.rotate, -1, 1);
-      cmd.rightDrive = clamp(cmd.driveY + cmd.rotate, -1, 1);
-    }
+    } else cmd = this.input.poll();
+    const shaped = this.shapeDriverCommand(cmd, this.localRobot(), this.input.flipPressed, this.input.parkPressed, {
+      flipped: this.frontFlipped,
+      parked: this.parked,
+    });
+    this.frontFlipped = shaped.flipped;
+    this.parked = shaped.parked;
+    cmd = shaped.cmd;
     this.lastCmd = cmd;
 
     // ONLINE, the accumulator runs a few percent fast or slow while the lead controller slews
@@ -1693,7 +1705,7 @@ export class GameController {
     // player reporting a slow match needs. See `PerfRing` on why it costs what it costs.
     const simT0 = performance.now();
     if (this.session) this.stepServer(cmd);
-    else this.stepSolo(cmd);
+    else this.stepSolo(cmd, cmd2);
     this.simTimes.push(performance.now() - simT0);
 
     this.hudCountdown = this.updateCountdown();
@@ -1709,6 +1721,62 @@ export class GameController {
     }
     this.toasts = this.toasts.filter((x) => performance.now() - x.at < 2500).slice(-5);
     drain.length = 0;
+  }
+
+  /**
+   * ONE DRIVER'S PREFERENCES applied to their raw command: flip front, park mode, and the tank
+   * control style. Pure over its arguments (the caller stores the returned flip/park state), so
+   * player 1 and a local player 2 run the very same code on their own state.
+   */
+  private shapeDriverCommand(
+    cmd: RobotCommand,
+    robot: RobotState,
+    flipPressed: boolean,
+    parkPressed: boolean,
+    state: { flipped: boolean; parked: boolean },
+  ): { cmd: RobotCommand; flipped: boolean; parked: boolean } {
+    let { flipped, parked } = state;
+    // "flip front": reverse robot-centric drive so the shooter side leads.
+    // Meaningless in field-centric (translation is driver-frame there).
+    if (!robot.fieldCentric) {
+      if (flipPressed) flipped = !flipped;
+      if (flipped) {
+        cmd.driveX = -cmd.driveX;
+        cmd.driveY = -cmd.driveY;
+      }
+    }
+    // park mode: toggle on press. Turning it ON is gated to when the robot can
+    // drive (auto/teleop/free drive); turning it back OFF is always allowed. While
+    // on, cap the drive command's magnitude to the configured percentage for
+    // precision, low-speed control.
+    if (parkPressed) {
+      if (parked) parked = false;
+      else if (this.canPark()) parked = true;
+    }
+    if (parked) {
+      const k = Math.max(0, Math.min(100, this.settings.parkSpeedPct)) / 100;
+      cmd.driveX *= k;
+      cmd.driveY *= k;
+      cmd.rotate *= k;
+    }
+    // Tank control style is a PER-DRIVER input preference (not a shared world
+    // setting), so resolve it here: "Normal" tank derives side-drive from arcade
+    // driveY/rotate, "Traditional" keeps the raw separate-stick leftDrive/rightDrive.
+    // The sim's tank branch then always reads leftDrive/rightDrive, so the choice
+    // works identically in solo and multiplayer (the server never sees these
+    // settings). Runs after flip/park so both still apply in Normal tank.
+    // A BUTTERFLY that currently has its traction set down drives as a tank, so it takes
+    // the same control-style resolution — otherwise swapping wheel sets mid-match would
+    // silently stop responding (the sim's tank branch reads ONLY leftDrive/rightDrive,
+    // which nothing would have been filling).
+    const lr = robot;
+    const drivingTank =
+      lr.spec.drivetrain === 'tank' || (lr.spec.drivetrain === 'butterfly' && lr.butterflyTank);
+    if (drivingTank && this.settings.tankControlMode === 'normal') {
+      cmd.leftDrive = clamp(cmd.driveY - cmd.rotate, -1, 1);
+      cmd.rightDrive = clamp(cmd.driveY + cmd.rotate, -1, 1);
+    }
+    return { cmd, flipped, parked };
   }
 
   /** rAF loop: solo advances + renders here; multiplayer only RENDERS (the sim
@@ -1904,7 +1972,7 @@ export class GameController {
   }
 
   /** solo stepping: local keypress start/restart, one local command per tick */
-  private stepSolo(cmd: RobotCommand): void {
+  private stepSolo(cmd: RobotCommand, cmd2: RobotCommand | null = null): void {
     // nothing may be stepped until the 3D wasm is in hand — see `physicsPending` — and a
     // practice does not start behind the 3D view's loading panel (`sceneLoading`)
     if (this.physicsPending || this.sceneLoading) {
@@ -1930,6 +1998,9 @@ export class GameController {
     const local = localizeCommand(cmd);
     let steps = 0;
     const commands = new Map<number, RobotCommand>([[this.localRobotId, local]]);
+    // player 2 on this computer: a command of their own, quantized like player 1's so the
+    // practice replay re-simulates exactly
+    if (cmd2 && this.localRobotId2 !== null) commands.set(this.localRobotId2, localizeCommand(cmd2));
     while (this.acc >= C.SIM_DT && steps < C.MAX_STEPS_PER_FRAME) {
       /**
        * THE BOTS DECIDE BEFORE THE STEP, once per tick, into the SAME map the recorder is
@@ -2009,6 +2080,7 @@ export class GameController {
     this.hudCountdown = null;
     this.frontFlipped = false;
     this.parked = false;
+    this.p2Drive = { flipped: false, parked: false };
     this.seedActionAudio();
     this.toasts = [];
   }
@@ -3234,6 +3306,7 @@ export class GameController {
     this.hudCountdown = null;
     this.frontFlipped = false;
     this.parked = false;
+    this.p2Drive = { flipped: false, parked: false };
     this.acc = 0;
     this.inputBuf = [];
     this.remoteCmds = new Map();
@@ -3373,6 +3446,7 @@ export class GameController {
     this.drivenTicks = 0;
     this.frontFlipped = false;
     this.parked = false;
+    this.p2Drive = { flipped: false, parked: false };
     this.seedActionAudio();
     this.toasts = [];
   }
@@ -3458,6 +3532,17 @@ export class GameController {
     return rows.sort((a, b) => (a.alliance === b.alliance ? 0 : a.alliance === 'red' ? -1 : 1));
   }
 
+  /** the HUD's device line for two local players (see `HudSnapshot.localPlayers`) */
+  private localPlayersHud(): HudSnapshot['localPlayers'] {
+    const src = this.input.localSources;
+    if (this.localRobotId2 === null || !src) return null;
+    return src.map((p, i) => ({
+      label: playerLabel(i === 0 ? 1 : 2),
+      device: p.keys ? 'Teclado' : p.pad !== null ? `Controle ${p.pad + 1}` : 'Sem controle',
+      ok: p.keys || p.pad !== null,
+    }));
+  }
+
   getHud(): HudSnapshot {
     const w = this.world;
     const r = this.localRobot();
@@ -3512,6 +3597,7 @@ export class GameController {
       powerDraw: r.powerDraw,
       inLaunchZone: w.mode === 'free' || robotInLaunchZone(r),
       gamepadConnected: this.input.gamepadConnected,
+      localPlayers: this.localPlayersHud(),
       windowFocused: this.input.keyboard.hasFocus(),
       frontFlipped: this.frontFlipped,
       butterflyMode:

@@ -1,4 +1,17 @@
-# HANDOFF — 2026-12-18c (penalidades em produção + deploy automático na VPS)
+# HANDOFF — 2026-12-18d (2 jogadores no mesmo computador)
+
+**State: branch `claude/local-2-jogadores-711420`.** `build`, `server:check` e `uiaudit` passam. `npm test`: só a falha antiga `theme: COLORS.backdrop` (já falhava antes).
+
+- **O que é:** Treino solo e Pilotagem livre aceitam 2 pessoas num PC. Menu em Jogar ▸ "Jogadores neste computador" (`src/ui/LocalPlayersPicker.tsx`): 1/2 jogadores, entrada "2 controles" ou "Controle + teclado" (o teclado pode ser do jogador 1 ou 2), qual controle é de quem (`swapPads`), e se o jogador 2 é parceiro (robô id 1) ou adversário (id 2). As linhas mostram ao vivo qual dispositivo é de cada jogador, avisam "Nenhum controle" e marcam "botão apertado" para achar o controle.
+- **Configuração:** `GameSettings.localPlayers` (irmão novo, opcional; ausente = 1 jogador), validado campo a campo por `coerceLocalPlayers`.
+- **Roteamento:** `src/input/localPlayers.ts` (puro, testado): `assignPads` mantém cada controle no seu jogador enquanto ele estiver conectado (se o do J1 cai, o J1 fica sem controle, não pega o do J2); `routePlayers` dá o teclado a no máximo um jogador. `InputManager.pollLocal()` monta cada comando só com os dispositivos do jogador (um `GamepadInput` por jogador, `sample(bindings, padIndex)`). Start/reiniciar valem de qualquer dispositivo; no esquema de 2 controles o teclado não pilota nada.
+- **Partida:** `GameController` decide `localP2` uma vez (nunca em sala on-line nem no tutorial); `practiceSetups(..., localP2)` põe o J2 no assento escolhido com o robô e as assistências do J1. Cada jogador tem seu próprio "inverter frente"/"modo park". Adversário em centrado no campo: o comando é girado para o referencial da tela (`stickToScreenFrame`). Câmera 3D vira `overhead`; rótulo "Jogador 1/2" sobre os robôs; chips no HUD ("JOGADOR 1 · CONTROLE 1", amarelo "SEM CONTROLE" se cair).
+- **On-line intocado:** nada vai para o protocolo; a sala continua 1 jogador por cliente.
+- **Testes:** bloco "TWO LOCAL PLAYERS" em `scripts/smoke.ts` (coerce, `assignPads`, `routePlayers`, referencial, line-up, `InputManager` ponta a ponta com teclado e 2 controles falsos, e a sim dos três jogos).
+- **Testado no navegador (dev, BIOBUZZ):** com controles simulados por script (o navegador de teste não tem controle físico): 2 controles (cada um move só o seu robô, teclado não pilota) e controle + teclado (W só no J2, analógico só no J1, Enter começa a partida). Desconectar o controle mostra o aviso no menu e no HUD. **Não testado com controles físicos** nem em DECODE/Chain no navegador (ocultos neste fork; cobertos pelo smoke).
+- **Limites conhecidos:** a máscara de botões do menu por controle (`applyPadMask`) é global, compartilhada pelos dois controles; o J2 usa o mesmo mapa de botões do J1.
+
+# (anterior) HANDOFF — 2026-12-18c (penalidades em produção + deploy automático na VPS)
 
 **State: `main` = `feat/imprecisao-em-movimento-et25vp` = 0634c28, tudo enviado.** `build` e `server:check` passam. `npm test`: só falhas antigas, já presentes no main antes desta sessão — `theme: COLORS.backdrop` e `fieldDims.gen.ts` (o hash de `field-measurements.json` gravado no arquivo gerado não bate; rodar `npm run field-cad`).
 

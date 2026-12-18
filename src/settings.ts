@@ -1,3 +1,4 @@
+import { coerceLocalPlayers } from './input/localPlayers';
 import type { Alliance, GameId, GameLoadout, GameSettings, PerfDisplay, PracticeSeat, PracticeSeats, RobotSpec } from './types';
 import {
   DEFAULT_ASSISTS,
@@ -147,7 +148,15 @@ export function practiceSetups(
   s: GameSettings,
   game: GameId,
   seed: number,
-): { setups: RobotSetup[]; botTiers: Map<number, string> } {
+  /**
+   * SEAT PLAYER 2 — a second person on this computer (`localPlayers.ts`). The seat
+   * `s.localPlayers.p2Seat` names (partner = id 1, opponent = id 2) is then a HUMAN robot on
+   * player 1's own build and assists, whatever the Practice card says for that seat; the other
+   * two seats are read as usual. The caller decides whether this run may have one (never a room,
+   * never the tutorial), so this flag rather than the setting alone.
+   */
+  localP2 = false,
+): { setups: RobotSetup[]; botTiers: Map<number, string>; player2Id: number | null } {
   const botDriver = simModuleFor(game).bot;
   const opp: Alliance = s.alliance === 'blue' ? 'red' : 'blue';
   const places: [id: number, alliance: Alliance, startIndex: number][] = [
@@ -157,9 +166,14 @@ export function practiceSetups(
   ];
   const setups: RobotSetup[] = [];
   const botTiers = new Map<number, string>();
+  const p2Seat = localP2 ? (s.localPlayers?.p2Seat === 'opponent' ? 1 : 0) : -1;
+  let player2Id: number | null = null;
   practiceSeatsFor(s, game).forEach((pick, i) => {
     const [id, alliance, startIndex] = places[i];
-    if (pick.kind === 'dummy') {
+    if (i === p2Seat) {
+      player2Id = id;
+      setups.push({ id, alliance, spec: s.spec, assists: s.assists, startIndex });
+    } else if (pick.kind === 'dummy') {
       setups.push({
         id,
         alliance,
@@ -190,7 +204,7 @@ export function practiceSetups(
       });
     }
   });
-  return { setups, botTiers };
+  return { setups, botTiers, player2Id };
 }
 
 function cloneMobileLayout(l: GameSettings['mobileLayout']): GameSettings['mobileLayout'] {
@@ -500,6 +514,8 @@ export function coerceSettings(raw: unknown): GameSettings {
       }
       out.practiceSeats = seats;
     }
+    // TWO LOCAL PLAYERS: field by field inside, absent stays absent (= one player)
+    if (s.localPlayers !== undefined) out.localPlayers = coerceLocalPlayers(s.localPlayers);
     if (typeof s.audio === 'object' && s.audio !== null) {
       const au = s.audio as Record<string, unknown>;
       const vol = au.volume;

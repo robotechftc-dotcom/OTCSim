@@ -166,10 +166,10 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-form` | src/ui/shell.css:4057 | 41 |
+| `.ds-form` | src/ui/shell.css:4057 | 42 |
 | `.ds-form-alt` | src/ui/shell.css:4106 | 2 |
 | `.ds-form-aside` | src/ui/shell.css:4169 | 1 |
-| `.ds-form-err` | src/ui/shell.css:4091 | 16 |
+| `.ds-form-err` | src/ui/shell.css:4091 | 17 |
 | `.ds-form-hint` | src/ui/shell.css:4095 | 13 |
 | `.ds-form-switch` | src/ui/shell.css:4147 | 3 |
 
@@ -429,7 +429,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-hint` | src/ui/shell.css:2169 | 208 |
+| `.ds-hint` | src/ui/shell.css:2169 | 209 |
 | `.ds-hint-caption` | src/ui/shell.css:4294 | 1 |
 
 ## `ds-homestats` — 2
@@ -513,8 +513,8 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-tileset` | src/ui/shell.css:2016 | 10 |
-| `.ds-tileset-label` | src/ui/shell.css:2019 | 6 |
+| `.ds-tileset` | src/ui/shell.css:2016 | 12 |
+| `.ds-tileset-label` | src/ui/shell.css:2019 | 7 |
 
 ## `ds-usersearch` — 2
 

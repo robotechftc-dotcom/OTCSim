@@ -201,7 +201,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 |---|---|---|
 | `.ds-lan-banner` | src/ui/shell.css:8705 | 1 |
 | `.ds-lan-leave` | src/ui/shell.css:8819 | 1 |
-| `.ds-lan-state` | src/ui/shell.css:8736 | 3 |
+| `.ds-lan-state` | src/ui/shell.css:8736 | 2 |
 | `.ds-lan-steps` | src/ui/shell.css:8796 | 1 |
 | `.ds-lan-url` | src/ui/shell.css:8752 | 3 |
 | `.ds-lan-urls` | src/ui/shell.css:8742 | 1 |
@@ -415,8 +415,8 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-fold` | src/ui/shell.css:4409 | 15 |
-| `.ds-fold-body` | src/ui/shell.css:2279 | 7 |
+| `.ds-fold` | src/ui/shell.css:4409 | 17 |
+| `.ds-fold-body` | src/ui/shell.css:2279 | 8 |
 
 ## `ds-head` — 2
 

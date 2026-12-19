@@ -9,6 +9,7 @@ import {
   savedMyTeam,
   setSavedMyTeam,
   type OtcListMe,
+  type OtcNacional,
   type OtcRoomState,
 } from '../net/otcApi';
 import {
@@ -18,6 +19,7 @@ import {
   invitable,
   teamName,
   type OtcCard,
+  type OtcKind,
   type OtcSlotKind,
   type OtcMatch,
   type OtcPerson,
@@ -47,6 +49,13 @@ const STATUS_LABEL: Record<OtcStatus, string> = {
   done: 'Encerrado',
 };
 
+
+/** "Regional oficial", "Regional amistoso", "Nacional oficial" (a document without `official` is a friendly) */
+const kindLabel = (t: { kind: OtcKind; official?: boolean }): string =>
+  `${t.kind === 'nacional' ? 'Nacional' : 'Regional'} ${t.official ? 'oficial' : 'amistoso'}`;
+
+const dateTime = (iso: string): string =>
+  new Date(iso).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' });
 
 const f2 = (n: number): string => n.toFixed(2);
 const f1 = (n: number): string => n.toFixed(1);
@@ -238,12 +247,14 @@ export function Tournament({
 function TournamentList({ onOpen, onBack }: { onOpen: (id: string) => void; onBack: () => void }) {
   const [list, setList] = useState<OtcSummary[] | null>(null);
   const [me, setMe] = useState<OtcListMe | null>(null);
+  const [nacional, setNacional] = useState<OtcNacional[]>([]);
   const [error, setError] = useState('');
   const load = useCallback(() => {
     fetchTournaments()
       .then((r) => {
         setList(r.tournaments);
         setMe(r.me);
+        setNacional(r.nacional ?? []);
         setError('');
       })
       .catch((e: Error) => setError(e.message));
@@ -281,7 +292,7 @@ function TournamentList({ onOpen, onBack }: { onOpen: (id: string) => void; onBa
               <button key={t.id} className="ds-opt" onClick={() => onOpen(t.id)}>
                 <span className="ot">{t.name}</span>
                 <span className="od">
-                  {t.kind === 'nacional' ? 'Nacional' : 'Regional'} {t.season} · {STATUS_LABEL[t.status]}
+                  {kindLabel(t)} {t.season} · {STATUS_LABEL[t.status]}
                   {t.registrationOpen ? ' · inscrições abertas' : ''} · {t.teams}{' '}
                   {t.teams === 1 ? 'equipe' : 'equipes'}
                 </span>
@@ -290,6 +301,11 @@ function TournamentList({ onOpen, onBack }: { onOpen: (id: string) => void; onBa
           </div>
         )}
       </div>
+
+      {list && <OfficialResults list={list} onOpen={onOpen} />}
+      {nacional.map((n) => (
+        <NacionalPanel key={n.season} n={n} admin={!!me?.admin} onSaved={load} />
+      ))}
 
       {me && !me.signedIn && (
         <div className="ds-panel">
@@ -357,6 +373,14 @@ function FormatPickers({ mpt, setMpt }: { mpt: string; setMpt: (v: string) => vo
   );
 }
 
+const TYPE_HINT: Record<'regional-amistoso' | 'regional-oficial' | 'nacional-oficial', string> = {
+  'regional-amistoso': 'Amistoso: não conta para o Nacional e não tem limite de participação.',
+  'regional-oficial':
+    'Oficial: cada equipe disputa um só regional oficial por temporada. As 10% melhores da classificação final (arredondando para cima, no mínimo 1) ganham vaga no Nacional oficial.',
+  'nacional-oficial':
+    'Nacional oficial: entram as equipes classificadas nos regionais oficiais da temporada, depois da data de revelação.',
+};
+
 function CreatePanel({
   roster,
   rosterError,
@@ -367,7 +391,7 @@ function CreatePanel({
   onCreated: (id: string) => void;
 }) {
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<'regional' | 'nacional'>('regional');
+  const [type, setType] = useState<'regional-amistoso' | 'regional-oficial' | 'nacional-oficial'>('regional-amistoso');
   const [season, setSeason] = useState('2026-27');
   const [picked, setPicked] = useState<string[]>([]);
   const [mpt, setMpt] = useState('5');
@@ -386,13 +410,14 @@ function CreatePanel({
           <label className="ds-field col">
             <span className="cap">Tipo</span>
             <Select
-              value={kind}
+              value={type}
               ariaLabel="Tipo de torneio"
               options={[
-                { value: 'regional', label: 'Regional' },
-                { value: 'nacional', label: 'Nacional' },
+                { value: 'regional-amistoso', label: 'Regional amistoso' },
+                { value: 'regional-oficial', label: 'Regional oficial' },
+                { value: 'nacional-oficial', label: 'Nacional oficial' },
               ]}
-              onChange={setKind}
+              onChange={setType}
             />
           </label>
           <label className="ds-field col">
@@ -412,6 +437,7 @@ function CreatePanel({
             <OperatorPicker options={roster} picked={picked} onChange={setPicked} disabled={busy} />
           )}
         </div>
+        <p className="ds-hint">{TYPE_HINT[type]}</p>
         <FormatPickers mpt={mpt} setMpt={setMpt} />
         <div className="ds-field-row">
           <button
@@ -422,7 +448,9 @@ function CreatePanel({
                 'create',
                 {
                   name,
-                  kind,
+                  type,
+                  // `kind` too, so an older server still makes the right kind (as a friendly)
+                  kind: type.startsWith('nacional') ? 'nacional' : 'regional',
                   season,
                   operatorIds: picked,
                   operators: usernamesOf(roster ?? [], picked),
@@ -511,7 +539,7 @@ function TournamentDetail({
       </button>
       <h1 className="ds-h1">{t.name}</h1>
       <p className="ds-sub">
-        {t.kind === 'nacional' ? 'Nacional' : 'Regional'} {t.season} · {STATUS_LABEL[t.status]} · {t.teams.length} equipes
+        {kindLabel(t)} {t.season} · {STATUS_LABEL[t.status]} · {t.teams.length} equipes
         {t.playoffAlliances ? ` · ${t.playoffAlliances} alianças` : ''}
         {t.operators.length ? ` · operadora: ${t.operators.map((p) => p.name).join(', ')}` : ''}
       </p>
@@ -536,6 +564,8 @@ function TournamentDetail({
           </div>
         </div>
       )}
+
+      {t.final && <FinalPanel t={t} mine={myTeam} />}
 
       {me?.referee && t.status !== 'setup' && t.status !== 'done' && <RefereePanel view={view} onChange={setView} onWatch={onWatch} />}
 
@@ -672,6 +702,16 @@ function TeamBox({ view, onChange, onPlay }: { view: OtcView; onChange: (v: OtcV
     ) : (
       <p className="ds-hint">Sua equipe não tem partida aberta agora.</p>
     );
+  } else if (t.status === 'setup' && !me.admin && !me.operator && t.kind === 'nacional' && t.official && !reg) {
+    // the official Nacional: a qualified team takes its place itself (the server checks it)
+    body = (
+      <div className="otc-next">
+        <span>Sua equipe se classificou num regional oficial desta temporada? Ocupe a vaga aqui.</span>
+        <button className="ds-btn primary" disabled={busy} onClick={() => run('register', { id: t.id })}>
+          Entrar com a vaga
+        </button>
+      </div>
+    );
   } else if (t.status === 'setup' && !me.admin && !me.operator) {
     if (reg?.status === 'approved') {
       body = (
@@ -704,6 +744,8 @@ function TeamBox({ view, onChange, onPlay }: { view: OtcView; onChange: (v: OtcV
                 <span className="ds-chip">Recusada</span> {reg.reason ? `Motivo: ${reg.reason}. ` : ''}Corrija em Minha equipe
                 (na lista de torneios) e envie de novo.
               </>
+            ) : t.official && t.kind === 'regional' ? (
+              'As inscrições estão abertas. Regional oficial: sua equipe só pode disputar um por temporada.'
             ) : (
               'As inscrições estão abertas.'
             )}
@@ -1513,6 +1555,169 @@ function AdminPanel({ view, onChange, onDeleted }: { view: OtcView; onChange: (v
             </button>
           )}
         </div>
+        <Err text={err} />
+      </div>
+    </div>
+  );
+}
+
+// ---- official tournaments: final classification, results, the Nacional -----------------
+
+function FinalPanel({ t, mine }: { t: OtcTournament; mine: number | null }) {
+  const fin = t.final!;
+  return (
+    <div className="ds-panel">
+      <div className="ds-panel-h">
+        <h2 className="ds-panel-title">Classificação final</h2>
+      </div>
+      <div className="ds-panel-body stack">
+        <p className="ds-hint">
+          Encerrado em {dateTime(fin.at)}. Campeã e finalista primeiro, depois as demais pela classificação das classificatórias.
+        </p>
+        <div className="ds-table-scroll">
+        <table className="ds-table otc-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Equipe</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fin.standings.map((s) => (
+              <tr key={s.number} className={s.number === mine ? 'otc-mine-row' : undefined}>
+                <td className="ds-num">{s.rank}</td>
+                <td>
+                  {s.number} {s.name}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** the list page: every finished OFFICIAL tournament, newest first, with its podium */
+function OfficialResults({ list, onOpen }: { list: OtcSummary[]; onOpen: (id: string) => void }) {
+  const done = list.filter((t) => t.official && t.final);
+  if (!done.length) return null;
+  return (
+    <div className="ds-panel">
+      <div className="ds-panel-h">
+        <h2 className="ds-panel-title">Resultados oficiais</h2>
+      </div>
+      <div className="ds-panel-body ds-opts">
+        {done.map((t) => (
+          <button key={t.id} className="ds-opt" onClick={() => onOpen(t.id)}>
+            <span className="ot">
+              {t.name} · {kindLabel(t)} {t.season}
+            </span>
+            <span className="od">
+              {t
+                .final!.standings.slice(0, 3)
+                .map((s) => `${s.rank}º ${s.number} ${s.name}`)
+                .join(' · ')}
+              {' · '}ver classificação
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** "yyyy-mm-ddThh:mm" in local time, for a datetime-local input */
+function localInput(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const p = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** one season's Nacional: who earned a place (hidden until Robotech's date), and the date itself */
+function NacionalPanel({ n, admin, onSaved }: { n: OtcNacional; admin: boolean; onSaved: () => void }) {
+  const [when, setWhen] = useState(localInput(n.revealAt));
+  const { busy, err, run } = useAct();
+  const places = n.regionals.reduce((a, r) => a + r.slots, 0);
+  return (
+    <div className="ds-panel">
+      <div className="ds-panel-h">
+        <h2 className="ds-panel-title">Nacional {n.season} · classificados</h2>
+      </div>
+      <div className="ds-panel-body stack">
+        <p className="ds-hint">
+          As 10% melhores de cada regional oficial (arredondando para cima, no mínimo 1) ganham vaga no Nacional oficial.
+          {n.regionals.length
+            ? ` Regionais oficiais: ${n.regionals.map((r) => `${r.name} (${r.slots} ${r.slots === 1 ? 'vaga' : 'vagas'}${r.done ? '' : ', em andamento'})`).join(', ')}. Total: ${places} ${places === 1 ? 'vaga' : 'vagas'}.`
+            : ' Nenhum regional oficial nesta temporada ainda.'}
+        </p>
+        {!n.revealed && (
+          <div className="otc-next">
+            <span>
+              {n.revealAt
+                ? `Os classificados serão revelados em ${dateTime(n.revealAt)}.`
+                : 'Os classificados serão revelados numa data que a Robotech vai anunciar.'}
+            </span>
+          </div>
+        )}
+        {n.mine === true && (
+          <p>
+            <span className="ds-chip on">Classificada</span> Sua equipe tem vaga no Nacional. Entre no torneio do Nacional para ocupá-la.
+          </p>
+        )}
+        {n.qualifiers && (
+          <>
+            {!n.revealed && <p className="ds-hint">Só a Robotech vê esta lista até a revelação.</p>}
+            {n.qualifiers.length === 0 ? (
+              <p className="ds-hint">Nenhum regional oficial terminou ainda.</p>
+            ) : (
+              <div className="ds-table-scroll">
+              <table className="ds-table otc-table">
+                <thead>
+                  <tr>
+                    <th>Equipe</th>
+                    <th>Regional</th>
+                    <th>Posição</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {n.qualifiers.map((q) => (
+                    <tr key={`${q.from.id}:${q.number}`}>
+                      <td>
+                        {q.number} {q.name}
+                      </td>
+                      <td>{q.from.name}</td>
+                      <td className="ds-num">{q.rank}º</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </div>
+            )}
+          </>
+        )}
+        {admin && (
+          <label className="ds-field col">
+            <span className="cap">Data de revelação dos classificados (Robotech)</span>
+            <div className="ds-field-row">
+              <input className="ds-input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+              <button
+                className="ds-btn"
+                disabled={busy || !when}
+                onClick={() => run('setReveal', { season: n.season, revealAt: new Date(when).toISOString() }, onSaved)}
+              >
+                Salvar data
+              </button>
+              {n.revealAt && (
+                <button className="ds-btn ghost" disabled={busy} onClick={() => run('setReveal', { season: n.season, revealAt: '' }, () => (setWhen(''), onSaved()))}>
+                  Tirar data (ocultar)
+                </button>
+              )}
+            </div>
+          </label>
+        )}
         <Err text={err} />
       </div>
     </div>

@@ -6,7 +6,7 @@
 import { gameServerHttpUrl } from './env';
 import { getAuthToken } from '../lib/authClient';
 import { OTC_MY_TEAM_KEY } from '../storageKeys';
-import type { OtcSummary, OtcView } from './otcTournament';
+import type { OtcNacionalView, OtcSummary, OtcView } from './otcTournament';
 
 /** a tournament room as the referee sees it (mirrors `OtcRoomState` in server/otc.ts) */
 export interface OtcRoomState {
@@ -43,7 +43,11 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
-export const fetchTournaments = (): Promise<{ tournaments: OtcSummary[]; me: OtcListMe }> => call('/api/otc');
+/** a season's Nacional as the server shows it to this account (`mine`: did my account qualify; null while hidden) */
+export type OtcNacional = OtcNacionalView & { mine?: boolean | null };
+
+/** `nacional` is absent from an older server */
+export const fetchTournaments = (): Promise<{ tournaments: OtcSummary[]; me: OtcListMe; nacional?: OtcNacional[] }> => call('/api/otc');
 
 export const fetchTournament = (id: string): Promise<OtcView> => call(`/api/otc/${encodeURIComponent(id)}`);
 

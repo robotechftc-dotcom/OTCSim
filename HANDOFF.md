@@ -1,4 +1,8 @@
-# HANDOFF — 2026-12-19b (OTC: operadoras cadastradas antes, escolhidas da lista ao criar torneio)
+# HANDOFF — 2026-12-19c (merge: operadoras cadastradas + torneios oficiais em `feat/imprecisao-em-movimento`)
+
+**State:** as duas branches (`claude/torneio-operadores-7fc154`, `claude/torneio-oficial-bbaaa6`) juntadas aqui. A migração do Nacional foi renumerada para **`0903_otc_nacional_reveal.sql`** (nenhuma das duas tinha ido para produção). `CreatePanel` manda `type` + `kind` (compat) + `operatorIds`/`operators` da lista. Sem push nem deploy — o servidor precisa de deploy para 0902 + 0903.
+
+# (anterior) HANDOFF — 2026-12-19b (OTC: operadoras cadastradas antes, escolhidas da lista ao criar torneio)
 
 **State: branch `claude/torneio-operadores-7fc154`, commitado, sem push nem deploy.** `build`, `server:check`, `uiaudit`, `dbtest` (ALL PASS) e `test:otc` (521 + 48 + 16) passam.
 
@@ -8,6 +12,20 @@
 - **⚠️ Número da migração:** outra sessão (torneios amistoso/oficial) pode ter criado outra `0902_*`. O runner registra por NOME de arquivo, então duas `0902_*` diferentes aplicam as duas sem erro; só renomeie se quiser ordem limpa (e antes de qualquer deploy, já que o nome é a chave em `schema_migrations`).
 - **Testes:** bloco "roster:" em `scripts/otcdbtest.ts`. Testado no navegador com um servidor de teste local (PGlite + `handleOtcApi`, chamador = admin; não commitado): cadastrar 2 operadoras, erro com @usuário inexistente, criar torneio escolhendo da lista, trocar as operadoras no painel Robotech.
 - **Não feito:** a lista é por conta, não compartilhada entre admins da Robotech.
+
+# (anterior) HANDOFF — 2026-12-19b (Torneios: amistoso/oficial, 1 oficial por temporada, resultados, classificados do Nacional)
+
+**State: branch `claude/torneio-oficial-bbaaa6`, commitado, sem push nem deploy.** `build`, `server:check`, `uiaudit`, `docaudit`, `test:otc` (541 + 72 + 16) e `dbtest` passam. **Precisa deploy do servidor** (migração 0902 + regras novas na API).
+
+- **Tipo na criação:** Regional amistoso / Regional oficial / Nacional oficial (`type` no `create`; `official` no documento). Documentos antigos sem `official` = amistoso. Cliente antigo que só manda `kind` cria amistoso (Nacional é sempre oficial).
+- **1 regional oficial por temporada**, no servidor (`assertNoOtherOfficial`, `server/otc.ts`): na inscrição, na aprovação e no `addTeam` da Robotech, por conta E por número de equipe, dentro da transação do `mutate` sob `pg_advisory_xact_lock` da temporada. Amistosos deixaram de ter limite (antes: 1 regional de qualquer tipo). Nacional não conta. Temporada = `season` do documento.
+- **Classificação final** (`syncFinal`, chamado em todo `mutate`): campeã, finalista, depois o ranking das classificatórias. Lista mostra "Resultados oficiais"; página do torneio, "Classificação final". Sem `userId` para não-staff.
+- **Nacional:** `nacionalSlots` = ceil(10%), mínimo 1. `GET /api/otc` traz `nacional[]` por temporada; `GET /api/otc/nacional/<temporada>`. Lista e `mine` só para a Robotech antes de `otc_nacional_reveal.reveal_at` (migração **0903**). Robotech define/tira a data no painel "Nacional <temporada> · classificados" da lista de torneios (`setReveal`). Classificada entra no Nacional oficial com "Entrar com a vaga" (aprovada na hora); `addQualifiers` coloca todas (só depois da data).
+- **Testes:** `npm run dbtest` agora roda também `scripts/otcdbtest.ts` (limite, amistoso livre, outra temporada, número via outra conta, approve/addTeam re-checam, ocultação antes/depois/sem data, Robotech vê sempre, entrada no Nacional). Regras puras em `scripts/otcsmoke.ts` (10% com arredondamento etc.).
+- **Testado no navegador** com um servidor de teste local (PGlite + `server/otc.ts` real, script fora do repo): lista como Robotech e como público, classificação final, recusa antes da data, Robotech salvando a data pelo campo, equipe vendo "Classificada" e entrando no Nacional.
+- ⚠️ **Limite:** classificação final pública + regra dos 10% pública ⇒ dá para deduzir os classificados antes da data. Oculta fica a lista oficial e a confirmação por equipe.
+- ⚠️ **Outra sessão** mexe no campo de operadoras (CreatePanel/AdminPanel de `Tournament.tsx`): o seletor de Tipo fica ao lado, pode dar conflito de merge simples. Migração dela, se houver, não deve usar o nome `0902_otc_nacional_reveal.sql`; outro nome com 0902 aplica normalmente (o runner usa o nome do arquivo), mas é melhor renumerar para 0903.
+- `docs/ui-components.md` regenerado (só contagens de uso).
 
 # (anterior) HANDOFF — 2026-12-19 (Treino: painel escondido, aliança por jogador, 3D com 2 jogadores, listras da aliança)
 

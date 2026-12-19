@@ -38,6 +38,9 @@ COPY server/db/migrations ./dist-server/migrations
 
 # Fly/Cloud injects PORT; default 8080. GET /health returns 200.
 ENV PORT=8080
+# OTC: liga a apresentação de LAN (hospedar sala na aba e entrar por código, WebRTC).
+# Só troca SDP entre navegadores; a partida roda na rede local. Ver docs/lan-webrtc.md.
+ENV LAN_SIGNALLING=1
 EXPOSE 8080
 
 CMD ["node", "dist-server/index.js"]

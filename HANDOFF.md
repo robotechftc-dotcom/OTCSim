@@ -1,4 +1,28 @@
-# HANDOFF — 2026-12-18d (2 jogadores no mesmo computador)
+# HANDOFF — 2026-12-19b (OTC: operadoras cadastradas antes, escolhidas da lista ao criar torneio)
+
+**State: branch `claude/torneio-operadores-7fc154`, commitado, sem push nem deploy.** `build`, `server:check`, `uiaudit`, `dbtest` (ALL PASS) e `test:otc` (521 + 48 + 16) passam.
+
+- **O que é:** o organizador (Robotech, quem pode criar torneio) mantém uma lista própria de operadoras — painel **"Operadoras cadastradas"** na página `/torneio` (adicionar por @usuário, remover). No "Novo torneio" o campo de texto virou caixas de seleção dessa lista (uma ou mais). O painel "Robotech" de cada torneio usa o mesmo seletor (lista + quem já opera o torneio, inclusive operadoras digitadas antes da lista existir).
+- **Decisão:** operadora já era CONTA (`OtcPerson { userId, name }` resolvido de @usuário), então a lista guarda contas, não nomes: migração `0902_otc_operator_roster.sql` (`owner_id`, `operator_id`, ambos FK → `profiles` com cascade; PK `(owner_id, operator_id)` + índice em `operator_id`). Uma lista por conta organizadora; o nome é lido de `profiles` na hora.
+- **Servidor (`server/otc.ts`):** ops novas `operatorRoster`, `addRosterOperator {username}`, `removeRosterOperator {userId}` (só admin). `create` aceita `operatorIds` e `setOperators` aceita `userIds`; sem eles, o caminho antigo por @usuário (`operators` / `usernames`) segue igual. O cliente novo manda os dois (ids + "@a @b"), então funciona também contra o servidor antigo.
+- **⚠️ Número da migração:** outra sessão (torneios amistoso/oficial) pode ter criado outra `0902_*`. O runner registra por NOME de arquivo, então duas `0902_*` diferentes aplicam as duas sem erro; só renomeie se quiser ordem limpa (e antes de qualquer deploy, já que o nome é a chave em `schema_migrations`).
+- **Testes:** bloco "roster:" em `scripts/otcdbtest.ts`. Testado no navegador com um servidor de teste local (PGlite + `handleOtcApi`, chamador = admin; não commitado): cadastrar 2 operadoras, erro com @usuário inexistente, criar torneio escolhendo da lista, trocar as operadoras no painel Robotech.
+- **Não feito:** a lista é por conta, não compartilhada entre admins da Robotech.
+
+# (anterior) HANDOFF — 2026-12-19 (Treino: painel escondido, aliança por jogador, 3D com 2 jogadores, listras da aliança)
+
+**State:** `build`, `server:check`, `uiaudit` passam; `npm test` só com a falha antiga `theme: COLORS.backdrop`.
+
+- **Menu Jogar:** o tile "Treino solo" virou **"Treino"** e não começa mais direto: abre o painel "Treino" (`LocalPlayersPicker`, antes "Jogadores neste computador", que ficava sempre visível) com o botão **Começar treino** no fim.
+- **Linhas de 2 jogadores escondidas** (entrada, teclado, controles, alianças) até escolher "2 jogadores" — exceção pedida à regra §1.4 de linhas que nunca somem.
+- **Aliança por jogador:** com 2 jogadores, cada um escolhe Vermelha/Azul. J1 grava `GameSettings.alliance` (o mesmo de Configurar ▸ Partida); J2 grava o campo novo `localPlayers.p2Alliance`. Mesma cor = parceiro, cor diferente = adversário (`p2SeatOf`). `p2Seat` continua lido como legado quando `p2Alliance` falta. Trocar a cor do J1 fixa a do J2 (não arrasta junto).
+- **Pilotagem livre é sempre 1 jogador:** `GameController.localP2` agora exige `settings.mode === 'match'`.
+- **3D com 2 jogadores:** `sceneCameraFor` não força mais `'overhead'` (era o que deixava o Treino 3D com cara de 2D); usa a câmera do piloto, do lado do J1, como qualquer partida.
+- **Listras da aliança nos robôs BIOBUZZ:** `bbAllianceStripes` (`parts.ts`), duas faixas nas bordas longas do deck, entre as barras de frente/trás; 2D em `drawRobot.ts`, 3D em `buildRobotGroup` (`robot:<id>:stripe:<k>`). A regra antiga "nenhuma marca na cor da aliança" (`smoke-biobuzz/render.ts`) agora aceita exatamente essas duas faixas.
+- **Checagens novas:** "alliance pick: …" em `scripts/smoke.ts`; "alliance stripes 2D …" em `scripts/smoke-biobuzz/render.ts`.
+- **Flake conhecido:** `perf: bot-driven 2v2 step3d p95` às vezes falha com a máquina ocupada; passou na segunda rodada.
+
+# (anterior) HANDOFF — 2026-12-18d (2 jogadores no mesmo computador)
 
 **State: branch `claude/local-2-jogadores-711420`.** `build`, `server:check` e `uiaudit` passam. `npm test`: só a falha antiga `theme: COLORS.backdrop` (já falhava antes).
 

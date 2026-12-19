@@ -306,3 +306,10 @@
   color: var(--ds-mut);
   text-align: center;
 }
+
+/* the operator picker: one checkbox per registered operator, wrapping */
+.otc-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-s-2) var(--ds-s-4);
+}

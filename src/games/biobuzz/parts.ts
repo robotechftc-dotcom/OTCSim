@@ -444,6 +444,28 @@ export const BB_END_BAR_H = 1.8;
 export const BB_FRONT_ARROW_T = 0.12;
 
 /**
+ * THE ALLIANCE STRIPES (owner, 2026-12-19: "os robôs das alianças tenham uma listra das suas
+ * respectivas cores"). Two bands, one along each long edge of the deck, running between the end
+ * bars so they never touch the front/back language above, in the ROBOT frame (+x forward).
+ * ONE derivation for the 2D sprite and the 3D chassis, like `bbFrontMarks`. Cosmetic only: not a
+ * collider, and the colour is the match's alliance, never anything off the spec.
+ */
+export const BB_ALLIANCE_STRIPE_W = 1.2;
+export const BB_ALLIANCE_STRIPE_EDGE = 0.35;
+export function bbAllianceStripes(spec: Pick<RobotSpec, 'length' | 'width'>): { x0: number; x1: number; y0: number; y1: number }[] {
+  const hl = spec.length / 2;
+  const hw = spec.width / 2;
+  const x0 = -hl + BB_END_BAR_T + 0.3;
+  const x1 = hl - BB_END_BAR_T - 0.3;
+  const outer = Math.max(BB_ALLIANCE_STRIPE_W, hw - BB_ALLIANCE_STRIPE_EDGE);
+  const inner = outer - BB_ALLIANCE_STRIPE_W;
+  return [
+    { x0, x1, y0: inner, y1: outer },
+    { x0, x1, y0: -outer, y1: -inner },
+  ];
+}
+
+/**
  * The three marks in the ROBOT frame (+x forward), as plain numbers — no canvas, no three.js.
  * ONE derivation, so the 2D sprite and the 3D chassis cannot drift apart about which end is
  * which, the same bargain `bbBoxTubeGlyph` already makes for the tube.

@@ -2789,11 +2789,32 @@ button {
 /* no `opacity: .75` — it composited toward the near-black scrim. --ds-on-field-dim IS
    the dimmed-on-canvas value, applied as a colour so the contrast is knowable. */
 .intro-vs {
+  min-width: 96px;
+  text-align: center;
   font-size: 26px;
   font-weight: 800;
   letter-spacing: 3px;
   color: var(--ds-on-field-dim);
   animation: intro-drop 0.5s ease-out 0.1s both;
+}
+/* the countdown digit takes the VS slot while the intro is up (the global `.countdown-num`
+   is not drawn then). Fixed width so the two columns do not move when VS becomes a digit. */
+.intro-vs.digit {
+  min-width: 96px;
+  text-align: center;
+  font-family: var(--ds-font-mono);
+  font-size: 96px;
+  font-weight: 700;
+  line-height: var(--ds-lh-tight);
+  letter-spacing: 0;
+  color: var(--ds-on-field);
+  animation: count-pop 1s ease-out;
+}
+.intro-begins {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: var(--ds-on-field-dim);
 }
 /* ⚠️ THE ALLIANCE IS THE WHOLE BORDER, NOT A LEFT SLAB. This is the one of the three side-tabs
    that had to KEEP its colour: nothing else in the card says red or blue — it prints a team

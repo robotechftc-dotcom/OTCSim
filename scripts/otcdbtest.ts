@@ -64,6 +64,23 @@ async function main(): Promise<void> {
   check('create: operator named by @username', v0.tournament.operators[0]?.userId === 'op');
   check('create: unknown username is an error', (await err('robotech', { op: 'setOperators', id, usernames: ['ninguem'] })).includes('@ninguem'));
 
+  // ---- the organizer's operator roster (0902) ----
+  check('roster: an operator cannot read it', (await err('op', { op: 'operatorRoster' })).includes('permissão'));
+  check('roster: starts empty', ((await ok('robotech', { op: 'operatorRoster' })).operators as unknown[]).length === 0);
+  check('roster: unknown username is an error', (await err('robotech', { op: 'addRosterOperator', username: '@ninguem' })).includes('@ninguem'));
+  await ok('robotech', { op: 'addRosterOperator', username: '@op' });
+  await ok('robotech', { op: 'addRosterOperator', username: 'ref' });
+  let roster = (await ok('robotech', { op: 'addRosterOperator', username: 'op' })).operators as { userId: string; name: string }[];
+  check('roster: add is idempotent, oldest first, named by @username', roster.map((p) => p.name).join() === '@op,@ref', roster);
+  const vr = (await ok('robotech', { op: 'create', name: 'Pela lista', season: '2025-26', operatorIds: ['op', 'ref'], operators: '@op @ref' })) as OtcView;
+  check('roster: create picks operators by account id', vr.tournament.operators.map((p) => p.userId).join() === 'op,ref', vr.tournament.operators);
+  check('roster: an unknown picked id is an error', (await err('robotech', { op: 'create', name: 'X', operatorIds: ['sumiu'] })).includes('não existe'));
+  const vs = (await ok('robotech', { op: 'setOperators', id: vr.tournament.id, userIds: ['ref'] })) as OtcView;
+  check('roster: setOperators by account id', vs.tournament.operators.map((p) => p.userId).join() === 'ref');
+  roster = (await ok('robotech', { op: 'removeRosterOperator', userId: 'ref' })).operators as { userId: string; name: string }[];
+  check('roster: remove', roster.map((p) => p.userId).join() === 'op', roster);
+  await ok('robotech', { op: 'delete', id: vr.tournament.id });
+
   // ---- operator ----
   check('operator: a stranger cannot open registration', (await err('stranger', { op: 'setRegistration', id, open: true })).includes('permissão'));
   await ok('op', { op: 'setRegistration', id, open: true });

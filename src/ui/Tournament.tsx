@@ -20,6 +20,7 @@ import {
   type OtcCard,
   type OtcSlotKind,
   type OtcMatch,
+  type OtcPerson,
   type OtcStatus,
   type OtcSummary,
   type OtcTournament,
@@ -94,6 +95,105 @@ function Err({ text }: { text: string }) {
   return text ? <p className="ds-hint err">{text}</p> : null;
 }
 
+// ---- the organizer's operator roster ----------------------------------------------------
+
+/** the organizer's registered operators (server 0902); `null` while loading or not admin */
+function useOperatorRoster(enabled: boolean) {
+  const [roster, setRoster] = useState<OtcPerson[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    otcAct<{ operators: OtcPerson[] }>('operatorRoster')
+      .then((r) => live && (setRoster(r.operators), setError('')))
+      .catch((e: Error) => live && setError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [enabled]);
+  return { roster, setRoster, error };
+}
+
+/** pick operators from a list of accounts (one or more) */
+function OperatorPicker({
+  options,
+  picked,
+  onChange,
+  disabled,
+}: {
+  options: OtcPerson[];
+  picked: string[];
+  onChange: (ids: string[]) => void;
+  disabled?: boolean;
+}) {
+  const toggle = (id: string): void =>
+    onChange(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+  return (
+    <div className="otc-picks" role="group" aria-label="Operadoras">
+      {options.map((p) => (
+        <label key={p.userId} className="ds-checkline">
+          <input type="checkbox" checked={picked.includes(p.userId)} disabled={disabled} onChange={() => toggle(p.userId)} />
+          {p.name}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** "@a, @b" for the older server, which reads typed usernames */
+const usernamesOf = (people: OtcPerson[], ids: string[]): string =>
+  ids.map((id) => people.find((p) => p.userId === id)?.name ?? '').filter((n) => n.startsWith('@')).join(' ');
+
+function RosterPanel({ roster, onChange }: { roster: OtcPerson[] | null; onChange: (r: OtcPerson[]) => void }) {
+  const [user, setUser] = useState('');
+  const { busy, err, run } = useAct();
+  const save = (op: string, args: Record<string, unknown>, after?: () => void): void =>
+    run(op, args, (v) => {
+      onChange((v as { operators: OtcPerson[] }).operators);
+      after?.();
+    });
+  return (
+    <div className="ds-panel ds-panel-open">
+      <div className="ds-panel-h">
+        <h2 className="ds-panel-title">Operadoras cadastradas</h2>
+      </div>
+      <div className="ds-panel-body stack">
+        <p className="ds-hint">Cadastre aqui as contas que operam torneios. Ao criar um torneio, você escolhe desta lista.</p>
+        {roster === null ? (
+          <div className="ds-loading">Carregando…</div>
+        ) : roster.length === 0 ? (
+          <p className="ds-hint">Nenhuma operadora cadastrada ainda.</p>
+        ) : (
+          <ul className="otc-teamlist">
+            {roster.map((p) => (
+              <li key={p.userId}>
+                <span>{p.name}</span>
+                <button className="ds-btn ghost small" disabled={busy} onClick={() => save('removeRosterOperator', { userId: p.userId })}>
+                  Remover
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="ds-field-row">
+          <input
+            className="ds-input grow"
+            value={user}
+            onChange={(e) => setUser(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && user.trim() && save('addRosterOperator', { username: user }, () => setUser(''))}
+            placeholder="@usuário"
+            aria-label="Usuário da operadora"
+          />
+          <button className="ds-btn" disabled={busy || !user.trim()} onClick={() => save('addRosterOperator', { username: user }, () => setUser(''))}>
+            Adicionar operadora
+          </button>
+        </div>
+        <Err text={err} />
+      </div>
+    </div>
+  );
+}
+
 export function Tournament({
   id,
   onOpen,
@@ -149,6 +249,7 @@ function TournamentList({ onOpen, onBack }: { onOpen: (id: string) => void; onBa
       .catch((e: Error) => setError(e.message));
   }, []);
   usePoll(load, 15000);
+  const ops = useOperatorRoster(!!me?.admin);
 
   return (
     <>
@@ -199,7 +300,8 @@ function TournamentList({ onOpen, onBack }: { onOpen: (id: string) => void; onBa
         </div>
       )}
       {me?.signedIn && <MyTeamPanel me={me} onSaved={load} />}
-      {me?.admin && <CreatePanel onCreated={onOpen} />}
+      {me?.admin && <CreatePanel roster={ops.roster} rosterError={ops.error} onCreated={onOpen} />}
+      {me?.admin && <RosterPanel roster={ops.roster} onChange={ops.setRoster} />}
     </>
   );
 }
@@ -255,11 +357,19 @@ function FormatPickers({ mpt, setMpt }: { mpt: string; setMpt: (v: string) => vo
   );
 }
 
-function CreatePanel({ onCreated }: { onCreated: (id: string) => void }) {
+function CreatePanel({
+  roster,
+  rosterError,
+  onCreated,
+}: {
+  roster: OtcPerson[] | null;
+  rosterError: string;
+  onCreated: (id: string) => void;
+}) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState<'regional' | 'nacional'>('regional');
   const [season, setSeason] = useState('2026-27');
-  const [operators, setOperators] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
   const [mpt, setMpt] = useState('5');
   const { busy, err, run } = useAct();
   return (
@@ -289,10 +399,18 @@ function CreatePanel({ onCreated }: { onCreated: (id: string) => void }) {
             <span className="cap">Temporada</span>
             <input className="ds-input" value={season} maxLength={7} onChange={(e) => setSeason(e.target.value)} />
           </label>
-          <label className="ds-field col">
-            <span className="cap">Operadoras (@usuário)</span>
-            <input className="ds-input" value={operators} onChange={(e) => setOperators(e.target.value)} placeholder="@ftcamb" />
-          </label>
+        </div>
+        <div className="ds-field col">
+          <span className="cap">Operadoras</span>
+          {rosterError ? (
+            <p className="ds-hint err">{rosterError}</p>
+          ) : roster === null ? (
+            <div className="ds-loading">Carregando operadoras…</div>
+          ) : roster.length === 0 ? (
+            <p className="ds-hint">Nenhuma operadora cadastrada. Cadastre em “Operadoras cadastradas”, abaixo.</p>
+          ) : (
+            <OperatorPicker options={roster} picked={picked} onChange={setPicked} disabled={busy} />
+          )}
         </div>
         <FormatPickers mpt={mpt} setMpt={setMpt} />
         <div className="ds-field-row">
@@ -302,7 +420,14 @@ function CreatePanel({ onCreated }: { onCreated: (id: string) => void }) {
             onClick={() =>
               run(
                 'create',
-                { name, kind, season, operators, matchesPerTeam: Number(mpt) },
+                {
+                  name,
+                  kind,
+                  season,
+                  operatorIds: picked,
+                  operators: usernamesOf(roster ?? [], picked),
+                  matchesPerTeam: Number(mpt),
+                },
                 (v) => onCreated((v as OtcView).tournament.id),
               )
             }
@@ -1323,7 +1448,14 @@ function BracketPanel({ view }: { view: OtcView }) {
 function AdminPanel({ view, onChange, onDeleted }: { view: OtcView; onChange: (v: OtcView) => void; onDeleted: () => void }) {
   const t = view.tournament;
   const { busy, err, run } = useAct(onChange);
-  const [ops, setOps] = useState(t.operators.map((p) => p.name).join(' '));
+  const { roster } = useOperatorRoster(true);
+  const [ops, setOps] = useState<string[]>(() => t.operators.map((p) => p.userId));
+  // the roster, plus anyone already operating this tournament who is not on it (typed before the roster)
+  const opOptions = useMemo(
+    () => [...(roster ?? []), ...t.operators.filter((p) => !(roster ?? []).some((r) => r.userId === p.userId))],
+    [roster, t.operators],
+  );
+  const opsChanged = ops.slice().sort().join() !== t.operators.map((p) => p.userId).sort().join();
   const [user, setUser] = useState('');
   const [num, setNum] = useState('');
   const [name, setName] = useState('');
@@ -1335,15 +1467,23 @@ function AdminPanel({ view, onChange, onDeleted }: { view: OtcView; onChange: (v
         <h2 className="ds-panel-title">Robotech</h2>
       </div>
       <div className="ds-panel-body stack">
-        <label className="ds-field col">
-          <span className="cap">Operadoras deste torneio (@usuário)</span>
+        <div className="ds-field col">
+          <span className="cap">Operadoras deste torneio</span>
+          {opOptions.length === 0 ? (
+            <p className="ds-hint">Nenhuma operadora cadastrada. Cadastre na página de torneios, em “Operadoras cadastradas”.</p>
+          ) : (
+            <OperatorPicker options={opOptions} picked={ops} onChange={setOps} disabled={busy} />
+          )}
           <div className="ds-field-row">
-            <input className="ds-input grow" value={ops} onChange={(e) => setOps(e.target.value)} placeholder="@ftcamb" />
-            <button className="ds-btn" disabled={busy} onClick={() => run('setOperators', { id: t.id, usernames: ops })}>
+            <button
+              className="ds-btn"
+              disabled={busy || !opsChanged}
+              onClick={() => run('setOperators', { id: t.id, userIds: ops, usernames: usernamesOf(opOptions, ops) })}
+            >
               Salvar operadoras
             </button>
           </div>
-        </label>
+        </div>
         {t.status === 'setup' && (
           <>
             <span className="ds-hint">Adicionar equipe direto (sem inscrição), por exemplo no Nacional:</span>

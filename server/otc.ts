@@ -254,6 +254,47 @@ async function peopleOf(raw: unknown): Promise<OtcPerson[]> {
   return out;
 }
 
+const personOfRow = (r: { user_id: string; username: string | null; handle: string }): OtcPerson => ({
+  userId: r.user_id,
+  name: r.username ? `@${r.username}` : r.handle,
+});
+
+/** account ids (picked from a roster) → people, in the order given; an unknown id is an error */
+async function peopleByIds(raw: unknown): Promise<OtcPerson[]> {
+  const ids = [...new Set((Array.isArray(raw) ? raw : []).map((s) => String(s).trim()).filter(Boolean))].slice(0, 20);
+  if (!ids.length) return [];
+  const rows = await q<{ user_id: string; username: string | null; handle: string }>(
+    'select user_id, username, handle from profiles where user_id = any($1)',
+    [ids],
+  );
+  const by = new Map(rows.map((r) => [r.user_id, personOfRow(r)]));
+  return ids.map((id) => {
+    const p = by.get(id);
+    if (!p) throw new OtcError('Uma das operadoras escolhidas não existe mais. Atualize a página.');
+    return p;
+  });
+}
+
+/** the organizer's registered operators (0902), oldest first */
+async function operatorRoster(ownerId: string): Promise<OtcPerson[]> {
+  const rows = await q<{ user_id: string; username: string | null; handle: string }>(
+    `select p.user_id, p.username, p.handle
+       from otc_operator_roster r join profiles p on p.user_id = r.operator_id
+      where r.owner_id = $1
+      order by r.added_at, p.user_id
+      limit 100`,
+    [ownerId],
+  );
+  return rows.map(personOfRow);
+}
+
+/**
+ * Who operates: the picked account ids when the client sent them (the roster picker), else the
+ * typed @usernames (older clients, and the tournaments made before the roster existed).
+ */
+const operatorsFrom = (ids: unknown, usernames: unknown): Promise<OtcPerson[]> =>
+  Array.isArray(ids) ? peopleByIds(ids) : peopleOf(usernames);
+
 // ---------------------------------------------------------------------------------------
 // rooms
 // ---------------------------------------------------------------------------------------
@@ -358,6 +399,27 @@ async function act(c: Caller, body: Body): Promise<unknown> {
   }
 
   // ---- Robotech only ----
+  // the organizer's operator roster: registered once, picked from when creating a tournament
+  if (op === 'operatorRoster') {
+    if (!c.admin) deny();
+    return { operators: await operatorRoster(c.userId) };
+  }
+  if (op === 'addRosterOperator') {
+    if (!c.admin) deny();
+    const [p] = await peopleOf([body.username]);
+    if (!p) throw new OtcError('Informe o @usuário da operadora.');
+    await ensureProfile(c.userId, c.name);
+    await q(
+      'insert into otc_operator_roster (owner_id, operator_id) values ($1, $2) on conflict (owner_id, operator_id) do nothing',
+      [c.userId, p.userId],
+    );
+    return { operators: await operatorRoster(c.userId) };
+  }
+  if (op === 'removeRosterOperator') {
+    if (!c.admin) deny();
+    await q('delete from otc_operator_roster where owner_id = $1 and operator_id = $2', [c.userId, String(body.userId ?? '')]);
+    return { operators: await operatorRoster(c.userId) };
+  }
   if (op === 'create') {
     if (!c.admin) deny();
     for (let attempt = 0; ; attempt++) {
@@ -371,7 +433,9 @@ async function act(c: Caller, body: Body): Promise<unknown> {
         },
         now(),
       );
-      if (body.operators !== undefined) setPeople(t, 'operators', await peopleOf(body.operators));
+      if (body.operatorIds !== undefined || body.operators !== undefined) {
+        setPeople(t, 'operators', await operatorsFrom(body.operatorIds, body.operators));
+      }
       try {
         await q('insert into otc_tournaments (id, doc) values ($1, $2)', [t.id, JSON.stringify(t)]);
         return viewOf(t, meOf(t, c));
@@ -394,7 +458,7 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       return { ok: true };
     case 'setOperators': {
       if (!c.admin) deny();
-      const people = await peopleOf(body.usernames);
+      const people = await operatorsFrom(body.userIds, body.usernames);
       return view(await mutate(id, (t) => setPeople(t, 'operators', people)));
     }
     case 'addTeam': {

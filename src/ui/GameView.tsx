@@ -890,9 +890,11 @@ export function GameView({
         </MatchOverlay>
       )}
       {intro && hud?.phase === 'pre' && (
-        <RankedIntro players={intro} viewAlliance={hud.alliance} />
+        <RankedIntro players={intro} viewAlliance={hud.alliance} countdown={hud.countdown} />
       )}
-      {hud?.phase === 'pre' && hud.countdown !== null && (
+      {/* with the ranked intro up, the countdown lives INSIDE it (the VS slot), not dead centre
+          on top of the cards — the 160px digit sat squarely over "VS" (owner report 2026-12-19) */}
+      {!intro && hud?.phase === 'pre' && hud.countdown !== null && (
         <div
           className={hud.countdown > 3 ? 'countdown-text' : 'countdown-num'}
           key={hud.countdown}
@@ -1355,10 +1357,14 @@ function IntroCard({ p, index }: { p: IntroPlayer; index: number }) {
 function RankedIntro({
   players,
   viewAlliance,
+  countdown,
 }: {
   players: IntroPlayer[];
   viewAlliance: Alliance;
+  /** the pre-match countdown: > 3 is the "begins in" lead-in, 1–3 replaces the VS */
+  countdown: number | null;
 }) {
+  const digit = countdown !== null && countdown <= 3 ? countdown : null;
   const red = players.filter((p) => p.alliance === 'red');
   const blue = players.filter((p) => p.alliance === 'blue');
   // put the local player's alliance on the left so it reads as "us vs them"
@@ -1369,6 +1375,7 @@ function RankedIntro({
   return (
     <div className="intro-overlay">
       <div className="intro-eyebrow">PARTIDA RANQUEADA</div>
+      <div className="intro-begins">{countdown !== null ? 'A PARTIDA COMEÇA EM' : '\u00a0'}</div>
       <div className="intro-cols">
         <div className="intro-col">
           <div className={`intro-side-label ${leftName.toLowerCase()}`}>{leftName}</div>
@@ -1376,7 +1383,13 @@ function RankedIntro({
             <IntroCard key={p.robotId} p={p} index={i} />
           ))}
         </div>
-        <div className="intro-vs">VS</div>
+        {digit !== null ? (
+          <div className="intro-vs digit" key={digit}>
+            {digit}
+          </div>
+        ) : (
+          <div className="intro-vs">VS</div>
+        )}
         <div className="intro-col right">
           <div className={`intro-side-label ${rightName.toLowerCase()}`}>{rightName}</div>
           {right.map((p, i) => (

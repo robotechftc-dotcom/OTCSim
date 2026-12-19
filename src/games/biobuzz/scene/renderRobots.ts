@@ -100,6 +100,7 @@ import {
   BB_FRONT_INK,
   BB_REAR_INK,
   bbEndBarSegments,
+  bbAllianceStripes,
   bbFrontMarks,
 } from '../parts';
 import { bbFlowerInReach, bbMouths, bbMuzzleLocal, bbPlacePointLocal } from '../robot';
@@ -3084,6 +3085,16 @@ export function buildRobotGroup(
   // read that header before changing anything here, including why it does not follow the
   // driver's REVERSED. The 2D sprite fills the identical three rectangles.
   for (const part of buildFrontMarks(spec, id)) group.add(part);
+
+  // THE ALLIANCE STRIPES (2026-12-19) — the same two bands the 2D sprite fills
+  // (`bbAllianceStripes`), a thin slab on the deck edge in the match's alliance colour.
+  const stripeMat = solidMat(alliance === 'blue' ? BLUE : RED, 0.5, 0.05);
+  for (const [k, st] of bbAllianceStripes(spec).entries()) {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(st.x1 - st.x0, st.y1 - st.y0, 0.3), stripeMat);
+    stripe.name = `robot:${id}:stripe:${k}`;
+    stripe.position.set((st.x0 + st.x1) / 2, (st.y0 + st.y1) / 2, BB_DECK_Z + 0.15);
+    group.add(cast(stripe));
+  }
 
   // THE DECAL — a baked CanvasTexture on the deck (the `getSignTexture` technique), cached per
   // decal key × accent colour. `'none'` adds no node, matching a default-cosmetic build's node

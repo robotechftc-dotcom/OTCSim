@@ -730,26 +730,32 @@ export function LanPanel({
                 </div>
               )}
 
-              <div className="ds-panel ds-panel-body stack">
-                <p className="ds-lan-state">Hospedar sem navegador</p>
-                <p className="ds-hint">
-                  Roda o servidor de jogo pelo terminal, então funciona sem nenhuma internet. Os jogadores entram pelo endereço em vez de um código. Precisa de Node.js e Git, no macOS, Windows ou Linux.
-                </p>
-                <ol className="ds-lan-steps">
-                  {HOST_STEPS.map((step) => (
-                    <li key={step.cmd}>
-                      <span className="s">{step.what}</span>
-                      <button className="ds-lan-url compact" onClick={() => copy(step.cmd)} title="Copiar">
-                        <span className="u">{step.cmd}</span>
-                        <span className="c">{copied === step.cmd ? 'Copiado' : 'Copiar'}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-                <p className="ds-hint">
-                  Ele mostra os endereços para compartilhar e hospeda até você apertar Ctrl-C. A primeira vez leva um minuto para compilar. Os jogadores não instalam nada.
-                </p>
-              </div>
+              {/* folded (owner, 2026-12-19): the terminal route is for a venue with no
+                  internet, a second question most players never ask — one row until clicked */}
+              <details className="ds-fold">
+                <summary>Hospedar sem navegador</summary>
+                <div className="ds-fold-body">
+                  <div className="ds-panel ds-panel-body stack">
+                    <p className="ds-hint">
+                      Roda o servidor de jogo pelo terminal, então funciona sem nenhuma internet. Os jogadores entram pelo endereço em vez de um código. Precisa de Node.js e Git, no macOS, Windows ou Linux.
+                    </p>
+                    <ol className="ds-lan-steps">
+                      {HOST_STEPS.map((step) => (
+                        <li key={step.cmd}>
+                          <span className="s">{step.what}</span>
+                          <button className="ds-lan-url compact" onClick={() => copy(step.cmd)} title="Copiar">
+                            <span className="u">{step.cmd}</span>
+                            <span className="c">{copied === step.cmd ? 'Copiado' : 'Copiar'}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                    <p className="ds-hint">
+                      Ele mostra os endereços para compartilhar e hospeda até você apertar Ctrl-C. A primeira vez leva um minuto para compilar. Os jogadores não instalam nada.
+                    </p>
+                  </div>
+                </div>
+              </details>
             </>
           )}
         </div>

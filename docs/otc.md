@@ -20,7 +20,7 @@ Tudo usa as contas do DSIM (Neon Auth). Cada conta tem um `@usuário`.
 
 ## Como um regional funciona
 
-1. **Robotech** cria o torneio e nomeia a operadora.
+1. **Robotech** cria o torneio e nomeia a operadora, escolhendo da sua lista de "Operadoras cadastradas" (página de torneios; contas por @usuário, guardadas por organizador em `otc_operator_roster`).
 2. **Operadora** abre as inscrições. Cada equipe, logada, preenche "Minha equipe" e clica em
    "Inscrever". A operadora aprova ou recusa (com motivo); recusada, a equipe corrige e manda de
    novo. Cada equipe só disputa **um regional por temporada**.
@@ -78,7 +78,7 @@ Neon Auth>`. O `vercel.json` do DSIM só publica as branches `main` e `alpha`.
 |---|---|
 | `src/net/otcTournament.ts` | todas as regras, puras (inscrição, sorteio, cartões, ranking, eliminatórias) |
 | `server/otc.ts` | permissões, banco (um documento JSON por torneio), API `/api/otc…`, admissão na sala, resultado do fim da partida |
-| `server/db/migrations/0900_*.sql`, `0901_*.sql` | torneios, códigos de sala, equipe de cada conta |
+| `server/db/migrations/0900_*.sql`, `0901_*.sql`, `0902_*.sql` | torneios, códigos de sala, equipe de cada conta, lista de operadoras do organizador |
 | `server/room.ts` | política OTC na sala: aliança fixa, sem bot, só o árbitro inicia/encerra, números do ranking |
 | `server/index.ts` | admissão na entrada da sala e ponte para os controles do árbitro |
 | `server/regions.ts` | `DEPLOY_REGIONS` configurável por variável de ambiente |

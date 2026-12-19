@@ -106,6 +106,13 @@ export function ModeSelect({
    * mid-interaction if this page happened to re-render while a run was finishing elsewhere.
    */
   const [seen, setSeen] = useState(() => tutorialSeen(game));
+  /**
+   * THE TREINO PANEL — closed until the Treino tile is pressed (owner, 2026-12-19): the tile no
+   * longer starts the match on its own, it opens the players/alliance picker with the start
+   * button under it. Without a picker to show (no `settings`), the tile starts as before.
+   */
+  const [treinoOpen, setTreinoOpen] = useState(false);
+  const picker = settings && onSettings;
   return (
     <>
       <h1 className="ds-h1">Escolha um modo</h1>
@@ -166,9 +173,13 @@ export function ModeSelect({
       <section className="ds-tileset">
         <p className="ds-tileset-label">Treino · off-line</p>
         <div className="ds-tiles">
-          <button className="ds-tile primary" onClick={onSoloMatch}>
+          <button
+            className="ds-tile primary"
+            onClick={picker ? () => setTreinoOpen((o) => !o) : onSoloMatch}
+            aria-expanded={picker ? treinoOpen : undefined}
+          >
             <span>
-              <span className="t">Treino solo</span>
+              <span className="t">Treino</span>
             </span>
           </button>
 
@@ -180,8 +191,14 @@ export function ModeSelect({
         </div>
       </section>
 
-      {/* TWO PEOPLE ON THIS COMPUTER — right under the two tiles it applies to */}
-      {settings && onSettings && <LocalPlayersPicker settings={settings} onChange={onSettings} />}
+      {/* THE TREINO PANEL — players on this computer, their alliances, and the start button */}
+      {picker && treinoOpen && (
+        <LocalPlayersPicker settings={settings} onChange={onSettings}>
+          <button className="ds-btn primary" onClick={onSoloMatch}>
+            Começar treino
+          </button>
+        </LocalPlayersPicker>
+      )}
 
       {/* Online — ranked + score-attack records (need the game server / sign-in) */}
       {compete && (

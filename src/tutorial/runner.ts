@@ -136,7 +136,7 @@ export class TutorialRunner {
         // a next action, not a sign-off (design review 12-16): the card's eyebrow already says
         // the tutorial is complete, so the title and hint point at the full match.
         title: 'Experimente uma partida de treino solo',
-        hint: ['Abra o MENU e escolha Treino solo para uma partida completa com placar.'],
+        hint: ['Abra o MENU e escolha Treino para uma partida completa com placar.'],
         elapsedS,
         stuck: false,
         finished: true,

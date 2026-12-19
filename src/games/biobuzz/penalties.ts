@@ -763,11 +763,11 @@ export function bbG407Ladder(world: World): boolean {
  *
  * MEASURED (2026-12-18, both pipelines, default turret, intake + fire held while driving through
  * a line of eight POLLEN): twelve launches in 1.6 s, the four preloaded at `BB_FIRE_INTERVAL`
- * (0.08 s) and each one picked up on the way at 0.17–0.25 s. One second is four times the
- * longest of those and still short of a driver emptying the hopper, driving to another pile and
- * collecting again — that is a new burst, which starts counting from one.
+ * (0.08 s) and each one picked up on the way at 0.17–0.25 s.
+ * 0.2 s by the owner's ruling (2026-12-19, was 1 s): only a near-continuous stream counts, so a
+ * pickup slower than 0.2 s splits the run and the count starts from one again.
  */
-export const BB_G407_BURST_GAP_S = 1; // APPROX, s
+export const BB_G407_BURST_GAP_S = 0.2; // owner ruling, s
 
 /**
  * G407 FROM SIM_PATCH 10 — "considere lançar 5 bolas como manipular bolas e não considere empurrar

@@ -1960,11 +1960,12 @@ function penaltyChecks(check: Check): void {
     w.match.phaseTimeLeft = 110;
     const r = w.robots[0];
     const cards = () => w.match.cards?.red ?? { yellow: 0, red: 0 };
-    /** `k` launches 0.1 s apart, then a pause longer than the gap */
+    /** `k` launches `BB_FIRE_INTERVAL`-ish apart (well inside the gap), then a pause longer than it */
+    const step = BB_G407_BURST_GAP_S * 0.4;
     const burst = (k: number) => {
       for (let i = 0; i < k; i++) {
         bbNoteLaunch(w, r);
-        w.time += 0.1;
+        if (i < k - 1) w.time += step;
       }
       w.time += BB_G407_BURST_GAP_S + 0.5;
     };
@@ -1988,7 +1989,7 @@ function penaltyChecks(check: Check): void {
     check('G407 LADDER: two runs of 3 split by a pause are not a burst of 6',
       w.match.fouls.red.major === 1, String(w.match.fouls.red.major));
     // a pause SHORTER than the gap does not
-    for (let i = 0; i < 3; i++) { bbNoteLaunch(w, r); w.time += 0.1; }
+    for (let i = 0; i < 3; i++) { bbNoteLaunch(w, r); if (i < 2) w.time += step; }
     w.time += BB_G407_BURST_GAP_S * 0.8;
     burst(3);
     check('G407 LADDER: a pause shorter than the gap keeps one burst (3 + 3 = a MAJOR)',

@@ -1,4 +1,13 @@
-# HANDOFF — 2026-12-19c (merge: operadoras cadastradas + torneios oficiais em `feat/imprecisao-em-movimento`)
+# HANDOFF — 2026-12-19d (sincronização da conta desfazia a troca de "Centrado no campo")
+
+**State:** commitado em `feat/imprecisao-em-movimento` (só os trechos desta correção), sem push. A pasta ainda tem mudanças de OUTRA sessão nos mesmos arquivos (jogo padrão BIOBUZZ em `settings.ts`/`App.tsx`/`smoke.ts`). Mudança só de CLIENTE, sem deploy. `build` passa; `npm test` shared: só `theme: COLORS.backdrop` (antiga) e `assists: every assist defaults ON` (vem da mudança de jogo padrão de OUTRA sessão, não commitada aqui). Lane BIOBUZZ: só checagens de `perf:`/orçamento de reconcile, que falham com a máquina ocupada.
+
+- **Bug relatado:** numa conta, escolher "Centrado no campo" deixava o robô centrado no robô, e depois de voltar para "Centrado no robô" o strafe sumiu. Em outra conta não acontecia. 4 agentes (2v2 local) e o teste no navegador com conta limpa não reproduziram: movimento, troca de modo e todos os chassis (sem tela) estão certos.
+- **Brecha corrigida:** `AccountSync` carrega a conta uma vez por sessão e, se falha, tenta de novo (3 s, 6 s … 1 min). O que chegava era aplicado por cima de TUDO, inclusive de uma edição feita nesse meio-tempo — e a cópia velha seguia nos saves seguintes. Agora `resolveAccountLoad` (`src/settings.ts`): se houve `update()` depois do login e antes da conta chegar, vale o local e ele é enviado à conta; senão aplica a conta (mantendo o jogo da URL). `App.tsx` conta edições em `editSeq` e marca `editSeqAtSignIn` no `onSyncUser`.
+- **Não confirmado:** não vimos o blob gravado na conta afetada; o strafe sumindo bate com um robô tanque/butterfly salvo nela. Se voltar, olhar `settings` dessa conta no banco.
+- **Testes:** bloco "account load:" em `scripts/smoke.ts`. **Não testado no navegador com login** (precisa de conta real e de um fetch lento).
+
+# (anterior) HANDOFF — 2026-12-19c (merge: operadoras cadastradas + torneios oficiais em `feat/imprecisao-em-movimento`)
 
 **State:** as duas branches (`claude/torneio-operadores-7fc154`, `claude/torneio-oficial-bbaaa6`) juntadas aqui. A migração do Nacional foi renumerada para **`0903_otc_nacional_reveal.sql`** (nenhuma das duas tinha ido para produção). `CreatePanel` manda `type` + `kind` (compat) + `operatorIds`/`operators` da lista. Sem push nem deploy — o servidor precisa de deploy para 0902 + 0903.
 

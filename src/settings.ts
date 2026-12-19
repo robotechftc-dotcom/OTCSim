@@ -361,6 +361,30 @@ export function switchGame(s: GameSettings, game: GameId): GameSettings {
   };
 }
 
+/**
+ * WHAT A SIGNED-IN BROWSER DOES WITH ITS ACCOUNT'S SETTINGS WHEN THEY ARRIVE.
+ *
+ * The account is fetched once per session, and a failed fetch retries on a backoff (3 s, 6 s …
+ * up to a minute). Applying whatever arrives, whenever it arrives, used to UNDO an edit the
+ * player had made in the meantime: they picked "Centrado no campo", the account's older copy
+ * landed a few seconds later, and the robot was robot-centric again with no sign why. The
+ * stale copy then rode every later save, so the account kept handing the old build back.
+ *
+ * So: if the player changed anything after signing in and before the account answered, THEIR
+ * settings win and are pushed to the account (`push`); otherwise the account's are applied.
+ * Edits made BEFORE sign-in do not count — a fresh device should take the account's settings.
+ * Either way the URL's game stays active (a /chain deep-link is not reverted).
+ */
+export function resolveAccountLoad(
+  account: GameSettings,
+  local: GameSettings,
+  editedSinceSignIn: boolean,
+): { settings: GameSettings; push: boolean } {
+  if (editedSinceSignIn) return { settings: local, push: true };
+  const g = local.game;
+  return { settings: account.game !== g ? switchGame(account, g) : account, push: false };
+}
+
 type AudioVolume = GameSettings['audio']['volume'];
 
 /** the legacy ON/OFF pair an older client would read, derived from the levels.

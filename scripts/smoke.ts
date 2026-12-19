@@ -205,7 +205,7 @@ import {
 } from '../src/sim/physics';
 import { beamBlock, beamDrag, beamDragFactor, beamStrafeBlock, beamForwardness, beamRide, canCrossBeams, cogFactor, wheelsOnBeam, CHAIN_BEAMS } from '../src/games/chain/beams';
 import { butterflyTankRpmLimits, driveParams, massLimits, rpmLimits, motorStep, driveSummary, widthLimits, pushForce, shoveMass } from '../src/sim/drivetrain';
-import { PERF_DISPLAY_LEVELS, coerceSettings, defaultSettings, hasStoredSettings, practiceSeatsFor, practiceSetups, saveSettings, switchGame, syncAudioMirrors } from '../src/settings';
+import { PERF_DISPLAY_LEVELS, coerceSettings, defaultSettings, hasStoredSettings, practiceSeatsFor, practiceSetups, resolveAccountLoad, saveSettings, switchGame, syncAudioMirrors } from '../src/settings';
 import { legalRegion, routeTarget } from '../server/routing';
 import {
   authFlowsForTesting,
@@ -966,6 +966,32 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
     const other = practiceSetups({ ...base, practiceSeats: { decode: [seat('dummy'), seat('dummy'), seat('dummy')] } }, 'chain', 7);
     check("practice line-up: per game — DECODE's line-up does not spawn in Chain Reaction", other.setups.length === 0);
   }
+}
+
+// ---- ACCOUNT LOAD vs a local edit (`resolveAccountLoad`) ------------------------------------
+// One account kept snapping "Centrado no campo" back to robot-centric: its settings arrived
+// late (a retried fetch) and overwrote the pick made in the meantime.
+{
+  const local = defaultSettings();
+  local.game = 'biobuzz';
+  local.assists = { ...local.assists, fieldCentric: true };
+  local.spec = { ...local.spec, assists: local.assists };
+  const account = defaultSettings();
+  account.game = 'biobuzz';
+  account.assists = { ...account.assists, fieldCentric: false };
+  account.spec = { ...account.spec, drivetrain: 'tank', assists: account.assists };
+  const edited = resolveAccountLoad(account, local, true);
+  check(
+    'account load: an edit made while it loaded wins, and is pushed to the account',
+    edited.push && edited.settings === local && edited.settings.assists.fieldCentric,
+  );
+  const fresh = resolveAccountLoad(account, local, false);
+  check(
+    'account load: with no edit since sign-in the account is applied',
+    !fresh.push && fresh.settings.spec.drivetrain === 'tank' && !fresh.settings.assists.fieldCentric,
+  );
+  const other = resolveAccountLoad({ ...account, game: 'decode' }, local, false);
+  check('account load: the URL\'s game stays active', other.settings.game === 'biobuzz', other.settings.game);
 }
 
 // ---- TWO LOCAL PLAYERS: one computer, two robots (`src/input/localPlayers.ts`) -----------

@@ -2,7 +2,7 @@ import { lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from '
 import type { ComponentType, ReactNode } from 'react';
 import { useDialog } from './useDialog';
 import type { GameSettings } from '../game';
-import { hasStoredSettings, loadSettings, saveSettings, switchGame, syncAudioMirrors } from '../settings';
+import { hasStoredSettings, loadSettings, resolveAccountLoad, saveSettings, switchGame, syncAudioMirrors } from '../settings';
 import {
   saveAccountSettings,
   fetchAdminStatus,
@@ -928,6 +928,9 @@ export function App() {
 
   // when signed in, mirror settings to the account (debounced) as well as local
   const [accountUserId, setAccountUserId] = useState<string | null>(null);
+  /** bumped by every `update` — compared against its value at sign-in by `onSyncLoad` */
+  const editSeq = useRef(0);
+  const editSeqAtSignIn = useRef(0);
   /** sign-in state for the practice-upload flush, which is async and outlives a render */
   const signedInRef = useRef(false);
   /** one flush at a time — a sign-in and a finished run can land together */
@@ -1002,6 +1005,7 @@ export function App() {
     // keep the legacy audio booleans in step with the volume sliders before this
     // blob reaches localStorage or the account (old clients read only those two)
     const s = syncAudioMirrors(next);
+    editSeq.current++;
     setSettings(s);
     saveSettings(s);
     if (accountUserId) {
@@ -1046,15 +1050,30 @@ export function App() {
     update(next);
   };
 
-  const onSyncUser = useCallback((id: string | null) => setAccountUserId(id), []);
+  const onSyncUser = useCallback((id: string | null) => {
+    // mark where this sign-in starts, so `onSyncLoad` can tell an edit made while the
+    // account was still loading from one made before signing in (`resolveAccountLoad`)
+    if (id) editSeqAtSignIn.current = editSeq.current;
+    setAccountUserId(id);
+  }, []);
   const onSyncLoad = useCallback((s: GameSettings) => {
-    // the URL is authoritative for the ACTIVE game — keep the currently-selected
-    // game when the account's saved settings load in, so a /chain deep-link isn't
-    // reverted to whatever game the account last saved.
-    const g = settingsRef.current.game;
-    const next = s.game !== g ? switchGame(s, g) : s;
+    // a late account load must not undo what the player changed while it was on its way —
+    // that is how "Centrado no campo" kept snapping back to robot-centric on one account
+    // the account's copy may still carry a retired season (DECODE/Chain) — drop it, and push
+    // the cleaned blob back so the account itself stops holding it
+    const clean = retireSeasons(s, gameVisible);
+    const { settings: next, push } = resolveAccountLoad(
+      clean,
+      settingsRef.current,
+      editSeq.current > editSeqAtSignIn.current,
+    );
+    if (push) {
+      void saveAccountSettings(next);
+      return;
+    }
     setSettings(next);
     saveSettings(next);
+    if (clean !== s) void saveAccountSettings(next);
   }, []);
   const onSyncSeed = useCallback(() => void saveAccountSettings(settingsRef.current), []);
 

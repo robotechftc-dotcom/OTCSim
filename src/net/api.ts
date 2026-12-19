@@ -1777,10 +1777,22 @@ export interface AdminUserRow {
   /** a Ko-fi payer address is linked, so this account renews automatically */
   autoRenews?: boolean;
   role?: StaffRole | null;
+  /** the account's team number (1..99999); absent from an older server, null when the
+   *  account has none. Show it through `formatTeamNumber`. */
+  teamNumber?: number | null;
+}
+
+/** the orders the admin user list can be read in — mirrors `ADMIN_USER_SORTS` in repo.ts */
+export type AdminUserSort = 'name' | 'team_asc' | 'team_desc';
+
+/** a team number as the 5 digits it is shown as ("00042"); null/absent/invalid ⇒ null */
+export function formatTeamNumber(n: number | null | undefined): string | null {
+  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? String(n).padStart(5, '0') : null;
 }
 
 /**
- * Search profiles by handle (substring), exact userId, or exact username.
+ * Search profiles by handle (substring), exact userId, or exact username. An EMPTY query
+ * lists every account (a server older than that answers an empty list).
  *
  * PAGED. `more` says there is at least one row past this page, which the server answers by
  * fetching one extra rather than by counting — a count over a `ilike '%…%'` is the same scan
@@ -1788,14 +1800,15 @@ export interface AdminUserRow {
  */
 export async function adminSearchUsers(
   query: string,
-  opts: { limit?: number; offset?: number } = {},
+  opts: { limit?: number; offset?: number; sort?: AdminUserSort } = {},
 ): Promise<{ users: AdminUserRow[]; more: boolean }> {
   const base = gameServerHttpUrl();
   const token = await getAuthToken();
-  if (!base || !token || !query.trim()) return { users: [], more: false };
+  if (!base || !token) return { users: [], more: false };
   const q = new URLSearchParams({ q: query.trim() });
   if (opts.limit) q.set('limit', String(opts.limit));
   if (opts.offset) q.set('offset', String(opts.offset));
+  if (opts.sort) q.set('sort', opts.sort);
   const res = await fetchAuthed(token, base + '/api/admin/users?' + q.toString(), {
     });
   if (!res.ok) return { users: [], more: false };

@@ -4,7 +4,7 @@
 
 - `b3e2db4`: os dois checks que o painel quebrou — o aviso `otc.announce` ganhou uma linha de texto, e o CSV dos Relatórios agora sai por `saveBlob`.
 - `b76d5a6`: o trabalho de 19e (reset no BIOBUZZ, `retireSeasons`) foi commitado, porque `App.tsx` já o usava.
-- **Fora do commit, só na pasta:** número de equipe de OUTRA sessão (`0905_team_number.sql`, `repo.ts`, `server/index.ts`, `api.ts`, `Admin.tsx`, `dbtest.ts`). Não revisado nem testado aqui.
+- **Número de equipe (trabalho de OUTRA sessão, commitado a pedido do hook):** `0905_team_number.sql`, `repo.ts`, `server/index.ts`, `api.ts`, `Admin.tsx`, `dbtest.ts`. Ajustado só o `dbtest`: ele zerava `team_number`, que a 0905 declara NOT NULL (o dbtest inteiro caía); os dois checks de "sem número vai por último" saíram. `dbtest` e `build` passam. Lógica não revisada nem testada no navegador; precisa de deploy do servidor (migração).
 
 # (anterior) HANDOFF — 2026-12-19f (OTC: painel estadual das operadoras)
 

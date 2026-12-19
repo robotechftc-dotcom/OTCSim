@@ -3140,14 +3140,36 @@ export async function deleteUserRecords(userId: string): Promise<number> {
   return rows.length;
 }
 
+/**
+ * The orders the admin user list can be read in. A WHITELIST: the route maps the `sort`
+ * query parameter through `adminUserSortOf`, and only these keys ever reach
+ * `ADMIN_USER_ORDER`, whose values are the literal SQL. Nothing a client sends is
+ * interpolated into the statement.
+ */
+export const ADMIN_USER_SORTS = ['name', 'team_asc', 'team_desc'] as const;
+export type AdminUserSort = (typeof ADMIN_USER_SORTS)[number];
+/** anything unknown or absent (an older console sends no `sort`) reads alphabetical */
+export function adminUserSortOf(raw: string | null | undefined): AdminUserSort {
+  return (ADMIN_USER_SORTS as readonly string[]).includes(raw ?? '') ? (raw as AdminUserSort) : 'name';
+}
+// Every order ends on `user_id`, so paging cannot show one row twice and skip another:
+// neither `handle` nor a null `team_number` is unique. An account with no team number
+// (created before 0905 numbered it, or a row the numbering missed) goes LAST both ways.
+const ADMIN_USER_ORDER: Record<AdminUserSort, string> = {
+  name: 'lower(handle), handle, user_id',
+  team_asc: 'team_number asc nulls last, user_id',
+  team_desc: 'team_number desc nulls last, user_id',
+};
+
 /** admin: find profiles by handle (case-insensitive substring) or exact userId,
- * for the rename / moderation picker. */
+ * for the rename / moderation picker. An EMPTY query lists every account. */
 export async function searchProfiles(
   query: string,
   limit = 25,
   /** rows to skip — the console pages through a name that matches a lot of people
    *  rather than silently showing the first 25 and pretending that is all of them */
   offset = 0,
+  sort: AdminUserSort = 'name',
 ): Promise<
   {
     userId: string;
@@ -3158,8 +3180,12 @@ export async function searchProfiles(
     /** a Ko-fi payer address is linked, so this account renews automatically */
     autoRenews: boolean;
     role: StaffRole | null;
+    /** the account's team number (1..99999, shown as 5 digits); null before 0905 gave it one */
+    teamNumber: number | null;
   }[]
 > {
+  const needle = query.trim();
+  const order = ADMIN_USER_ORDER[adminUserSortOf(sort)];
   return q(
     // DELIBERATELY the PAID predicate, not the entitled one the rest of the file
     // uses. This is the admin console's grant/revoke row: an admin deciding
@@ -3169,17 +3195,17 @@ export async function searchProfiles(
     `select user_id as "userId", handle, username, role,
             (supporter_until is not null and supporter_until > now()) as supporter,
             supporter_until as "supporterUntil",
-            (kofi_email is not null) as "autoRenews"
+            (kofi_email is not null) as "autoRenews",
+            team_number as "teamNumber"
        from profiles
-      where handle ilike $1 escape '\\' or user_id = $2 or username = lower($2)
-      order by handle, user_id limit $3 offset $4`,
+      where $1::text = '' or handle ilike $2 escape '\\' or user_id = $1 or username = lower($1)
+      order by ${order} limit $3 offset $4`,
     // ESCAPED. A bare `%` in the box matched every profile on the service in one
     // request — the same hole `searchPublicProfiles` closed on the public side, and a
     // worse one here because these rows carry the membership and the staff role.
-    // `order by` is tie-broken on `user_id` so paging cannot show one row twice and skip
-    // another: `handle` is not unique and two people called "Player" have no stable order
-    // between pages without it.
-    [`%${query.replace(/[\\%_]/g, '\\$&')}%`, query, limit, Math.max(0, Math.floor(offset))],
+    // Listing everyone is now a deliberate, EXPLICIT case (`$1 = ''`, the empty box),
+    // never something a typed character can reach.
+    [needle, `%${needle.replace(/[\\%_]/g, '\\$&')}%`, limit, Math.max(0, Math.floor(offset))],
   );
 }
 

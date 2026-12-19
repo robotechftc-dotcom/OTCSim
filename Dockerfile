@@ -38,6 +38,15 @@ COPY server/db/migrations ./dist-server/migrations
 
 # Fly/Cloud injects PORT; default 8080. GET /health returns 200.
 ENV PORT=8080
+
+# LAN · MESMA REDE (OTC, 2026-12-19): o servidor só APRESENTA os navegadores uns aos outros
+# (server/lanSignal.ts); a partida roda na aba do anfitrião e os quadros vão direto pela rede
+# local por WebRTC. Declarado aqui porque a VPS roda esta imagem e o deploy (scripts/vps-deploy.sh)
+# recria o contêiner copiando as variáveis do anterior, então o padrão da imagem vale na primeira
+# vez e é carregado dali em diante. Para desligar: `-e LAN_SIGNALLING=0` no contêiner.
+# LAN_UPLOADS fica DESLIGADO de propósito: partida em LAN não é ranqueada nem gravada no
+# servidor (fica só no dispositivo do anfitrião).
+ENV LAN_SIGNALLING=1
 EXPOSE 8080
 
 CMD ["node", "dist-server/index.js"]

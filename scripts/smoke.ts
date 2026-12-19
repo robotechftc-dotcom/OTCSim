@@ -8384,8 +8384,8 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
 
     // the four commands, and that the clone URL is not a second copy of the repo address
     check(
-      'lan guide: the clone command is built from LINKS.repo, not a hardcoded URL',
-      lan.includes('git clone ${LINKS.repo}') && /import \{[^}]*\bLINKS\b[^}]*\} from '\.\.\/seasons'/.test(lan),
+      'lan guide: the clone command is built from LINKS.otcRepo (this fork), not a hardcoded URL',
+      lan.includes('git clone ${LINKS.otcRepo}') && /import \{[^}]*\bLINKS\b[^}]*\} from '\.\.\/seasons'/.test(lan),
     );
     check(
       'lan guide: the printed command is the one package.json actually defines',
@@ -8723,6 +8723,15 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
           `lan gate: ...and ${label} opens uploads the same explicit way`,
           /LAN_UPLOADS = '1'/.test(toml),
         );
+      }
+
+      /* OTC: o servidor de produção é a VPS, que roda a imagem do `Dockerfile`, não o Fly. A
+         mesma regra vale lá: a rendezvous é DECLARADA, com a string exata que o portão aceita.
+         E LAN_UPLOADS fica de fora — partida em LAN não é gravada no servidor (dono, 2026-12-19). */
+      {
+        const docker = readFileSync('Dockerfile', 'utf8').replace(/^#.*$/gm, '');
+        check('lan gate: OTC VPS image opens signalling EXPLICITLY', /^ENV LAN_SIGNALLING=1$/m.test(docker));
+        check('lan gate: ...and does NOT open uploads (LAN is never recorded server-side)', !/LAN_UPLOADS/.test(docker));
       }
 
       /* ---- HOSTING SIGNED OUT, on the ONE server that cannot ask for an account.
@@ -9318,8 +9327,8 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
     const lpText = lp.replace(/\s+/g, ' ');
     check(
       'lan tab: the copy states the one internet dependency up front',
-      /Precisa de internet por um momento no começo para os jogadores se encontrarem\./.test(lpText) &&
-        /Depois disso a partida fica na sua rede\./.test(lpText),
+      /A internet só é usada por um instante no começo, para os jogadores se encontrarem\./.test(lpText) &&
+        /vai direto pela sua rede\./.test(lpText),
     );
     check(
       'lan tab: joining by code normalizes it, so a host reading letters out is enough',

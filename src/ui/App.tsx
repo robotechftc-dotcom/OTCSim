@@ -616,7 +616,12 @@ export function App() {
     const target = verifier
       ? `${canonical}?${new URLSearchParams({ [AUTH_VERIFIER_PARAM]: verifier })}`
       : canonical;
-    if (window.location.pathname + window.location.search !== target) {
+    /* ⚠️ UM LINK DIRETO PARA /lan NÃO PODE SER REESCRITO ANTES DE O SERVIDOR RESPONDER. O LAN
+       acende pelo `caps` do servidor (`setLanFromServer`), que chega DEPOIS desta montagem; até
+       lá `parseScreen` manda /lan para a home. Reescrever a barra aqui apagava o /lan, e o
+       `popstate` que `setLanFromServer` dispara para re-resolver a rota lia a home. */
+    const lanPending = !lanEnabled() && /^(?:\/[a-z0-9]+)?\/lan(?:\/|$)/.test(window.location.pathname);
+    if (!lanPending && window.location.pathname + window.location.search !== target) {
       window.history.replaceState(null, '', target + window.location.hash);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -202,7 +202,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 | `.ds-lan-banner` | src/ui/shell.css:8710 | 1 |
 | `.ds-lan-leave` | src/ui/shell.css:8824 | 1 |
 | `.ds-lan-state` | src/ui/shell.css:8741 | 3 |
-| `.ds-lan-steps` | src/ui/shell.css:8801 | 1 |
+| `.ds-lan-steps` | src/ui/shell.css:8801 | 2 |
 | `.ds-lan-url` | src/ui/shell.css:8757 | 3 |
 | `.ds-lan-urls` | src/ui/shell.css:8747 | 1 |
 

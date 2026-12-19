@@ -1,4 +1,4 @@
-import { lazy, useCallback, useEffect, useState } from 'react';
+import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { LoadBoundary } from './LoadBoundary';
 import {
   adminAnnounce,
@@ -9,7 +9,9 @@ import {
   adminDeleteRecord,
   adminClearUserRecords,
   adminSearchUsers,
+  formatTeamNumber,
   type AdminUserRow,
+  type AdminUserSort,
   adminPublishAnnouncement,
   adminDeleteAnnouncement,
   fetchAnnouncements,
@@ -195,6 +197,9 @@ export function Admin({
   const [userMore, setUserMore] = useState(false);
   const [userStatus, setUserStatus] = useState<string | null>(null);
   const [userBusy, setUserBusy] = useState(false);
+  const [userSort, setUserSort] = useState<AdminUserSort>('name');
+  /** the latest list request; an answer to an older one (a sort changed mid-flight) is dropped */
+  const userReq = useRef(0);
 
   const loadRecords = async (): Promise<void> => {
     setRecBusy(true);
@@ -246,20 +251,40 @@ export function Admin({
    * and the box silently showed the first 25 as though they were everybody, which for a
    * moderation search is not a cosmetic limit but the wrong answer to "is this account here".
    */
-  const searchUsers = async (next = 0): Promise<void> => {
+  const searchUsers = async (next = 0, sort: AdminUserSort = userSort): Promise<void> => {
+    // An EMPTY box lists every account, in the chosen order.
     const query = userQuery.trim();
-    if (!query) return;
+    const req = ++userReq.current;
     setUserBusy(true);
-    const found = await adminSearchUsers(query, { limit: 25, offset: next });
+    const found = await adminSearchUsers(query, { limit: 25, offset: next, sort });
+    if (req !== userReq.current) return;
     setUserBusy(false);
     setUsers((cur) => (next > 0 ? [...cur, ...found.users] : found.users));
     setUserMore(found.more);
     const total = next + found.users.length;
     setUserStatus(
       total
-        ? `${total} partida${total === 1 ? '' : 's'}${found.more ? ', há mais' : ''}.`
-        : 'Nenhuma partida. Se esperava alguma, confira se ainda está logado como admin.',
+        ? `${total} conta${total === 1 ? '' : 's'}${found.more ? ', há mais' : ''}.`
+        : 'Nenhuma conta. Se esperava alguma, confira se ainda está logado como admin.',
     );
+  };
+  // THE LIST LOADS WHEN THE USERS TAB OPENS, without a press of Buscar: an empty box is
+  // "everyone", so there is always something to show. Once per visit to the tab; coming
+  // back from an account keeps the list (and the page) that was there.
+  const usersOpened = useRef(false);
+  useEffect(() => {
+    if (tab !== 'users') {
+      usersOpened.current = false;
+      return;
+    }
+    if (openUser || usersOpened.current) return;
+    usersOpened.current = true;
+    void searchUsers(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, openUser]);
+  const changeUserSort = (sort: AdminUserSort): void => {
+    setUserSort(sort);
+    void searchUsers(0, sort);
   };
 
   const run = async (fn: () => Promise<boolean>, okMsg: string): Promise<void> => {
@@ -403,7 +428,17 @@ export function Admin({
                   onChange={(e) => setUserQuery(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && void searchUsers(0)}
                 />
-                <button className="ds-btn small" disabled={userBusy || !userQuery.trim()} onClick={() => void searchUsers(0)}>
+                <select
+                  className="ds-select"
+                  aria-label="Ordem"
+                  value={userSort}
+                  onChange={(e) => changeUserSort(e.target.value as AdminUserSort)}
+                >
+                  <option value="name">Nome (A–Z)</option>
+                  <option value="team_asc">Nº da equipe (crescente)</option>
+                  <option value="team_desc">Nº da equipe (decrescente)</option>
+                </select>
+                <button className="ds-btn small" disabled={userBusy} onClick={() => void searchUsers(0)}>
                   Buscar
                 </button>
                 {users.length > 0 && (
@@ -412,8 +447,9 @@ export function Admin({
                     onClick={() =>
                       downloadCsv(
                         'accounts.csv',
-                        ['userId', 'handle', 'username', 'role', 'supporter', 'supporterUntil'],
+                        ['teamNumber', 'userId', 'handle', 'username', 'role', 'supporter', 'supporterUntil'],
                         users.map((u) => [
+                          formatTeamNumber(u.teamNumber) ?? '',
                           u.userId,
                           u.handle,
                           u.username ?? '',
@@ -431,13 +467,14 @@ export function Admin({
               {users.length === 0 ? (
                 <div className="ds-empty">
                   <div className="big">Nenhuma conta aberta</div>
-                  {userStatus ?? 'Busque acima, ou abra um nome pelas abas Ao vivo, Moderação ou Auditoria.'}
+                  {userBusy ? 'Carregando contas…' : userStatus ?? 'Busque acima, ou abra um nome pelas abas Ao vivo, Moderação ou Auditoria.'}
                 </div>
               ) : (
                 <div className="ds-table-scroll">
                   <table className="ds-table adm-table">
                     <thead>
                       <tr>
+                        <th>Equipe</th>
                         <th>Conta</th>
                         <th>Assinatura</th>
                         <th />
@@ -446,6 +483,7 @@ export function Admin({
                     <tbody>
                       {users.map((u) => (
                         <tr key={u.userId}>
+                          <td className="ds-num">{formatTeamNumber(u.teamNumber) ?? '—'}</td>
                           <td>
                             <AccountName
                               userId={u.userId}

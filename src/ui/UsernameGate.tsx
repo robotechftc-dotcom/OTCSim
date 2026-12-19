@@ -104,10 +104,10 @@ export function UsernameGate({ suspended = false, children }: { suspended?: bool
   return (
     <GateDialog titleId="ds-uname-gate-title">
       <div className="ds-modal-h">
-        <h2 className="ds-dialog-title" id="ds-uname-gate-title">Escolha seu nome de usuário</h2>
+        <h2 className="ds-dialog-title" id="ds-uname-gate-title">Escolha o nome da sua equipe</h2>
       </div>
       <p className="ds-hint">
-        Este é o endereço do seu perfil, /profile/{value || 'username'}, e o nome pelo qual os outros jogadores encontram você. Sugerimos um a partir do seu login; mude se quiser.
+        Cada conta é uma equipe. Este nome de usuário é o nome da equipe e o endereço do perfil, /profile/{value || 'username'}; o número da equipe (5 dígitos) é dado automaticamente, na ordem de criação das contas. Sugerimos um nome a partir do seu login; mude se quiser.
       </p>
       <form className="ds-form" onSubmit={submit}>
         <label>

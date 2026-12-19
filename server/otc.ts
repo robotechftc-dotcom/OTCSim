@@ -10,10 +10,10 @@
  *   operator          — named per tournament: registrations, referees, format, schedule.
  *   referee           — named per tournament by its operator (the operator is a referee too):
  *                       starts, aborts, confirms and replays matches.
- *   team              — one account per team: says which team it is, applies, plays.
+ *   team              — one account per team (its number from creation, its name the account's @username): applies, plays.
  *
  * Storage: one JSON document per tournament (0900), changed only under a row lock; the room
- * codes it minted in `otc_codes`; the account → team claim in `otc_team_accounts` (0901).
+ * codes it minted in `otc_codes`; the account's team is `profiles.team_number` + `handle` (0905).
  *
  * The ROOM side: a match is played in a server room whose code only the server hands out.
  * `otcAdmission` decides who may sit in it (the four scheduled team accounts, each on its own
@@ -251,9 +251,17 @@ export interface OtcAccountTeam {
   name: string;
 }
 
+/**
+ * THE ACCOUNT IS THE TEAM (0905, owner 2026-12-19): the number is the one the account was given
+ * at creation (`profiles.team_number`, 00001…99999 in creation order) and the name is the
+ * USERNAME the account chose at its first sign-in (`UsernameGate`), falling back to the display
+ * name for a legacy account that has none yet. Nothing a client sends here changes either. `otc_team_accounts` (0901) is no longer
+ * read; tournaments already copy number + name into each registration.
+ */
 async function accountTeam(userId: string): Promise<OtcAccountTeam | null> {
-  const rows = await q<{ number: number; name: string }>('select number, name from otc_team_accounts where user_id = $1', [userId]);
-  return rows[0] ? { number: rows[0].number, name: rows[0].name } : null;
+  const rows = await q<{ number: number | null; name: string }>('select team_number as number, coalesce(username, handle) as name from profiles where user_id = $1', [userId]);
+  const r = rows[0];
+  return r && typeof r.number === 'number' && r.number > 0 ? { number: r.number, name: r.name.slice(0, 40) } : null;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -541,17 +549,11 @@ async function act(c: Caller, body: Body): Promise<unknown> {
 
   // ---- the account itself ----
   if (op === 'setTeam') {
-    const number = Math.trunc(Number(body.number));
-    const name = String(body.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
-    if (!(number >= 1 && number <= 999999)) throw new OtcError('Número de equipe inválido.');
-    if (!name) throw new OtcError('Informe o nome da equipe.');
+    // KEPT for an older client, which still shows the "Minha equipe" form: the number and the
+    // name it sends are IGNORED (the account is the team, see `accountTeam`), and the answer is
+    // the team the account really is, so the form shows the truth after Salvar.
     await ensureProfile(c.userId, c.name);
-    await q(
-      `insert into otc_team_accounts (user_id, number, name) values ($1, $2, $3)
-       on conflict (user_id) do update set number = excluded.number, name = excluded.name, updated_at = now()`,
-      [c.userId, number, name],
-    );
-    return { team: { number, name } };
+    return { team: await accountTeam(c.userId) };
   }
 
   // ---- Robotech only ----
@@ -684,11 +686,15 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     case 'addTeam': {
       if (!c.admin) deny();
       const [p] = await peopleOf([body.username]);
+      // the team is the ACCOUNT's (number from creation, name = its @username); a number or
+      // name an older client still sends is ignored
+      const team = await accountTeam(p.userId);
+      if (!team) throw new OtcError('Essa conta ainda não tem número de equipe.');
       return view(
         await mutate(
           id,
-          (t) => addTeamDirect(t, p.userId, { number: body.number, name: body.name }, now()),
-          (query, t) => assertNoOtherOfficial(query, t, p.userId, Math.trunc(Number(body.number))),
+          (t) => addTeamDirect(t, p.userId, team, now()),
+          (query, t) => assertNoOtherOfficial(query, t, p.userId, team.number),
         ),
       );
     }
@@ -828,8 +834,9 @@ async function act(c: Caller, body: Body): Promise<unknown> {
 
     // ---- a team account ----
     case 'register': {
+      await ensureProfile(c.userId, c.name);
       const mine = await accountTeam(c.userId);
-      if (!mine) throw new OtcError('Primeiro diga qual equipe esta conta representa (número e nome).');
+      if (!mine) throw new OtcError('Esta conta ainda não tem número de equipe.');
       if (t0.kind === 'nacional' && isOfficial(t0)) {
         // the official Nacional: qualified teams only, auto-approved, and only after the reveal
         // (before it, every account gets the same answer, so a refusal reveals nothing)

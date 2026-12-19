@@ -1,5 +1,7 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  fetchProfileByUsername,
+  formatTeamNumber,
   fetchUserStatsByUsername,
   fetchUserMatchesByUsername,
   type MatchHistoryOpts,
@@ -53,6 +55,21 @@ export function Profile({
     [username, game],
   );
 
+  // the TEAM NUMBER (0905) is on the profile row, not in the stats — one small read, and a
+  // server older than it (or a failed read) simply shows no number
+  const [teamNumber, setTeamNumber] = useState<string | null>(null);
+  useEffect(() => {
+    if (!configured) return;
+    let alive = true;
+    setTeamNumber(null);
+    fetchProfileByUsername(username)
+      .then((p) => alive && setTeamNumber(formatTeamNumber(p.teamNumber)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [configured, username]);
+
   const head = (stats: UserStats | null) => (
     <>
       <h1 className="ds-h1">
@@ -66,7 +83,10 @@ export function Profile({
       {/* the @name only (design review 08-24): the role word repeated the badge in the h1 just
           above, and "Public profile" restated the URL. The route's own name stands in until
           the stats land, so the line never appears late. */}
-      <p className="ds-sub">@{stats?.username ?? username}</p>
+      <p className="ds-sub">
+        @{stats?.username ?? username}
+        {teamNumber && ` · Equipe ${teamNumber}`}
+      </p>
     </>
   );
 

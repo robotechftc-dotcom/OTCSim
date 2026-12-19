@@ -1,4 +1,14 @@
-# HANDOFF — 2026-12-19f (OTC: painel estadual das operadoras)
+# HANDOFF — 2026-12-19g (OTC: conta = equipe, número automático; lista de usuários do painel admin)
+
+**State:** commitado em `feat/imprecisao-em-movimento-mzdadp`. `build`, `server:check`, `uiaudit`, `docaudit`, `dbtest` (ALL PASS) e `test:otc` (561 + 109 + 16) passam. `bundleaudit`: `main` já estava acima da linha de base ANTES desta mudança (medido com e sem). `npm test` não rodado (nada em `src/sim`/`src/games`). **Precisa deploy do servidor** (migração `0905_team_number.sql`, rota `/api/admin/users` com `sort` e `q` vazio, OTC lendo a equipe do perfil).
+
+- **Conta = equipe (dono):** o @usuário escolhido no primeiro login (`UsernameGate`, texto agora "Escolha o nome da sua equipe") é o nome da equipe; `profiles.team_number` (1..99999, mostrado com 5 dígitos via `formatTeamNumber`) é dado na criação por trigger + sequência, na ordem de criação. Backfill por `created_at`. Conta existente mantém o número e não gasta outro (`ensureProfile` roda em toda rota). Passou de 99999 ⇒ `TeamNumbersExhaustedError`.
+- **OTC:** `accountTeam` lê `team_number` + `coalesce(username, handle)`; `otc_team_accounts` não é mais lido (mantido). `setTeam` ignora o que recebe (cliente antigo) e responde a equipe real. `addTeam` da Robotech usa número/nome da conta. Painel "Minha equipe" virou só leitura; formulário de adicionar equipe só pede o @.
+- **Perfil público** mostra "· Equipe 00042" ao lado do @ (`getProfile`/`getProfileByUsername` trazem `teamNumber`).
+- **Admin › Usuários:** abre listando todas as contas (busca vazia = todas), seletor de ordem Nome (A–Z) / Nº da equipe crescente / decrescente (whitelist `adminUserSortOf`), coluna Equipe e no CSV.
+- **Não testado no navegador.**
+
+# (anterior) HANDOFF — 2026-12-19f (OTC: painel estadual das operadoras)
 
 **State:** commitado em `feat/imprecisao-em-movimento`, sem push. `build`, `server:check`, `uiaudit`, `test:otc` (561 + 101 + 16) e `dbtest` passam. **Precisa deploy do servidor** (migração `0904_otc_state_panel.sql` + rota `GET /api/otc/painel` + ops `setRosterState`/`announce`). Arquivos desta sessão: `src/net/otcPanel.ts`, `src/ui/OperatorPanel.tsx`, `src/ui/otcLabels.ts` (rótulos tirados de `Tournament.tsx`), `src/ui/Tournament.tsx`, `src/ui/otc.css`, `src/net/otcApi.ts`, `src/notices.ts`, `src/ui/NoticeDialog.tsx`, `server/otc.ts`, a migração, `scripts/otcsmoke.ts`, `scripts/otcdbtest.ts`, `docs/otc.md`, `docs/ui-components.md`, `.claude/launch.json` (`otc-dev-c` 8789 + `dev-net-c` 5192, porque outra sessão usa 8787/5190). Ficaram fora do commit mudanças de outras sessões (`settings.ts`, `App.tsx`, `smoke.ts`, `repo.ts`, `index.ts`, `api.ts`, `Admin.tsx`).
 
@@ -7,6 +17,16 @@
 - **Rota:** `painel` cai em `/torneio/<id>`; nunca colide com id real (alfabeto sem `i`/`l`). Seção vai no `#hash`.
 - **Comunicados:** aviso novo `otc.announce` na caixa de avisos (0057) + histórico em `otc_announcements`. Cliente antigo ignora o tipo desconhecido (sem cartão em branco).
 - **Testado no navegador** (servidor de teste local, contas op1/robotech/equipe1): painel com números certos, aprovar inscrição, enviar comunicado (9 equipes), Competição/Equipes, seletor de estado na lista da Robotech, equipe recusada (403 e sem botão). **Não testado:** download dos CSV no navegador (coberto pelos testes), tema escuro, celular.
+
+# (anterior) HANDOFF — 2026-12-19e (reset de configurações caía no DECODE; dados de DECODE/Chain apagados dos settings)
+
+**State:** NÃO commitado (só na pasta: `src/settings.ts`, `src/ui/App.tsx`, `scripts/smoke.ts`). Só cliente, sem deploy. `build` e `server:check` passam; `npm test` shared: só a antiga `theme: COLORS.backdrop`; lane BIOBUZZ: só `perf:`/orçamento de reconcile (máquina ocupada).
+
+- **Bug:** "Resetar todas as configurações" gravava `defaultSettings()`, cujo jogo era DECODE (oculto em todo canal no OTC). A guarda de temporada oculta em `App` só roda ao carregar a página, então o reset deixava o jogador no DECODE até recarregar.
+- **Correção:** `DEFAULT_GAME = 'biobuzz'`; `defaultSettings()` agora sai em BIOBUZZ com o loadout próprio dele. A base com cara de DECODE virou `baseSettings()` (privada) e `coerceSettings` continua validando contra ela, para não mudar os fallbacks de blobs existentes.
+- **Temporadas anteriores (pedido do dono: só os dados dos settings, o código dos jogos fica):** `retireSeasons(s, gameVisible)` troca um blob ativo em DECODE/Chain para BIOBUZZ e apaga `loadouts`, `practiceSeats` e `bindings.perGame` dessas temporadas. Roda na carga local (`App` init, no lugar da guarda antiga) e na carga da conta (`onSyncLoad`), que reenvia o blob limpo para a conta. Devolve o MESMO objeto quando não há o que limpar. `savedAutos` não tem jogo, ficou.
+- **Não feito:** nada apagado no banco (recordes, replays, ranked de DECODE/Chain continuam lá). Não testado no navegador.
+- **Testes:** bloco "RETIRED SEASONS" em `smoke.ts`; check de Discord/assists ajustados ao novo padrão.
 
 # (anterior) HANDOFF — 2026-12-19d (sincronização da conta desfazia a troca de "Centrado no campo")
 

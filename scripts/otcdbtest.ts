@@ -46,6 +46,37 @@ async function main(): Promise<void> {
   // accounts: Robotech, an operator, a referee, a stranger and eight teams
   const users = ['robotech', 'op', 'ref', 'stranger', ...Array.from({ length: 8 }, (_, i) => `team${i}`), ...Array.from({ length: 5 }, (_, i) => `q${i}`)];
   for (const u of users) await db.query('insert into profiles (user_id, handle, username) values ($1, $2, $3)', [u, u, u]);
+  // THE ACCOUNT IS THE TEAM (0905): creation numbered every row in order; the scenes below were
+  // written around FTC-looking numbers, so the team accounts are renumbered here, directly
+  const autoNums = ((await db.query(`select user_id, team_number from profiles order by team_number`)).rows as { user_id: string; team_number: number }[]);
+  check('team number: every new account got one, in creation order', autoNums.map((r) => r.user_id).join() === users.join() && autoNums.every((r, i) => r.team_number === i + 1), autoNums);
+  for (let i = 0; i < 8; i++) await db.query('update profiles set team_number = $2 where user_id = $1', [`team${i}`, 26900 + i]);
+  for (let i = 0; i < 5; i++) await db.query('update profiles set team_number = $2 where user_id = $1', [`q${i}`, 5000 + i]);
+  await db.query('update profiles set team_number = 31337 where user_id = $1', ['stranger']);
+  {
+    // ensureProfile: a NEW account takes the next number; calling it again for an existing one
+    // (it runs on every API route) neither renumbers it nor burns a number from the sequence
+    const repo = await import('../server/db/repo');
+    const num = async (u: string): Promise<number> => ((await db.query('select team_number from profiles where user_id = $1', [u])).rows as { team_number: number }[])[0].team_number;
+    await repo.ensureProfile('nova1', 'nova1', true);
+    const n1 = await num('nova1');
+    check('team number: a new account continues after the last one given', n1 === users.length + 1, n1);
+    for (let k = 0; k < 3; k++) await repo.ensureProfile('nova1', 'nova1', true);
+    await repo.ensureProfile('nova2', 'nova2', true);
+    check('team number: an existing account keeps its number and burns none', (await num('nova1')) === n1 && (await num('nova2')) === n1 + 1);
+    const p = await repo.getProfile('nova2');
+    check('team number: the profile read carries it', p?.teamNumber === n1 + 1, p);
+    // past 99999: the 100,000th account is refused with a readable error, not a raw SQL one
+    await db.query(`select setval('profiles_team_number_seq', 99999, true)`);
+    let ex = '';
+    try {
+      await repo.ensureProfile('nova3', 'nova3', true);
+    } catch (e) {
+      ex = (e as Error).name;
+    }
+    check('team number: past 99999 a new account is refused (TeamNumbersExhaustedError)', ex === 'TeamNumbersExhaustedError', ex);
+    await db.query(`select setval('profiles_team_number_seq', $1, true)`, [n1 + 1]);
+  }
   const as = (userId: string) => ({ userId, name: userId, admin: userId === 'robotech' });
   const ok = async (who: string, body: Record<string, unknown>): Promise<any> => otc.otcActForTest(as(who), body);
   const err = async (who: string, body: Record<string, unknown>): Promise<string> => {
@@ -88,11 +119,11 @@ async function main(): Promise<void> {
   await ok('op', { op: 'options', id, matchesPerTeam: 2 });
 
   // ---- teams ----
-  check('team: must say which team it is first', (await err('team0', { op: 'register', id })).includes('equipe'));
-  for (let i = 0; i < 8; i++) {
-    await ok(`team${i}`, { op: 'setTeam', number: 26900 + i, name: `Equipe ${i}` });
-    await ok(`team${i}`, { op: 'register', id });
-  }
+  // the account IS the team: an older client's setTeam is answered with the real one, unchanged
+  const st = (await ok('team0', { op: 'setTeam', number: 1, name: 'Outro nome' })) as { team: { number: number; name: string } };
+  check('team: setTeam ignores what it is sent and answers the account team', st.team.number === 26900 && st.team.name === 'team0', st);
+  check('team: the name is the @username', ((await db.query(`select username from profiles where user_id = 'team0'`)).rows as { username: string }[])[0].username === st.team.name);
+  for (let i = 0; i < 8; i++) await ok(`team${i}`, { op: 'register', id });
   let v = (await ok('op', { op: 'reject', id, userId: 'team7', reason: 'número errado' })) as OtcView;
   check('reject: with a reason', v.tournament.registrations.find((r) => r.userId === 'team7')?.reason === 'número errado');
   await ok('team7', { op: 'register', id });
@@ -106,10 +137,21 @@ async function main(): Promise<void> {
   await ok('op', { op: 'setRegistration', id: other.tournament.id, open: true });
   const second = await err('team0', { op: 'register', id: other.tournament.id });
   check('season: a second official regional is refused', second.includes('regional oficial') && second.includes('Regional Sergipe'), second);
-  // the same TEAM NUMBER through another account is refused too
-  await ok('stranger', { op: 'setTeam', number: 26900, name: 'Equipe 0 (outra conta)' });
-  check('season: the same team number via another account is refused', (await err('stranger', { op: 'register', id: other.tournament.id })).includes('regional oficial'));
-  await ok('stranger', { op: 'setTeam', number: 31337, name: 'Avulsa' });
+  // the same TEAM NUMBER through another account cannot even exist now: numbers are unique
+  let dup = '';
+  try {
+    await db.query('update profiles set team_number = 26900 where user_id = $1', ['stranger']);
+  } catch (e) {
+    dup = String((e as Error).message);
+  }
+  check('team number: two accounts cannot share one', dup !== '', dup);
+  let range = '';
+  try {
+    await db.query('update profiles set team_number = 100000 where user_id = $1', ['stranger']);
+  } catch (e) {
+    range = String((e as Error).message);
+  }
+  check('team number: 5 digits at most', range !== '', range);
   // the operator approving cannot slip a second official in either (checked again on approve)
   await db.query(`update otc_tournaments set doc = jsonb_set(doc, '{registrations}', $2::jsonb) where id = $1`, [
     other.tournament.id,
@@ -134,8 +176,9 @@ async function main(): Promise<void> {
   const nac = (await ok('robotech', { op: 'create', name: 'Nacional', type: 'nacional-oficial', season: '2026-27' })) as OtcView;
   check('create: nacional-oficial', nac.tournament.kind === 'nacional' && nac.tournament.official === true);
   check('nacional: only Robotech adds teams', (await err('op', { op: 'addTeam', id: nac.tournament.id, username: 'team0', number: 26900 })).includes('permissão'));
-  const nv = (await ok('robotech', { op: 'addTeam', id: nac.tournament.id, username: '@team0', number: 26900, name: 'Equipe 0' })) as OtcView;
+  const nv = (await ok('robotech', { op: 'addTeam', id: nac.tournament.id, username: '@team0', number: 1, name: 'Ignorado' })) as OtcView;
   check('nacional: added directly (the Nacional does not count in the limit)', nv.tournament.teams.length === 1);
+  check('nacional: added with the ACCOUNT\'s number and name, not the typed ones', nv.tournament.teams[0]?.number === 26900 && nv.tournament.teams[0]?.name === 'team0', nv.tournament.teams);
 
   // ---- views hide private data ----
   const req = (auth?: string) => ({ method: 'GET', headers: auth ? { authorization: auth } : {} }) as unknown as IncomingMessage;
@@ -249,7 +292,6 @@ async function main(): Promise<void> {
     const nacR = (await ok('robotech', { op: 'create', name: 'Nacional 28', type: 'nacional-oficial', season })) as OtcView;
     await ok('op', { op: 'setRegistration', id: rid, open: true });
     for (let i = 0; i < 4; i++) {
-      await ok(`q${i}`, { op: 'setTeam', number: 5000 + i, name: `Q ${i}` });
       await ok(`q${i}`, { op: 'register', id: rid });
       await ok('op', { op: 'approve', id: rid, userId: `q${i}` });
     }

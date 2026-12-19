@@ -79,6 +79,7 @@ import {
   deleteRecordById,
   deleteUserRecords,
   searchProfiles,
+  adminUserSortOf,
   setHandle,
   getProfile,
   grantSupporter,
@@ -2122,7 +2123,8 @@ const httpServer = createServer((req, res) => {
           jsonOut(200, { ok: true, removed });
           return;
         }
-        // GET /api/admin/users?q= — find profiles to rename/moderate
+        // GET /api/admin/users?q=&sort=&limit=&offset= — find profiles to rename/moderate;
+        // an empty `q` lists every account
         if (req.method === 'GET' && u.pathname === '/api/admin/users') {
           const query = (u.searchParams.get('q') ?? '').trim();
           // PAGED AND CAPPED. It was a bare `searchProfiles(query)` behind a box with no
@@ -2130,9 +2132,14 @@ const httpServer = createServer((req, res) => {
           // as though they were all of them — which for a moderation search is not a
           // cosmetic limit, it is the wrong answer to "is this account here".
           const limit = Math.min(50, Math.max(1, Number(u.searchParams.get('limit')) || 25));
-          const offset = Math.max(0, Math.min(5000, Number(u.searchParams.get('offset')) || 0));
+          // the cap covers the whole team-number range: an EMPTY query now lists every
+          // account (1..99999 teams), so 5000 would have stopped "load more" partway.
+          const offset = Math.max(0, Math.min(100_000, Number(u.searchParams.get('offset')) || 0));
+          // `sort` is WHITELISTED (name | team_asc | team_desc); absent or unknown reads
+          // alphabetical, which is what an older console that sends none expects.
+          const sort = adminUserSortOf(u.searchParams.get('sort'));
           // one row past the page, so "is there more" needs no second count(*)
-          const found = query ? await searchProfiles(query, limit + 1, offset) : [];
+          const found = await searchProfiles(query, limit + 1, offset, sort);
           jsonOut(200, { users: found.slice(0, limit), more: found.length > limit });
           return;
         }

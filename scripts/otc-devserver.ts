@@ -43,7 +43,8 @@ async function main(): Promise<void> {
   await migrate();
   for (const u of ACCOUNTS) await db.query('insert into profiles (user_id, handle, username) values ($1, $1, $1)', [u]);
   const as = (u: string) => ({ userId: u, name: u, admin: u === 'robotech' });
-  for (let i = 1; i <= 12; i++) await otc.otcActForTest(as(`equipe${i}`), { op: 'setTeam', number: 30000 + i, name: `Equipe ${i}` });
+  // every account is a team numbered at creation (0905); the dev accounts get FTC-looking numbers
+  for (let i = 1; i <= 12; i++) await db.query('update profiles set team_number = $2 where user_id = $1', [`equipe${i}`, 30000 + i]);
   otc.setOtcCallerForTest(() => as(current));
 
   const cors = {

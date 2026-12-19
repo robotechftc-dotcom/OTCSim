@@ -440,20 +440,36 @@ const profileEnsured = new Map<string, number>();
  */
 const PROFILE_MEMO_MS = 10 * 60_000;
 
+/** every team number 00001…99999 has been given out (0905); a new account cannot be created */
+export class TeamNumbersExhaustedError extends Error {
+  constructor() {
+    super('Não há mais números de equipe disponíveis.');
+    this.name = 'TeamNumbersExhaustedError';
+  }
+}
+
 /**
- * Create the profile row if it is missing. `fresh` skips the memo — for the writes that cannot
+ * Create the profile row if it is missing. A NEW row is given the next team number by the
+ * `profiles_team_number` trigger (0905) — an existing one keeps its own. `fresh` skips the memo — for the writes that cannot
  * afford a stale one (the match-end persist, a payment claim), which run once per event rather
  * than once per poll.
  */
 export async function ensureProfile(userId: string, handle: string, fresh = false): Promise<void> {
   const at = profileEnsured.get(userId);
   if (!fresh && at !== undefined && Date.now() - at < PROFILE_MEMO_MS) return;
-  const made = await q<{ user_id: string }>(
-    `insert into profiles (user_id, handle) values ($1, $2)
-     on conflict (user_id) do nothing
-     returning user_id`,
-    [userId, handle],
-  );
+  let made: { user_id: string }[];
+  try {
+    made = await q<{ user_id: string }>(
+      `insert into profiles (user_id, handle) values ($1, $2)
+       on conflict (user_id) do nothing
+       returning user_id`,
+      [userId, handle],
+    );
+  } catch (e) {
+    // the team-number sequence (0905) ran past 99999: no new account can be numbered
+    if ((e as { code?: string }).code === '2200H') throw new TeamNumbersExhaustedError();
+    throw e;
+  }
   // a row that did not exist a moment ago may be a DELETED account coming back (0054)
   if (made.length) await restoreTombstone(userId);
   profileEnsured.set(userId, Date.now());
@@ -516,6 +532,9 @@ export interface PublicProfile {
    * and renders as no badge, identically to a null role.
    */
   role?: StaffRole;
+  /** the account's TEAM NUMBER (0905): 1..99999, shown zero-padded ("00042"). Optional on the
+   *  same "not asked / older server" terms as `supporter`; null for a row without one. */
+  teamNumber?: number | null;
   /** the EQUIPPED BADGES and their counters (`profiles.equipped_badges`, 0048). Optional on
    *  the same "not asked / older server" terms as `supporter`/`role`. */
   badges?: EquippedBadge[];
@@ -645,11 +664,12 @@ export async function getProfile(userId: string): Promise<PublicProfile | null> 
     role: string | null;
     cosmetics: string[];
     equipped_badges: unknown;
+    team_number: number | null;
   }>(
     // the equipped badges (0048) ride along for the reason `badgeCols` gives: this is the one
     // profile read the room join already makes, and a roster that shows the status disc but
     // not the badges reads as the badges having been lost
-    `select handle, username, role, cosmetics, equipped_badges, ${SUPPORTER_COL} from profiles where user_id = $1`,
+    `select handle, username, role, cosmetics, equipped_badges, team_number, ${SUPPORTER_COL} from profiles where user_id = $1`,
     [userId],
   );
   return rows[0]
@@ -661,6 +681,7 @@ export async function getProfile(userId: string): Promise<PublicProfile | null> 
         role: asRole(rows[0].role),
         badges: asEquipped(rows[0].equipped_badges),
         cosmetics: rows[0].cosmetics ?? [],
+        teamNumber: rows[0].team_number ?? null,
       }
     : null;
 }
@@ -697,8 +718,9 @@ export async function getProfileByUsername(username: string): Promise<PublicProf
     username: string | null;
     supporter: boolean;
     role: string | null;
+    team_number: number | null;
   }>(
-    `select user_id, handle, username, role, ${SUPPORTER_COL} from profiles where username = $1`,
+    `select user_id, handle, username, role, team_number, ${SUPPORTER_COL} from profiles where username = $1`,
     [username],
   );
   const r = rows[0];
@@ -709,6 +731,7 @@ export async function getProfileByUsername(username: string): Promise<PublicProf
         username: r.username,
         supporter: !!r.supporter,
         role: asRole(r.role),
+        teamNumber: r.team_number ?? null,
       }
     : null;
 }
@@ -3140,14 +3163,36 @@ export async function deleteUserRecords(userId: string): Promise<number> {
   return rows.length;
 }
 
+/**
+ * The orders the admin user list can be read in. A WHITELIST: the route maps the `sort`
+ * query parameter through `adminUserSortOf`, and only these keys ever reach
+ * `ADMIN_USER_ORDER`, whose values are the literal SQL. Nothing a client sends is
+ * interpolated into the statement.
+ */
+export const ADMIN_USER_SORTS = ['name', 'team_asc', 'team_desc'] as const;
+export type AdminUserSort = (typeof ADMIN_USER_SORTS)[number];
+/** anything unknown or absent (an older console sends no `sort`) reads alphabetical */
+export function adminUserSortOf(raw: string | null | undefined): AdminUserSort {
+  return (ADMIN_USER_SORTS as readonly string[]).includes(raw ?? '') ? (raw as AdminUserSort) : 'name';
+}
+// Every order ends on `user_id`, so paging cannot show one row twice and skip another:
+// neither `handle` nor a null `team_number` is unique. An account with no team number
+// (created before 0905 numbered it, or a row the numbering missed) goes LAST both ways.
+const ADMIN_USER_ORDER: Record<AdminUserSort, string> = {
+  name: 'lower(handle), handle, user_id',
+  team_asc: 'team_number asc nulls last, user_id',
+  team_desc: 'team_number desc nulls last, user_id',
+};
+
 /** admin: find profiles by handle (case-insensitive substring) or exact userId,
- * for the rename / moderation picker. */
+ * for the rename / moderation picker. An EMPTY query lists every account. */
 export async function searchProfiles(
   query: string,
   limit = 25,
   /** rows to skip — the console pages through a name that matches a lot of people
    *  rather than silently showing the first 25 and pretending that is all of them */
   offset = 0,
+  sort: AdminUserSort = 'name',
 ): Promise<
   {
     userId: string;
@@ -3158,8 +3203,12 @@ export async function searchProfiles(
     /** a Ko-fi payer address is linked, so this account renews automatically */
     autoRenews: boolean;
     role: StaffRole | null;
+    /** the account's team number (1..99999, shown as 5 digits); null before 0905 gave it one */
+    teamNumber: number | null;
   }[]
 > {
+  const needle = query.trim();
+  const order = ADMIN_USER_ORDER[adminUserSortOf(sort)];
   return q(
     // DELIBERATELY the PAID predicate, not the entitled one the rest of the file
     // uses. This is the admin console's grant/revoke row: an admin deciding
@@ -3169,17 +3218,17 @@ export async function searchProfiles(
     `select user_id as "userId", handle, username, role,
             (supporter_until is not null and supporter_until > now()) as supporter,
             supporter_until as "supporterUntil",
-            (kofi_email is not null) as "autoRenews"
+            (kofi_email is not null) as "autoRenews",
+            team_number as "teamNumber"
        from profiles
-      where handle ilike $1 escape '\\' or user_id = $2 or username = lower($2)
-      order by handle, user_id limit $3 offset $4`,
+      where $1::text = '' or handle ilike $2 escape '\\' or user_id = $1 or username = lower($1)
+      order by ${order} limit $3 offset $4`,
     // ESCAPED. A bare `%` in the box matched every profile on the service in one
     // request — the same hole `searchPublicProfiles` closed on the public side, and a
     // worse one here because these rows carry the membership and the staff role.
-    // `order by` is tie-broken on `user_id` so paging cannot show one row twice and skip
-    // another: `handle` is not unique and two people called "Player" have no stable order
-    // between pages without it.
-    [`%${query.replace(/[\\%_]/g, '\\$&')}%`, query, limit, Math.max(0, Math.floor(offset))],
+    // Listing everyone is now a deliberate, EXPLICIT case (`$1 = ''`, the empty box),
+    // never something a typed character can reach.
+    [needle, `%${needle.replace(/[\\%_]/g, '\\$&')}%`, limit, Math.max(0, Math.floor(offset))],
   );
 }
 

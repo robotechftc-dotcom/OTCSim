@@ -27,6 +27,7 @@ import {
   type OtcView,
 } from '../net/otcTournament';
 import { Select } from './Select';
+import { formatTeamNumber } from '../net/api';
 import { OperatorPanel } from './OperatorPanel';
 import { STATUS_LABEL, dateTime, kindLabel } from './otcLabels';
 import { BR_STATES, stateName } from '../net/otcPanel';
@@ -344,36 +345,25 @@ function TournamentList({ onOpen, onBack }: { onOpen: (id: string) => void; onBa
   );
 }
 
-function MyTeamPanel({ me, onSaved }: { me: OtcListMe; onSaved: () => void }) {
-  const [number, setNumber] = useState(me.team ? String(me.team.number) : '');
-  const [name, setName] = useState(me.team?.name ?? '');
-  const { busy, err, run } = useAct();
-  const changed = !me.team || String(me.team.number) !== number || me.team.name !== name;
+function MyTeamPanel({ me }: { me: OtcListMe; onSaved: () => void }) {
+  // THE ACCOUNT IS THE TEAM (0905): the number was given when the account was created and the
+  // name is the account's @username, so there is nothing to type here any more.
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
         <h2 className="ds-panel-title">Minha equipe</h2>
       </div>
       <div className="ds-panel-body stack">
+        {me.team ? (
+          <p>
+            <span className="ds-num">{formatTeamNumber(me.team.number)}</span> · {me.team.name}
+          </p>
+        ) : (
+          <p className="ds-hint">Esta conta ainda não tem número de equipe.</p>
+        )}
         <p className="ds-hint">
-          Uma conta por equipe. A operadora do regional confere esses dados quando aprova a inscrição.
+          Cada conta é uma equipe: o número foi dado na criação da conta e o nome é o seu nome de usuário.
         </p>
-        <div className="otc-form">
-          <label className="ds-field col">
-            <span className="cap">Número FTC</span>
-            <input className="ds-input" inputMode="numeric" value={number} onChange={(e) => setNumber(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="26914" />
-          </label>
-          <label className="ds-field col">
-            <span className="cap">Nome da equipe</span>
-            <input className="ds-input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Robotech" />
-          </label>
-        </div>
-        <div className="ds-field-row">
-          <button className="ds-btn" disabled={busy || !changed || !number || !name.trim()} onClick={() => run('setTeam', { number: Number(number), name }, onSaved)}>
-            Salvar
-          </button>
-        </div>
-        <Err text={err} />
       </div>
     </div>
   );
@@ -1521,10 +1511,9 @@ function AdminPanel({ view, onChange, onDeleted }: { view: OtcView; onChange: (v
   );
   const opsChanged = ops.slice().sort().join() !== t.operators.map((p) => p.userId).sort().join();
   const [user, setUser] = useState('');
-  const [num, setNum] = useState('');
-  const [name, setName] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const canAdd = useMemo(() => !!user.trim() && /^\d{1,6}$/.test(num), [user, num]);
+  // the team's number and name are the ACCOUNT's (0905): the @username is all it takes
+  const canAdd = !!user.trim();
   return (
     <div className="ds-panel ds-panel-open">
       <div className="ds-panel-h">
@@ -1553,9 +1542,7 @@ function AdminPanel({ view, onChange, onDeleted }: { view: OtcView; onChange: (v
             <span className="ds-hint">Adicionar equipe direto (sem inscrição), por exemplo no Nacional:</span>
             <div className="otc-form">
               <input className="ds-input" value={user} onChange={(e) => setUser(e.target.value)} placeholder="@conta da equipe" aria-label="Conta da equipe" />
-              <input className="ds-input" inputMode="numeric" value={num} onChange={(e) => setNum(e.target.value.replace(/\D/g, ''))} placeholder="Número" aria-label="Número da equipe" />
-              <input className="ds-input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Nome" aria-label="Nome da equipe" />
-              <button className="ds-btn" disabled={busy || !canAdd} onClick={() => run('addTeam', { id: t.id, username: user, number: Number(num), name }, () => (setUser(''), setNum(''), setName('')))}>
+              <button className="ds-btn" disabled={busy || !canAdd} onClick={() => run('addTeam', { id: t.id, username: user }, () => setUser(''))}>
                 Adicionar equipe
               </button>
             </div>

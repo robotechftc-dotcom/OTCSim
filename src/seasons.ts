@@ -26,6 +26,10 @@ export const APP_BLURB = 'Simulador de pilotagem on-line da Online Tech Challeng
 /** external links surfaced in the footer / download page */
 export const LINKS = {
   repo: 'https://github.com/genius0412/dsim',
+  /** O código DESTE fork (OTC). É o que o anfitrião clona para hospedar pelo terminal
+   *  (`LanPanel`): o servidor sobe o simulador do clone, e anfitrião e jogadores precisam do
+   *  mesmo build — o `repo` acima é o DSIM original (crédito da licença) e não serve. */
+  otcRepo: 'https://github.com/robotechftc-dotcom/OTCSim',
   discord: 'https://discord.gg/YB4tXnx7Pj',
   instagram: 'https://www.instagram.com/playdsim/',
   /** Ko-fi page - donations + the supporter membership tier. The Donate screen

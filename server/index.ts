@@ -261,7 +261,7 @@ const LAN_REFUSALS: Record<
   badcode: "Esse não é um código de sala válido.",
   taken: 'Esse código já está em uso — tente outro.',
   busy: 'Este servidor está com o máximo de salas de LAN que aguenta agora. Tente de novo em instantes.',
-  auth: 'Entre para hospedar um jogo em LAN — a partida fica salva na sua conta depois.',
+  auth: 'Entre na sua conta para hospedar um jogo em LAN.',
   nohost: "Ninguém está hospedando esse código. Confira com o anfitrião e tente de novo.",
   full: 'Essa sala de LAN está cheia.',
   toobig: 'Esse pedido de conexão era grande demais.',

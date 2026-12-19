@@ -61,8 +61,8 @@ import { RoomFriendsLayout } from './Lobby';
  * resolve new versions, they are trying to run the thing.
  */
 const HOST_STEPS = [
-  { what: 'Clone o código', cmd: `git clone ${LINKS.repo}` },
-  { what: 'Abra a raiz do código', cmd: 'cd dsim' },
+  { what: 'Clone o código', cmd: `git clone ${LINKS.otcRepo}` },
+  { what: 'Abra a raiz do código', cmd: 'cd OTCSim' },
   { what: 'Instale uma vez', cmd: 'npm ci' },
   { what: 'Hospedar', cmd: 'npm run lan' },
 ] as const;
@@ -490,11 +490,24 @@ export function LanPanel({
                     Chromebook. */}
                 {!tabHost && (
                   <>
+                    {/* COMO FUNCIONA, em três passos, porque "LAN" sozinho não diz a ninguém o
+                        que fazer: o anfitrião não instala nada, os outros não digitam IP. */}
+                    <ol className="ds-lan-steps">
+                      <li>
+                        <span className="s">Todos ligados na mesma rede Wi-Fi (ou no mesmo roteador).</span>
+                      </li>
+                      <li>
+                        <span className="s">Quem hospeda clica em HOSPEDAR SALA e lê o código de 6 letras.</span>
+                      </li>
+                      <li>
+                        <span className="s">Os outros abrem o OTC Simulator, vão em LAN · mesma rede → Entrar na sala e digitam o código.</span>
+                      </li>
+                    </ol>
                     <p className="ds-hint">
-                      Precisa de internet por um momento no começo para os jogadores se encontrarem. Depois disso a partida fica na sua rede.
+                      A partida roda neste navegador e vai direto pela sua rede. A internet só é usada por um instante no começo, para os jogadores se encontrarem. Não vale para o ranking e não é gravada no servidor.
                     </p>
                     {!signedIn && !anonHostOk && (
-                      <p className="ds-hint warn">Entre para hospedar. As partidas são salvas na sua conta.</p>
+                      <p className="ds-hint warn">Entre na sua conta para hospedar. Quem só vai entrar não precisa de conta.</p>
                     )}
                     {!signedIn && anonHostOk && (
                       <p className="ds-hint warn">Este servidor não tem contas. As partidas ficam neste dispositivo.</p>
@@ -555,7 +568,7 @@ export function LanPanel({
                     maxLength={6}
                   />
                 </label>
-                <p className="ds-hint">Os dois jogadores precisam estar na mesma rede.</p>
+                <p className="ds-hint">Peça o código a quem está hospedando. Todos precisam estar na mesma rede Wi-Fi.</p>
                 {joinCodeErr && <p className="ds-form-err">⚠ {joinCodeErr}</p>}
                 <div className="ds-actions">
                   <button className="ds-cta" onClick={joinByCode} disabled={joinCode.length < 6 || joinCodeBusy}>
@@ -657,7 +670,7 @@ export function LanPanel({
                         Inicia um servidor de jogo neste computador. Os jogadores abrem no navegador o endereço que ele mostra.
                       </p>
                       {!signedIn && (
-                        <p className="ds-hint warn">Entre para hospedar. As partidas são salvas na sua conta.</p>
+                        <p className="ds-hint warn">Entre na sua conta para hospedar.</p>
                       )}
                       {hostErr && <p className="ds-form-err">⚠ {hostErr}</p>}
                       <div className="ds-actions">

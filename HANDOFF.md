@@ -1,4 +1,16 @@
-# HANDOFF — 2026-12-18c (penalidades em produção + deploy automático na VPS)
+# HANDOFF — 2026-12-19 (LAN · MESMA REDE: hospedar ou entrar, ligado no OTC)
+
+**State: branch do worktree do agente LAN, commitado, NÃO enviado.** `build`, `server:check`, `uiaudit`, `docaudit` passam. `npm test`: só as duas falhas antigas (`theme: COLORS.backdrop` e `fieldDims.gen.ts`).
+
+- **Como funciona (já existia, vindo do DSIM):** o anfitrião hospeda NA ABA do navegador (o `Room` roda num Worker, `src/lan/hostWorker.ts`); o servidor de jogo só apresenta os navegadores (`server/lanSignal.ts`, ~10 KB por convidado); depois os quadros vão direto pela rede local por WebRTC (DataChannel). Por isso funciona a partir de https://otcsim.vercel.app sem mixed content e sem digitar IP: o convidado digita o CÓDIGO de 6 letras. Precisa de internet só no aperto de mão.
+- **O que estava desligado:** o portão é `LAN_SIGNALLING` no servidor; com ele o `/api/presence` anuncia `lan` e o cliente acende sozinho (sem env na Vercel). Agora `ENV LAN_SIGNALLING=1` no `Dockerfile` (a VPS roda essa imagem; o deploy copia as variáveis do contêiner anterior, então vale na primeira vez e depois é carregado). Desligar: `-e LAN_SIGNALLING=0`.
+- **Não ranqueado nem gravado no servidor:** o Worker não tem callbacks de banco; `LAN_UPLOADS` continua desligado (check novo em `npm test` garante que o Dockerfile não o liga). O replay fica no dispositivo do anfitrião. Só o contador anônimo de partidas (`/api/played`, origem `lan`) conta.
+- **Mudado:** tile "Hospedar ou entrar" (ModeSelect); LanPanel com passo a passo em pt-BR, avisos corretos (hospedar exige conta, entrar não), clone pelo repo do OTC (`LINKS.otcRepo`), não o do DSIM; link direto `/lan` não é mais reescrito para a home antes de o servidor responder (`App.tsx`); recusa `auth` do servidor sem prometer "salva na sua conta".
+- **Testado ao vivo (Playwright, 2 contextos, servidor local com `LAN_SIGNALLING=1` e build SEM `VITE_LAN_ENABLED`):** tile acende pelo cap do servidor; HOSPEDAR SALA dá código; convidado entra pelo código via WebRTC; os dois na mesma sala; FICAR PRONTO + COMEÇAR PARTIDA; partida BIOBUZZ 3D rodando nos dois, relógios iguais (0:24 / 0:24).
+- **Não testado:** duas máquinas reais no mesmo Wi-Fi (o teste foi numa máquina só, com mDNS desligado no Chromium); hospedar com conta de verdade (local não tinha `NEON_AUTH_URL`, então valeu o modo `lanAnon`); 2v2 com 3 convidados; `scripts/lanprobe.cjs` ainda procura os textos em inglês (está desatualizado).
+- **Precisa de deploy:** merge no `main` → deploy da VPS (Dockerfile + `server/index.ts`) e da Vercel (cliente). Sem o deploy da VPS o tile continua escondido.
+
+# (anterior) HANDOFF — 2026-12-18c (penalidades em produção + deploy automático na VPS)
 
 **State: `main` = `feat/imprecisao-em-movimento-et25vp` = 0634c28, tudo enviado.** `build` e `server:check` passam. `npm test`: só falhas antigas, já presentes no main antes desta sessão — `theme: COLORS.backdrop` e `fieldDims.gen.ts` (o hash de `field-measurements.json` gravado no arquivo gerado não bate; rodar `npm run field-cad`).
 

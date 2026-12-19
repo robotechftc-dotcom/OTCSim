@@ -271,7 +271,7 @@ export function ModeSelect({
           <div className="ds-tiles">
             <button className="ds-tile" onClick={onLan}>
               <span>
-                <span className="t">Criar ou entrar</span>
+                <span className="t">Hospedar ou entrar</span>
               </span>
             </button>
           </div>

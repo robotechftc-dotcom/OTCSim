@@ -253,6 +253,12 @@ credential or hold an admin key.
 
 ## Which flag turns the LAN screen on
 
+> **OTC (2026-12-19):** o servidor de produção é a VPS, que roda a imagem do `Dockerfile`;
+> é lá que `ENV LAN_SIGNALLING=1` está declarado (o `fly.toml` não vale para o OTC). `LAN_UPLOADS`
+> fica DESLIGADO de propósito: no OTC uma partida em LAN não é gravada no servidor, fica só no
+> backlog do dispositivo do anfitrião (`pendingLanUploads`, cujo POST dá 404 e é tentado de novo
+> depois, sem custo). Hospedar exige conta (o prod tem `NEON_AUTH_URL`); entrar não exige.
+
 **The server does.** A deployment advertises `lan` in `caps` on `GET /api/presence` whenever
 `LAN_SIGNALLING` or `LAN_UPLOADS` is set (`presenceCaps`, `server/index.ts`), and the client
 lights its entry points from that (`lanEnabled()`, `src/net/env.ts`). Turning LAN on for an

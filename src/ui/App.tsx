@@ -59,6 +59,7 @@ import {
 } from '../net/discordActivity';
 import { DiscordLobbyList } from './DiscordLobbyList';
 import { ModeSelect } from './ModeSelect';
+import { LocalCoopSetup, type LocalCoopPick } from './LocalCoopSetup';
 import { LanPanel } from './LanPanel';
 import { Configure, isConfigureSection, type ConfigureSection } from './Configure';
 import { Records, isRecordsTab, type RecordsTab } from './Records';
@@ -1683,6 +1684,7 @@ export function App() {
   const exitGame = (): void => {
     leaveSession();
     setTutorialRun(false);
+    setCoopRun(null);
     navigate('home');
   };
 
@@ -1710,6 +1712,22 @@ export function App() {
   const [pendingStart, setPendingStart] = useState<(() => void) | null>(null);
   /** the next `/game` mount runs the TUTORIAL (see `startTutorial`), cleared on the way out. */
   const [tutorialRun, setTutorialRun] = useState(false);
+  /**
+   * LOCAL TWO PLAYERS (`src/input/localCoop.ts`): the setup dialog's open state, the pick it last
+   * made (kept for this tab only, so a second run opens on the same devices), and the config the
+   * next `/game` mount plays — cleared on the way out, exactly like `tutorialRun`.
+   */
+  const [coopSetupOpen, setCoopSetupOpen] = useState(false);
+  const [coopPick, setCoopPick] = useState<LocalCoopPick | null>(null);
+  const [coopRun, setCoopRun] = useState<LocalCoopPick | null>(null);
+  /* LEAVING THE GAME SCREEN BY ANY ROUTE ENDS THE TWO-PLAYER RUN. `exitGame` clears it, but the
+     browser's Back button leaves `/game` without it, and the next Solo practice would then
+     open with a second player bound. Cleared on the edge OUT of `game`, never on the way in. */
+  const prevScreenRef = useRef(screen);
+  useEffect(() => {
+    if (prevScreenRef.current === 'game' && screen !== 'game') setCoopRun(null);
+    prevScreenRef.current = screen;
+  }, [screen]);
   // a scheduled server restart is live (admin notice): don't let anyone START a new
   // game / queue — they'd just get dropped by the restart. People already in a game
   // are untouched (this only guards the start actions). Info notices don't block.
@@ -1946,6 +1964,7 @@ export function App() {
         onSettingsChange={update}
         editLayout={editMobileLayout}
         tutorial={tutorialRun}
+        localCoop={coopRun}
         onRestartRun={sessionKind === 'record' && !sessionCoop ? restartRun : undefined}
         onWatchReplay={(r) => {
           setReplayObj(r);
@@ -2267,6 +2286,22 @@ export function App() {
              no tutorial — `ModeSelect` renders nothing for it either way, so the page loses a
              section rather than gaining a disabled tile. */
           onTutorial={moduleFor(settings.game).tutorial ? startTutorial : undefined}
+          onLocalCoop={() => setCoopSetupOpen(true)}
+        />
+      )}
+      {screen === 'modes' && coopSetupOpen && (
+        <LocalCoopSetup
+          initial={coopPick}
+          onClose={() => setCoopSetupOpen(false)}
+          onStart={(pick) =>
+            guardStart(() => {
+              setCoopSetupOpen(false);
+              setCoopPick(pick);
+              setCoopRun(pick);
+              update({ ...settings, mode: pick.mode });
+              navigate('game');
+            })
+          }
         />
       )}
       {/* one-time "this sim isn't realistic" disclaimer for Chain Reaction */}

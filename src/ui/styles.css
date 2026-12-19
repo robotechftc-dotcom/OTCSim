@@ -832,6 +832,25 @@ button {
   white-space: nowrap;
 }
 
+/* LOCAL TWO PLAYERS (`src/input/localCoop.ts`): one line per player, stacked, each led by a
+   dot in that robot's alliance fill (category 2: a fill with fixed ink, so it does not theme). */
+.coop-hud {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--ds-s-1);
+}
+
+.coop-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ds-red);
+}
+
+.coop-player.blue .coop-swatch {
+  background: var(--ds-blue);
+}
+
 /* REVERSED — two overlapping rings reading as one flipped shape, `--ds-warn` matching
    the chip colour this replaced. */
 .reversed-icon {

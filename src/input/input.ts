@@ -23,6 +23,23 @@ export interface VirtualInput {
   driveMode: boolean;
 }
 
+/**
+ * WHICH DEVICES ONE `InputManager` LISTENS TO.
+ *
+ * Single player is `ANY_INPUT`: the keyboard, whichever pad is connected first, and the touch
+ * pad, all merged — what this class always did. LOCAL TWO PLAYERS (`src/input/localCoop.ts`)
+ * builds one manager per person, each pinned to exactly one device, so the keyboard player's W
+ * never reaches the pad player's robot and the two pads never drive each other's.
+ */
+export interface InputSource {
+  /** read the keyboard bindings */
+  keyboard: boolean;
+  /** `'any'` = the first connected pad; a number = only `getGamepads()[n]`; null = no pad */
+  pad: 'any' | number | null;
+}
+
+export const ANY_INPUT: InputSource = { keyboard: true, pad: 'any' };
+
 /** merges keyboard + gamepad into one driver command per frame, resolving
  * physical keys/buttons through the user's ControlBindings */
 export class InputManager {
@@ -56,7 +73,10 @@ export class InputManager {
     driveMode: false,
   };
 
-  constructor(private bindings: ControlBindings) {
+  constructor(
+    private bindings: ControlBindings,
+    readonly source: InputSource = ANY_INPUT,
+  ) {
     this.applyPreventKeys();
   }
 
@@ -127,7 +147,9 @@ export class InputManager {
   private releaseViewKey: (() => void) | null = null;
 
   attach(): void {
-    this.keyboard.attach();
+    // a manager that does not read the keyboard does not listen to it either (its view key is
+    // still installed: it is reference-counted and press-once, see above)
+    if (this.source.keyboard) this.keyboard.attach();
     this.releaseViewKey ??= installViewKey();
   }
 
@@ -141,12 +163,19 @@ export class InputManager {
   poll(): RobotCommand {
     const k = this.keyboard;
     const keys = this.bindings.keys;
-    const g = this.gamepad.sample(this.bindings.pad);
+    const src = this.source;
+    const g =
+      src.pad === null
+        ? this.gamepad.sample(this.bindings.pad, -1) // pinned to no pad: always the empty sample
+        : this.gamepad.sample(this.bindings.pad, src.pad === 'any' ? undefined : src.pad);
     this.gamepadConnected = g.connected;
 
-    const heldAny = (list: string[]): boolean => list.some((key) => k.held(key));
+    // a manager that does not own the keyboard reads every key as up (and consumes no press,
+    // so a keyboard player on another manager still sees their own edges)
+    const kb = src.keyboard;
+    const heldAny = (list: string[]): boolean => kb && list.some((key) => k.held(key));
     const pressedAny = (list: string[]): boolean =>
-      list.reduce((hit, key) => k.justPressed(key) || hit, false);
+      kb && list.reduce((hit, key) => k.justPressed(key) || hit, false);
 
     const kx = (heldAny(keys.driveRight) ? 1 : 0) - (heldAny(keys.driveLeft) ? 1 : 0);
     const ky = (heldAny(keys.driveUp) ? 1 : 0) - (heldAny(keys.driveDown) ? 1 : 0);

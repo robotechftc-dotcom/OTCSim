@@ -49,7 +49,17 @@ import { MATCH_SETTLE_MAX_S, newSettleClock, settleStep } from './sim/settle';
 import { practiceSaveDecision } from './replaySavePolicy';
 import { readRenderStats } from './perfStats';
 import { robotInLaunchZone } from './sim/robot';
-import { InputManager } from './input/input';
+import { ANY_INPUT, InputManager } from './input/input';
+import {
+  coopDeviceLabel,
+  coopInputSource,
+  coopPlayerName,
+  coopRobotId,
+  coopSetup,
+  padIndexOf,
+  screenRelativeStick,
+  type LocalCoopConfig,
+} from './input/localCoop';
 import { effectiveBindings, type ControlBindings } from './input/bindings';
 import { Renderer } from './render/renderer';
 import { MatchAudio } from './audio';
@@ -340,6 +350,19 @@ const PERF_SERIES_LEN = 100;
  * sparkline allocates nothing at all. */
 const EMPTY_SERIES: readonly number[] = [];
 
+/** one player of a local two-player run, as the HUD shows them */
+export interface CoopPlayerHud {
+  /** 'Jogador 1' | 'Jogador 2' */
+  name: string;
+  alliance: Alliance;
+  /** 'Teclado' | 'Controle N' */
+  device: string;
+  /** false while that player's pad is not plugged in (always true for the keyboard) */
+  connected: boolean;
+  frontFlipped: boolean;
+  parked: boolean;
+}
+
 export interface HudSnapshot {
   /** which game is being played — drives which score HUD GameView renders */
   game: GameId;
@@ -465,6 +488,11 @@ export interface HudSnapshot {
    *  `need > 1` is what tells the UI a vote is even in play. */
   rematch: { votes: number; need: number; mine: boolean } | null;
   /**
+   * LOCAL TWO PLAYERS (`src/input/localCoop.ts`): one entry per person, in player order, for the
+   * chips that say who is who and on which device. Null in every other run.
+   */
+  coop: CoopPlayerHud[] | null;
+  /**
    * THE TUTORIAL'S CURRENT STEP CARD, or null when this run is not a tutorial.
    *
    * It rides the HUD snapshot rather than being read off the controller directly for the reason
@@ -489,7 +517,7 @@ export class GameController {
    * `drivers` on the session) needs nothing here.
    */
   private readonly driverName = (robotId: number): string | undefined =>
-    this.session?.driverName?.(robotId);
+    this.coop ? coopPlayerName(robotId, this.coop) : this.session?.driverName?.(robotId);
   private readonly ctx: CanvasRenderingContext2D;
   private readonly audio = new MatchAudio();
   private raf = 0;
@@ -560,6 +588,17 @@ export class GameController {
   private frontFlipped = false;
   /** park mode: caps drive command magnitude to settings.parkSpeedPct while on */
   private parked = false;
+  /**
+   * LOCAL TWO PLAYERS (`src/input/localCoop.ts`), or null. Player 1 is `this.input` on robot 0
+   * like any solo run; player 2 is `input2`, pinned to their own device, on `coopRobotId`.
+   * Their flip/park state is their own, kept beside player 1's above.
+   */
+  private readonly coop: LocalCoopConfig | null = null;
+  private input2: InputManager | null = null;
+  private p2Flipped = false;
+  private p2Parked = false;
+  /** player 2's command for this frame (built in `frameLogic`, stepped in `stepSolo`) */
+  private cmd2: RobotCommand | null = null;
   // action-SFX edge trackers per robot id, in TICKS (seeded in seedActionAudio)
   private prevFireTick: Record<number, number> = {};
   private prevIntakeTick: Record<number, number> = {};
@@ -946,6 +985,11 @@ export class GameController {
        * cannot be filed as a replay that would play back something else).
        */
       tutorial?: TutorialSpec;
+      /**
+       * LOCAL TWO PLAYERS — a second person on this computer drives a second robot
+       * (`src/input/localCoop.ts`). Solo only: a networked session or a tutorial ignores it.
+       */
+      localCoop?: LocalCoopConfig;
     },
   ) {
     this.ctx = canvas.getContext('2d')!;
@@ -983,7 +1027,11 @@ export class GameController {
      * NAMES a control reads this field, never `this.settings.bindings`.
      */
     this.bindings = effectiveBindings(settings.bindings, this.gameId);
-    this.input = new InputManager(this.bindings);
+    this.coop = !session && !opts?.tutorial && opts?.localCoop ? opts.localCoop : null;
+    // ONE manager per person in a local two-player run, each pinned to its own device; both
+    // read the same effective map (they never share a device, so they never share a bind)
+    this.input = new InputManager(this.bindings, this.coop ? coopInputSource(this.coop.p1) : ANY_INPUT);
+    this.input2 = this.coop ? new InputManager(this.bindings, coopInputSource(this.coop.p2)) : null;
 
     // NO mobile assist override. A touch device used to have autoFire/autoIntake FORCED on
     // here, which dates from before every assist defaulted on and before they lived on the
@@ -1046,6 +1094,7 @@ export class GameController {
     this.seedActionAudio();
     session?.onRestart(() => this.rebuildFromNet());
     this.input.attach();
+    this.input2?.attach();
     window.addEventListener('resize', this.onResize);
     // The window `resize` event is not enough on its own: the ad columns flanking
     // the field appear and disappear WITHOUT the window changing size (the supporter
@@ -1179,6 +1228,16 @@ export class GameController {
     // (`practiceSetups`, DOM-free so `npm test` holds the line-up it builds)
     const { setups: others, botTiers } = practiceSetups(s, this.gameId, seed);
     setups.push(...others);
+    // LOCAL TWO PLAYERS: player 2 takes the seat a Boneco or a bot would have had, and that
+    // seat's bot is never seated. Kept in id order, the order every other line-up is in.
+    if (this.coop) {
+      const p2 = coopSetup(s, this.coop.side);
+      const at = setups.findIndex((x) => x.id === p2.id);
+      if (at >= 0) setups.splice(at, 1);
+      botTiers.delete(p2.id);
+      setups.push(p2);
+      setups.sort((a, b) => a.id - b.id);
+    }
     this.soloSetups = setups;
     const world = build(s.mode, seed, setups, this.settings);
     this.seatBots(world, seed, botTiers);
@@ -1637,14 +1696,26 @@ export class GameController {
     return robotsEnabled(this.world);
   }
 
-  /** everything a frame does EXCEPT render: sample input, step, audio, toasts */
-  private frameLogic(dtMs: number): void {
-    const cmd = this.input.poll();
+  /**
+   * ONE DRIVER'S INPUT-LEVEL PREFERENCES, applied to their raw command in place: flip front,
+   * park mode, and the tank control style. Returns the driver's new flip/park state.
+   *
+   * A method rather than inline in `frameLogic` because a local two-player run applies it TWICE,
+   * once per person, each with their own robot and their own flip/park state — player 2 flipping
+   * their front must not flip player 1's. For player 1 it is exactly the code that was inline.
+   */
+  private driverPrefs(
+    cmd: RobotCommand,
+    input: InputManager,
+    robot: RobotState,
+    flipped: boolean,
+    parked: boolean,
+  ): { flipped: boolean; parked: boolean } {
     // "flip front": reverse robot-centric drive so the shooter side leads.
     // Meaningless in field-centric (translation is driver-frame there).
-    if (!this.localRobot().fieldCentric) {
-      if (this.input.flipPressed) this.frontFlipped = !this.frontFlipped;
-      if (this.frontFlipped) {
+    if (!robot.fieldCentric) {
+      if (input.flipPressed) flipped = !flipped;
+      if (flipped) {
         cmd.driveX = -cmd.driveX;
         cmd.driveY = -cmd.driveY;
       }
@@ -1653,11 +1724,11 @@ export class GameController {
     // drive (auto/teleop/free drive); turning it back OFF is always allowed. While
     // on, cap the drive command's magnitude to the configured percentage for
     // precision, low-speed control.
-    if (this.input.parkPressed) {
-      if (this.parked) this.parked = false;
-      else if (this.canPark()) this.parked = true;
+    if (input.parkPressed) {
+      if (parked) parked = false;
+      else if (this.canPark()) parked = true;
     }
-    if (this.parked) {
+    if (parked) {
       const k = Math.max(0, Math.min(100, this.settings.parkSpeedPct)) / 100;
       cmd.driveX *= k;
       cmd.driveY *= k;
@@ -1673,14 +1744,35 @@ export class GameController {
     // the same control-style resolution — otherwise swapping wheel sets mid-match would
     // silently stop responding (the sim's tank branch reads ONLY leftDrive/rightDrive,
     // which nothing would have been filling).
-    const lr = this.localRobot();
     const drivingTank =
-      lr.spec.drivetrain === 'tank' || (lr.spec.drivetrain === 'butterfly' && lr.butterflyTank);
+      robot.spec.drivetrain === 'tank' || (robot.spec.drivetrain === 'butterfly' && robot.butterflyTank);
     if (drivingTank && this.settings.tankControlMode === 'normal') {
       cmd.leftDrive = clamp(cmd.driveY - cmd.rotate, -1, 1);
       cmd.rightDrive = clamp(cmd.driveY + cmd.rotate, -1, 1);
     }
+    return { flipped, parked };
+  }
+
+  /** everything a frame does EXCEPT render: sample input, step, audio, toasts */
+  private frameLogic(dtMs: number): void {
+    const cmd = this.input.poll();
+    const p1 = this.driverPrefs(cmd, this.input, this.localRobot(), this.frontFlipped, this.parked);
+    this.frontFlipped = p1.flipped;
+    this.parked = p1.parked;
     this.lastCmd = cmd;
+    // LOCAL TWO PLAYERS: player 2's own device, flip and park, then the screen turn
+    // (`screenRelativeStick` says why a field-centric stick needs it). Solo only.
+    if (this.input2 && this.coop && !this.session) {
+      const r2 = this.world.robots.find((r) => r.id === coopRobotId(this.coop!.side));
+      const cmd2 = this.input2.poll();
+      if (r2) {
+        const p2 = this.driverPrefs(cmd2, this.input2, r2, this.p2Flipped, this.p2Parked);
+        this.p2Flipped = p2.flipped;
+        this.p2Parked = p2.parked;
+        if (r2.fieldCentric) screenRelativeStick(cmd2, r2.alliance, this.viewAlliance());
+      }
+      this.cmd2 = cmd2;
+    }
 
     // ONLINE, the accumulator runs a few percent fast or slow while the lead controller slews
     // the prediction onto its target (`src/net/leadControl.ts`). Solo adds exactly `dt`, as it
@@ -1794,7 +1886,16 @@ export class GameController {
     if (this.sceneLoading) {
       this.ctx.setTransform(1, 0, 0, 1, 0, 0);
       this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    } else this.renderer.render(this.ctx, world, this.lastCmd, this.localRobotId, !!this.scene, this.driverName);
+    } else
+      this.renderer.render(
+        this.ctx,
+        world,
+        this.lastCmd,
+        this.localRobotId,
+        !!this.scene,
+        this.driverName,
+        !!this.coop, // two people share this screen: both robots carry their player's name
+      );
     this.renderTimes.push(performance.now() - drawT0);
     this.sampleFrame(dtMs);
     this.raf = requestAnimationFrame(this.loop);
@@ -1911,8 +2012,9 @@ export class GameController {
       this.acc = 0;
       return;
     }
-    if (this.input.startPressed) this.startMatch();
-    if (this.input.restartPressed) this.restart();
+    // either player may start or reset a local two-player run
+    if (this.input.startPressed || this.input2?.startPressed) this.startMatch();
+    if (this.input.restartPressed || this.input2?.restartPressed) this.restart();
 
     /**
      * STEP ON WHAT THE RECORDER STORES, not on the raw stick.
@@ -1930,6 +2032,9 @@ export class GameController {
     const local = localizeCommand(cmd);
     let steps = 0;
     const commands = new Map<number, RobotCommand>([[this.localRobotId, local]]);
+    // LOCAL TWO PLAYERS: the second person's command, quantized the same way, into the same map
+    // the recorder is handed — two humans on two robot ids, stepped like any line-up.
+    if (this.coop && this.cmd2) commands.set(coopRobotId(this.coop.side), localizeCommand(this.cmd2));
     while (this.acc >= C.SIM_DT && steps < C.MAX_STEPS_PER_FRAME) {
       /**
        * THE BOTS DECIDE BEFORE THE STEP, once per tick, into the SAME map the recorder is
@@ -2009,6 +2114,8 @@ export class GameController {
     this.hudCountdown = null;
     this.frontFlipped = false;
     this.parked = false;
+    this.p2Flipped = false;
+    this.p2Parked = false;
     this.seedActionAudio();
     this.toasts = [];
   }
@@ -2028,6 +2135,33 @@ export class GameController {
       gamepad: this.input.gamepadConnected,
       touch: this.mqCoarse?.matches ?? false,
     };
+  }
+
+  /** the per-player chips of a local two-player run (null otherwise) */
+  private coopHud(): CoopPlayerHud[] | null {
+    const c = this.coop;
+    if (!c) return null;
+    const r2 = this.world.robots.find((r) => r.id === coopRobotId(c.side));
+    const plugged = (d: LocalCoopConfig['p1'], input: InputManager | null): boolean =>
+      padIndexOf(d) === null || !!input?.gamepadConnected;
+    return [
+      {
+        name: 'Jogador 1',
+        alliance: this.localRobot().alliance,
+        device: coopDeviceLabel(c.p1),
+        connected: plugged(c.p1, this.input),
+        frontFlipped: this.frontFlipped,
+        parked: this.parked,
+      },
+      {
+        name: 'Jogador 2',
+        alliance: r2?.alliance ?? this.localRobot().alliance,
+        device: coopDeviceLabel(c.p2),
+        connected: plugged(c.p2, this.input2),
+        frontFlipped: this.p2Flipped,
+        parked: this.p2Parked,
+      },
+    ];
   }
 
   /** the tutorial's current card, or null when this run is not a tutorial. */
@@ -3234,6 +3368,8 @@ export class GameController {
     this.hudCountdown = null;
     this.frontFlipped = false;
     this.parked = false;
+    this.p2Flipped = false;
+    this.p2Parked = false;
     this.acc = 0;
     this.inputBuf = [];
     this.remoteCmds = new Map();
@@ -3373,6 +3509,8 @@ export class GameController {
     this.drivenTicks = 0;
     this.frontFlipped = false;
     this.parked = false;
+    this.p2Flipped = false;
+    this.p2Parked = false;
     this.seedActionAudio();
     this.toasts = [];
   }
@@ -3539,6 +3677,7 @@ export class GameController {
       spectators: this.session?.spectatorCount?.() ?? 0,
       rematch: this.rematchTally(),
       tutorial: this.getTutorial(),
+      coop: this.coopHud(),
     };
   }
 
@@ -3572,6 +3711,10 @@ export class GameController {
     if (!decision.keep) return;
     const kept = { replay, result: worldResult(this.world) };
     if (completed) this.practice = kept;
+    // A LOCAL TWO-PLAYER RUN IS NOT FILED: it is two people's driving under one account (or
+    // none), so it goes into nobody's practice history, uploads nothing and writes no record.
+    // The results screen still gets it above, so "watch the replay" works for the couch.
+    if (this.coop) return;
     this.onPracticeRun?.(kept.replay, kept.result);
   }
 
@@ -3592,6 +3735,7 @@ export class GameController {
     cancelAnimationFrame(this.raf);
     if (this.simTimer) window.clearInterval(this.simTimer);
     this.input.detach();
+    this.input2?.detach();
     window.removeEventListener('resize', this.onResize);
     this.canvasObserver?.disconnect();
     this.hudBandObserver?.disconnect();

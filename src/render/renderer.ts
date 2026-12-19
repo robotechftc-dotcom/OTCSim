@@ -129,6 +129,12 @@ export class Renderer {
      * to every client 30 times a second.
      */
     driverName?: (robotId: number) => string | undefined,
+    /**
+     * LABEL THE LOCAL ROBOT TOO. Local two players (`src/input/localCoop.ts`): two people share
+     * this screen, so "the local driver knows which one is theirs" is true of nobody, and both
+     * robots carry their player's name.
+     */
+    labelLocal = false,
   ): void {
     const canvas = ctx.canvas;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -189,7 +195,7 @@ export class Renderer {
     // before the hook, or a controller that has not handed the scene over) nothing changes.
     const scene = this.scene;
     if (overlayOnly && scene?.project) {
-      this.drawProjectedOverlay(ctx, world, localRobotId, scene, mod, driverName);
+      this.drawProjectedOverlay(ctx, world, localRobotId, scene, mod, driverName, labelLocal);
       return;
     }
 
@@ -198,7 +204,7 @@ export class Renderer {
     // a name and a side are read together.
     if (world.robots.length > 1) {
       for (const r of world.robots) {
-        if (r.id === localRobotId) continue;
+        if (r.id === localRobotId && !labelLocal) continue;
         ctx.save();
         ctx.translate(r.pos.x, r.pos.y);
         // undo the camera rotation + y-flip so the text reads upright
@@ -241,6 +247,7 @@ export class Renderer {
     scene: GameScene,
     mod: GameModule,
     driverName?: (robotId: number) => string | undefined,
+    labelLocal = false,
   ): void {
     const project = scene.project!;
     const out = this.projOut;
@@ -287,7 +294,7 @@ export class Renderer {
     ctx.lineWidth = 3;
     ctx.lineJoin = 'round';
     for (const r of world.robots) {
-      if (r.id === localRobotId) continue;
+      if (r.id === localRobotId && !labelLocal) continue;
       project.call(scene, r.pos.x, r.pos.y, (r.z ?? 0) + bbHeightNow(world, r.spec) + LABEL_CLEARANCE, out);
       if (!out.visible) continue;
       const label = labelFor(r, driverName);

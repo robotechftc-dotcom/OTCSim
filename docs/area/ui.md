@@ -243,6 +243,29 @@ that season has none) — then the bind panels —
   edge-detection on world state in `GameController.handleActionAudio` — **the sim core stays
   event-free for these**.
 
+## Local two players — one computer, two drivers (2026-12-19)
+
+`src/input/localCoop.ts` (DOM-free, held by `npm test`), `src/ui/LocalCoopSetup.tsx`, the
+"2 jogadores · mesmo computador" tile in Modes ▸ Treino · off-line.
+
+- **It is a solo practice run with a second human in a practice seat.** Player 1 is robot 0 as in
+  every solo run (camera, score side, touch pad, 3D driver camera all keep meaning player 1).
+  Player 2 takes seat 2 (opponent, default) or seat 1 (partner); the other seats still follow
+  the Practice setup. No server, not ranked, and **not filed**: `harvestPracticeRun` keeps the
+  results-screen replay but never calls `onPracticeRun`, so nothing is saved or uploaded.
+- **One `InputManager` per person, each PINNED to one device** (`InputSource`: keyboard on/off,
+  pad `'any'` | index | null). `ANY_INPUT` is the single-player default and behaves exactly as
+  before. A pad-pinned sample reads only `getGamepads()[n]` and never clears the shared pad mask.
+  Two players never share a device (`coopDevicesProblem` refuses it, and an unplugged pad).
+- **ONE shared view, player 1's side.** The sim reads a field-centric stick against the robot's
+  OWN driver station, which for an opponent is the screen turned 180°, so player 2's field-centric
+  stick is turned to the SCREEN at the input layer (`screenRelativeStick`, beside flip/park, sim
+  untouched). Robot-centric needs nothing. Flip front and park are per player (`driverPrefs`).
+- **Both robots are labelled** "Jogador 1/2" (`Renderer.render(..., labelLocal)`), and a
+  `.coop-hud` card under the status row says each player's device, DESCONECTADO when a pad drops.
+- Known limit: the in-match pad mask (`padNav.ts`) is one set for all pads, so a menu press on one
+  pad can be released by the other pad's sample.
+
 ## Controller navigation — the pad drives the MENUS too
 
 One focus-navigation layer for the whole app (`src/input/padNav.ts` + `src/ui/PadNavLayer.tsx`).

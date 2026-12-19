@@ -194,6 +194,17 @@ import {
 } from '../src/sim/physics';
 import { beamBlock, beamDrag, beamDragFactor, beamStrafeBlock, beamForwardness, beamRide, canCrossBeams, cogFactor, wheelsOnBeam, CHAIN_BEAMS } from '../src/games/chain/beams';
 import { butterflyTankRpmLimits, driveParams, massLimits, rpmLimits, motorStep, driveSummary, widthLimits, pushForce, shoveMass } from '../src/sim/drivetrain';
+import {
+  coerceCoopConfig,
+  coopDevicesProblem,
+  coopInputSource,
+  coopPlayerName,
+  coopRobotId,
+  coopSetup,
+  defaultCoopDevices,
+  screenRelativeStick,
+} from '../src/input/localCoop';
+import { InputManager } from '../src/input/input';
 import { PERF_DISPLAY_LEVELS, coerceSettings, defaultSettings, hasStoredSettings, practiceSeatsFor, practiceSetups, saveSettings, switchGame, syncAudioMirrors } from '../src/settings';
 import { legalRegion, routeTarget } from '../server/routing';
 import {
@@ -30013,6 +30024,140 @@ const scoreScreenCharged = (x: { dodges: DodgeReport[]; behaviour: ScoreScreenBe
       'rematch vote: a vote dropped with its socket does not start a match when its owner comes back',
       back !== null && after === before,
       JSON.stringify({ back: back !== null, before, after }),
+    );
+  }
+}
+
+// ---- LOCAL TWO PLAYERS (`src/input/localCoop.ts`): two people, one computer, one match. Devices
+// never shared, player 2's seat, the screen-relative stick, two input managers pinned to two
+// devices, and two commands on two robot ids driving two robots independently. ----------------
+{
+  {
+    check('coop devices: both on the keyboard is refused', coopDevicesProblem('keyboard', 'keyboard', [0, 1]) !== null);
+    check('coop devices: both on one pad is refused', coopDevicesProblem('pad1', 'pad1', [0, 1]) !== null);
+    check('coop devices: a pad that is not plugged in is refused', coopDevicesProblem('keyboard', 'pad1', [0]) !== null);
+    check(
+      'coop devices: keyboard + pad and two pads are accepted',
+      coopDevicesProblem('keyboard', 'pad0', [0]) === null && coopDevicesProblem('pad1', 'pad0', [0, 1]) === null &&
+        coopDevicesProblem('pad0', 'keyboard', [0]) === null,
+    );
+    const d2 = defaultCoopDevices([2, 0]);
+    const d1 = defaultCoopDevices([1]);
+    check(
+      'coop devices: defaults give two pads one each, else keyboard + the pad',
+      d2.p1 === 'pad0' && d2.p2 === 'pad2' && d1.p1 === 'keyboard' && d1.p2 === 'pad1',
+      JSON.stringify([d2, d1]),
+    );
+    check(
+      'coop config: coercion refuses a shared device and unknown values, defaults the side',
+      coerceCoopConfig({ p1: 'keyboard', p2: 'keyboard' }) === null &&
+        coerceCoopConfig({ p1: 'mouse', p2: 'pad0' }) === null &&
+        coerceCoopConfig({ p1: 'keyboard', p2: 'pad0' })?.side === 'opponent' &&
+        coerceCoopConfig({ p1: 'pad0', p2: 'pad1', side: 'partner' })?.side === 'partner',
+    );
+    const src = coopInputSource('pad1');
+    check(
+      'coop devices: a device is exactly one input source',
+      src.keyboard === false && src.pad === 1 && coopInputSource('keyboard').keyboard && coopInputSource('keyboard').pad === null,
+    );
+
+    // PLAYER 2'S SEAT: blue player on anchor 1
+    const base = { ...coerceSettings({}), alliance: 'blue' as const, startIndex: 1 };
+    const opp = coopSetup(base, 'opponent');
+    const par = coopSetup(base, 'partner');
+    check(
+      'coop seat: opponent is seat 2, red, anchor 0; partner is seat 1, blue, the other anchor',
+      opp.id === 2 && coopRobotId('opponent') === 2 && opp.alliance === 'red' && opp.startIndex === 0 &&
+        par.id === 1 && coopRobotId('partner') === 1 && par.alliance === 'blue' && par.startIndex === 0,
+      JSON.stringify([opp, par].map((x) => [x.id, x.alliance, x.startIndex])),
+    );
+    check('coop seat: player 2 drives the same build, not a Boneco', opp.spec.name === base.spec.name && !opp.passive);
+    check(
+      'coop names: robot 0 is Jogador 1, the seat is Jogador 2, any other robot is unnamed',
+      coopPlayerName(0, { p1: 'keyboard', p2: 'pad0', side: 'opponent' }) === 'Jogador 1' &&
+        coopPlayerName(2, { p1: 'keyboard', p2: 'pad0', side: 'opponent' }) === 'Jogador 2' &&
+        coopPlayerName(3, { p1: 'keyboard', p2: 'pad0', side: 'opponent' }) === undefined,
+    );
+
+    // THE SCREEN TURN: same alliance is the identity, across the field is a half turn
+    const same = cmd({ driveX: 0.3, driveY: 0.8, rotate: 0.5 });
+    screenRelativeStick(same, 'blue', 'blue');
+    const across = cmd({ driveX: 0.3, driveY: 0.8, rotate: 0.5 });
+    screenRelativeStick(across, 'red', 'blue');
+    check(
+      'coop stick: same alliance untouched; opposite alliance turned 180°, rotation untouched',
+      same.driveX === 0.3 && same.driveY === 0.8 &&
+        Math.abs(across.driveX + 0.3) < 1e-9 && Math.abs(across.driveY + 0.8) < 1e-9 && across.rotate === 0.5,
+      JSON.stringify(across),
+    );
+
+    // TWO MANAGERS, TWO DEVICES: the keyboard player's W reaches only the keyboard manager
+    const kbIm = new InputManager(DEFAULT_BINDINGS, coopInputSource('keyboard'));
+    const padIm = new InputManager(DEFAULT_BINDINGS, coopInputSource('pad0'));
+    const press = (im: InputManager, key: string): void =>
+      (im.keyboard as unknown as { onKeyDown: (e: unknown) => void }).onKeyDown({
+        key,
+        code: `Key${key.toUpperCase()}`,
+        repeat: false,
+        metaKey: false,
+        target: null,
+        preventDefault: () => {},
+      });
+    const up = DEFAULT_BINDINGS.keys.driveUp[0];
+    press(kbIm, up);
+    press(padIm, up); // even a key the pad player's manager somehow saw is not theirs
+    const kbCmd = kbIm.poll();
+    const padCmd = padIm.poll();
+    check(
+      'coop input: a keyboard-pinned manager drives on its key; a pad-pinned one ignores the keyboard',
+      kbCmd.driveY === 1 && padCmd.driveY === 0 && !padIm.gamepadConnected,
+      JSON.stringify([kbCmd.driveY, padCmd.driveY]),
+    );
+
+    // TWO COMMANDS, TWO ROBOTS, INDEPENDENT. Free drive (drivable from tick 0), 2D physics.
+    const s0 = { ...coerceSettings({}), alliance: 'blue' as const, startIndex: 0 };
+    const p1Setup = { id: 0, alliance: s0.alliance, spec: s0.spec, assists: s0.assists, startIndex: s0.startIndex };
+    const p2Setup = coopSetup(s0, 'opponent');
+    const mk = () => simModuleFor('biobuzz').createWorld('free', 4242, [p1Setup, p2Setup]);
+    const w = mk();
+    const r = (id: number) => w.robots.find((x) => x.id === id)!;
+    const a0 = { ...r(0).pos };
+    const a2 = { ...r(2).pos, h: r(2).heading };
+    const mod = simModuleFor('biobuzz');
+    for (let i = 0; i < 60; i++) mod.step(w, SIM_DT, new Map([[0, cmd({ driveY: 1 })], [2, cmd({})]]));
+    const moved0 = Math.hypot(r(0).pos.x - a0.x, r(0).pos.y - a0.y);
+    const moved2 = Math.hypot(r(2).pos.x - a2.x, r(2).pos.y - a2.y);
+    check(
+      'coop sim: robot 0 driven, robot 2 idle — only robot 0 moves',
+      w.robots.length === 2 && moved0 > 5 && moved2 < 0.5,
+      `moved0=${moved0.toFixed(2)} moved2=${moved2.toFixed(2)}`,
+    );
+    const b0 = { ...r(0).pos };
+    const h2 = r(2).heading;
+    for (let i = 0; i < 60; i++) mod.step(w, SIM_DT, new Map([[0, cmd({})], [2, cmd({ rotate: 1 })]]));
+    check(
+      'coop sim: robot 2 turned by its own command while robot 0 coasts to a stop in place',
+      Math.abs(r(2).heading - h2) > 0.3 && Math.hypot(r(0).pos.x - b0.x, r(0).pos.y - b0.y) < 12,
+      `dh2=${(r(2).heading - h2).toFixed(2)}`,
+    );
+
+    // THE SAME "UP" ON BOTH STICKS MOVES BOTH ROBOTS THE SAME WAY ON THE SHARED SCREEN, once
+    // player 2's field-centric stick is turned to the screen (player 1's alliance)
+    const w2 = mk();
+    const q = (id: number) => w2.robots.find((x) => x.id === id)!;
+    check('coop sim: both robots field-centric by default', q(0).fieldCentric && q(2).fieldCentric);
+    const c0 = { ...q(0).pos };
+    const c2 = { ...q(2).pos };
+    const up2 = cmd({ driveY: 1 });
+    screenRelativeStick(up2, q(2).alliance, q(0).alliance);
+    for (let i = 0; i < 30; i++) mod.step(w2, SIM_DT, new Map([[0, cmd({ driveY: 1 })], [2, up2]]));
+    const v0 = { x: q(0).pos.x - c0.x, y: q(0).pos.y - c0.y };
+    const v2 = { x: q(2).pos.x - c2.x, y: q(2).pos.y - c2.y };
+    const cos = (v0.x * v2.x + v0.y * v2.y) / (Math.hypot(v0.x, v0.y) * Math.hypot(v2.x, v2.y) || 1);
+    check(
+      'coop sim: screen-relative stick — "up" moves robot 2 the same world direction as robot 0',
+      cos > 0.9,
+      `cos=${cos.toFixed(3)} v0=${JSON.stringify(v0)} v2=${JSON.stringify(v2)}`,
     );
   }
 }

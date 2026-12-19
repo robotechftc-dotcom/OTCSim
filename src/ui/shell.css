@@ -7216,6 +7216,11 @@ a.ds-cta {
   gap: var(--ds-s-3);
 }
 .ds-modal.nt-card .ds-dialog-title { margin: 0; }
+/* the local two-player setup (`LocalCoopSetup.tsx`): two device rows of up to five tiles each
+   need more than the 380px a sign-in form does */
+.ds-modal.coop-card {
+  max-width: 520px;
+}
 .nt-eyebrow {
   font-family: var(--ds-font-mono);
   font-size: var(--ds-t-xs);

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useDialog } from './useDialog';
+import type { LocalCoopConfig } from '../input/localCoop';
 import {
   GameController,
   type GameSettings,
@@ -261,6 +262,12 @@ interface Props {
    * `GameModule.tutorial` ignores the flag entirely and plays an ordinary practice.
    */
   tutorial?: boolean;
+  /**
+   * LOCAL TWO PLAYERS (`src/input/localCoop.ts`): a second person on this computer drives a
+   * second robot. A prop for the same reason `tutorial` is one — "two people are on this couch
+   * right now" is not a preference to persist or sync. Ignored with a `session`.
+   */
+  localCoop?: LocalCoopConfig | null;
 }
 
 export function GameView({
@@ -277,6 +284,7 @@ export function GameView({
   onQueueAgain,
   onBackToLobby,
   tutorial = false,
+  localCoop = null,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // BIOBUZZ 3D SEAM: the box a 3D scene mounts its own canvas into, UNDER the 2D one
@@ -396,6 +404,8 @@ export function GameView({
    * would describe a run that is already going.
    */
   const [runTutorial] = useState(() => tutorial && !session);
+  /** the local two-player config, frozen at mount like `runTutorial` above */
+  const [runCoop] = useState(() => (!session && !tutorial ? localCoop : null));
 
   useEffect(() => {
     let cancelled = false;
@@ -472,6 +482,7 @@ export function GameView({
         // no `tutorial` slot gets `undefined` and plays an ordinary free drive, which is the
         // right outcome for DECODE and Chain Reaction today.
         tutorial: runTutorial ? moduleFor(settings.game).tutorial : undefined,
+        localCoop: runCoop ?? undefined,
       });
       controllerRef.current = controller;
       /* REGISTER THE TWO CALLBACKS HERE TOO, through refs. The effects below that keep them
@@ -1177,6 +1188,25 @@ function Hud({
               a new driver could not learn what two amber rings meant. The word is `aria-hidden`
               because the glyph's own `aria-label` already says it in full. This card is NOT in
               `[data-hud-band]`, so a word here never re-frames the 3D field. */}
+          {/* LOCAL TWO PLAYERS: who is who, on which device. One line per player, always shown
+              for the run (it is the answer to "which robot is mine" for two people at one
+              screen), in this card because it is not a `[data-hud-band]` and so never re-frames
+              the 3D field. A pad that came unplugged says so in place. */}
+          {hud.coop && (
+            <div className="sub-hud coop-hud">
+              {hud.coop.map((p) => (
+                <span key={p.name} className={`sub-hud-item coop-player ${p.alliance}`}>
+                  <span className="coop-swatch" aria-hidden="true" />
+                  <span className="sub-hud-lbl">
+                    {p.name.toUpperCase()} · {p.device.toUpperCase()}
+                    {!p.connected && ' · DESCONECTADO'}
+                    {p.frontFlipped && ' · INVERTIDO'}
+                    {p.parked && ' · PARK'}
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
           {(hud.frontFlipped || hud.butterflyMode || hud.card) && (
             <div className="sub-hud">
               {hud.frontFlipped && (

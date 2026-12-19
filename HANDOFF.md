@@ -1,4 +1,15 @@
-# HANDOFF — 2026-12-18c (penalidades em produção + deploy automático na VPS)
+# HANDOFF — 2026-12-19 (2 jogadores no mesmo computador)
+
+**State: branch `worktree-agent-a98c91a598eb7aa10`, commitado, não enviado.** `build`, `server:check`, `uiaudit`, `docaudit` passam. `npm test`: só as falhas antigas (`theme: COLORS.backdrop` e `fieldDims.gen.ts`); os 16 checks novos ("coop …") passam.
+
+- **O quê:** tile "2 jogadores · mesmo computador" em Modos ▸ Treino · off-line, abre `LocalCoopSetup` (diálogo): dispositivo de cada jogador (Teclado, Controle 1..4, lista ao vivo de `getGamepads()`), "Jogador 2 joga" contra (assento 2, aliança oposta) ou na mesma aliança (assento 1), e Partida ou Pilotagem livre. Mesmo dispositivo para os dois ou controle desconectado: "Começar" desabilitado com a frase do motivo.
+- **Como:** é um treino solo com um humano no lugar de um assento de treino. Um `InputManager` por pessoa, preso ao seu dispositivo (`InputSource` em `input.ts`; `ANY_INPUT` é o padrão de um jogador, sem mudança). Lógica pura em `src/input/localCoop.ts`. No `GameController`: `opts.localCoop`, `input2`, `driverPrefs` (inverter/park por jogador), o comando do J2 entra no mesmo mapa que o gravador recebe.
+- **Visão:** uma só, do lado do J1. Field-centric do J2 é girado para a tela (`screenRelativeStick`) na entrada; o sim não mudou. Os dois robôs têm rótulo "Jogador 1/2"; card `.coop-hud` mostra o dispositivo e DESCONECTADO.
+- **Não conta:** sem ranking, sem recorde, e a corrida não é salva no histórico de treino nem enviada (`harvestPracticeRun` não chama `onPracticeRun`); o replay da tela de resultado continua.
+- **Testado no navegador (Playwright, controles falsos via `navigator.getGamepads`):** tile, diálogo, conflito, controle conectado ao vivo, partida livre com teclado + controle movendo cada um o seu robô, DESCONECTADO ao tirar o controle. **Não testado:** controles físicos reais, a visão 3D com dois jogadores, o modo "mesma aliança" no navegador.
+- **Limite conhecido:** a máscara de botões do menu (`padNav.ts`) é uma só para todos os controles.
+
+# (anterior) HANDOFF — 2026-12-18c (penalidades em produção + deploy automático na VPS)
 
 **State: `main` = `feat/imprecisao-em-movimento-et25vp` = 0634c28, tudo enviado.** `build` e `server:check` passam. `npm test`: só falhas antigas, já presentes no main antes desta sessão — `theme: COLORS.backdrop` e `fieldDims.gen.ts` (o hash de `field-measurements.json` gravado no arquivo gerado não bate; rodar `npm run field-cad`).
 

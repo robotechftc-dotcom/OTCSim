@@ -28,6 +28,7 @@ export function ModeSelect({
   compete = true,
   onTutorial,
   game,
+  onLocalCoop,
 }: {
   multiplayer: boolean;
   signedIn: boolean;
@@ -62,6 +63,8 @@ export function ModeSelect({
   /** the season the offer is for: the seen flag is kept PER GAME (design review 12-12).
    *  Absent ⇒ the legacy reading, "has this device been through any tutorial". */
   game?: GameId;
+  /** LOCAL TWO PLAYERS — opens the device setup (`LocalCoopSetup`). Absent ⇒ no tile. */
+  onLocalCoop?: () => void;
 }) {
   const lanOn = useLanEnabled();
   /**
@@ -162,6 +165,17 @@ export function ModeSelect({
               <span className="t">Pilotagem livre</span>
             </span>
           </button>
+
+          {/* LOCAL TWO PLAYERS: offline like the two above (no server, no ranking), so it
+              belongs in this set. The sub-line names the one thing that differs. */}
+          {onLocalCoop && (
+            <button className="ds-tile" onClick={onLocalCoop}>
+              <span>
+                <span className="t">2 jogadores · mesmo computador</span>
+                <span className="d">Dois controles, ou um controle e o teclado</span>
+              </span>
+            </button>
+          )}
         </div>
       </section>
 

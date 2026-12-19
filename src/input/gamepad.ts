@@ -136,9 +136,17 @@ export class GamepadInput {
   private liveFrom: PadBindings | null = null;
   private live: PadBindings | null = null;
 
-  sample(bindings: PadBindings): GamepadSample {
+  /**
+   * `padIndex` PINS THE SAMPLE TO ONE PAD (`navigator.getGamepads()[padIndex]`) — local two
+   * players (`src/input/localCoop.ts`), where each person's pad must drive only their robot.
+   * Absent, it is the single-player rule it always was: the first connected pad, whichever.
+   */
+  sample(bindings: PadBindings, padIndex?: number): GamepadSample {
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
-    const pad = Array.from(pads).find((p) => p && p.connected) ?? null;
+    const pinned = padIndex !== undefined;
+    const pad = pinned
+      ? (Array.from(pads).find((p) => p && p.connected && p.index === padIndex) ?? null)
+      : (Array.from(pads).find((p) => p && p.connected) ?? null);
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (!pad) {
       if (this.last) {
@@ -154,7 +162,9 @@ export class GamepadInput {
       this.prevFlip = false;
       this.prevPark = false;
       this.chords.reset();
-      clearPadMask();
+      // the mask is module state shared by every pad; a PINNED pad that is unplugged must not
+      // release the other player's spent menu press
+      if (!pinned) clearPadMask();
       return { ...EMPTY };
     }
     const raw: number[] = [];

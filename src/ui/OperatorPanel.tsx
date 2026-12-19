@@ -14,6 +14,7 @@ import {
 } from '../net/otcPanel';
 import type { OtcRegStatus } from '../net/otcTournament';
 import { Select } from './Select';
+import { saveBlob } from './saveBlob';
 import { STATUS_LABEL, dateTime, kindLabel } from './otcLabels';
 import { onUserActive, userIdle } from './userActivity';
 
@@ -724,12 +725,7 @@ const REPORTS: { key: OtcReport; label: string; hint: string }[] = [
 
 function download(name: string, text: string): void {
   // BOM: so a spreadsheet opens the accents as UTF-8
-  const url = URL.createObjectURL(new Blob(['\ufeff', text], { type: 'text/csv;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveBlob(new Blob(['\ufeff', text], { type: 'text/csv;charset=utf-8' }), name);
 }
 
 function Reports({ p }: { p: OtcPanelData }) {

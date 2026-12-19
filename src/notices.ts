@@ -377,7 +377,7 @@ export function noticeView(
       return {
         title: tournament ? `Comunicado: ${tournament}` : 'Comunicado da operadora',
         meta: from ? `Torneio OTC · ${from}` : 'Torneio OTC',
-        lines: [],
+        lines: ['A operadora enviou esta mensagem a todas as equipes do torneio.'],
         tone: 'info',
       };
     }

@@ -34,6 +34,11 @@ import {
   confirmResult,
   findByCode,
   generateQuals,
+  isOfficial,
+  nacionalViewOf,
+  syncFinal,
+  type OtcNacionalView,
+  type OtcQualifier,
   newTournament,
   recordRoomResult,
   register,
@@ -117,19 +122,29 @@ const isUniqueViolation = (e: unknown): boolean =>
  * Change one tournament atomically: lock its row, run `fn` on the document, record every room
  * code `fn` minted, write it back. A code collision rolls everything back and retries.
  */
-async function mutate(id: string, fn: (t: OtcTournament, newCode: () => string) => void): Promise<OtcTournament> {
+type Query = Parameters<Parameters<typeof tx>[0]>[0];
+
+async function mutate(
+  id: string,
+  fn: (t: OtcTournament, newCode: () => string) => void,
+  /** runs first, in the same transaction (the one-official-regional check takes its lock here) */
+  pre?: (query: Query, t: OtcTournament) => Promise<void>,
+): Promise<OtcTournament> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await tx(async (query) => {
         const rows = await query<{ doc: OtcTournament }>('select doc from otc_tournaments where id = $1 for update', [id]);
         if (!rows.length) throw new OtcError('Torneio não encontrado.');
         const t = rows[0].doc;
+        if (pre) await pre(query, t);
         const minted: string[] = [];
         fn(t, () => {
           const c = generateRoomCode();
           minted.push(c);
           return c;
         });
+        // an official tournament that just ended records its final classification
+        syncFinal(t, new Date().toISOString());
         for (const c of minted) await query('insert into otc_codes (code, tournament_id) values ($1, $2)', [c, id]);
         await query('update otc_tournaments set doc = $2, updated_at = now() where id = $1', [id, JSON.stringify(t)]);
         return t;
@@ -150,6 +165,79 @@ async function getTournament(id: string): Promise<OtcTournament | null> {
 async function allTournaments(): Promise<OtcTournament[]> {
   const rows = await q<{ doc: OtcTournament }>('select doc from otc_tournaments order by created_at desc limit 300');
   return rows.map((r) => r.doc).filter((t) => t.v === 2);
+}
+
+// ---------------------------------------------------------------------------------------
+// official tournaments: one official REGIONAL per account per season, and the Nacional
+// ---------------------------------------------------------------------------------------
+
+/**
+ * ONE OFFICIAL REGIONAL PER SEASON (owner, 2026-12-19). The season is the tournament
+ * document's own `season` ("2026-27"), set when Robotech creates it: that is what a regional
+ * belongs to, and it is not the game's season registry (`src/seasons.ts`) nor a ranked period.
+ * Friendlies do not count, and neither does the Nacional (a team that qualifies in its
+ * regional must be able to play it). Counts an account's live application (pending or
+ * approved) or place in another official regional of the same season, by ACCOUNT and by TEAM
+ * NUMBER (one team cannot enter twice through two accounts).
+ *
+ * Runs inside the writing transaction, under a transaction-level advisory lock on the season,
+ * so two applications racing into two different regionals cannot both pass.
+ */
+async function assertNoOtherOfficial(
+  query: Query,
+  t: OtcTournament,
+  userId: string,
+  number: number,
+): Promise<void> {
+  if (t.kind !== 'regional' || !isOfficial(t)) return;
+  await query('select pg_advisory_xact_lock(hashtext($1))', [`otc-official:${t.season}`]);
+  const rows = await query<{ doc: OtcTournament }>(
+    `select doc from otc_tournaments
+      where id <> $1 and doc->>'kind' = 'regional' and (doc->>'official')::boolean is true and doc->>'season' = $2`,
+    [t.id, t.season],
+  );
+  for (const { doc: o } of rows) {
+    const inReg = o.registrations.some((r) => r.status !== 'rejected' && (r.userId === userId || r.number === number));
+    const inTeams = o.teams.some((x) => x.userId === userId || x.number === number);
+    if (inReg || inTeams) {
+      throw new OtcError(
+        `A equipe ${number} já está no regional oficial "${o.name}" da temporada ${t.season}. ` +
+          'Cada equipe disputa um só regional oficial por temporada (amistosos não contam).',
+      );
+    }
+  }
+}
+
+async function revealAtOf(season: string): Promise<string | null> {
+  const rows = await q<{ reveal_at: Date | string }>('select reveal_at from otc_nacional_reveal where season = $1', [season]);
+  if (!rows[0]) return null;
+  const v = rows[0].reveal_at;
+  return (v instanceof Date ? v : new Date(v)).toISOString();
+}
+
+const stripIds = (qs: OtcQualifier[] | null): OtcQualifier[] | null => (qs ? qs.map((x) => ({ ...x, userId: '' })) : null);
+
+/**
+ * One season's Nacional for this caller. Before Robotech's reveal date the qualifier list is
+ * NOT sent to anyone but Robotech; account ids are never sent to anyone but Robotech. `mine` says
+ * whether the caller's account qualified, and is just as hidden.
+ */
+async function nacionalFor(
+  season: string,
+  c: Caller | null,
+  all?: OtcTournament[],
+): Promise<OtcNacionalView & { mine: boolean | null }> {
+  const list = all ?? (await allTournaments());
+  const v = nacionalViewOf(season, list, await revealAtOf(season), Date.now(), !!c?.admin);
+  const mine = v.qualifiers && c ? v.qualifiers.some((x) => x.userId === c.userId) : null;
+  return { ...v, qualifiers: c?.admin ? v.qualifiers : stripIds(v.qualifiers), mine };
+}
+
+/** seasons with an official tournament or a reveal date, newest first */
+async function nacionalSeasons(all: OtcTournament[]): Promise<string[]> {
+  const set = new Set(all.filter(isOfficial).map((t) => t.season));
+  for (const r of await q<{ season: string }>('select season from otc_nacional_reveal')) set.add(r.season);
+  return [...set].sort().reverse();
 }
 
 async function tournamentOfCode(code: string): Promise<OtcTournament | null> {
@@ -253,6 +341,47 @@ async function peopleOf(raw: unknown): Promise<OtcPerson[]> {
   }
   return out;
 }
+
+const personOfRow = (r: { user_id: string; username: string | null; handle: string }): OtcPerson => ({
+  userId: r.user_id,
+  name: r.username ? `@${r.username}` : r.handle,
+});
+
+/** account ids (picked from a roster) → people, in the order given; an unknown id is an error */
+async function peopleByIds(raw: unknown): Promise<OtcPerson[]> {
+  const ids = [...new Set((Array.isArray(raw) ? raw : []).map((s) => String(s).trim()).filter(Boolean))].slice(0, 20);
+  if (!ids.length) return [];
+  const rows = await q<{ user_id: string; username: string | null; handle: string }>(
+    'select user_id, username, handle from profiles where user_id = any($1)',
+    [ids],
+  );
+  const by = new Map(rows.map((r) => [r.user_id, personOfRow(r)]));
+  return ids.map((id) => {
+    const p = by.get(id);
+    if (!p) throw new OtcError('Uma das operadoras escolhidas não existe mais. Atualize a página.');
+    return p;
+  });
+}
+
+/** the organizer's registered operators (0902), oldest first */
+async function operatorRoster(ownerId: string): Promise<OtcPerson[]> {
+  const rows = await q<{ user_id: string; username: string | null; handle: string }>(
+    `select p.user_id, p.username, p.handle
+       from otc_operator_roster r join profiles p on p.user_id = r.operator_id
+      where r.owner_id = $1
+      order by r.added_at, p.user_id
+      limit 100`,
+    [ownerId],
+  );
+  return rows.map(personOfRow);
+}
+
+/**
+ * Who operates: the picked account ids when the client sent them (the roster picker), else the
+ * typed @usernames (older clients, and the tournaments made before the roster existed).
+ */
+const operatorsFrom = (ids: unknown, usernames: unknown): Promise<OtcPerson[]> =>
+  Array.isArray(ids) ? peopleByIds(ids) : peopleOf(usernames);
 
 // ---------------------------------------------------------------------------------------
 // rooms
@@ -358,6 +487,27 @@ async function act(c: Caller, body: Body): Promise<unknown> {
   }
 
   // ---- Robotech only ----
+  // the organizer's operator roster: registered once, picked from when creating a tournament
+  if (op === 'operatorRoster') {
+    if (!c.admin) deny();
+    return { operators: await operatorRoster(c.userId) };
+  }
+  if (op === 'addRosterOperator') {
+    if (!c.admin) deny();
+    const [p] = await peopleOf([body.username]);
+    if (!p) throw new OtcError('Informe o @usuário da operadora.');
+    await ensureProfile(c.userId, c.name);
+    await q(
+      'insert into otc_operator_roster (owner_id, operator_id) values ($1, $2) on conflict (owner_id, operator_id) do nothing',
+      [c.userId, p.userId],
+    );
+    return { operators: await operatorRoster(c.userId) };
+  }
+  if (op === 'removeRosterOperator') {
+    if (!c.admin) deny();
+    await q('delete from otc_operator_roster where owner_id = $1 and operator_id = $2', [c.userId, String(body.userId ?? '')]);
+    return { operators: await operatorRoster(c.userId) };
+  }
   if (op === 'create') {
     if (!c.admin) deny();
     for (let attempt = 0; ; attempt++) {
@@ -365,13 +515,18 @@ async function act(c: Caller, body: Body): Promise<unknown> {
         newTournamentId(),
         String(body.name ?? ''),
         {
-          kind: body.kind,
+          // `type` (this client): 'regional-amistoso' | 'regional-oficial' | 'nacional-oficial'.
+          // An older client sends only `kind`: a regional is then a friendly.
+          kind: typeof body.type === 'string' ? (body.type.startsWith('nacional') ? 'nacional' : 'regional') : body.kind,
+          official: body.type === 'regional-oficial' || body.official === true,
           season: body.season,
           matchesPerTeam: body.matchesPerTeam as number | undefined,
         },
         now(),
       );
-      if (body.operators !== undefined) setPeople(t, 'operators', await peopleOf(body.operators));
+      if (body.operatorIds !== undefined || body.operators !== undefined) {
+        setPeople(t, 'operators', await operatorsFrom(body.operatorIds, body.operators));
+      }
       try {
         await q('insert into otc_tournaments (id, doc) values ($1, $2)', [t.id, JSON.stringify(t)]);
         return viewOf(t, meOf(t, c));
@@ -380,6 +535,26 @@ async function act(c: Caller, body: Body): Promise<unknown> {
         throw e;
       }
     }
+  }
+
+  if (op === 'setReveal') {
+    // Robotech sets (or clears) when a season's Nacional qualifier list becomes public
+    if (!c.admin) deny();
+    const season = String(body.season ?? '').trim();
+    if (!/^\d{4}-\d{2}$/.test(season)) throw new OtcError('Temporada no formato 2026-27.');
+    const raw = String(body.revealAt ?? '').trim();
+    if (!raw) {
+      await q('delete from otc_nacional_reveal where season = $1', [season]);
+    } else {
+      const ms = Date.parse(raw);
+      if (!Number.isFinite(ms)) throw new OtcError('Data de revelação inválida.');
+      await q(
+        `insert into otc_nacional_reveal (season, reveal_at, set_by) values ($1, $2, $3)
+         on conflict (season) do update set reveal_at = excluded.reveal_at, set_by = excluded.set_by, updated_at = now()`,
+        [season, new Date(ms).toISOString(), c.userId],
+      );
+    }
+    return nacionalFor(season, c);
   }
 
   const t0 = await getTournament(id);
@@ -394,13 +569,35 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       return { ok: true };
     case 'setOperators': {
       if (!c.admin) deny();
-      const people = await peopleOf(body.usernames);
+      const people = await operatorsFrom(body.userIds, body.usernames);
       return view(await mutate(id, (t) => setPeople(t, 'operators', people)));
     }
     case 'addTeam': {
       if (!c.admin) deny();
       const [p] = await peopleOf([body.username]);
-      return view(await mutate(id, (t) => addTeamDirect(t, p.userId, { number: body.number, name: body.name }, now())));
+      return view(
+        await mutate(
+          id,
+          (t) => addTeamDirect(t, p.userId, { number: body.number, name: body.name }, now()),
+          (query, t) => assertNoOtherOfficial(query, t, p.userId, Math.trunc(Number(body.number))),
+        ),
+      );
+    }
+    case 'addQualifiers': {
+      // the official Nacional: every qualified team enters at once, after the reveal
+      if (!c.admin) deny();
+      if (t0.kind !== 'nacional' || !isOfficial(t0)) throw new OtcError('Só o Nacional oficial recebe os classificados.');
+      const nv = await nacionalFor(t0.season, null);
+      if (!nv.revealed) throw new OtcError('A lista de classificados ainda não foi revelada. Defina a data de revelação primeiro.');
+      const qs = nacionalViewOf(t0.season, await allTournaments(), nv.revealAt, Date.now(), true).qualifiers ?? [];
+      return view(
+        await mutate(id, (t) => {
+          for (const x of qs) {
+            if (t.teams.some((y) => y.userId === x.userId || y.number === x.number)) continue;
+            addTeamDirect(t, x.userId, { number: x.number, name: x.name }, now());
+          }
+        }),
+      );
     }
 
     // ---- the operator (or Robotech) ----
@@ -422,9 +619,20 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     case 'setRegistration':
       if (!isOperator(t0, c)) deny();
       return view(await mutate(id, (t) => setRegistrationOpen(t, body.open === true)));
-    case 'approve':
+    case 'approve': {
       if (!isOperator(t0, c)) deny();
-      return view(await mutate(id, (t) => approve(t, String(body.userId ?? ''))));
+      const uid = String(body.userId ?? '');
+      return view(
+        await mutate(
+          id,
+          (t) => approve(t, uid),
+          async (query, t) => {
+            const r = t.registrations.find((x) => x.userId === uid);
+            if (r) await assertNoOtherOfficial(query, t, uid, r.number);
+          },
+        ),
+      );
+    }
     case 'reject':
       if (!isOperator(t0, c)) deny();
       return view(await mutate(id, (t) => reject(t, String(body.userId ?? ''), body.reason)));
@@ -513,17 +721,36 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     case 'register': {
       const mine = await accountTeam(c.userId);
       if (!mine) throw new OtcError('Primeiro diga qual equipe esta conta representa (número e nome).');
-      if (t0.kind === 'regional') {
-        // one regional per season, by account and by team number
-        for (const o of await allTournaments()) {
-          if (o.id === t0.id || o.kind !== 'regional' || o.season !== t0.season) continue;
-          const hit = o.registrations.find(
-            (r) => r.status !== 'rejected' && (r.userId === c.userId || r.number === mine.number),
+      if (t0.kind === 'nacional' && isOfficial(t0)) {
+        // the official Nacional: qualified teams only, auto-approved, and only after the reveal
+        // (before it, every account gets the same answer, so a refusal reveals nothing)
+        const nv = await nacionalFor(t0.season, c);
+        if (!nv.revealed) {
+          throw new OtcError(
+            nv.revealAt
+              ? `Os classificados para o Nacional serão revelados em ${new Date(nv.revealAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'long', timeStyle: 'short' })} (horário de Brasília).`
+              : 'Os classificados para o Nacional ainda não foram revelados.',
           );
-          if (hit) throw new OtcError(`A equipe ${mine.number} já está inscrita no regional "${o.name}" desta temporada.`);
         }
+        if (!nv.mine) {
+          throw new OtcError('O Nacional oficial é das equipes classificadas nos regionais oficiais (as 10% melhores de cada um).');
+        }
+        // a guaranteed place: enters approved, as the team that qualified, with no need for the
+        // registration to be open (only before the schedule exists, like any direct entry)
+        const q = nacionalViewOf(t0.season, await allTournaments(), nv.revealAt, Date.now(), true).qualifiers?.find(
+          (x) => x.userId === c.userId,
+        );
+        if (!q) throw new OtcError('O Nacional oficial é das equipes classificadas nos regionais oficiais (as 10% melhores de cada um).');
+        return view(await mutate(id, (t) => addTeamDirect(t, c.userId, { number: q.number, name: q.name }, now())));
       }
-      return view(await mutate(id, (t) => register(t, c.userId, mine, now())));
+      // one OFFICIAL regional per season (friendlies are free), checked under the season lock
+      return view(
+        await mutate(
+          id,
+          (t) => register(t, c.userId, mine, now()),
+          (query, t) => assertNoOtherOfficial(query, t, c.userId, mine.number),
+        ),
+      );
     }
     case 'withdraw':
       return view(await mutate(id, (t) => withdraw(t, c.userId)));
@@ -556,7 +783,8 @@ type Json = (code: number, body: unknown) => void;
 
 /**
  * `/api/otc…` routes. Returns false when the path is not ours.
- *   GET  /api/otc              → { tournaments, me: { signedIn, admin, team } }
+ *   GET  /api/otc              → { tournaments, me: { signedIn, admin, team }, nacional: per season }
+ *   GET  /api/otc/nacional/<season> → OtcNacionalView (+ `mine`); the list only after the reveal
  *   GET  /api/otc/<id>         → OtcView (with `me`; staff see registrations and account ids)
  *   GET  /api/otc/<id>/live    → referee: { [matchId]: OtcRoomState }
  *   GET  /api/otc/<id>/play    → team: the room code of the team's next open match
@@ -577,8 +805,19 @@ export async function handleOtcApi(
   try {
     const c = await callerOf(req);
     if (req.method === 'GET' && p === '/api/otc') {
-      const list = (await allTournaments()).map(summaryOf);
-      json(200, { tournaments: list, me: { signedIn: !!c, admin: !!c?.admin, team: c ? await accountTeam(c.userId) : null } });
+      const all = await allTournaments();
+      const nacional = [];
+      for (const s of await nacionalSeasons(all)) nacional.push(await nacionalFor(s, c, all));
+      json(200, {
+        tournaments: all.map(summaryOf),
+        me: { signedIn: !!c, admin: !!c?.admin, team: c ? await accountTeam(c.userId) : null },
+        nacional,
+      });
+      return true;
+    }
+    const nm = p.match(/^\/api\/otc\/nacional\/(\d{4}-\d{2})$/);
+    if (req.method === 'GET' && nm) {
+      json(200, await nacionalFor(nm[1], c));
       return true;
     }
     if (req.method === 'POST' && p === '/api/otc/act') {

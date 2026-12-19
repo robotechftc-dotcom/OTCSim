@@ -20,10 +20,10 @@ Tudo usa as contas do DSIM (Neon Auth). Cada conta tem um `@usuário`.
 
 ## Como um regional funciona
 
-1. **Robotech** cria o torneio e nomeia a operadora.
+1. **Robotech** cria o torneio e nomeia a operadora, escolhendo da sua lista de "Operadoras cadastradas" (página de torneios; contas por @usuário, guardadas por organizador em `otc_operator_roster`).
 2. **Operadora** abre as inscrições. Cada equipe, logada, preenche "Minha equipe" e clica em
    "Inscrever". A operadora aprova ou recusa (com motivo); recusada, a equipe corrige e manda de
-   novo. Cada equipe só disputa **um regional por temporada**.
+   novo. Cada equipe só disputa **um regional OFICIAL por temporada** (ver abaixo).
 3. **Operadora** sorteia as classificatórias (2v2, surrogates para completar a rodada). As
    inscrições fecham.
 4. **Partidas:** a equipe clica em "Entrar na partida" e cai na sala certa, na aliança certa.
@@ -54,6 +54,37 @@ Tudo usa as contas do DSIM (Neon Auth). Cada conta tem um `@usuário`.
    vencer, há a final extra ("se precisar"). Com 2 alianças, só finais: quem ganhar 2. Empate
    repete a partida. A página mostra a chave e, no fim, a campeã e a finalista.
 
+## Tipos de torneio, oficiais e o Nacional (2026-12-19)
+
+Ao criar, a Robotech escolhe o **tipo**: **Regional amistoso**, **Regional oficial** ou **Nacional
+oficial** (`official` no documento; os torneios criados antes disso não têm o campo e são
+**amistosos**).
+
+- **Um regional oficial por temporada.** Uma conta (e um número de equipe) só fica inscrita, pendente
+  ou aprovada, em UM regional oficial por temporada. Checado no servidor na inscrição, na aprovação
+  e na entrada direta pela Robotech, dentro da transação e sob um advisory lock da temporada (duas
+  inscrições simultâneas em regionais diferentes não passam juntas). **Amistosos não contam e não
+  têm limite. O Nacional não conta** (quem se classifica no regional precisa poder jogá-lo).
+- **Temporada** = o campo `season` do documento ("2026-27"), escolhido na criação. Não é o registro
+  de jogos (`src/seasons.ts`) nem os períodos do ranqueado.
+- **Classificação final:** quando um torneio oficial termina, o documento guarda `final`: a aliança
+  campeã (capitã, depois a escolhida), a finalista, e as demais pela classificação das
+  classificatórias. Se uma partida for refeita e o torneio reabrir, o `final` some e volta no fim.
+  A lista de torneios mostra "Resultados oficiais" e a página do torneio, "Classificação final".
+- **Vagas no Nacional:** as **10% melhores** da classificação final de cada regional oficial,
+  **arredondando para cima, no mínimo 1** (`nacionalSlots`: 1–10 equipes → 1, 11–20 → 2, …).
+  Calculado a partir dos documentos dos regionais terminados, sempre que pedido.
+- **Revelação:** a lista fica **oculta** até a data que a Robotech define no painel "Nacional
+  <temporada> · classificados" da lista de torneios (tabela `otc_nacional_reveal`, migração 0903; sem
+  data = oculta). Antes dela, a API (`GET /api/otc`, `GET /api/otc/nacional/<temporada>`) não manda a
+  lista nem o "sua equipe se classificou" para ninguém além da Robotech, e a entrada no Nacional
+  responde a mesma frase para classificadas e não classificadas. Depois dela, a equipe classificada
+  aperta "Entrar com a vaga" na página do Nacional oficial (entra aprovada), ou a Robotech usa
+  `addQualifiers` para colocar todas.
+- ⚠️ **Limite conhecido:** a classificação final de cada regional é pública (pedido do dono) e a
+  regra dos 10% também, então dá para deduzir os classificados antes da data fazendo a conta. O que
+  fica oculto é a lista oficial e a confirmação por equipe.
+
 ## Subir o servidor (Fly, região gru)
 
 ```bash
@@ -78,7 +109,7 @@ Neon Auth>`. O `vercel.json` do DSIM só publica as branches `main` e `alpha`.
 |---|---|
 | `src/net/otcTournament.ts` | todas as regras, puras (inscrição, sorteio, cartões, ranking, eliminatórias) |
 | `server/otc.ts` | permissões, banco (um documento JSON por torneio), API `/api/otc…`, admissão na sala, resultado do fim da partida |
-| `server/db/migrations/0900_*.sql`, `0901_*.sql` | torneios, códigos de sala, equipe de cada conta |
+| `server/db/migrations/0900_*.sql` … `0903_*.sql` | torneios, códigos de sala, equipe de cada conta, lista de operadoras do organizador (0902), data de revelação do Nacional (0903) |
 | `server/room.ts` | política OTC na sala: aliança fixa, sem bot, só o árbitro inicia/encerra, números do ranking |
 | `server/index.ts` | admissão na entrada da sala e ponte para os controles do árbitro |
 | `server/regions.ts` | `DEPLOY_REGIONS` configurável por variável de ambiente |

@@ -28,6 +28,12 @@ import {
   viewOf,
   winnerOf,
   withdraw,
+  finalStandings,
+  nacionalSlots,
+  nacionalViewOf,
+  regionalQualifiers,
+  summaryOf,
+  syncFinal,
   type OtcResult,
   type OtcSideResult,
   type OtcTournament,
@@ -406,6 +412,65 @@ const withAlliances = (k: number): OtcTournament => {
   generateQuals(t, 77, newCode);
   for (const m of t.matches) play(t, m.id, side(10), side(0));
   check('surrogate: every team counted once', rankings(t).every((r) => r.played === 1));
+}
+
+
+// ---- official tournaments: type, final classification, the Nacional's 10% -----------------
+{
+  const old = newTournament('o0', 'Antigo', {}, NOW);
+  check('official: a regional is a friendly by default', old.official === false && summaryOf(old).official === false);
+  const legacy = { ...old } as OtcTournament;
+  delete legacy.official;
+  check('official: a document without the field reads as a friendly', summaryOf(legacy).official === false);
+  check('official: an official regional on request', newTournament('o1', 'Oficial', { official: true }, NOW).official === true);
+  check('official: the Nacional is always official', newTournament('o2', 'Nacional', { kind: 'nacional' }, NOW).official === true);
+
+  // 10%, rounded UP, at least one
+  const slots = [0, 1, 4, 9, 10, 11, 20, 21, 30, 31, 64].map(nacionalSlots);
+  check('nacional: 10% rounded up, min 1', slots.join() === '0,1,1,1,1,2,2,3,3,4,7', slots);
+
+  // a 12-team official regional played to the end
+  const t = withAlliances(4); // 12 teams
+  t.official = true;
+  runBracket(t, (r, b) => (r < b ? 'red' : 'blue'));
+  const st = finalStandings(t)!;
+  const p = podium(t)!;
+  check('final: champion alliance first, then the finalist', st.slice(0, 4).map((x) => x.number).join() === [...p.champion, ...p.finalist].join(), st.slice(0, 4));
+  check('final: every team once', st.length === 12 && new Set(st.map((x) => x.number)).size === 12);
+  syncFinal(t, NOW);
+  check('final: written when an official tournament ends', t.final?.standings.length === 12 && t.final.at === NOW);
+  syncFinal(t, '2099-01-01T00:00:00.000Z');
+  check('final: unchanged standings keep their date', t.final?.at === NOW);
+  const q = regionalQualifiers(t);
+  check('nacional: 12 teams ⇒ 2 qualify, the champions', q.length === 2 && q.map((x) => x.number).join() === p.champion.join(), q);
+  check('view: the public final carries no account ids', viewOf(t).tournament.final!.standings.every((x) => x.userId === ''));
+  check('summary: the final carries no account ids', !JSON.stringify(summaryOf(t).final).includes('"userId"'));
+
+  // a friendly that ends has no final classification and sends nobody
+  const f = withAlliances(2);
+  runBracket(f, () => 'red');
+  syncFinal(f, NOW);
+  check('friendly: no final classification, no qualifiers', !f.final && regionalQualifiers(f).length === 0);
+
+  // reopened by a replay ⇒ the final goes away
+  const last = t.matches.filter((m) => m.stage === 'playoff' && m.status === 'done').at(-1)!;
+  replayMatch(t, last.id, newCode);
+  syncFinal(t, NOW);
+  check('final: a replay that reopens the event removes it', t.status === 'playoffs' && !t.final);
+  runBracket(t, (r, b) => (r < b ? 'red' : 'blue'));
+  syncFinal(t, NOW);
+
+  // the season view hides the list until the reveal, unless the caller may see it
+  const before = nacionalViewOf(t.season, [t, f], '2027-02-01T00:00:00.000Z', Date.parse(NOW), false);
+  check('nacional: hidden before the reveal', before.qualifiers === null && !before.revealed);
+  check('nacional: counts the official regional only', before.regionals.length === 1 && before.regionals[0].slots === 2);
+  const noDate = nacionalViewOf(t.season, [t], null, Date.parse(NOW), false);
+  check('nacional: hidden while no date is set', noDate.qualifiers === null && !noDate.revealed);
+  const admin = nacionalViewOf(t.season, [t], '2027-02-01T00:00:00.000Z', Date.parse(NOW), true);
+  check('nacional: Robotech sees it before the reveal', admin.qualifiers?.length === 2);
+  const after = nacionalViewOf(t.season, [t], '2027-01-01T00:00:00.000Z', Date.parse(NOW), false);
+  check('nacional: visible after the reveal', after.revealed && after.qualifiers?.length === 2);
+  check('nacional: another season sees nothing', nacionalViewOf('2027-28', [t], null, Date.parse(NOW), true).regionals.length === 0);
 }
 
 console.log(`otcsmoke: ${checks - failures}/${checks} passed`);

@@ -1,4 +1,15 @@
-# HANDOFF — 2026-12-19 (Treino: painel escondido, aliança por jogador, 3D com 2 jogadores, listras da aliança)
+# HANDOFF — 2026-12-19b (OTC: operadoras cadastradas antes, escolhidas da lista ao criar torneio)
+
+**State: branch `claude/torneio-operadores-7fc154`, commitado, sem push nem deploy.** `build`, `server:check`, `uiaudit`, `dbtest` (ALL PASS) e `test:otc` (521 + 48 + 16) passam.
+
+- **O que é:** o organizador (Robotech, quem pode criar torneio) mantém uma lista própria de operadoras — painel **"Operadoras cadastradas"** na página `/torneio` (adicionar por @usuário, remover). No "Novo torneio" o campo de texto virou caixas de seleção dessa lista (uma ou mais). O painel "Robotech" de cada torneio usa o mesmo seletor (lista + quem já opera o torneio, inclusive operadoras digitadas antes da lista existir).
+- **Decisão:** operadora já era CONTA (`OtcPerson { userId, name }` resolvido de @usuário), então a lista guarda contas, não nomes: migração `0902_otc_operator_roster.sql` (`owner_id`, `operator_id`, ambos FK → `profiles` com cascade; PK `(owner_id, operator_id)` + índice em `operator_id`). Uma lista por conta organizadora; o nome é lido de `profiles` na hora.
+- **Servidor (`server/otc.ts`):** ops novas `operatorRoster`, `addRosterOperator {username}`, `removeRosterOperator {userId}` (só admin). `create` aceita `operatorIds` e `setOperators` aceita `userIds`; sem eles, o caminho antigo por @usuário (`operators` / `usernames`) segue igual. O cliente novo manda os dois (ids + "@a @b"), então funciona também contra o servidor antigo.
+- **⚠️ Número da migração:** outra sessão (torneios amistoso/oficial) pode ter criado outra `0902_*`. O runner registra por NOME de arquivo, então duas `0902_*` diferentes aplicam as duas sem erro; só renomeie se quiser ordem limpa (e antes de qualquer deploy, já que o nome é a chave em `schema_migrations`).
+- **Testes:** bloco "roster:" em `scripts/otcdbtest.ts`. Testado no navegador com um servidor de teste local (PGlite + `handleOtcApi`, chamador = admin; não commitado): cadastrar 2 operadoras, erro com @usuário inexistente, criar torneio escolhendo da lista, trocar as operadoras no painel Robotech.
+- **Não feito:** a lista é por conta, não compartilhada entre admins da Robotech.
+
+# (anterior) HANDOFF — 2026-12-19 (Treino: painel escondido, aliança por jogador, 3D com 2 jogadores, listras da aliança)
 
 **State:** `build`, `server:check`, `uiaudit` passam; `npm test` só com a falha antiga `theme: COLORS.backdrop`.
 

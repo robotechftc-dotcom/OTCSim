@@ -221,12 +221,12 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-panel` | src/ui/shell.css:2032 | 468 |
-| `.ds-panel-body` | src/ui/shell.css:2089 | 117 |
+| `.ds-panel` | src/ui/shell.css:2032 | 473 |
+| `.ds-panel-body` | src/ui/shell.css:2089 | 118 |
 | `.ds-panel-foot` | src/ui/shell.css:2163 | 3 |
-| `.ds-panel-h` | src/ui/shell.css:2206 | 100 |
-| `.ds-panel-open` | src/ui/shell.css:2342 | 8 |
-| `.ds-panel-title` | src/ui/shell.css:2276 | 106 |
+| `.ds-panel-h` | src/ui/shell.css:2206 | 101 |
+| `.ds-panel-open` | src/ui/shell.css:2342 | 9 |
+| `.ds-panel-title` | src/ui/shell.css:2276 | 107 |
 
 ## `ds-bind` — 5
 
@@ -408,8 +408,8 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-field` | src/ui/shell.css:2244 | 88 |
-| `.ds-field-row` | src/ui/shell.css:2133 | 16 |
+| `.ds-field` | src/ui/shell.css:2244 | 89 |
+| `.ds-field-row` | src/ui/shell.css:2133 | 17 |
 
 ## `ds-fold` — 2
 
@@ -429,7 +429,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-hint` | src/ui/shell.css:2169 | 211 |
+| `.ds-hint` | src/ui/shell.css:2169 | 216 |
 | `.ds-hint-caption` | src/ui/shell.css:4294 | 1 |
 
 ## `ds-homestats` — 2
@@ -576,13 +576,13 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-btn` | src/ui/shell.css:685 | 274 |
+| `.ds-btn` | src/ui/shell.css:685 | 276 |
 
 ## `ds-checkline` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-checkline` | src/ui/shell.css:2187 | 6 |
+| `.ds-checkline` | src/ui/shell.css:2187 | 7 |
 
 ## `ds-chip` — 1
 
@@ -678,7 +678,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-input` | src/ui/shell.css:1852 | 80 |
+| `.ds-input` | src/ui/shell.css:1852 | 79 |
 
 ## `ds-key` — 1
 
@@ -702,7 +702,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-loading` | src/ui/shell.css:2336 | 32 |
+| `.ds-loading` | src/ui/shell.css:2336 | 34 |
 
 ## `ds-lobbies` — 1
 

@@ -1,4 +1,13 @@
-# HANDOFF — 2026-12-18d (2 jogadores no mesmo computador)
+# HANDOFF — 2026-12-19 (Treino: painel escondido, aliança por jogador)
+
+**State:** `build`, `server:check`, `uiaudit` passam; `npm test` só com a falha antiga `theme: COLORS.backdrop`.
+
+- **Menu Jogar:** o tile "Treino solo" virou **"Treino"** e não começa mais direto: abre o painel "Treino" (`LocalPlayersPicker`, antes "Jogadores neste computador", que ficava sempre visível) com o botão **Começar treino** no fim.
+- **Aliança por jogador:** com 2 jogadores, cada um escolhe Vermelha/Azul. J1 grava `GameSettings.alliance` (o mesmo de Configurar ▸ Partida); J2 grava o campo novo `localPlayers.p2Alliance`. Mesma cor = parceiro, cor diferente = adversário (`p2SeatOf`). `p2Seat` continua lido como legado quando `p2Alliance` falta. Trocar a cor do J1 fixa a do J2 (não arrasta junto).
+- **Pilotagem livre é sempre 1 jogador:** `GameController.localP2` agora exige `settings.mode === 'match'`.
+- **Checagens novas:** "alliance pick: …" em `scripts/smoke.ts`.
+
+# (anterior) HANDOFF — 2026-12-18d (2 jogadores no mesmo computador)
 
 **State: branch `claude/local-2-jogadores-711420`.** `build`, `server:check` e `uiaudit` passam. `npm test`: só a falha antiga `theme: COLORS.backdrop` (já falhava antes).
 

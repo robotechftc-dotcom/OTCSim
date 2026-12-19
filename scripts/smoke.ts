@@ -44,6 +44,7 @@ import {
   DEFAULT_LOCAL_PLAYERS,
   assignPads,
   coerceLocalPlayers,
+  p2AllianceOf,
   padSlotCount,
   routePlayers,
   stickToScreenFrame,
@@ -1031,6 +1032,22 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
     check(
       'line-up: player 2 as opponent is id 2 on the other alliance; the partner seat keeps its Dummy',
       vs.player2Id === 2 && vs.setups.find((x) => x.id === 2)?.alliance === 'red' && vs.setups.find((x) => x.id === 1)?.passive === true,
+    );
+    // THE ALLIANCE PICK (Treino panel, 2026-12-19): player 2's own colour decides the seat
+    const sameColour = practiceSetups({ ...base, practiceSeats: dummies, localPlayers: cfg({ p2Seat: 'opponent', p2Alliance: 'blue' }) }, 'biobuzz', 7, true);
+    check('alliance pick: player 2 on player 1\'s colour is the partner, whatever the legacy seat says', sameColour.player2Id === 1, String(sameColour.player2Id));
+    const otherColour = practiceSetups({ ...base, practiceSeats: dummies, localPlayers: cfg({ p2Seat: 'partner', p2Alliance: 'red' }) }, 'biobuzz', 7, true);
+    check(
+      'alliance pick: player 2 on the other colour is the opponent, on that colour',
+      otherColour.player2Id === 2 && otherColour.setups.find((x) => x.id === 2)?.alliance === 'red',
+    );
+    check(
+      'alliance pick: absent, player 2\'s colour is read from the legacy seat',
+      p2AllianceOf(cfg({ p2Seat: 'opponent' }), 'blue') === 'red' && p2AllianceOf(cfg({ p2Seat: 'partner' }), 'red') === 'red',
+    );
+    check(
+      'alliance pick: coerce keeps red/blue and drops anything else',
+      coerceLocalPlayers({ p2Alliance: 'red' }).p2Alliance === 'red' && coerceLocalPlayers({ p2Alliance: 'green' }).p2Alliance === undefined,
     );
     check(
       'line-up: without the flag (a room, the tutorial) the setting seats nobody',

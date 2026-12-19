@@ -1,4 +1,4 @@
-import { coerceLocalPlayers } from './input/localPlayers';
+import { coerceLocalPlayers, p2SeatOf } from './input/localPlayers';
 import type { Alliance, GameId, GameLoadout, GameSettings, PerfDisplay, PracticeSeat, PracticeSeats, RobotSpec } from './types';
 import {
   DEFAULT_ASSISTS,
@@ -150,7 +150,8 @@ export function practiceSetups(
   seed: number,
   /**
    * SEAT PLAYER 2 — a second person on this computer (`localPlayers.ts`). The seat
-   * `s.localPlayers.p2Seat` names (partner = id 1, opponent = id 2) is then a HUMAN robot on
+   * `p2SeatOf` names — player 2's alliance against player 1's `s.alliance` (partner = id 1,
+   * opponent = id 2) is then a HUMAN robot on
    * player 1's own build and assists, whatever the Practice card says for that seat; the other
    * two seats are read as usual. The caller decides whether this run may have one (never a room,
    * never the tutorial), so this flag rather than the setting alone.
@@ -166,7 +167,7 @@ export function practiceSetups(
   ];
   const setups: RobotSetup[] = [];
   const botTiers = new Map<number, string>();
-  const p2Seat = localP2 ? (s.localPlayers?.p2Seat === 'opponent' ? 1 : 0) : -1;
+  const p2Seat = localP2 && s.localPlayers ? (p2SeatOf(s.localPlayers, s.alliance) === 'opponent' ? 1 : 0) : -1;
   let player2Id: number | null = null;
   practiceSeatsFor(s, game).forEach((pick, i) => {
     const [id, alliance, startIndex] = places[i];

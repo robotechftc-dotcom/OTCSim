@@ -1006,8 +1006,9 @@ export class GameController {
      */
     this.bindings = effectiveBindings(settings.bindings, this.gameId);
     this.input = new InputManager(this.bindings);
-    // TWO LOCAL PLAYERS — solo only, never a lesson (see `localP2`)
-    this.localP2 = !session && !opts?.tutorial && settings.localPlayers?.count === 2;
+    // TWO LOCAL PLAYERS — the Treino match only (owner, 2026-12-19: the picker lives behind the
+    // Treino tile now), never free drive, never a room, never a lesson (see `localP2`)
+    this.localP2 = !session && !opts?.tutorial && settings.mode === 'match' && settings.localPlayers?.count === 2;
     this.input.setLocalPlayers(this.localP2 ? (settings.localPlayers ?? null) : null);
 
     // NO mobile assist override. A touch device used to have autoFire/autoIntake FORCED on

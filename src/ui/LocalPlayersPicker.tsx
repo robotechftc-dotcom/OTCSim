@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import type { GameSettings } from '../types';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { Alliance, GameSettings } from '../types';
 import { OptRow } from './OptRow';
 import {
   DEFAULT_LOCAL_PLAYERS,
   assignPads,
+  p2AllianceOf,
   padSlotCount,
   playerLabel,
   routePlayers,
@@ -34,9 +35,19 @@ const padName = (id: string): string => {
   return name.length > 40 ? `${name.slice(0, 39)}…` : name || 'Controle';
 };
 
+const ALLIANCES = [
+  { v: 'red', t: 'Vermelha' },
+  { v: 'blue', t: 'Azul' },
+] as const;
+
 /**
- * TWO PEOPLE, ONE COMPUTER — the picker on the mode page, right under the offline tiles it
- * applies to (Solo practice and Free drive; a room is always one player per client).
+ * TWO PEOPLE, ONE COMPUTER — the TREINO panel, opened by the Treino tile on the mode page
+ * (owner, 2026-12-19: hidden until Treino is picked, titled just "Treino"). It applies to the
+ * Treino match only; free drive and a room are always one player per client.
+ *
+ * With two players each one picks an ALLIANCE: player 1's is `GameSettings.alliance` (the same
+ * value Configure ▸ Partida writes), player 2's is `localPlayers.p2Alliance`. The same colour
+ * makes them partners, different colours opponents (`p2SeatOf`).
  *
  * Every row is always rendered and DISABLED when it does nothing (§1.4: rows never appear or
  * vanish), so switching to two players moves nothing below. The device lines are LIVE: the page
@@ -47,9 +58,12 @@ const padName = (id: string): string => {
 export function LocalPlayersPicker({
   settings,
   onChange,
+  children,
 }: {
   settings: GameSettings;
   onChange: (s: GameSettings) => void;
+  /** the panel's action (the Treino start button), laid out as the last row of the panel */
+  children?: ReactNode;
 }) {
   const cfg = settings.localPlayers ?? DEFAULT_LOCAL_PLAYERS;
   const set = (patch: Partial<LocalPlayers>) => onChange({ ...settings, localPlayers: { ...cfg, ...patch } });
@@ -68,6 +82,7 @@ export function LocalPlayersPicker({
   }, []);
 
   const two = cfg.count === 2;
+  const p2Alliance = p2AllianceOf(cfg, settings.alliance);
   const slots = assignPads([], pads.map((p) => p.index), padSlotCount(cfg));
   const route = routePlayers(cfg, slots);
   const line = (i: 0 | 1) => {
@@ -85,7 +100,7 @@ export function LocalPlayersPicker({
 
   return (
     <section className="ds-tileset">
-      <p className="ds-tileset-label">Jogadores neste computador</p>
+      <p className="ds-tileset-label">Treino</p>
       <div className="stack">
         <OptRow<1 | 2>
           value={cfg.count}
@@ -93,7 +108,7 @@ export function LocalPlayersPicker({
           onPick={(count) => set({ count })}
           options={[
             { v: 1, t: '1 jogador' },
-            { v: 2, t: '2 jogadores', d: 'Treino solo e pilotagem livre' },
+            { v: 2, t: '2 jogadores', d: 'No mesmo computador' },
           ]}
         />
         <OptRow<LocalPlayers['scheme']>
@@ -132,17 +147,23 @@ export function LocalPlayersPicker({
             { v: true, t: '1º para o jogador 2' },
           ]}
         />
-        <OptRow<LocalPlayers['p2Seat']>
-          label="Jogador 2 joga como"
-          value={cfg.p2Seat}
+        <OptRow<Alliance>
+          label="Aliança do jogador 1"
+          value={settings.alliance}
           cols="two"
           mini
           disabled={!two}
-          onPick={(p2Seat) => set({ p2Seat })}
-          options={[
-            { v: 'partner', t: 'Parceiro' },
-            { v: 'opponent', t: 'Adversário' },
-          ]}
+          onPick={(alliance) => onChange({ ...settings, alliance, localPlayers: { ...cfg, p2Alliance } })}
+          options={ALLIANCES}
+        />
+        <OptRow<Alliance>
+          label="Aliança do jogador 2"
+          value={p2Alliance}
+          cols="two"
+          mini
+          disabled={!two}
+          onPick={(a) => set({ p2Alliance: a })}
+          options={ALLIANCES}
         />
         {two &&
           ([0, 1] as const).map((i) => {
@@ -153,6 +174,7 @@ export function LocalPlayersPicker({
               </p>
             );
           })}
+        {children}
       </div>
     </section>
   );

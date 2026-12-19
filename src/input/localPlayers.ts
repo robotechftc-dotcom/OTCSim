@@ -26,7 +26,16 @@ export interface LocalPlayers {
   scheme: LocalScheme;
   /** `padKeys` only: which player the keyboard belongs to (the controller is the other) */
   keyboardPlayer: LocalPlayerNo;
+  /** the LEGACY way of saying where player 2 plays, kept so an older blob still reads; the
+   *  menu writes `p2Alliance` now and `p2SeatOf` prefers it */
   p2Seat: LocalP2Seat;
+  /**
+   * PLAYER 2'S OWN ALLIANCE, picked in the Treino panel (owner, 2026-12-19: "eles poderão escolher
+   * sua aliança"). Player 1's is `GameSettings.alliance`; the same colour is a partner, the other
+   * an opponent. ABSOLUTE rather than relative on purpose: player 1 changing colour must not drag
+   * player 2 along. Absent ⇒ derived from `p2Seat`.
+   */
+  p2Alliance?: Alliance;
   /** `pads` only: hand the first-connected controller to player 2 instead of player 1 */
   swapPads: boolean;
 }
@@ -49,7 +58,20 @@ export function coerceLocalPlayers(raw: unknown): LocalPlayers {
   if (r.keyboardPlayer === 1 || r.keyboardPlayer === 2) out.keyboardPlayer = r.keyboardPlayer;
   if (r.p2Seat === 'partner' || r.p2Seat === 'opponent') out.p2Seat = r.p2Seat;
   if (typeof r.swapPads === 'boolean') out.swapPads = r.swapPads;
+  if (r.p2Alliance === 'red' || r.p2Alliance === 'blue') out.p2Alliance = r.p2Alliance;
   return out;
+}
+
+const otherAlliance = (a: Alliance): Alliance => (a === 'red' ? 'blue' : 'red');
+
+/** player 2's alliance as the menu shows it: the stored pick, else what the legacy seat meant */
+export function p2AllianceOf(cfg: LocalPlayers, p1Alliance: Alliance): Alliance {
+  return cfg.p2Alliance ?? (cfg.p2Seat === 'opponent' ? otherAlliance(p1Alliance) : p1Alliance);
+}
+
+/** where player 2 sits in the line-up: beside player 1 on the same colour, else against them */
+export function p2SeatOf(cfg: LocalPlayers, p1Alliance: Alliance): LocalP2Seat {
+  return p2AllianceOf(cfg, p1Alliance) === p1Alliance ? 'partner' : 'opponent';
 }
 
 /** how many controllers the scheme needs */

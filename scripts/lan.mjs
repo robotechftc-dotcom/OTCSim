@@ -79,16 +79,16 @@ const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const NPM_SHELL = process.platform === 'win32';
 
 function buildClient() {
-  console.log('[lan] dist/ is missing — building the client once (this takes a minute)…');
+  console.log('[lan] dist/ não existe — compilando o cliente uma vez (leva um minuto)…');
   const r = spawnSync(NPM, ['run', 'build'], { shell: NPM_SHELL, cwd: ROOT, stdio: 'inherit' });
   if (r.error) {
-    console.error(`[lan] could not run ${NPM}: ${r.error.message}`);
-    console.error('[lan] Node and npm must be on PATH. https://nodejs.org');
+    console.error(`[lan] não foi possível rodar ${NPM}: ${r.error.message}`);
+    console.error('[lan] Node e npm precisam estar no PATH. https://nodejs.org');
     process.exit(1);
   }
   if (r.status !== 0) {
-    console.error('[lan] the build failed — the output above says why.');
-    console.error('[lan] a fresh clone needs `npm install` first.');
+    console.error('[lan] a compilação falhou — a saída acima diz por quê.');
+    console.error('[lan] um clone novo precisa de `npm ci` antes.');
     process.exit(r.status ?? 1);
   }
 }
@@ -107,9 +107,9 @@ if (!existsSync(join(DIST, 'index.html'))) buildClient();
  * already running this file.
  */
 if (!existsSync(join(ROOT, 'node_modules', 'tsx'))) {
-  console.error('[lan] tsx is not installed — run `npm install` in this folder first.');
+  console.error('[lan] tsx não está instalado — rode `npm ci` nesta pasta antes.');
   console.error(`[lan]   cd ${ROOT}`);
-  console.error('[lan]   npm install');
+  console.error('[lan]   npm ci');
   process.exit(1);
 }
 
@@ -133,16 +133,16 @@ const urls = addresses().map((a) => `http://${a.address}:${port}`);
 console.log('');
 console.log('  ─────────────────────────────────────────────────────────────');
 if (urls.length === 0) {
-  console.log('  This computer isn’t on a network other players can reach.');
-  console.log('  Connect to Wi-Fi or ethernet, then start again.');
+  console.log('  Este computador não está numa rede que outros jogadores alcancem.');
+  console.log('  Conecte no Wi-Fi ou cabo e rode de novo.');
 } else {
-  console.log('  Players open one of these in a browser on the same network:');
+  console.log('  Os jogadores abrem um destes endereços no navegador, na mesma rede:');
   for (const u of urls) console.log(`      ${u}`);
-  if (urls.length > 1) console.log('  If the first address doesn’t work, try the next.');
+  if (urls.length > 1) console.log('  Se o primeiro endereço não funcionar, tente o próximo.');
 }
 console.log('');
-console.log(`  You play here:  http://localhost:${port}`);
-console.log('  Press Ctrl-C to stop hosting.');
+console.log(`  Você (anfitrião) joga aqui:  http://localhost:${port}`);
+console.log('  Partidas em LAN não contam para o ranking. Ctrl-C para parar de hospedar.');
 console.log('  ─────────────────────────────────────────────────────────────');
 console.log('');
 

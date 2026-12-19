@@ -1,4 +1,5 @@
 import type { ControlBindings } from './input/bindings';
+import type { LocalPlayers } from './input/localPlayers';
 import type { GameId, Physics } from './games/types';
 import type { ChainState } from './games/chain/state';
 import type { BiobuzzState } from './games/biobuzz/state';
@@ -926,6 +927,13 @@ export interface GameSettings {
    * through the game's own `coerceTier` where it is used.
    */
   practiceSeats?: Partial<Record<GameId, PracticeSeats>>;
+  /**
+   * TWO PEOPLE ON THIS COMPUTER (`src/input/localPlayers.ts`): 1 or 2 people at the keys in Solo
+   * practice and Free drive, and for 2 which devices (two controllers, or one controller + the
+   * keyboard) and where player 2 plays. A NEW SIBLING, absent = one player, so an older client
+   * ignores it. Never read by a room: online stays one player per client.
+   */
+  localPlayers?: LocalPlayers;
   /** the ACTIVE resolved driver assists (what spawns + goes on the wire).
    * MIRRORED from `spec.assists`, which is where the preference is actually STORED — the
    * robot owns its assists, so loading a saved robot / preset / the other game's loadout

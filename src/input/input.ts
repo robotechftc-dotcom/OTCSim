@@ -1,7 +1,8 @@
 import type { RobotCommand } from '../types';
 import { clamp } from '../math';
 import { Keyboard } from './keyboard';
-import { GamepadInput } from './gamepad';
+import { GamepadInput, connectedPadIndices, type GamepadSample } from './gamepad';
+import { assignPads, padSlotCount, routePlayers, type LocalPlayers, type PlayerSource } from './localPlayers';
 import { KEY_ACTIONS, type ControlBindings } from './bindings';
 import { installViewKey } from '../games/biobuzz/graphics/viewKey';
 
@@ -22,6 +23,25 @@ export interface VirtualInput {
   bbPass: boolean;
   driveMode: boolean;
 }
+
+/** a command that does nothing — player 2's when two-player routing is off */
+const NEUTRAL: Readonly<VirtualInput> = {
+  driveX: 0,
+  driveY: 0,
+  rotate: 0,
+  leftDrive: 0,
+  rightDrive: 0,
+  intake: false,
+  fire: false,
+  catalyst: false,
+  fling: false,
+  bbPlaceNectar: false,
+  bbPlace: false,
+  bbNectar: false,
+  bbRamp: false,
+  bbPass: false,
+  driveMode: false,
+};
 
 /** merges keyboard + gamepad into one driver command per frame, resolving
  * physical keys/buttons through the user's ControlBindings */
@@ -139,14 +159,97 @@ export class InputManager {
 
   /** call once per animation frame; returns the merged command */
   poll(): RobotCommand {
-    const k = this.keyboard;
-    const keys = this.bindings.keys;
     const g = this.gamepad.sample(this.bindings.pad);
     this.gamepadConnected = g.connected;
+    const { cmd, edges } = this.compose(true, g, true);
+    this.startPressed = edges.start;
+    this.restartPressed = edges.restart;
+    this.flipPressed = edges.flip;
+    this.parkPressed = edges.park;
+    this.keyboard.endFrame();
+    return cmd;
+  }
 
-    const heldAny = (list: string[]): boolean => list.some((key) => k.held(key));
+  // ---- TWO LOCAL PLAYERS (`localPlayers.ts`) ------------------------------------------------
+
+  private local: LocalPlayers | null = null;
+  /** player 2's own controller reader: each reader keeps its own edge and chord state, so two
+   *  pads never share a half-pressed combo or a "was START down last frame" */
+  private gamepad2 = new GamepadInput();
+  private padSlots: (number | null)[] = [];
+  /** who reads what, as of the last `pollLocal` — the HUD's device line */
+  localSources: [PlayerSource, PlayerSource] | null = null;
+  /** per-player edges from the last `pollLocal` (start/restart stay on the shared fields) */
+  localFlip: [boolean, boolean] = [false, false];
+  localPark: [boolean, boolean] = [false, false];
+
+  /** turn the two-player routing on (a config) or off (null) for this match */
+  setLocalPlayers(cfg: LocalPlayers | null): void {
+    this.local = cfg && cfg.count === 2 ? cfg : null;
+    this.padSlots = [];
+    this.localSources = null;
+  }
+
+  get localPlayersOn(): boolean {
+    return this.local !== null;
+  }
+
+  /**
+   * THE TWO-PLAYER POLL, once per frame in place of `poll()`. Each player is composed from THEIR
+   * devices only (`routePlayers`), so a key can never reach the controller's robot and a stick
+   * can never reach the keyboard's. Start and restart are match chrome, not robot input: any
+   * device fires them — in the two-controller scheme too, where the keyboard drives nothing.
+   */
+  pollLocal(): [RobotCommand, RobotCommand] {
+    const cfg = this.local;
+    if (!cfg) return [this.poll(), { ...NEUTRAL }];
+    this.padSlots = assignPads(this.padSlots, connectedPadIndices(), padSlotCount(cfg));
+    const src = routePlayers(cfg, this.padSlots);
+    this.localSources = src;
+    const readers = [this.gamepad, this.gamepad2];
+    const out: RobotCommand[] = [];
+    let start = false;
+    let restart = false;
+    for (let i = 0; i < 2; i++) {
+      const g = readers[i].sample(this.bindings.pad, src[i].pad);
+      const { cmd, edges } = this.compose(src[i].keys, g, i === 0);
+      out.push(cmd);
+      this.localFlip[i] = edges.flip;
+      this.localPark[i] = edges.park;
+      start ||= edges.start;
+      restart ||= edges.restart;
+    }
+    // the keyboard's own start/restart when nobody owns it (two controllers)
+    if (!src[0].keys && !src[1].keys) {
+      const keys = this.bindings.keys;
+      start ||= keys.start.some((key) => this.keyboard.justPressed(key));
+      restart ||= keys.restart.some((key) => this.keyboard.justPressed(key));
+    }
+    this.startPressed = start;
+    this.restartPressed = restart;
+    this.flipPressed = this.localFlip[0];
+    this.parkPressed = this.localPark[0];
+    this.gamepadConnected = src.some((s) => s.pad !== null);
+    this.keyboard.endFrame();
+    return [out[0], out[1]];
+  }
+
+  /**
+   * ONE PLAYER'S COMMAND from the devices they own: the keyboard if `useKeys`, the controller
+   * sample `g` (an empty sample when they have none), and the touch pad's virtual state if
+   * `useVirtual`. Shared by `poll()` and `pollLocal()` so the two can never drift apart.
+   */
+  private compose(
+    useKeys: boolean,
+    g: GamepadSample,
+    useVirtual: boolean,
+  ): { cmd: RobotCommand; edges: { start: boolean; restart: boolean; flip: boolean; park: boolean } } {
+    const k = this.keyboard;
+    const keys = this.bindings.keys;
+    const v = useVirtual ? this.virtualState : NEUTRAL;
+    const heldAny = (list: string[]): boolean => useKeys && list.some((key) => k.held(key));
     const pressedAny = (list: string[]): boolean =>
-      list.reduce((hit, key) => k.justPressed(key) || hit, false);
+      useKeys && list.reduce((hit, key) => k.justPressed(key) || hit, false);
 
     const kx = (heldAny(keys.driveRight) ? 1 : 0) - (heldAny(keys.driveLeft) ? 1 : 0);
     const ky = (heldAny(keys.driveUp) ? 1 : 0) - (heldAny(keys.driveDown) ? 1 : 0);
@@ -160,41 +263,43 @@ export class InputManager {
 
     // the virtual latch is read LAST and unconditionally, so a `||` short-circuit can never
     // leave one set to be spent on a later frame
-    const vStart = this.takeTap('start');
-    const vRestart = this.takeTap('restart');
-    const vFlip = this.takeTap('flipFront');
-    const vPark = this.takeTap('park');
-    this.startPressed = pressedAny(keys.start) || g.start || vStart;
-    this.restartPressed = pressedAny(keys.restart) || g.restart || vRestart;
-    this.flipPressed = pressedAny(keys.flipFront) || g.flipFront || vFlip;
-    this.parkPressed = pressedAny(keys.park) || g.park || vPark;
+    const vStart = useVirtual && this.takeTap('start');
+    const vRestart = useVirtual && this.takeTap('restart');
+    const vFlip = useVirtual && this.takeTap('flipFront');
+    const vPark = useVirtual && this.takeTap('park');
+    const edges = {
+      start: pressedAny(keys.start) || g.start || vStart,
+      restart: pressedAny(keys.restart) || g.restart || vRestart,
+      flip: pressedAny(keys.flipFront) || g.flipFront || vFlip,
+      park: pressedAny(keys.park) || g.park || vPark,
+    };
 
     const cmd: RobotCommand = {
-      driveX: clamp(kx + g.driveX + this.virtualState.driveX, -1, 1),
-      driveY: clamp(ky + g.driveY + this.virtualState.driveY, -1, 1),
-      rotate: clamp(krot + g.rotate + this.virtualState.rotate, -1, 1),
-      leftDrive: clamp(kLeft + g.leftY + this.virtualState.leftDrive, -1, 1),
-      rightDrive: clamp(kRight + g.rightY + this.virtualState.rightDrive, -1, 1),
-      intake: heldAny(keys.intake) || g.intake || this.virtualState.intake,
-      fire: heldAny(keys.fire) || g.fire || this.virtualState.fire,
+      driveX: clamp(kx + g.driveX + v.driveX, -1, 1),
+      driveY: clamp(ky + g.driveY + v.driveY, -1, 1),
+      rotate: clamp(krot + g.rotate + v.rotate, -1, 1),
+      leftDrive: clamp(kLeft + g.leftY + v.leftDrive, -1, 1),
+      rightDrive: clamp(kRight + g.rightY + v.rightDrive, -1, 1),
+      intake: heldAny(keys.intake) || g.intake || v.intake,
+      fire: heldAny(keys.fire) || g.fire || v.fire,
       // Chain Reaction ring pick-up/place — held; the sim edge-triggers it
-      catalyst: heldAny(keys.catalyst) || g.catalyst || this.virtualState.catalyst,
+      catalyst: heldAny(keys.catalyst) || g.catalyst || v.catalyst,
       // CATAPULT throw — held; the sim edge-triggers it (same contract as `catalyst`)
-      fling: heldAny(keys.fling) || g.fling || this.virtualState.fling,
+      fling: heldAny(keys.fling) || g.fling || v.fling,
       // BIOBUZZ vertical slide — genuinely held: the carriage rises while the button is down
       // and drives back to stowed when it is released.
-      bbPlaceNectar: heldAny(keys.bbPlaceNectar) || g.bbPlaceNectar || this.virtualState.bbPlaceNectar,
+      bbPlaceNectar: heldAny(keys.bbPlaceNectar) || g.bbPlaceNectar || v.bbPlaceNectar,
       // BIOBUZZ place-into-a-FLOWER — held here even though the sim acts once per press, the
       // same contract as `catalyst` and `fling` (see `driveMode` below for why).
-      bbPlace: heldAny(keys.bbPlace) || g.bbPlace || this.virtualState.bbPlace,
+      bbPlace: heldAny(keys.bbPlace) || g.bbPlace || v.bbPlace,
       // BIOBUZZ HUMAN PLAYER — held here, edge-detected in the sim, same contract as the three
       // above. Sim-side is the only place the edge can live: this is an ALLIANCE action that
       // either robot may trigger, so the press has to be reconciled and replayed like any
       // other command bit rather than latched on one client.
-      bbNectar: heldAny(keys.bbNectar) || g.bbNectar || this.virtualState.bbNectar,
+      bbNectar: heldAny(keys.bbNectar) || g.bbNectar || v.bbNectar,
       // BIOBUZZ `ramp` intake — held here, edge-triggered in the sim off `bbRampHeld`, same
       // contract as `driveMode` below (a replayed input can't double-toggle a client-side edge).
-      bbRamp: heldAny(keys.bbRamp) || g.bbRamp || this.virtualState.bbRamp,
+      bbRamp: heldAny(keys.bbRamp) || g.bbRamp || v.bbRamp,
       /* BIOBUZZ pass — held, and UNLIKE the ramp above it is NOT edge-triggered. This comment
          used to claim it was, "off `bbPassHeld`, exactly as the ramp above is: a held button
          passes once, not once per tick" — and `bbPassHeld` does not exist anywhere
@@ -204,13 +309,12 @@ export class InputManager {
          stops a burst, and a driver emptying a hopper to a partner should not have to tap —
          but a comment describing the opposite would send whoever reads it next looking for a
          latch that was never written. */
-      bbPass: heldAny(keys.bbPass) || g.bbPass || this.virtualState.bbPass,
+      bbPass: heldAny(keys.bbPass) || g.bbPass || v.bbPass,
       // BUTTERFLY wheel-set swap — also passed HELD, edge-triggered in the sim. Doing the
       // edge sim-side (not here) keeps it deterministic under prediction + reconcile:
       // a replayed input can't double-toggle the way a client-side edge flag would.
-      driveMode: heldAny(keys.driveMode) || g.driveMode || this.virtualState.driveMode,
+      driveMode: heldAny(keys.driveMode) || g.driveMode || v.driveMode,
     };
-    k.endFrame();
-    return cmd;
+    return { cmd, edges };
   }
 }

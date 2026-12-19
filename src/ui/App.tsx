@@ -85,7 +85,7 @@ import { NoticeDialog } from './NoticeDialog';
 import type { ProfileTab } from './ProfileTabs';
 import { authEnabled } from '../lib/authClient';
 import { useLanEnabled } from './useLanEnabled';
-import { lanEnabled, gameServerConfigured, lanActive, setSelectedServer, selectedServer, selectedServerId, gameServerUrlWith } from '../net/env';
+import { lanEnabled, gameServerConfigured, roomServerConfigured, lanActive, setSelectedServer, selectedServer, selectedServerId, gameServerUrlWith } from '../net/env';
 import { roomJoinRegion } from '../net/roomRegion';
 import { ServerMenu } from './ServerMenu';
 import type { MatchResultInfo, NetSession } from '../net/session';
@@ -2235,7 +2235,10 @@ export function App() {
       {screen === 'modes' && (
         <ModeSelect
           game={settings.game}
+          settings={settings}
+          onSettings={update}
           multiplayer={multiplayer}
+          rooms={roomServerConfigured()}
           signedIn={signedIn}
           activeGame={activeGame ? { kind: activeGame.kind } : null}
           onRejoin={() => {

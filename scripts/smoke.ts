@@ -39,6 +39,16 @@ import {
 import { step } from '../src/sim/world';
 import { robotPenetration, robotSolids } from '../src/sim/artifactSolids';
 import { Keyboard } from '../src/input/keyboard';
+import { InputManager } from '../src/input/input';
+import {
+  DEFAULT_LOCAL_PLAYERS,
+  assignPads,
+  coerceLocalPlayers,
+  padSlotCount,
+  routePlayers,
+  stickToScreenFrame,
+  type LocalPlayers,
+} from '../src/input/localPlayers';
 import { createTokenCache, readAccountSettings, sendWithTokenRetry } from '../src/net/authFetch';
 import { startPollLoop } from '../src/ui/pollLoop';
 import { updatePenalties } from '../src/sim/penalties';
@@ -343,7 +353,7 @@ import {
   type NavRect,
 } from '../src/input/padNav';
 import { CLIENT_CAPS, quantizeCommand, dequantizeCommand, localizeCommand, sanitizeQCommand, slimWorld, unslimWorld, encodeBallDelta, applyBallDelta } from '../src/net/protocol';
-import type { Artifact } from '../src/types';
+import type { Artifact, PracticeSeat, PracticeSeats } from '../src/types';
 import { worldHash } from '../src/net/checksum';
 import {
   runRecordMatch,
@@ -479,6 +489,7 @@ import {
   chainMassFloorBump,
   chainStorageMax,
 } from '../src/games/chain/config';
+import { HOST_STEPS, OTC_REPO, cloneFolder, lanPaths } from '../src/lan/lanOptions';
 import { CHAIN_CATALYST_MOUNTS, CHAIN_INTAKE_MOUNTS, CHAIN_TURRET_POSITIONS, MOUNT_ANGLE, RAIL_DIR, catalystMountOf, catalystMountPositions, catalystSwingOf, isSwingMount, swingAxesFor, intakeMountOf, isEdgePos, isTurreted, mountsClash, shooterMountOf, turretLocal, turretRadius } from '../src/games/chain/mounts';
 
 // the sim now steps a Rapier physics world (robots) — load the WASM before any
@@ -953,6 +964,167 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
     );
     const other = practiceSetups({ ...base, practiceSeats: { decode: [seat('dummy'), seat('dummy'), seat('dummy')] } }, 'chain', 7);
     check("practice line-up: per game — DECODE's line-up does not spawn in Chain Reaction", other.setups.length === 0);
+  }
+}
+
+// ---- TWO LOCAL PLAYERS: one computer, two robots (`src/input/localPlayers.ts`) -----------
+{
+  {
+    const cfg = (patch: Partial<LocalPlayers> = {}): LocalPlayers => ({ ...DEFAULT_LOCAL_PLAYERS, count: 2, ...patch });
+    // coerce: field by field, absent = one player
+    check('local players: absent from the blob stays absent (one player)', coerceSettings({}).localPlayers === undefined);
+    const back = coerceSettings({ localPlayers: { count: 2, scheme: 'pads', keyboardPlayer: 2, p2Seat: 'opponent', swapPads: true } }).localPlayers;
+    check(
+      'local players: a valid config survives coerceSettings verbatim',
+      JSON.stringify(back) === JSON.stringify({ count: 2, scheme: 'pads', keyboardPlayer: 2, p2Seat: 'opponent', swapPads: true }),
+      JSON.stringify(back),
+    );
+    const junk = coerceLocalPlayers({ count: 3, scheme: 'pads', keyboardPlayer: 'two', p2Seat: 'enemy', swapPads: 1 });
+    check(
+      'local players: a bad field falls back alone, the good one is kept',
+      junk.count === 1 && junk.scheme === 'pads' && junk.keyboardPlayer === 1 && junk.p2Seat === 'partner' && junk.swapPads === false,
+      JSON.stringify(junk),
+    );
+    check('local players: a non-object reads the defaults', JSON.stringify(coerceLocalPlayers('2p')) === JSON.stringify(DEFAULT_LOCAL_PLAYERS));
+
+    // assignPads: a pad stays with its player while it is plugged in
+    check('pads: two fresh pads go to the slots in index order', JSON.stringify(assignPads([], [3, 1], 2)) === '[1,3]');
+    check(
+      "pads: player 1's pad leaving does NOT hand them player 2's pad",
+      JSON.stringify(assignPads([0, 1], [1], 2)) === '[null,1]',
+      JSON.stringify(assignPads([0, 1], [1], 2)),
+    );
+    check('pads: a pad plugged back in (new index) returns to the player missing one', JSON.stringify(assignPads([null, 1], [1, 4], 2)) === '[4,1]');
+    check('pads: one slot takes the first pad and ignores the second', JSON.stringify(assignPads([], [0, 1], 1)) === '[0]');
+    check('pads: no pads, no assignment', JSON.stringify(assignPads([2], [], 1)) === '[null]');
+    check('pads: slot count follows the scheme', padSlotCount(cfg({ scheme: 'pads' })) === 2 && padSlotCount(cfg({ scheme: 'padKeys' })) === 1);
+
+    // routePlayers: the keyboard is read by at most one player, a pad by at most one
+    const r1 = routePlayers(cfg({ scheme: 'pads' }), [0, 1]);
+    check('route: two pads, keyboard drives nobody', !r1[0].keys && !r1[1].keys && r1[0].pad === 0 && r1[1].pad === 1);
+    const r2 = routePlayers(cfg({ scheme: 'pads', swapPads: true }), [0, 1]);
+    check('route: swapped pads go the other way round', r2[0].pad === 1 && r2[1].pad === 0);
+    const r3 = routePlayers(cfg({ scheme: 'padKeys', keyboardPlayer: 1 }), [2]);
+    check('route: pad + keys, keyboard on player 1', r3[0].keys && r3[0].pad === null && !r3[1].keys && r3[1].pad === 2);
+    const r4 = routePlayers(cfg({ scheme: 'padKeys', keyboardPlayer: 2 }), [2]);
+    check('route: pad + keys, keyboard on player 2', !r4[0].keys && r4[0].pad === 2 && r4[1].keys && r4[1].pad === null);
+
+    // the screen frame: an opposing field-centric player 2 pushes "up the screen"
+    const up = { driveX: 0, driveY: 1, rotate: 0.5, leftDrive: 0, rightDrive: 0, intake: false, fire: false };
+    const opp = stickToScreenFrame(up, 'red', 'blue', true);
+    check('screen frame: an opposing field-centric stick is turned half a turn', opp.driveX === 0 && opp.driveY === -1 && opp.rotate === 0.5, JSON.stringify(opp));
+    check('screen frame: same alliance, or robot-centric, is untouched', stickToScreenFrame(up, 'blue', 'blue', true) === up && stickToScreenFrame(up, 'red', 'blue', false) === up);
+
+    // the line-up: player 2 takes the chosen seat on player 1's own build
+    const base = { ...coerceSettings({}), alliance: 'blue' as const, startIndex: 1 };
+    const seat = (kind: PracticeSeat['kind']): PracticeSeat => ({ kind, tier: 'easy' });
+    const dummies = { biobuzz: [seat('dummy'), seat('dummy'), seat('dummy')] as PracticeSeats };
+    const partner = practiceSetups({ ...base, practiceSeats: dummies, localPlayers: cfg({ p2Seat: 'partner' }) }, 'biobuzz', 7, true);
+    const p2 = partner.setups.find((x) => x.id === partner.player2Id);
+    check(
+      'line-up: player 2 as partner is id 1, our alliance, our build, not passive, no AI driver',
+      partner.player2Id === 1 && !!p2 && p2.alliance === 'blue' && p2.spec === base.spec && !p2.passive && !partner.botTiers.has(1) &&
+        partner.setups.length === 3,
+      JSON.stringify(partner.setups.map((x) => [x.id, x.alliance, x.passive ?? false])),
+    );
+    const vs = practiceSetups({ ...base, practiceSeats: dummies, localPlayers: cfg({ p2Seat: 'opponent' }) }, 'biobuzz', 7, true);
+    check(
+      'line-up: player 2 as opponent is id 2 on the other alliance; the partner seat keeps its Dummy',
+      vs.player2Id === 2 && vs.setups.find((x) => x.id === 2)?.alliance === 'red' && vs.setups.find((x) => x.id === 1)?.passive === true,
+    );
+    check(
+      'line-up: without the flag (a room, the tutorial) the setting seats nobody',
+      practiceSetups({ ...base, practiceSeats: dummies, localPlayers: cfg() }, 'biobuzz', 7).player2Id === null,
+    );
+
+    // THE INPUT MANAGER, end to end, on a fake keyboard and two fake pads: nothing leaks
+    const listeners: Record<string, ((e: unknown) => void)[]> = {};
+    const g = globalThis as { window?: unknown; navigator?: unknown };
+    const realWindow = g.window;
+    const realNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    g.window = {
+      addEventListener: (t: string, fn: (e: unknown) => void) => {
+        (listeners[t] ??= []).push(fn);
+      },
+      removeEventListener: () => {},
+    };
+    const btn = () => ({ pressed: false, value: 0 });
+    const mkPad = (index: number) => ({ index, connected: true, id: `pad ${index}`, buttons: Array.from({ length: 17 }, btn), axes: [0, 0, 0, 0] });
+    let pads: ReturnType<typeof mkPad>[] = [mkPad(0), mkPad(1)];
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => pads } });
+    try {
+      const im = new InputManager(DEFAULT_BINDINGS);
+      im.keyboard.attach();
+      const key = (type: 'keydown' | 'keyup', k: string) =>
+        (listeners[type] ?? []).forEach((fn) => fn({ key: k, code: `Key${k.toUpperCase()}`, repeat: false, target: null, preventDefault() {} }));
+      // pad + keys, keyboard on player 2: W reaches player 2 only, the pad's stick player 1 only
+      im.setLocalPlayers(cfg({ scheme: 'padKeys', keyboardPlayer: 2 }));
+      key('keydown', 'w');
+      pads[0].axes[1] = -1;
+      let [a, b] = im.pollLocal();
+      check('input: keyboard on P2 — W drives P2, the pad drives P1', a.driveY === 1 && b.driveY === 1, JSON.stringify([a.driveY, b.driveY]));
+      pads[0].axes[1] = 0;
+      [a, b] = im.pollLocal();
+      check('input: keyboard on P2 — with the stick centred P1 is still, P2 still drives', a.driveY === 0 && b.driveY === 1, JSON.stringify([a.driveY, b.driveY]));
+      key('keyup', 'w');
+      // two pads: the keyboard drives nobody, each pad its own player
+      im.setLocalPlayers(cfg({ scheme: 'pads' }));
+      key('keydown', 'w');
+      pads[1].axes[1] = -1;
+      [a, b] = im.pollLocal();
+      check('input: two pads — W drives nobody, pad 2 drives P2 only', a.driveY === 0 && b.driveY === 1, JSON.stringify([a.driveY, b.driveY]));
+      key('keyup', 'w');
+      pads[1].axes[1] = 0;
+      pads[0].buttons[0] = { pressed: true, value: 1 };
+      [a, b] = im.pollLocal();
+      const anyBit = (c: RobotCommand) => c.intake || c.fire || !!c.bbPlace || !!c.bbPass || !!c.bbRamp || !!c.bbNectar || !!c.catalyst || !!c.fling || !!c.bbPlaceNectar;
+      check('input: two pads — a button on pad 1 never reaches P2', !anyBit(b), JSON.stringify(b));
+      pads[0].buttons[0] = btn();
+      // player 1's pad unplugged: P2's pad does NOT slide over to P1 (past the dropout grace)
+      pads = [pads[1]];
+      pads[0].axes[1] = -1;
+      const t0 = performance.now();
+      while (performance.now() - t0 < 120) {
+        /* outlast PAD_DROPOUT_GRACE_MS */
+      }
+      [a, b] = im.pollLocal();
+      check(
+        "input: P1's pad unplugged — P2 keeps theirs, P1 has none",
+        a.driveY === 0 && b.driveY === 1 && im.localSources?.[0].pad === null && im.localSources?.[1].pad === 1,
+        JSON.stringify([a.driveY, b.driveY, im.localSources]),
+      );
+      // one player: poll() is the old merge, untouched
+      im.setLocalPlayers(null);
+      check('input: one player again — pollLocal is off', !im.localPlayersOn);
+    } finally {
+      g.window = realWindow;
+      if (realNav) Object.defineProperty(globalThis, 'navigator', realNav);
+      else delete g.navigator;
+    }
+
+    // THE SIM, all three games: each local robot moves on ITS command only
+    for (const game of ['decode', 'chain', 'biobuzz'] as const) {
+      const s0 = { ...coerceSettings({ game }), alliance: 'blue' as const, localPlayers: cfg({ p2Seat: 'opponent' }) };
+      const { setups, player2Id } = practiceSetups(s0, game, 5, true);
+      const me = { id: 0, alliance: 'blue' as const, spec: s0.spec, assists: s0.assists, startIndex: s0.startIndex };
+      const run = (drive0: number, drive2: number) => {
+        const w = simModuleFor(game).createWorld('free', 5, [me, ...setups]);
+        // TURNING, not driving: a start pose can sit against a wall (DECODE's does), and a robot
+        // pressed into one barely moves however hard it is driven, but it always turns
+        const start = new Map(w.robots.map((r) => [r.id, r.heading]));
+        const cmd = (y: number): RobotCommand => ({ driveX: 0, driveY: 0, rotate: y, leftDrive: -y, rightDrive: y, intake: false, fire: false });
+        for (let i = 0; i < 20; i++) simModuleFor(game).step(w, 1 / 60, new Map([[0, cmd(drive0)], [player2Id!, cmd(drive2)]]));
+        const moved = (id: number) => Math.abs(wrapAngle(w.robots.find((x) => x.id === id)!.heading - start.get(id)!));
+        return [moved(0), moved(player2Id!)];
+      };
+      const [a1, b1] = run(1, 0);
+      const [a2, b2] = run(0, 1);
+      check(
+        `sim ${game}: two local robots — each moves on its own command and not on the other's`,
+        player2Id === 2 && a1 > 0.02 && b2 > 0.02 && a1 > 8 * b1 && b2 > 8 * a2,
+        JSON.stringify({ a1, b1, a2, b2 }),
+      );
+    }
   }
 }
 
@@ -8372,17 +8544,21 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
     );
 
     // the four commands, and that the clone URL is not a second copy of the repo address
+    /* OTC (2026-12-18): the four commands moved to `src/lan/lanOptions.ts` and clone the OTC
+       FORK (`OTC_REPO`), not `LINKS.repo` — that is upstream DSIM, and its `npm run lan` serves
+       a different client from the one OTC players are on. The panel renders them from there. */
+    const lanOpts = readFileSync('src/lan/lanOptions.ts', 'utf8');
     check(
-      'lan guide: the clone command is built from LINKS.repo, not a hardcoded URL',
-      lan.includes('git clone ${LINKS.repo}') && /import \{[^}]*\bLINKS\b[^}]*\} from '\.\.\/seasons'/.test(lan),
+      'lan guide: the clone command is built from OTC_REPO, not a second hardcoded URL',
+      lanOpts.includes('git clone ${OTC_REPO}') && /import \{[^}]*\bHOST_STEPS\b[^}]*\} from '\.\.\/lan\/lanOptions'/.test(lan),
     );
     check(
       'lan guide: the printed command is the one package.json actually defines',
-      lan.includes("cmd: 'npm run lan'") && pkg.scripts?.lan === 'node scripts/lan.mjs',
+      lanOpts.includes("cmd: 'npm run lan'") && pkg.scripts?.lan === 'node scripts/lan.mjs',
     );
     check(
       'lan guide: `npm ci` (the lockfile is committed; a host is not resolving versions)',
-      lan.includes("cmd: 'npm ci'"),
+      lanOpts.includes("cmd: 'npm ci'"),
     );
     check('lan guide: a dsim-lan bin exists, so a one-liner stays possible later',
       pkg.bin?.['dsim-lan'] === 'scripts/lan.mjs');
@@ -30014,6 +30190,75 @@ const scoreScreenCharged = (x: { dodges: DodgeReport[]; behaviour: ScoreScreenBe
       back !== null && after === before,
       JSON.stringify({ back: back !== null, before, after }),
     );
+  }
+}
+
+
+/* LAN PLAY (OTC, 2026-12-18): the entry is always on, the panel offers what the server can do,
+   and a code-joined custom room — what a LAN server runs — plays a 2v2 in all three games. */
+{
+  const noRdv = lanPaths({ rendezvous: false, desktop: false });
+  check(
+    'lan otc: with no rendezvous (the OTC VPS) the code paths are not offered and the address field is open',
+    !noRdv.tabHost && !noRdv.codeJoin && noRdv.addressOpen && noRdv.terminalHost,
+    JSON.stringify(noRdv),
+  );
+  const rdv = lanPaths({ rendezvous: true, desktop: true });
+  check(
+    'lan otc: a server that introduces players offers tab hosting + code join, address behind the disclosure',
+    rdv.tabHost && rdv.codeJoin && !rdv.addressOpen && rdv.desktopHost,
+    JSON.stringify(rdv),
+  );
+  check('lan otc: the desktop host button follows the bridge alone', lanPaths({ rendezvous: false, desktop: true }).desktopHost);
+  check(
+    'lan otc: the terminal steps clone the OTC fork and cd into the folder the clone creates',
+    HOST_STEPS[0].cmd === `git clone ${OTC_REPO}` &&
+      HOST_STEPS[1].cmd === 'cd OTCSim' &&
+      cloneFolder('https://x/y/OTCSim.git') === 'OTCSim' &&
+      cloneFolder('https://x/y/z/') === 'z' &&
+      HOST_STEPS[3].cmd === 'npm run lan',
+    JSON.stringify(HOST_STEPS),
+  );
+  const envSrc = readFileSync('src/net/env.ts', 'utf8');
+  check(
+    'lan otc: the LAN entry is ON unless the build says VITE_LAN_ENABLED=0',
+    /VITE_LAN_ENABLED as string \| undefined\)\?\.trim\(\) !== '0'/.test(envSrc),
+  );
+  const modes = readFileSync('src/ui/ModeSelect.tsx', 'utf8');
+  check('lan otc: the Play screen tile reads "Jogar em LAN" and says it is not ranked', /Jogar em LAN/.test(modes) && /Não conta para o ranking/.test(modes));
+  const panel = readFileSync('src/ui/LanPanel.tsx', 'utf8');
+  check(
+    'lan otc: the panel reads the rendezvous from the server caps, starting closed',
+    /const \[rendezvous, setRendezvous\] = useState\(false\);/.test(panel) && /setRendezvous\(c\.includes\('lan'\)\)/.test(panel),
+  );
+  check('lan otc: hosting on this computer from the desktop app is not gated on an account', !/disabled=\{hostBusy \|\| !signedIn\}/.test(panel));
+
+  for (const game of ['decode', 'chain', 'biobuzz'] as const) {
+    if (serverPhysics(simModuleFor(game)) === '3d') await initPhysics3d();
+    const ids = ['red', 'red2', 'blue', 'blue2'];
+    const sent: Record<string, ServerMsg[]> = {};
+    const outcomes: MatchOutcome[] = [];
+    const room = new Room(`lan-2v2-${game}`, () => {}, { kind: 'versus', game }, (o) => { outcomes.push(o); });
+    for (const id of ids) {
+      sent[id] = [];
+      room.add({
+        id, send: (m) => sent[id].push(m),
+        player: { clientId: id, name: id, teamName: 'T', teamNumber: 1, alliance: id.startsWith('red') ? 'red' : 'blue', startIndex: 0, ready: false, spec: { ...DEFAULT_SPEC }, assists: { ...DEFAULT_ASSISTS } },
+        connected: true, disconnectAt: 0, caps: ['strategy', 'seat', 'bb3d'],
+      } as Client);
+    }
+    const host = ids.find((id) => sent[id].some((m) => m.t === 'roster' && (m as { hostId?: string }).hostId === id)) ?? 'red';
+    for (const id of ids) if (id !== host) room.onMessage(id, { t: 'update', patch: { ready: true } });
+    room.onMessage(host, { t: 'start' });
+    room.advanceForTest(30);
+    const w = room.worldForTest();
+    const started = ids.every((id) => sent[id].some((m) => m.t === 'matchStart'));
+    check(
+      `lan otc: a custom (code/LAN) room starts a 2v2 ${game} match for all four drivers`,
+      started && !!w && w.robots.length === 4 && (w.game ?? 'decode') === game,
+      JSON.stringify({ started, robots: w?.robots.length, game: w?.game, errs: ids.flatMap((id) => sent[id].filter((m) => m.t === 'error')) }),
+    );
+    room.stop?.();
   }
 }
 

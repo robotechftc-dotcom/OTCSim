@@ -136,9 +136,18 @@ export class GamepadInput {
   private liveFrom: PadBindings | null = null;
   private live: PadBindings | null = null;
 
-  sample(bindings: PadBindings): GamepadSample {
+  /**
+   * `padIndex` picks WHICH controller this reader is (`Gamepad.index`) — the two-local-players
+   * path, where each player has a reader of their own (`localPlayers.ts`). `null` reads none at
+   * all (that player has no controller right now); absent keeps the single-player rule, the
+   * first connected pad.
+   */
+  sample(bindings: PadBindings, padIndex?: number | null): GamepadSample {
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
-    const pad = Array.from(pads).find((p) => p && p.connected) ?? null;
+    const pad =
+      padIndex === null
+        ? null
+        : (Array.from(pads).find((p) => p && p.connected && (padIndex === undefined || p.index === padIndex)) ?? null);
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (!pad) {
       if (this.last) {
@@ -212,4 +221,12 @@ export class GamepadInput {
     this.last = sampleOut;
     return sampleOut;
   }
+}
+
+/** the `Gamepad.index` of every connected controller, ascending — what `assignPads` is fed */
+export function connectedPadIndices(): number[] {
+  const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+  const out: number[] = [];
+  for (const p of Array.from(pads)) if (p && p.connected) out.push(p.index);
+  return out.sort((a, b) => a - b);
 }

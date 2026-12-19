@@ -1125,7 +1125,7 @@ export function Lobby({
                   value={code}
                   onChange={(e) => setCode(normalizeRoomCode(e.target.value))}
                   onKeyDown={(e) => e.key === 'Enter' && joinWithCode()}
-                  placeholder={`${ROOM_CODE_LENGTH} characters`}
+                  placeholder={`${ROOM_CODE_LENGTH} caracteres`}
                   maxLength={ROOM_CODE_LENGTH}
                   autoFocus
                 />

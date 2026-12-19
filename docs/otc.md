@@ -85,6 +85,27 @@ oficial** (`official` no documento; os torneios criados antes disso não têm o 
   regra dos 10% também, então dá para deduzir os classificados antes da data fazendo a conta. O que
   fica oculto é a lista oficial e a confirmação por equipe.
 
+## Painel estadual (2026-12-19)
+
+`/torneio/painel` (botão "Abrir painel" na página de torneios). Abre para quem está na lista de
+**Operadoras cadastradas** de algum organizador, e para a Robotech (que vê todos os torneios).
+Cada operadora tem um **estado** (UF), escolhido pela Robotech na lista (migração `0904`,
+coluna `state` em `otc_operator_roster`); o título do painel é "Painel estadual — <estado>".
+
+O painel cobre os torneios em que a conta é operadora. Seções (submenu lateral, o mesmo de
+Configurar): **Dashboard** (equipes cadastradas, inscrições aprovadas, em análise, competidores,
+inscrições por semana, inscrições recentes, ações rápidas), **Equipes** (quem teve vaga aprovada,
+com torneios, V-D-E e melhor colocação), **Inscrições** (aprovar/recusar com motivo),
+**Competição** (abrir/fechar inscrições, gerenciar), **Comunicados**, **Resultados**,
+**Relatórios** (CSV com `;`) e **Configurações** (conta e estado, só leitura).
+
+- Dados: `operatorPanel()` em `src/net/otcPanel.ts` (puro, testado em `otcsmoke.ts`), servido por
+  `GET /api/otc/painel`. As ações são as operações de sempre, checadas por torneio no servidor.
+- **Comunicados** vão para a caixa de avisos de cada conta de equipe inscrita (em análise ou
+  aprovada) como aviso `otc.announce` (`player_notices`, 0057); o histórico fica em
+  `otc_announcements` (0904). Op `announce { tournamentId?, message }`.
+- "Competidores" = pessoas distintas que pilotaram numa partida confirmada (nomes do resultado).
+
 ## Subir o servidor (Fly, região gru)
 
 ```bash

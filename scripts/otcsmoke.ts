@@ -38,6 +38,8 @@ import {
   type OtcSideResult,
   type OtcTournament,
 } from '../src/net/otcTournament';
+import { cleanAnnouncement, cleanUf, operatorPanel, panelCounts, panelReport, toCsv, weeklyRegistrations } from '../src/net/otcPanel';
+import { noticeView } from '../src/notices';
 
 let failures = 0;
 let checks = 0;
@@ -471,6 +473,57 @@ const withAlliances = (k: number): OtcTournament => {
   const after = nacionalViewOf(t.season, [t], '2027-01-01T00:00:00.000Z', Date.parse(NOW), false);
   check('nacional: visible after the reveal', after.revealed && after.qualifiers?.length === 2);
   check('nacional: another season sees nothing', nacionalViewOf('2027-28', [t], null, Date.parse(NOW), true).regionals.length === 0);
+}
+
+// ---- the state operator's panel ---------------------------------------------------------
+{
+  check('panel: UF cleaned', cleanUf(' se ') === 'SE' && cleanUf('XX') === null && cleanUf('') === null);
+  check('panel: announcement trimmed and capped', cleanAnnouncement('  oi\u0007\n  ') === 'oi' && cleanAnnouncement('x'.repeat(900)).length === 500);
+
+  // two tournaments: team 1000 plays both under two names, one rejected application, one pending
+  const a = make(4, 1);
+  generateQuals(a, 7, newCode);
+  for (const m of a.matches) play(a, m.id, side(50), side(20));
+  a.matches[0].result!.players = [
+    { side: 'red', name: 'ana' },
+    { side: 'blue', name: 'bia' },
+  ];
+  const b = newTournament('t2', 'Regional Dois', {}, '2027-01-11T00:00:00.000Z');
+  setRegistrationOpen(b, true);
+  register(b, 'u0', { number: 1000, name: 'Time Zero Novo' }, '2027-01-11T00:00:00.000Z');
+  approve(b, 'u0');
+  register(b, 'x', { number: 77, name: 'Recusada' }, NOW);
+  reject(b, 'x', 'Número errado');
+  register(b, 'y', { number: 78, name: 'Pendente' }, '2027-01-12T00:00:00.000Z');
+
+  const p = operatorPanel([a, b]);
+  check('panel: one row per tournament', p.tournaments.length === 2 && p.tournaments[1].pending === 1 && p.tournaments[0].matchesDone === a.matches.length);
+  check('panel: teams merge across tournaments by number', p.teams.length === 4 && p.teams.find((x) => x.number === 1000)!.entries.length === 2);
+  check('panel: a team is named by its latest entry', p.teams.find((x) => x.number === 1000)!.name === 'Time Zero Novo');
+  check('panel: only approved places are teams', !p.teams.some((x) => x.number === 77 || x.number === 78));
+  const t0 = p.teams.find((x) => x.number === 1000)!;
+  check('panel: record and best rank carry over', t0.played === 1 && t0.best !== null && t0.entries[1].rank === null);
+  check('panel: registrations newest first', p.registrations[0].number === 78 && p.registrations.every((r, i, xs) => i === 0 || xs[i - 1].at >= r.at));
+  check('panel: open only before the schedule', p.registrations.filter((r) => r.tournamentId === 't1').every((r) => !r.open));
+  check('panel: results from the ranking once a match counted', p.results.length === 1 && !p.results[0].final && p.results[0].rows.length === 4);
+  check('panel: competitors are the drivers who played', p.competitors === 2);
+  const c = panelCounts(p);
+  check('panel: counts (distinct live teams, approved, pending)', c.teams === 5 && c.approved === 5 && c.pending === 1, c);
+
+  const now = Date.parse('2027-01-12T12:00:00.000Z');
+  const wk = weeklyRegistrations(p.registrations, now);
+  check('panel: weekly chart, 8 weeks, oldest first', wk.length === 8 && wk[0].start < wk[7].start);
+  check('panel: every application lands in a week', wk.reduce((n, w) => n + w.count, 0) === p.registrations.length && wk[7].count === p.registrations.length);
+  check('panel: older than the window is left out', weeklyRegistrations([{ at: '2026-01-01T00:00:00.000Z' }], now).every((w) => w.count === 0));
+
+  check('report: semicolon CSV, quoted when needed', toCsv([['a;b', 'c"d', 1]]) === '"a;b";"c""d";1\r\n');
+  check('report: a formula is neutralised', toCsv([['=HYPERLINK(1)']]).startsWith("'="));
+  const teamsCsv = panelReport(p, 'equipes').trim().split('\r\n');
+  check('report: equipes has a header and one row per team', teamsCsv.length === 5 && teamsCsv[0].startsWith('Número;Equipe'));
+  check('report: inscrições carries the reason', panelReport(p, 'inscricoes').includes('Recusada;Número errado'));
+
+  const nv = noticeView({ kind: 'otc.announce', game: null, data: { tournament: 'Regional Dois', from: '@op' } });
+  check('notice: an announcement is worded', nv?.title === 'Comunicado: Regional Dois' && nv.meta === 'Torneio OTC · @op');
 }
 
 console.log(`otcsmoke: ${checks - failures}/${checks} passed`);

@@ -37,6 +37,8 @@ export const NOTICE_KINDS = [
   'standing.edited',
   /** to every player whose rating a recalculation of the act moved (`server/ratingRecalc.ts`) */
   'rating.recalculated',
+  /** OTC fork: a state operator's announcement to the teams of her tournaments (server/otc.ts) */
+  'otc.announce',
 ] as const;
 
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
@@ -366,6 +368,17 @@ export function noticeView(
           `Para aparecer no ranking agora você precisa de ${RANKED_PLACEMENT[mode]} partidas ${mode}.`,
         ],
         tone: after > before ? 'good' : 'info',
+      };
+    }
+    case 'otc.announce': {
+      // the words are the operator's own, in `message` (shown verbatim under the card)
+      const from = typeof d.from === 'string' && d.from ? d.from : null;
+      const tournament = typeof d.tournament === 'string' && d.tournament ? d.tournament : null;
+      return {
+        title: tournament ? `Comunicado: ${tournament}` : 'Comunicado da operadora',
+        meta: from ? `Torneio OTC · ${from}` : 'Torneio OTC',
+        lines: [],
+        tone: 'info',
       };
     }
     default:

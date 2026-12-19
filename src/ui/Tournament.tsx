@@ -19,16 +19,20 @@ import {
   invitable,
   teamName,
   type OtcCard,
-  type OtcKind,
   type OtcSlotKind,
   type OtcMatch,
   type OtcPerson,
-  type OtcStatus,
   type OtcSummary,
   type OtcTournament,
   type OtcView,
 } from '../net/otcTournament';
 import { Select } from './Select';
+import { OperatorPanel } from './OperatorPanel';
+import { STATUS_LABEL, dateTime, kindLabel } from './otcLabels';
+import { BR_STATES, stateName } from '../net/otcPanel';
+
+/** `/torneio/painel`: the state operator's panel (OperatorPanel.tsx) */
+const OTC_PANEL_ID = 'painel';
 import { onUserActive, userIdle } from './userActivity';
 
 /**
@@ -40,22 +44,6 @@ import { onUserActive, userIdle } from './userActivity';
  * aborts and confirms them; an operator runs registrations and the schedule; Robotech names
  * the operators. Every write is checked again on the server.
  */
-
-const STATUS_LABEL: Record<OtcStatus, string> = {
-  setup: 'Inscrições',
-  quals: 'Classificatórias',
-  selection: 'Seleção de alianças',
-  playoffs: 'Eliminatórias',
-  done: 'Encerrado',
-};
-
-
-/** "Regional oficial", "Regional amistoso", "Nacional oficial" (a document without `official` is a friendly) */
-const kindLabel = (t: { kind: OtcKind; official?: boolean }): string =>
-  `${t.kind === 'nacional' ? 'Nacional' : 'Regional'} ${t.official ? 'oficial' : 'amistoso'}`;
-
-const dateTime = (iso: string): string =>
-  new Date(iso).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' });
 
 const f2 = (n: number): string => n.toFixed(2);
 const f1 = (n: number): string => n.toFixed(1);
@@ -153,8 +141,14 @@ function OperatorPicker({
 const usernamesOf = (people: OtcPerson[], ids: string[]): string =>
   ids.map((id) => people.find((p) => p.userId === id)?.name ?? '').filter((n) => n.startsWith('@')).join(' ');
 
-function RosterPanel({ roster, onChange }: { roster: OtcPerson[] | null; onChange: (r: OtcPerson[]) => void }) {
+/** a roster operator as the server lists her: the state is absent from an older server */
+type RosterOperator = OtcPerson & { state?: string | null };
+
+const STATE_OPTIONS = [{ value: '', label: 'Sem estado' }, ...BR_STATES.map((s) => ({ value: s.uf, label: `${s.name} (${s.uf})` }))];
+
+function RosterPanel({ roster, onChange }: { roster: RosterOperator[] | null; onChange: (r: OtcPerson[]) => void }) {
   const [user, setUser] = useState('');
+  const [uf, setUf] = useState('');
   const { busy, err, run } = useAct();
   const save = (op: string, args: Record<string, unknown>, after?: () => void): void =>
     run(op, args, (v) => {
@@ -167,7 +161,10 @@ function RosterPanel({ roster, onChange }: { roster: OtcPerson[] | null; onChang
         <h2 className="ds-panel-title">Operadoras cadastradas</h2>
       </div>
       <div className="ds-panel-body stack">
-        <p className="ds-hint">Cadastre aqui as contas que operam torneios. Ao criar um torneio, você escolhe desta lista.</p>
+        <p className="ds-hint">
+          Cadastre aqui as contas que operam torneios e o estado de cada uma. Ao criar um torneio, você escolhe desta lista; a
+          operadora vê o painel estadual dos torneios que opera.
+        </p>
         {roster === null ? (
           <div className="ds-loading">Carregando…</div>
         ) : roster.length === 0 ? (
@@ -177,6 +174,12 @@ function RosterPanel({ roster, onChange }: { roster: OtcPerson[] | null; onChang
             {roster.map((p) => (
               <li key={p.userId}>
                 <span>{p.name}</span>
+                <Select
+                  value={p.state ?? ''}
+                  options={STATE_OPTIONS}
+                  onChange={(v) => save('setRosterState', { userId: p.userId, state: v })}
+                  ariaLabel={`Estado de ${p.name}`}
+                />
                 <button className="ds-btn ghost small" disabled={busy} onClick={() => save('removeRosterOperator', { userId: p.userId })}>
                   Remover
                 </button>
@@ -189,11 +192,12 @@ function RosterPanel({ roster, onChange }: { roster: OtcPerson[] | null; onChang
             className="ds-input grow"
             value={user}
             onChange={(e) => setUser(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && user.trim() && save('addRosterOperator', { username: user }, () => setUser(''))}
+            onKeyDown={(e) => e.key === 'Enter' && user.trim() && save('addRosterOperator', { username: user, state: uf }, () => setUser(''))}
             placeholder="@usuário"
             aria-label="Usuário da operadora"
           />
-          <button className="ds-btn" disabled={busy || !user.trim()} onClick={() => save('addRosterOperator', { username: user }, () => setUser(''))}>
+          <Select value={uf} options={STATE_OPTIONS} onChange={setUf} ariaLabel="Estado da operadora" />
+          <button className="ds-btn" disabled={busy || !user.trim()} onClick={() => save('addRosterOperator', { username: user, state: uf }, () => setUser(''))}>
             Adicionar operadora
           </button>
         </div>
@@ -233,6 +237,8 @@ export function Tournament({
       </>
     );
   }
+  // `painel` can never be a tournament id: the id alphabet has no `i` and no `l`
+  if (id === OTC_PANEL_ID) return <OperatorPanel onOpen={(x) => onOpen(x)} onList={() => onOpen(null)} />;
   return id ? (
     <TournamentDetail id={id} onList={() => onOpen(null)} onPlay={onPlay} onWatch={onWatch} />
   ) : (
@@ -269,6 +275,22 @@ function TournamentList({ onOpen, onBack }: { onOpen: (id: string) => void; onBa
       </button>
       <h1 className="ds-h1">Torneio OTC</h1>
       <p className="ds-sub">Online Tech Challenge · BIOBUZZ 2v2</p>
+
+      {me?.panel && (
+        <div className="ds-panel">
+          <div className="ds-panel-body">
+            <div className="otc-panel-entry">
+              <span className="otc-recent-name">
+                {me.panel.state ? `Painel estadual — ${stateName(me.panel.state)}` : 'Painel estadual'}
+                <span className="otc-dim">Equipes, inscrições, resultados e comunicados dos torneios que você opera.</span>
+              </span>
+              <button className="ds-btn primary" onClick={() => onOpen(OTC_PANEL_ID)}>
+                Abrir painel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="ds-panel">
         <div className="ds-panel-h">

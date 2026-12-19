@@ -7,6 +7,7 @@ import { gameServerHttpUrl } from './env';
 import { getAuthToken } from '../lib/authClient';
 import { OTC_MY_TEAM_KEY } from '../storageKeys';
 import type { OtcNacionalView, OtcSummary, OtcView } from './otcTournament';
+import type { OtcPanelResponse } from './otcPanel';
 
 /** a tournament room as the referee sees it (mirrors `OtcRoomState` in server/otc.ts) */
 export interface OtcRoomState {
@@ -24,6 +25,8 @@ export interface OtcListMe {
   signedIn: boolean;
   admin: boolean;
   team: OtcAccountTeam | null;
+  /** the state panel is open to this account (a roster operator, or Robotech); absent from an older server */
+  panel?: { state: string | null } | null;
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -48,6 +51,9 @@ export type OtcNacional = OtcNacionalView & { mine?: boolean | null };
 
 /** `nacional` is absent from an older server */
 export const fetchTournaments = (): Promise<{ tournaments: OtcSummary[]; me: OtcListMe; nacional?: OtcNacional[] }> => call('/api/otc');
+
+/** the state operator's panel (`/torneio/painel`) */
+export const fetchPanel = (): Promise<OtcPanelResponse> => call('/api/otc/painel');
 
 export const fetchTournament = (id: string): Promise<OtcView> => call(`/api/otc/${encodeURIComponent(id)}`);
 

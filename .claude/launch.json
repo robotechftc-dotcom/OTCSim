@@ -130,6 +130,36 @@
       ],
       "port": 5191,
       "autoPort": false
+    },
+    {
+      "name": "otc-dev-c",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "tsx",
+        "scripts/otc-devserver.ts"
+      ],
+      "port": 8789,
+      "autoPort": false,
+      "env": {
+        "PORT": "8789"
+      }
+    },
+    {
+      "name": "dev-net-c",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--mode",
+        "localnet",
+        "--port",
+        "5192",
+        "--strictPort"
+      ],
+      "port": 5192,
+      "autoPort": false,
+      "env": {
+        "VITE_GAME_SERVER_URL": "ws://localhost:8789"
+      }
     }
   ]
 }

@@ -313,3 +313,165 @@
   flex-wrap: wrap;
   gap: var(--ds-s-2) var(--ds-s-4);
 }
+
+/* ---- the state operator's panel (src/ui/OperatorPanel.tsx) -------------------------------
+   The page is the site's own section sub-nav (`.ds-subnav-layout`) with ordinary panels,
+   stat tiles and tables; only the dashboard's grid, the list rows and the weekly bar chart
+   live here. */
+
+.otc-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.otc-panel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--ds-s-5);
+  align-items: stretch;
+}
+
+@media (max-width: 1100px) {
+  .otc-panel-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.otc-recent {
+  list-style: none;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-3);
+}
+
+.otc-recent > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-s-3);
+  min-width: 0;
+}
+
+.otc-recent-name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-1);
+  min-width: 0;
+  font-weight: 600;
+}
+
+.otc-recent > li.otc-ann {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-s-1);
+  padding-bottom: var(--ds-s-3);
+  border-bottom: 1px solid var(--ds-line-soft);
+}
+
+.otc-ann-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.otc-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-s-3);
+}
+
+.otc-entry {
+  padding: 0;
+  text-align: left;
+}
+
+.otc-dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--ds-s-2) var(--ds-s-5);
+  margin: 0;
+}
+
+.otc-dl dt {
+  color: var(--ds-mut);
+}
+
+.otc-dl dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* weekly applications: one series, bars in the accent, 4px rounded tops on the baseline */
+.otc-chart {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-2);
+}
+
+.otc-bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--ds-s-3);
+  height: 200px;
+  border-bottom: 1px solid var(--ds-line);
+}
+
+.otc-bar-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--ds-s-1);
+  min-width: 0;
+  position: relative;
+}
+
+.otc-bar {
+  width: min(100%, 48px);
+  min-height: 0;
+  background: var(--ds-accent);
+  border-radius: var(--ds-round-sm) var(--ds-round-sm) 0 0;
+}
+
+.otc-bar-col:hover .otc-bar {
+  filter: brightness(1.12);
+}
+
+.otc-bar-val {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-t-xs);
+  color: var(--ds-ink);
+}
+
+.otc-bar-lab {
+  position: absolute;
+  bottom: calc(-1 * var(--ds-s-5));
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-t-xs);
+  color: var(--ds-mut);
+}
+
+.otc-chart figcaption {
+  margin-top: var(--ds-s-5);
+}
+
+/* the "open the state panel" row on the tournament list */
+.otc-panel-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ds-s-3);
+}
+
+/* roster rows: the name takes the room, the state picker and Remove sit on the right */
+.otc-teamlist li > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* the two dashboard cards share a row: neither takes the stacked-card offset */
+.otc-panel-row > .ds-panel {
+  margin: 0;
+}

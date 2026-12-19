@@ -123,7 +123,7 @@ export function NoticeItem({
       ))}
       {notice.message && (
         <figure className="nt-msg">
-          <figcaption className="nt-msg-cap">Nota do moderador</figcaption>
+          <figcaption className="nt-msg-cap">{notice.kind === 'otc.announce' ? 'Mensagem da operadora' : 'Nota do moderador'}</figcaption>
           <blockquote className="nt-msg-text">{notice.message}</blockquote>
         </figure>
       )}

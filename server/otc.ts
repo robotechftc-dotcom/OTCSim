@@ -23,7 +23,7 @@
  */
 import type { IncomingMessage } from 'node:http';
 import { dbEnabled, q, tx } from './db/pool';
-import { ensureProfile, getProfile, getProfileByUsername } from './db/repo';
+import { addNotices, ensureProfile, getProfile, getProfileByUsername } from './db/repo';
 import { verifyAuthToken } from './auth';
 import { ADMIN_IDS } from './staff';
 import { generateRoomCode } from '../src/net/roomCode';
@@ -63,6 +63,7 @@ import {
   type OtcSideResult,
   type OtcTournament,
 } from '../src/net/otcTournament';
+import { cleanAnnouncement, cleanUf, operatorPanel, type OtcAnnouncement, type OtcPanelResponse } from '../src/net/otcPanel';
 import type { Alliance } from '../src/types';
 import type { MatchOutcome } from './room';
 
@@ -363,17 +364,84 @@ async function peopleByIds(raw: unknown): Promise<OtcPerson[]> {
   });
 }
 
+/** a roster operator: the account and the state she runs (0904; null = not set) */
+type RosterOperator = OtcPerson & { state: string | null };
+
 /** the organizer's registered operators (0902), oldest first */
-async function operatorRoster(ownerId: string): Promise<OtcPerson[]> {
-  const rows = await q<{ user_id: string; username: string | null; handle: string }>(
-    `select p.user_id, p.username, p.handle
+async function operatorRoster(ownerId: string): Promise<RosterOperator[]> {
+  const rows = await q<{ user_id: string; username: string | null; handle: string; state: string | null }>(
+    `select p.user_id, p.username, p.handle, r.state
        from otc_operator_roster r join profiles p on p.user_id = r.operator_id
       where r.owner_id = $1
       order by r.added_at, p.user_id
       limit 100`,
     [ownerId],
   );
-  return rows.map(personOfRow);
+  return rows.map((r) => ({ ...personOfRow(r), state: r.state }));
+}
+
+/**
+ * Is this account a STATE OPERATOR (on any organizer's roster), and which state? The most
+ * recently registered entry with a state wins. Null when it is on no roster.
+ */
+async function stateOperatorOf(userId: string): Promise<{ state: string | null } | null> {
+  const rows = await q<{ state: string | null }>(
+    `select state from otc_operator_roster where operator_id = $1
+      order by (state is null), added_at desc limit 1`,
+    [userId],
+  );
+  return rows.length ? { state: rows[0].state } : null;
+}
+
+/** who may open the state panel: Robotech, or an operator on a roster */
+async function panelAccess(c: Caller | null): Promise<{ state: string | null } | null> {
+  if (!c) return null;
+  const s = await stateOperatorOf(c.userId);
+  if (s) return s;
+  return c.admin ? { state: null } : null;
+}
+
+/** the tournaments the panel covers: the ones this account operates; every one for Robotech */
+async function panelTournaments(c: Caller): Promise<OtcTournament[]> {
+  const all = await allTournaments();
+  return c.admin ? all : all.filter((t) => t.operators.some((p) => p.userId === c.userId));
+}
+
+async function announcementsOf(c: Caller): Promise<OtcAnnouncement[]> {
+  const rows = await q<{
+    id: string;
+    tournament_id: string | null;
+    tournament_name: string | null;
+    author: string | null;
+    message: string;
+    recipients: number;
+    created_at: string | Date;
+  }>(
+    `select a.id::text as id, a.tournament_id, a.tournament_name,
+            coalesce('@' || p.username, p.handle) as author, a.message, a.recipients, a.created_at
+       from otc_announcements a left join profiles p on p.user_id = a.author_id
+      where $2::boolean or a.author_id = $1
+      order by a.created_at desc, a.id desc
+      limit 50`,
+    [c.userId, c.admin],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    tournamentId: r.tournament_id,
+    tournamentName: r.tournament_name,
+    author: r.author ?? 'Conta',
+    message: r.message,
+    recipients: Number(r.recipients),
+    at: new Date(r.created_at).toISOString(),
+  }));
+}
+
+async function panelOf(c: Caller, state: string | null): Promise<OtcPanelResponse> {
+  return {
+    me: { name: c.name, admin: c.admin, state },
+    panel: operatorPanel(await panelTournaments(c)),
+    announcements: await announcementsOf(c),
+  };
 }
 
 /**
@@ -496,12 +564,53 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     if (!c.admin) deny();
     const [p] = await peopleOf([body.username]);
     if (!p) throw new OtcError('Informe o @usuário da operadora.');
+    // the state is optional here (an older client sends none); an invalid one is an error
+    const state = body.state === undefined || body.state === '' ? null : cleanUf(body.state);
+    if (body.state !== undefined && body.state !== '' && !state) throw new OtcError('Estado inválido.');
     await ensureProfile(c.userId, c.name);
     await q(
-      'insert into otc_operator_roster (owner_id, operator_id) values ($1, $2) on conflict (owner_id, operator_id) do nothing',
-      [c.userId, p.userId],
+      `insert into otc_operator_roster (owner_id, operator_id, state) values ($1, $2, $3)
+       on conflict (owner_id, operator_id) do update set state = coalesce(excluded.state, otc_operator_roster.state)`,
+      [c.userId, p.userId, state],
     );
     return { operators: await operatorRoster(c.userId) };
+  }
+  if (op === 'setRosterState') {
+    if (!c.admin) deny();
+    const state = body.state === '' || body.state === null ? null : cleanUf(body.state);
+    if (body.state !== '' && body.state !== null && !state) throw new OtcError('Estado inválido.');
+    await q('update otc_operator_roster set state = $3 where owner_id = $1 and operator_id = $2', [
+      c.userId,
+      String(body.userId ?? ''),
+      state,
+    ]);
+    return { operators: await operatorRoster(c.userId) };
+  }
+
+  // ---- the state panel ----
+  if (op === 'announce') {
+    const access = await panelAccess(c);
+    if (!access) return deny();
+    const message = cleanAnnouncement(body.message);
+    if (!message) throw new OtcError('Escreva o comunicado.');
+    const mine = await panelTournaments(c);
+    const tid = typeof body.tournamentId === 'string' && body.tournamentId ? body.tournamentId : null;
+    const targets = tid ? mine.filter((t) => t.id === tid) : mine;
+    if (tid && !targets.length) deny();
+    // every team account with a live place or application in the targets, once
+    const to = new Set<string>();
+    for (const t of targets) for (const r of t.registrations) if (r.status !== 'rejected' && r.userId) to.add(r.userId);
+    if (!to.size) throw new OtcError('Nenhuma equipe inscrita para receber este comunicado.');
+    const tname = tid ? targets[0].name : null;
+    const sent = await addNotices(
+      [...to].map((userId) => ({ userId, kind: 'otc.announce', data: { tournament: tname, from: c.name }, message })),
+    );
+    await ensureProfile(c.userId, c.name);
+    await q(
+      'insert into otc_announcements (author_id, tournament_id, tournament_name, message, recipients) values ($1, $2, $3, $4, $5)',
+      [c.userId, tid, tname, message, sent],
+    );
+    return panelOf(c, access.state);
   }
   if (op === 'removeRosterOperator') {
     if (!c.admin) deny();
@@ -784,6 +893,7 @@ type Json = (code: number, body: unknown) => void;
 /**
  * `/api/otc…` routes. Returns false when the path is not ours.
  *   GET  /api/otc              → { tournaments, me: { signedIn, admin, team }, nacional: per season }
+ *   GET  /api/otc/painel       → the state panel (OtcPanelResponse): roster operators and Robotech
  *   GET  /api/otc/nacional/<season> → OtcNacionalView (+ `mine`); the list only after the reveal
  *   GET  /api/otc/<id>         → OtcView (with `me`; staff see registrations and account ids)
  *   GET  /api/otc/<id>/live    → referee: { [matchId]: OtcRoomState }
@@ -810,9 +920,15 @@ export async function handleOtcApi(
       for (const s of await nacionalSeasons(all)) nacional.push(await nacionalFor(s, c, all));
       json(200, {
         tournaments: all.map(summaryOf),
-        me: { signedIn: !!c, admin: !!c?.admin, team: c ? await accountTeam(c.userId) : null },
+        me: { signedIn: !!c, admin: !!c?.admin, team: c ? await accountTeam(c.userId) : null, panel: await panelAccess(c) },
         nacional,
       });
+      return true;
+    }
+    if (req.method === 'GET' && p === '/api/otc/painel') {
+      const access = await panelAccess(c);
+      if (!c || !access) json(403, { error: 'Este painel é das operadoras estaduais.' });
+      else json(200, await panelOf(c, access.state));
       return true;
     }
     const nm = p.match(/^\/api\/otc\/nacional\/(\d{4}-\d{2})$/);

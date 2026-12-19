@@ -1,4 +1,14 @@
-# HANDOFF — 2026-12-19d (sincronização da conta desfazia a troca de "Centrado no campo")
+# HANDOFF — 2026-12-19f (OTC: painel estadual das operadoras)
+
+**State:** commitado em `feat/imprecisao-em-movimento`, sem push. `build`, `server:check`, `uiaudit`, `test:otc` (561 + 101 + 16) e `dbtest` passam. **Precisa deploy do servidor** (migração `0904_otc_state_panel.sql` + rota `GET /api/otc/painel` + ops `setRosterState`/`announce`). Arquivos desta sessão: `src/net/otcPanel.ts`, `src/ui/OperatorPanel.tsx`, `src/ui/otcLabels.ts` (rótulos tirados de `Tournament.tsx`), `src/ui/Tournament.tsx`, `src/ui/otc.css`, `src/net/otcApi.ts`, `src/notices.ts`, `src/ui/NoticeDialog.tsx`, `server/otc.ts`, a migração, `scripts/otcsmoke.ts`, `scripts/otcdbtest.ts`, `docs/otc.md`, `docs/ui-components.md`, `.claude/launch.json` (`otc-dev-c` 8789 + `dev-net-c` 5192, porque outra sessão usa 8787/5190). Ficaram fora do commit mudanças de outras sessões (`settings.ts`, `App.tsx`, `smoke.ts`, `repo.ts`, `index.ts`, `api.ts`, `Admin.tsx`).
+
+- **O que é:** `/torneio/painel` para contas da lista "Operadoras cadastradas" (e a Robotech, que vê tudo). Submenu lateral do site (`.ds-subnav-layout`): Dashboard, Equipes, Inscrições, Competição, Comunicados, Resultados, Relatórios, Configurações (sem Eventos e Cursos, a pedido). Ver `docs/otc.md` › Painel estadual.
+- **Decisão:** não existia estado no modelo. A Robotech escolhe a UF de cada operadora na lista (coluna `state`, opcional; cliente antigo segue adicionando sem estado). O painel cobre os torneios em que a conta é operadora, não "do estado": torneio não tem UF.
+- **Rota:** `painel` cai em `/torneio/<id>`; nunca colide com id real (alfabeto sem `i`/`l`). Seção vai no `#hash`.
+- **Comunicados:** aviso novo `otc.announce` na caixa de avisos (0057) + histórico em `otc_announcements`. Cliente antigo ignora o tipo desconhecido (sem cartão em branco).
+- **Testado no navegador** (servidor de teste local, contas op1/robotech/equipe1): painel com números certos, aprovar inscrição, enviar comunicado (9 equipes), Competição/Equipes, seletor de estado na lista da Robotech, equipe recusada (403 e sem botão). **Não testado:** download dos CSV no navegador (coberto pelos testes), tema escuro, celular.
+
+# (anterior) HANDOFF — 2026-12-19d (sincronização da conta desfazia a troca de "Centrado no campo")
 
 **State:** commitado em `feat/imprecisao-em-movimento` (só os trechos desta correção), sem push. A pasta ainda tem mudanças de OUTRA sessão nos mesmos arquivos (jogo padrão BIOBUZZ em `settings.ts`/`App.tsx`/`smoke.ts`). Mudança só de CLIENTE, sem deploy. `build` passa; `npm test` shared: só `theme: COLORS.backdrop` (antiga) e `assists: every assist defaults ON` (vem da mudança de jogo padrão de OUTRA sessão, não commitada aqui). Lane BIOBUZZ: só checagens de `perf:`/orçamento de reconcile, que falham com a máquina ocupada.
 

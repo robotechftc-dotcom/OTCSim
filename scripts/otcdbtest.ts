@@ -325,6 +325,52 @@ async function main(): Promise<void> {
     check('nacional: clearing the date hides it again', (await nacOf(null)).qualifiers === null);
   }
 
+  // ---- the state operator's panel (0904) ----
+  {
+    check('panel: an invalid state is refused', (await err('robotech', { op: 'addRosterOperator', username: '@op', state: 'XX' })).includes('Estado'));
+    let rs = (await ok('robotech', { op: 'addRosterOperator', username: '@op', state: 'se' })).operators as { userId: string; state: string | null }[];
+    check('panel: roster keeps the state, as a UF', rs.find((x) => x.userId === 'op')?.state === 'SE', rs);
+    rs = (await ok('robotech', { op: 'addRosterOperator', username: '@op' })).operators as { userId: string; state: string | null }[];
+    check('panel: re-adding without a state keeps it', rs.find((x) => x.userId === 'op')?.state === 'SE', rs);
+    rs = (await ok('robotech', { op: 'setRosterState', userId: 'op', state: 'SE' })).operators as { userId: string; state: string | null }[];
+    check('panel: setRosterState', rs.find((x) => x.userId === 'op')?.state === 'SE');
+    check('panel: only Robotech sets a state', (await err('op', { op: 'setRosterState', userId: 'op', state: 'SP' })).includes('permissão'));
+
+    const getAs = async (who: string | null, path: string): Promise<{ code: number; body: any }> => {
+      let code = 0;
+      let body: any = null;
+      otc.setOtcCallerForTest(() => (who ? as(who) : null));
+      await otc.handleOtcApi(req(), new URL(`http://x${path}`), (c, b) => ((code = c), (body = b)), async () => '');
+      otc.setOtcCallerForTest(null);
+      return { code, body };
+    };
+    check('panel: the list tells a roster operator', (await getAs('op', '/api/otc')).body.me.panel?.state === 'SE');
+    check('panel: the list tells a stranger nothing', (await getAs('stranger', '/api/otc')).body.me.panel === null);
+    check('panel: a stranger is refused', (await getAs('stranger', '/api/otc/painel')).code === 403);
+    check('panel: signed out is refused', (await getAs(null, '/api/otc/painel')).code === 403);
+    const mine = await getAs('op', '/api/otc/painel');
+    check('panel: the operator opens it, titled by her state', mine.code === 200 && mine.body.me.state === 'SE', mine.code);
+    const opIds = (await db.query<{ id: string }>(`select id from otc_tournaments where doc->'operators' @> '[{"userId":"op"}]'`)).rows.map((r) => r.id).sort();
+    check('panel: it covers exactly the tournaments she operates', mine.body.panel.tournaments.map((t: any) => t.id).sort().join() === opIds.join() && opIds.includes(id), opIds);
+    check('panel: the teams that took part', mine.body.panel.teams.length > 0 && mine.body.panel.registrations.length >= mine.body.panel.teams.length);
+    const all = await getAs('robotech', '/api/otc/painel');
+    check('panel: Robotech sees every tournament', all.code === 200 && all.body.panel.tournaments.length >= mine.body.panel.tournaments.length);
+
+    check('announce: a stranger is refused', (await err('stranger', { op: 'announce', message: 'oi' })).includes('permissão'));
+    check('announce: an empty message is refused', (await err('op', { op: 'announce', message: '  ' })).includes('Escreva'));
+    const other = (await ok('robotech', { op: 'create', name: 'De outra', season: '2026-27', operators: ['@ref'] })) as OtcView;
+    check('announce: not to a tournament she does not operate', (await err('op', { op: 'announce', tournamentId: other.tournament.id, message: 'oi' })).includes('permissão'));
+    await ok('robotech', { op: 'delete', id: other.tournament.id });
+    const sent = await ok('op', { op: 'announce', tournamentId: id, message: 'Reunião técnica às 19h.' });
+    const teamsN = mine.body.panel.registrations.filter((r: any) => r.tournamentId === id && r.status !== 'rejected').length;
+    check('announce: one notice per team account', sent.announcements[0]?.recipients === teamsN, { sent: sent.announcements[0], teamsN });
+    const nrows = await db.query<{ n: number }>("select count(*)::int as n from player_notices where kind = 'otc.announce' and message = 'Reunião técnica às 19h.'");
+    check('announce: delivered to the inbox', nrows.rows[0].n === teamsN);
+    check('announce: the history names the tournament', sent.announcements[0]?.tournamentName === 'Regional Sergipe');
+    check('announce: Robotech sees it too', (await getAs('robotech', '/api/otc/painel')).body.announcements.length === 1);
+    check('announce: another operator does not', (await getAs('ref', '/api/otc/painel')).code === 403);
+  }
+
   // ---- deleting ----
   check('delete: only Robotech', (await err('op', { op: 'delete', id })).includes('permissão'));
   await ok('robotech', { op: 'delete', id });

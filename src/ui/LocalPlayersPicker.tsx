@@ -49,8 +49,9 @@ const ALLIANCES = [
  * value Configure ▸ Partida writes), player 2's is `localPlayers.p2Alliance`. The same colour
  * makes them partners, different colours opponents (`p2SeatOf`).
  *
- * Every row is always rendered and DISABLED when it does nothing (§1.4: rows never appear or
- * vanish), so switching to two players moves nothing below. The device lines are LIVE: the page
+ * The two-player rows are HIDDEN until 2 jogadores is picked (owner, 2026-12-19 — an explicit
+ * exception to §1.4's rows-never-vanish rule); among them a row that does nothing for the chosen
+ * scheme is still rendered DISABLED, so switching the scheme moves nothing. The device lines are LIVE: the page
  * polls the controllers while it is open, so plugging one in, pulling one out, or pressing a
  * button on one shows up here, and they read through the very `assignPads` / `routePlayers` the
  * match uses, so what this page says is who drives what.
@@ -111,60 +112,62 @@ export function LocalPlayersPicker({
             { v: 2, t: '2 jogadores', d: 'No mesmo computador' },
           ]}
         />
-        <OptRow<LocalPlayers['scheme']>
-          label="Entrada"
-          value={cfg.scheme}
-          cols="two"
-          mini
-          disabled={!two}
-          onPick={(scheme) => set({ scheme })}
-          options={[
-            { v: 'pads', t: '2 controles' },
-            { v: 'padKeys', t: 'Controle + teclado' },
-          ]}
-        />
-        <OptRow<1 | 2>
-          label="Teclado"
-          value={cfg.keyboardPlayer}
-          cols="two"
-          mini
-          disabled={!two || cfg.scheme !== 'padKeys'}
-          onPick={(keyboardPlayer) => set({ keyboardPlayer })}
-          options={[
-            { v: 1, t: 'Jogador 1' },
-            { v: 2, t: 'Jogador 2' },
-          ]}
-        />
-        <OptRow<boolean>
-          label="Controles"
-          value={cfg.swapPads}
-          cols="two"
-          mini
-          disabled={!two || cfg.scheme !== 'pads'}
-          onPick={(swapPads) => set({ swapPads })}
-          options={[
-            { v: false, t: '1º para o jogador 1' },
-            { v: true, t: '1º para o jogador 2' },
-          ]}
-        />
-        <OptRow<Alliance>
-          label="Aliança do jogador 1"
-          value={settings.alliance}
-          cols="two"
-          mini
-          disabled={!two}
-          onPick={(alliance) => onChange({ ...settings, alliance, localPlayers: { ...cfg, p2Alliance } })}
-          options={ALLIANCES}
-        />
-        <OptRow<Alliance>
-          label="Aliança do jogador 2"
-          value={p2Alliance}
-          cols="two"
-          mini
-          disabled={!two}
-          onPick={(a) => set({ p2Alliance: a })}
-          options={ALLIANCES}
-        />
+        {/* THE TWO-PLAYER ROWS appear only once 2 jogadores is picked (owner, 2026-12-19) */}
+        {two && (
+          <>
+          <OptRow<LocalPlayers['scheme']>
+            label="Entrada"
+            value={cfg.scheme}
+            cols="two"
+            mini
+            onPick={(scheme) => set({ scheme })}
+            options={[
+              { v: 'pads', t: '2 controles' },
+              { v: 'padKeys', t: 'Controle + teclado' },
+            ]}
+          />
+          <OptRow<1 | 2>
+            label="Teclado"
+            value={cfg.keyboardPlayer}
+            cols="two"
+            mini
+            disabled={cfg.scheme !== 'padKeys'}
+            onPick={(keyboardPlayer) => set({ keyboardPlayer })}
+            options={[
+              { v: 1, t: 'Jogador 1' },
+              { v: 2, t: 'Jogador 2' },
+            ]}
+          />
+          <OptRow<boolean>
+            label="Controles"
+            value={cfg.swapPads}
+            cols="two"
+            mini
+            disabled={cfg.scheme !== 'pads'}
+            onPick={(swapPads) => set({ swapPads })}
+            options={[
+              { v: false, t: '1º para o jogador 1' },
+              { v: true, t: '1º para o jogador 2' },
+            ]}
+          />
+          <OptRow<Alliance>
+            label="Aliança do jogador 1"
+            value={settings.alliance}
+            cols="two"
+            mini
+            onPick={(alliance) => onChange({ ...settings, alliance, localPlayers: { ...cfg, p2Alliance } })}
+            options={ALLIANCES}
+          />
+          <OptRow<Alliance>
+            label="Aliança do jogador 2"
+            value={p2Alliance}
+            cols="two"
+            mini
+            onPick={(a) => set({ p2Alliance: a })}
+            options={ALLIANCES}
+          />
+          </>
+        )}
         {two &&
           ([0, 1] as const).map((i) => {
             const l = line(i);

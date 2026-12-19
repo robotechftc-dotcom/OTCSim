@@ -3,6 +3,7 @@
 **State:** `build`, `server:check`, `uiaudit` passam; `npm test` só com a falha antiga `theme: COLORS.backdrop`.
 
 - **Menu Jogar:** o tile "Treino solo" virou **"Treino"** e não começa mais direto: abre o painel "Treino" (`LocalPlayersPicker`, antes "Jogadores neste computador", que ficava sempre visível) com o botão **Começar treino** no fim.
+- **Linhas de 2 jogadores escondidas** (entrada, teclado, controles, alianças) até escolher "2 jogadores" — exceção pedida à regra §1.4 de linhas que nunca somem.
 - **Aliança por jogador:** com 2 jogadores, cada um escolhe Vermelha/Azul. J1 grava `GameSettings.alliance` (o mesmo de Configurar ▸ Partida); J2 grava o campo novo `localPlayers.p2Alliance`. Mesma cor = parceiro, cor diferente = adversário (`p2SeatOf`). `p2Seat` continua lido como legado quando `p2Alliance` falta. Trocar a cor do J1 fixa a do J2 (não arrasta junto).
 - **Pilotagem livre é sempre 1 jogador:** `GameController.localP2` agora exige `settings.mode === 'match'`.
 - **Checagens novas:** "alliance pick: …" em `scripts/smoke.ts`.

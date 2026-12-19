@@ -103,6 +103,7 @@ import {
   BB_REAR_INK,
   bbBoxTubeGlyph,
   bbEndBarSegments,
+  bbAllianceStripes,
   bbFrontMarks,
 } from '../../src/games/biobuzz/parts';
 import { BB_INTAKE_KINDS, bbIntakeKindOf, bbLiftOf } from '../../src/games/biobuzz/mechs';
@@ -1771,9 +1772,21 @@ function frontBackChecks(check: Check): void {
           arrow.pts[1][0] < arrow.pts[0][0] && arrow.pts[2][0] < arrow.pts[0][0],
         arrow ? `apex ${arrow.pts[0][0].toFixed(2)} base ${arrow.pts[1][0].toFixed(2)}` : 'no filled triangle in the front ink',
       );
+      // THE ALLIANCE STRIPES (owner, 2026-12-19) are the ONE alliance fill allowed on the robot:
+      // exactly the two bands `bbAllianceStripes` names, in this robot's own (red) alliance colour
+      const stripes = bbAllianceStripes(r.spec);
+      const isStripe = (q: { x: number; y: number; w: number; h: number }): boolean =>
+        stripes.some((st) => Math.abs(q.x - st.x0) < 1e-6 && Math.abs(q.y - st.y0) < 1e-6 && Math.abs(q.w - (st.x1 - st.x0)) < 1e-6 && Math.abs(q.h - (st.y1 - st.y0)) < 1e-6);
+      const allianceRects = rects.filter((q) => ALLIANCE_INKS.includes(q.style));
       check(
-        `front/back 2D ${mount}: no mark is filled in an alliance colour, and nothing is filled amber`,
-        !rects.some((q) => ALLIANCE_INKS.includes(q.style)) && !tris.some((t) => ALLIANCE_INKS.includes(t.style)) &&
+        `alliance stripes 2D ${mount}: both bands are filled, in the robot's alliance colour, between the end bars`,
+        allianceRects.length === 2 && allianceRects.every(isStripe) && allianceRects.every((q) => q.style === C.COLORS.red.toLowerCase()) &&
+          stripes.every((st) => st.x0 > m.rear.x1 && st.x1 < m.front.x0),
+        `${allianceRects.length} alliance fills`,
+      );
+      check(
+        `front/back 2D ${mount}: no mark but the stripes is filled in an alliance colour, and nothing is filled amber`,
+        !rects.some((q) => ALLIANCE_INKS.includes(q.style) && !isStripe(q)) && !tris.some((t) => ALLIANCE_INKS.includes(t.style)) &&
           !rects.some((q) => /^#f[0-9a-f]{2}[0-9a-f]{3}$/.test(q.style) && q.style !== BB_FRONT_INK.toLowerCase()),
       );
     }

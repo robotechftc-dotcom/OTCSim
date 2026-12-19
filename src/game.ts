@@ -1487,8 +1487,10 @@ export class GameController {
    * (the 2D fit), everyone else the driver's-eye view (plan §4.3), mirroring the same
    * `(pointer: coarse)` query `useCoarsePointer` uses to pick `MobileControls`. */
   private sceneCameraFor(): SceneCamera {
-    // two people share one screen: nobody gets a driver's-eye view, everybody sees the field
-    if (this.localRobotId2 !== null) return 'overhead';
+    // TWO PEOPLE ON ONE SCREEN get the same 3D view as one (owner, 2026-12-19: forcing
+    // 'overhead' here made the 3D Treino look 2D). The driver camera stands at player 1's wall,
+    // which is the frame `stickToScreenFrame` turns an opposing player 2's stick into, and the
+    // camera key still cycles it like in any other match.
     return this.mqCoarse?.matches ? 'overhead' : 'driver';
   }
 

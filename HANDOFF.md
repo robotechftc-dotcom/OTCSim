@@ -1,4 +1,4 @@
-# HANDOFF — 2026-12-19 (Treino: painel escondido, aliança por jogador)
+# HANDOFF — 2026-12-19 (Treino: painel escondido, aliança por jogador, 3D com 2 jogadores, listras da aliança)
 
 **State:** `build`, `server:check`, `uiaudit` passam; `npm test` só com a falha antiga `theme: COLORS.backdrop`.
 
@@ -6,7 +6,10 @@
 - **Linhas de 2 jogadores escondidas** (entrada, teclado, controles, alianças) até escolher "2 jogadores" — exceção pedida à regra §1.4 de linhas que nunca somem.
 - **Aliança por jogador:** com 2 jogadores, cada um escolhe Vermelha/Azul. J1 grava `GameSettings.alliance` (o mesmo de Configurar ▸ Partida); J2 grava o campo novo `localPlayers.p2Alliance`. Mesma cor = parceiro, cor diferente = adversário (`p2SeatOf`). `p2Seat` continua lido como legado quando `p2Alliance` falta. Trocar a cor do J1 fixa a do J2 (não arrasta junto).
 - **Pilotagem livre é sempre 1 jogador:** `GameController.localP2` agora exige `settings.mode === 'match'`.
-- **Checagens novas:** "alliance pick: …" em `scripts/smoke.ts`.
+- **3D com 2 jogadores:** `sceneCameraFor` não força mais `'overhead'` (era o que deixava o Treino 3D com cara de 2D); usa a câmera do piloto, do lado do J1, como qualquer partida.
+- **Listras da aliança nos robôs BIOBUZZ:** `bbAllianceStripes` (`parts.ts`), duas faixas nas bordas longas do deck, entre as barras de frente/trás; 2D em `drawRobot.ts`, 3D em `buildRobotGroup` (`robot:<id>:stripe:<k>`). A regra antiga "nenhuma marca na cor da aliança" (`smoke-biobuzz/render.ts`) agora aceita exatamente essas duas faixas.
+- **Checagens novas:** "alliance pick: …" em `scripts/smoke.ts`; "alliance stripes 2D …" em `scripts/smoke-biobuzz/render.ts`.
+- **Flake conhecido:** `perf: bot-driven 2v2 step3d p95` às vezes falha com a máquina ocupada; passou na segunda rodada.
 
 # (anterior) HANDOFF — 2026-12-18d (2 jogadores no mesmo computador)
 

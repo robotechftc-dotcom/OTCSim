@@ -10,6 +10,7 @@ import {
   BB_REAR_INK,
   bbBoxTubeGlyph,
   bbEndBarSegments,
+  bbAllianceStripes,
   bbFrontMarks,
   drawChassisBody,
   drawChassisOutline,
@@ -241,6 +242,15 @@ export function drawBiobuzzRobot(
   // every mechanism, because a cue that a sweeper can cover is not a cue. `bbFrontMarks`'
   // header (`parts.ts`) is the language and the reason it is not the alliance colour.
   drawFrontBack(ctx, r.spec);
+
+  // THE ALLIANCE STRIPES — one band per long edge, between the end bars (`bbAllianceStripes`)
+  for (const st of bbAllianceStripes(r.spec)) {
+    ctx.fillStyle = color;
+    ctx.fillRect(st.x0, st.y0, st.x1 - st.x0, st.y1 - st.y0);
+    ctx.strokeStyle = 'rgba(17,21,27,0.55)';
+    ctx.lineWidth = 0.18;
+    ctx.strokeRect(st.x0, st.y0, st.x1 - st.x0, st.y1 - st.y0);
+  }
 
   drawChassisOutline(ctx, r, ROBOT_TRIM); // the silhouette line — neutral; the alliance is the name label + the fills
 

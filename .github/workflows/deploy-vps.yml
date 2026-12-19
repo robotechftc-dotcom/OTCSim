@@ -23,6 +23,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'scripts/vps-deploy.sh'
+      - 'Dockerfile'
   workflow_dispatch: {}
 
 concurrency:

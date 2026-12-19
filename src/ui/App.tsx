@@ -2,7 +2,7 @@ import { lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from '
 import type { ComponentType, ReactNode } from 'react';
 import { useDialog } from './useDialog';
 import type { GameSettings } from '../game';
-import { hasStoredSettings, loadSettings, resolveAccountLoad, saveSettings, switchGame, syncAudioMirrors } from '../settings';
+import { hasStoredSettings, loadSettings, resolveAccountLoad, retireSeasons, saveSettings, switchGame, syncAudioMirrors } from '../settings';
 import {
   saveAccountSettings,
   fetchAdminStatus,
@@ -478,8 +478,8 @@ export function App() {
     /**
      * THE DISCORD ACTIVITY OPENS ON BIOBUZZ, and only the activity does.
      *
-     * The app-wide default in `defaultSettings()` stays DECODE — the website and the
-     * desktop app are unchanged. Inside the embed there is no game-prefixed URL to read a
+     * The app-wide default in `defaultSettings()` is BIOBUZZ too now (`DEFAULT_GAME`), so for a
+     * fresh origin this is a no-op; it stays as the pin for the activity's own behaviour. Inside the embed there is no game-prefixed URL to read a
      * season from, so `settings.game` is the whole story, and the current season is the
      * one a player dropping into a voice channel expects to land on.
      *
@@ -503,7 +503,9 @@ export function App() {
     // straight onto a season it must not name. Measured before the guard: the
     // home eyebrow read "BIOBUZZ presented by RTX" and the URL canonicalized to
     // /biobuzz, on a build whose picker does not list it.
-    const visible = gameVisible(s.game) ? s : switchGame(s, 'biobuzz');
+    // OTC: the retired seasons' data (robots, start positions, seats, key overrides) is dropped
+    // from the blob too, not only the active game — see `retireSeasons`.
+    const visible = retireSeasons(s, gameVisible);
     if (isWebHistory) {
       const g = parsePath(window.location.pathname, visible.game).game;
       if (g !== visible.game) return switchGame(visible, g);

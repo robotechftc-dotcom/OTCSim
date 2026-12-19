@@ -4498,6 +4498,100 @@ async function main(): Promise<void> {
     check('search: two identically-named rows still page apart', sp1[0].userId !== sp2[0].userId);
     check('search: and the page after the last one is empty', (await repo.searchProfiles('Zzpager', 1, 2)).length === 0);
 
+    // ---- the admin user LIST: an empty box is everyone, in a chosen order -------------
+    // Created in an order that is NEITHER alphabetical nor its reverse, with a lower-case
+    // "alpha" twice: under a plain byte order 'B' < 'a', so a case-SENSITIVE sort would put
+    // Bravo and Charlie first and the check below would see it. Team numbers are whatever
+    // account creation gave them (0905); only a row left without one is numbered here, the
+    // same max+1 way, and Delta is cleared to null to pin "no number goes last".
+    {
+      const zq = [
+        ['adm-zq1', 'zqsort Charlie'],
+        ['adm-zq2', 'zqsort alpha'],
+        ['adm-zq3', 'zqsort Bravo'],
+        ['adm-zq4', 'zqsort alpha'],
+        ['adm-zq5', 'zqsort Delta'],
+      ] as const;
+      for (const [id, handle] of zq) {
+        await repo.ensureProfile(id, handle);
+        await db.query(
+          `update profiles set team_number = (select coalesce(max(team_number), 0) + 1 from profiles)
+            where user_id = $1 and team_number is null`,
+          [id],
+        );
+      }
+      await db.query(`update profiles set team_number = null where user_id = 'adm-zq5'`);
+      const teamOf = new Map<string, number | null>(
+        ((await db.query(`select user_id, team_number from profiles where user_id like 'adm-zq%'`)).rows as {
+          user_id: string;
+          team_number: number | null;
+        }[]).map((r) => [r.user_id, r.team_number]),
+      );
+      const ids = (rows: { userId: string }[]): string => rows.map((r) => r.userId).join(',');
+      const byTeam = (dir: 1 | -1) => (a: string, b: string): number => {
+        const ta = teamOf.get(a) ?? null;
+        const tb = teamOf.get(b) ?? null;
+        if (ta === null || tb === null) return ta === tb ? (a < b ? -1 : 1) : ta === null ? 1 : -1;
+        return ta !== tb ? (ta - tb) * dir : a < b ? -1 : 1;
+      };
+      const all = zq.map(([id]) => id as string);
+
+      check(
+        'list: alphabetical is case-insensitive, ties broken by account id',
+        ids(await repo.searchProfiles('zqsort', 25, 0, 'name')) === 'adm-zq2,adm-zq4,adm-zq3,adm-zq1,adm-zq5',
+      );
+      check('list: no sort argument is alphabetical', ids(await repo.searchProfiles('zqsort')) === 'adm-zq2,adm-zq4,adm-zq3,adm-zq1,adm-zq5');
+      check(
+        'list: team number ascending, no number last',
+        ids(await repo.searchProfiles('zqsort', 25, 0, 'team_asc')) === [...all].sort(byTeam(1)).join(','),
+      );
+      check(
+        'list: team number descending, no number STILL last',
+        ids(await repo.searchProfiles('zqsort', 25, 0, 'team_desc')) === [...all].sort(byTeam(-1)).join(','),
+      );
+      check('list: the null row really is the last one', (await repo.searchProfiles('zqsort', 25, 0, 'team_desc')).at(-1)?.userId === 'adm-zq5');
+      const zrow = (await repo.searchProfiles('adm-zq1'))[0];
+      check(
+        'list: a row carries its team number',
+        zrow?.teamNumber === teamOf.get('adm-zq1') && typeof zrow?.teamNumber === 'number',
+      );
+      check('list: an account with no number answers null', (await repo.searchProfiles('adm-zq5'))[0]?.teamNumber === null);
+      check(
+        'list: an unknown or missing sort reads alphabetical (old consoles send none)',
+        repo.adminUserSortOf('drop table profiles') === 'name' &&
+          repo.adminUserSortOf(null) === 'name' &&
+          repo.adminUserSortOf('team_desc') === 'team_desc',
+      );
+      check(
+        'list: a sort key from outside the whitelist cannot reach the SQL',
+        ids(await repo.searchProfiles('zqsort', 25, 0, 'lower(handle); --' as never)) === 'adm-zq2,adm-zq4,adm-zq3,adm-zq1,adm-zq5',
+      );
+
+      // EVERYONE. The empty box lists every profile, and paging through it in small pages
+      // gives exactly the one-shot order — nobody twice, nobody skipped — in all three orders.
+      const total = Number(((await db.query(`select count(*)::int as n from profiles`)).rows as { n: number }[])[0].n);
+      for (const sort of repo.ADMIN_USER_SORTS) {
+        const whole = await repo.searchProfiles('', 100_000, 0, sort);
+        const paged: { userId: string; teamNumber: number | null }[] = [];
+        for (let off = 0; off <= total; off += 7) paged.push(...(await repo.searchProfiles('   ', 7, off, sort)));
+        check(`list(${sort}): an empty query returns every account`, whole.length === total && total > 5);
+        check(`list(${sort}): pages of 7 add up to the same order`, ids(paged) === ids(whole));
+        check(`list(${sort}): nobody appears twice`, new Set(paged.map((r) => r.userId)).size === paged.length);
+        if (sort !== 'name') {
+          const firstNull = whole.findIndex((r) => r.teamNumber === null);
+          check(
+            `list(${sort}): every account without a number comes after every one with`,
+            firstNull === -1 || whole.slice(firstNull).every((r) => r.teamNumber === null),
+          );
+          const nums = whole.map((r) => r.teamNumber).filter((n): n is number => n !== null);
+          check(
+            `list(${sort}): numbered accounts are in ${sort === 'team_asc' ? 'ascending' : 'descending'} order`,
+            nums.every((n, i) => i === 0 || (sort === 'team_asc' ? nums[i - 1] <= n : nums[i - 1] >= n)),
+          );
+        }
+      }
+    }
+
     /* ---- MODERATION CAPABILITIES (migration 0043 + the reads behind them) --------------
        The five things a moderator could not do before: suspend an account, take an abusive
        @username away, see the reports it FILED rather than only a count of them, flag a

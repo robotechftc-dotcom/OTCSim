@@ -8,6 +8,16 @@
 - **Comunicados:** aviso novo `otc.announce` na caixa de avisos (0057) + histórico em `otc_announcements`. Cliente antigo ignora o tipo desconhecido (sem cartão em branco).
 - **Testado no navegador** (servidor de teste local, contas op1/robotech/equipe1): painel com números certos, aprovar inscrição, enviar comunicado (9 equipes), Competição/Equipes, seletor de estado na lista da Robotech, equipe recusada (403 e sem botão). **Não testado:** download dos CSV no navegador (coberto pelos testes), tema escuro, celular.
 
+# (anterior) HANDOFF — 2026-12-19e (reset de configurações caía no DECODE; dados de DECODE/Chain apagados dos settings)
+
+**State:** NÃO commitado (só na pasta: `src/settings.ts`, `src/ui/App.tsx`, `scripts/smoke.ts`). Só cliente, sem deploy. `build` e `server:check` passam; `npm test` shared: só a antiga `theme: COLORS.backdrop`; lane BIOBUZZ: só `perf:`/orçamento de reconcile (máquina ocupada).
+
+- **Bug:** "Resetar todas as configurações" gravava `defaultSettings()`, cujo jogo era DECODE (oculto em todo canal no OTC). A guarda de temporada oculta em `App` só roda ao carregar a página, então o reset deixava o jogador no DECODE até recarregar.
+- **Correção:** `DEFAULT_GAME = 'biobuzz'`; `defaultSettings()` agora sai em BIOBUZZ com o loadout próprio dele. A base com cara de DECODE virou `baseSettings()` (privada) e `coerceSettings` continua validando contra ela, para não mudar os fallbacks de blobs existentes.
+- **Temporadas anteriores (pedido do dono: só os dados dos settings, o código dos jogos fica):** `retireSeasons(s, gameVisible)` troca um blob ativo em DECODE/Chain para BIOBUZZ e apaga `loadouts`, `practiceSeats` e `bindings.perGame` dessas temporadas. Roda na carga local (`App` init, no lugar da guarda antiga) e na carga da conta (`onSyncLoad`), que reenvia o blob limpo para a conta. Devolve o MESMO objeto quando não há o que limpar. `savedAutos` não tem jogo, ficou.
+- **Não feito:** nada apagado no banco (recordes, replays, ranked de DECODE/Chain continuam lá). Não testado no navegador.
+- **Testes:** bloco "RETIRED SEASONS" em `smoke.ts`; check de Discord/assists ajustados ao novo padrão.
+
 # (anterior) HANDOFF — 2026-12-19d (sincronização da conta desfazia a troca de "Centrado no campo")
 
 **State:** commitado em `feat/imprecisao-em-movimento` (só os trechos desta correção), sem push. A pasta ainda tem mudanças de OUTRA sessão nos mesmos arquivos (jogo padrão BIOBUZZ em `settings.ts`/`App.tsx`/`smoke.ts`). Mudança só de CLIENTE, sem deploy. `build` passa; `npm test` shared: só `theme: COLORS.backdrop` (antiga) e `assists: every assist defaults ON` (vem da mudança de jogo padrão de OUTRA sessão, não commitada aqui). Lane BIOBUZZ: só checagens de `perf:`/orçamento de reconcile, que falham com a máquina ocupada.

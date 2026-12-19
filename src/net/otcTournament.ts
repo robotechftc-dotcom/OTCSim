@@ -113,7 +113,14 @@ export interface OtcTournament {
   id: string;
   name: string;
   kind: OtcKind;
-  /** e.g. "2026-27"; a team plays one regional per season */
+  /**
+   * OFFICIAL (`true`) or FRIENDLY (absent/`false`). Absent on every document written before
+   * official tournaments existed, so those read as friendlies. An account plays at most ONE
+   * official REGIONAL per season (server/otc.ts); friendlies and the Nacional do not count.
+   * The best 10% of each official regional qualify for the season's official Nacional.
+   */
+  official?: boolean;
+  /** e.g. "2026-27": the season the one-official-regional rule and the Nacional are keyed by */
   season: string;
   status: OtcStatus;
   registrationOpen: boolean;
@@ -129,7 +136,23 @@ export interface OtcTournament {
   alliances: number[][];
   /** the live alliance selection, while it runs (and kept afterwards as the record) */
   selection: OtcSelection | null;
+  /** an OFFICIAL tournament's final classification, written when it ends (`syncFinal`) */
+  final?: OtcFinal;
   createdAt: string;
+}
+
+export interface OtcStanding {
+  rank: number;
+  number: number;
+  name: string;
+  /** the team account (stripped from what non-staff read) */
+  userId: string;
+}
+
+export interface OtcFinal {
+  /** when the tournament ended (kept while the standings do not change) */
+  at: string;
+  standings: OtcStanding[];
 }
 
 /**
@@ -237,14 +260,17 @@ const teamNumber = (raw: unknown): number => {
 export function newTournament(
   id: string,
   name: string,
-  opts: { kind?: unknown; season?: unknown; matchesPerTeam?: number },
+  opts: { kind?: unknown; official?: unknown; season?: unknown; matchesPerTeam?: number },
   nowIso: string,
 ): OtcTournament {
+  const kind: OtcKind = opts.kind === 'nacional' ? 'nacional' : 'regional';
   const t: OtcTournament = {
     v: 2,
     id,
     name: '',
-    kind: opts.kind === 'nacional' ? 'nacional' : 'regional',
+    kind,
+    // the Nacional is always official; a regional is official only when asked for
+    official: kind === 'nacional' || opts.official === true,
     season: cleanSeason(opts.season ?? '2026-27'),
     status: 'setup',
     registrationOpen: false,
@@ -1112,6 +1138,111 @@ export function teamName(t: OtcTournament, n: number): string {
 }
 
 // ---------------------------------------------------------------------------------------
+// official tournaments: final classification + the Nacional
+// ---------------------------------------------------------------------------------------
+
+export const isOfficial = (t: Pick<OtcTournament, 'official'>): boolean => t.official === true;
+
+/**
+ * The FINAL CLASSIFICATION of a finished tournament: the champion alliance (captain, then its
+ * pick), the finalist alliance, then every other team in QUALIFICATION ranking order. Null
+ * while the tournament has not ended.
+ */
+export function finalStandings(t: OtcTournament): OtcStanding[] | null {
+  if (t.status !== 'done') return null;
+  const p = podium(t);
+  if (!p) return null;
+  const order: number[] = [];
+  for (const n of [...p.champion, ...p.finalist, ...rankings(t).map((r) => r.number)]) if (!order.includes(n)) order.push(n);
+  return order
+    .map((n) => t.teams.find((x) => x.number === n))
+    .filter((x): x is OtcTeam => !!x)
+    .map((x, i) => ({ rank: i + 1, number: x.number, name: x.name, userId: x.userId }));
+}
+
+/**
+ * Keep `t.final` true to the document: an OFFICIAL tournament that ended gets its final
+ * classification (written once, re-written only if a referee's correction changes it); one
+ * reopened by a replay loses it. The server calls this after every change.
+ */
+export function syncFinal(t: OtcTournament, nowIso: string): void {
+  const st = isOfficial(t) ? finalStandings(t) : null;
+  if (!st) {
+    delete t.final;
+    return;
+  }
+  const same = t.final && JSON.stringify(t.final.standings) === JSON.stringify(st);
+  if (!same) t.final = { at: nowIso, standings: st };
+}
+
+/**
+ * Places in the official Nacional a regional of `teams` teams earns: the best 10%, ROUNDED UP,
+ * never fewer than one (owner, 2026-12-19). 1–10 teams → 1, 11–20 → 2, 21–30 → 3 …; 0 → 0.
+ */
+export function nacionalSlots(teams: number): number {
+  if (teams <= 0) return 0;
+  return Math.max(1, Math.ceil(teams / 10));
+}
+
+export interface OtcQualifier extends OtcStanding {
+  /** the regional it qualified from */
+  from: { id: string; name: string };
+}
+
+/** the teams an OFFICIAL, FINISHED regional sends to the Nacional (none otherwise) */
+export function regionalQualifiers(t: OtcTournament): OtcQualifier[] {
+  if (t.kind !== 'regional' || !isOfficial(t) || !t.final) return [];
+  const n = nacionalSlots(t.final.standings.length);
+  return t.final.standings.slice(0, n).map((s) => ({ ...s, from: { id: t.id, name: t.name } }));
+}
+
+/** a season's Nacional, as the tournament list shows it */
+export interface OtcNacionalView {
+  season: string;
+  /** ISO time Robotech set for the reveal, or null (hidden until a date is set) */
+  revealAt: string | null;
+  revealed: boolean;
+  /** the official regionals of the season and how many places each gives */
+  regionals: { id: string; name: string; teams: number; slots: number; done: boolean }[];
+  /** null while hidden from this caller (before the reveal, for everyone but Robotech) */
+  qualifiers: OtcQualifier[] | null;
+}
+
+/** what one season's Nacional looks like; `canSee` = revealed, or the caller is Robotech */
+export function nacionalViewOf(
+  season: string,
+  tournaments: OtcTournament[],
+  revealAt: string | null,
+  nowMs: number,
+  canSee: boolean,
+): OtcNacionalView {
+  const regs = tournaments.filter((t) => t.season === season && t.kind === 'regional' && isOfficial(t));
+  const revealed = !!revealAt && Date.parse(revealAt) <= nowMs;
+  const seen = new Set<string>();
+  const qualifiers: OtcQualifier[] = [];
+  for (const t of regs) {
+    for (const q of regionalQualifiers(t)) {
+      if (seen.has(q.userId)) continue;
+      seen.add(q.userId);
+      qualifiers.push(q);
+    }
+  }
+  return {
+    season,
+    revealAt,
+    revealed,
+    regionals: regs.map((t) => ({
+      id: t.id,
+      name: t.name,
+      teams: t.teams.length,
+      slots: nacionalSlots(t.teams.length),
+      done: !!t.final,
+    })),
+    qualifiers: revealed || canSee ? qualifiers : null,
+  };
+}
+
+// ---------------------------------------------------------------------------------------
 // what clients read
 // ---------------------------------------------------------------------------------------
 
@@ -1119,10 +1250,14 @@ export interface OtcSummary {
   id: string;
   name: string;
   kind: OtcKind;
+  /** absent from an older server: a friendly */
+  official?: boolean;
   season: string;
   status: OtcStatus;
   registrationOpen: boolean;
   teams: number;
+  /** an official tournament's final classification, once it ended (no account ids) */
+  final?: { at: string; standings: { rank: number; number: number; name: string }[] };
   createdAt: string;
 }
 
@@ -1130,10 +1265,12 @@ export const summaryOf = (t: OtcTournament): OtcSummary => ({
   id: t.id,
   name: t.name,
   kind: t.kind,
+  official: isOfficial(t),
   season: t.season,
   status: t.status,
   registrationOpen: t.registrationOpen,
   teams: t.teams.length,
+  ...(t.final ? { final: { at: t.final.at, standings: t.final.standings.map(({ userId: _u, ...r }) => r) } } : {}),
   createdAt: t.createdAt,
 });
 
@@ -1177,6 +1314,7 @@ export function viewOf(t: OtcTournament, me?: OtcMe): OtcView {
         ...t,
         registrations: t.registrations.filter((r) => r.userId === (me && me.registration?.userId)),
         teams: t.teams.map((x) => ({ ...x, userId: '' })),
+        ...(t.final ? { final: { ...t.final, standings: t.final.standings.map((x) => ({ ...x, userId: '' })) } } : {}),
       };
   if (!staff && pub.selection) pub.selection = { ...pub.selection, history: [] };
   return { tournament: pub, rankings: rankings(t), podium: podium(t), bracket: bracketOf(t), winners, me };

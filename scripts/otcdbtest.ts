@@ -8,7 +8,7 @@ import { PGlite } from '@electric-sql/pglite';
 import type { IncomingMessage } from 'node:http';
 import { setPoolForTests, type DbPool } from '../server/db/pool';
 import type { MatchOutcome } from '../server/room';
-import type { OtcView } from '../src/net/otcTournament';
+import { invitable, type OtcNacionalView, type OtcSummary, type OtcView } from '../src/net/otcTournament';
 
 let failures = 0;
 let checks = 0;
@@ -44,7 +44,7 @@ async function main(): Promise<void> {
   await migrate();
 
   // accounts: Robotech, an operator, a referee, a stranger and eight teams
-  const users = ['robotech', 'op', 'ref', 'stranger', ...Array.from({ length: 8 }, (_, i) => `team${i}`)];
+  const users = ['robotech', 'op', 'ref', 'stranger', ...Array.from({ length: 8 }, (_, i) => `team${i}`), ...Array.from({ length: 5 }, (_, i) => `q${i}`)];
   for (const u of users) await db.query('insert into profiles (user_id, handle, username) values ($1, $2, $3)', [u, u, u]);
   const as = (userId: string) => ({ userId, name: userId, admin: userId === 'robotech' });
   const ok = async (who: string, body: Record<string, unknown>): Promise<any> => otc.otcActForTest(as(who), body);
@@ -59,7 +59,7 @@ async function main(): Promise<void> {
 
   // ---- creation is Robotech's ----
   check('create: an operator cannot create', (await err('op', { op: 'create', name: 'X' })).includes('permissão'));
-  const v0 = (await ok('robotech', { op: 'create', name: 'Regional Sergipe', season: '2026-27', operators: ['@op'] })) as OtcView;
+  const v0 = (await ok('robotech', { op: 'create', name: 'Regional Sergipe', type: 'regional-oficial', season: '2026-27', operators: ['@op'] })) as OtcView;
   const id = v0.tournament.id;
   check('create: operator named by @username', v0.tournament.operators[0]?.userId === 'op');
   check('create: unknown username is an error', (await err('robotech', { op: 'setOperators', id, usernames: ['ninguem'] })).includes('@ninguem'));
@@ -82,14 +82,43 @@ async function main(): Promise<void> {
   for (let i = 0; i < 8; i++) v = (await ok('op', { op: 'approve', id, userId: `team${i}` })) as OtcView;
   check('approve: 8 teams', v.tournament.teams.length === 8);
 
-  // one regional per season
-  const other = (await ok('robotech', { op: 'create', name: 'Regional Bahia', season: '2026-27', operators: ['op'] })) as OtcView;
+  check('create: type regional-oficial is official', v0.tournament.official === true && v0.tournament.kind === 'regional');
+
+  // ONE OFFICIAL regional per season; friendlies and other seasons are free
+  const other = (await ok('robotech', { op: 'create', name: 'Regional Bahia', type: 'regional-oficial', season: '2026-27', operators: ['op'] })) as OtcView;
   await ok('op', { op: 'setRegistration', id: other.tournament.id, open: true });
-  check('season: a second regional is refused', (await err('team0', { op: 'register', id: other.tournament.id })).includes('já está inscrita'));
-  const nac = (await ok('robotech', { op: 'create', name: 'Nacional', kind: 'nacional', season: '2026-27' })) as OtcView;
+  const second = await err('team0', { op: 'register', id: other.tournament.id });
+  check('season: a second official regional is refused', second.includes('regional oficial') && second.includes('Regional Sergipe'), second);
+  // the same TEAM NUMBER through another account is refused too
+  await ok('stranger', { op: 'setTeam', number: 26900, name: 'Equipe 0 (outra conta)' });
+  check('season: the same team number via another account is refused', (await err('stranger', { op: 'register', id: other.tournament.id })).includes('regional oficial'));
+  await ok('stranger', { op: 'setTeam', number: 31337, name: 'Avulsa' });
+  // the operator approving cannot slip a second official in either (checked again on approve)
+  await db.query(`update otc_tournaments set doc = jsonb_set(doc, '{registrations}', $2::jsonb) where id = $1`, [
+    other.tournament.id,
+    JSON.stringify([{ userId: 'team1', number: 26901, name: 'Equipe 1', status: 'pending', at: 'x' }]),
+  ]);
+  check('season: approve re-checks the limit', (await err('op', { op: 'approve', id: other.tournament.id, userId: 'team1' })).includes('regional oficial'));
+  check('season: Robotech adding directly re-checks the limit', (await err('robotech', { op: 'addTeam', id: other.tournament.id, username: 'team2', number: 26902, name: 'Equipe 2' })).includes('regional oficial'));
+  const friendly = (await ok('robotech', { op: 'create', name: 'Amistoso Bahia', type: 'regional-amistoso', season: '2026-27', operators: ['op'] })) as OtcView;
+  check('create: type regional-amistoso is a friendly', friendly.tournament.official === false);
+  await ok('op', { op: 'setRegistration', id: friendly.tournament.id, open: true });
+  check('season: a friendly is free', !!(await ok('team0', { op: 'register', id: friendly.tournament.id })));
+  const legacy = (await ok('robotech', { op: 'create', name: 'Cliente antigo', kind: 'regional', season: '2026-27', operators: ['op'] })) as OtcView;
+  check('create: an older client (kind only) makes a friendly', legacy.tournament.official === false);
+  const nextSeason = (await ok('robotech', { op: 'create', name: 'Regional 2027', type: 'regional-oficial', season: '2027-28', operators: ['op'] })) as OtcView;
+  await ok('op', { op: 'setRegistration', id: nextSeason.tournament.id, open: true });
+  check('season: another season is free', !!(await ok('team0', { op: 'register', id: nextSeason.tournament.id })));
+  // an existing document (no `official` field) is a friendly and does not count
+  await db.query(`update otc_tournaments set doc = doc - 'official' where id = $1`, [other.tournament.id]);
+  check('season: a pre-existing tournament reads as a friendly (no limit)', !!(await ok('team0', { op: 'register', id: other.tournament.id })));
+  await ok('team0', { op: 'withdraw', id: other.tournament.id });
+
+  const nac = (await ok('robotech', { op: 'create', name: 'Nacional', type: 'nacional-oficial', season: '2026-27' })) as OtcView;
+  check('create: nacional-oficial', nac.tournament.kind === 'nacional' && nac.tournament.official === true);
   check('nacional: only Robotech adds teams', (await err('op', { op: 'addTeam', id: nac.tournament.id, username: 'team0', number: 26900 })).includes('permissão'));
   const nv = (await ok('robotech', { op: 'addTeam', id: nac.tournament.id, username: '@team0', number: 26900, name: 'Equipe 0' })) as OtcView;
-  check('nacional: added directly', nv.tournament.teams.length === 1);
+  check('nacional: added directly (the Nacional does not count in the limit)', nv.tournament.teams.length === 1);
 
   // ---- views hide private data ----
   const req = (auth?: string) => ({ method: 'GET', headers: auth ? { authorization: auth } : {} }) as unknown as IncomingMessage;
@@ -193,6 +222,91 @@ async function main(): Promise<void> {
   const finUser = accountOf(fin.blue[0]);
   const fa = await otc.otcAdmission(fin.code.toLowerCase(), finUser);
   check('admission: a playoff match seats its alliance', !!fa && fa.ok && fa.policy.roster[finUser] === 'blue', fa);
+
+
+  // ---- an official regional to the end ⇒ final classification ⇒ the Nacional's 10% -------
+  {
+    const rv = (await ok('robotech', { op: 'create', name: 'Regional Final', type: 'regional-oficial', season: '2028-29', operators: ['op'] })) as OtcView;
+    const rid = rv.tournament.id;
+    const season = rv.tournament.season;
+    const nacR = (await ok('robotech', { op: 'create', name: 'Nacional 28', type: 'nacional-oficial', season })) as OtcView;
+    await ok('op', { op: 'setRegistration', id: rid, open: true });
+    for (let i = 0; i < 4; i++) {
+      await ok(`q${i}`, { op: 'setTeam', number: 5000 + i, name: `Q ${i}` });
+      await ok(`q${i}`, { op: 'register', id: rid });
+      await ok('op', { op: 'approve', id: rid, userId: `q${i}` });
+    }
+    let w = (await ok('op', { op: 'generate', id: rid })) as OtcView;
+    for (const m of w.tournament.matches) w = (await ok('op', { op: 'confirm', id: rid, match: m.id, red: { score: 50 }, blue: { score: 10 } })) as OtcView;
+    w = (await ok('op', { op: 'selStart', id: rid })) as OtcView;
+    while (w.tournament.status === 'selection') {
+      const s = w.tournament.selection!;
+      await ok('op', { op: 'selInvite', id: rid, team: invitable(s)[0] });
+      w = (await ok('op', { op: 'selRespond', id: rid, accept: true })) as OtcView;
+    }
+    for (let i = 0; i < 6 && w.tournament.status === 'playoffs'; i++) {
+      for (const m of w.tournament.matches.filter((x) => x.stage === 'playoff' && x.status === 'scheduled')) {
+        w = (await ok('op', { op: 'confirm', id: rid, match: m.id, red: { score: 50 }, blue: { score: 10 } })) as OtcView;
+      }
+    }
+    check('official: the regional ended', w.tournament.status === 'done', w.tournament.status);
+    const fin = w.tournament.final;
+    check('official: final classification saved in the document', fin?.standings.length === 4 && fin.standings[0].number === w.podium!.champion[0], fin);
+    const champ = `q${fin!.standings[0].number - 5000}`;
+    const runner = `q${fin!.standings[1].number - 5000}`;
+
+    // the tournament list shows it, without account ids
+    let list: any = null;
+    await otc.handleOtcApi(req(), new URL('http://x/api/otc'), (_c, b) => (list = b), async () => '');
+    const sum = (list.tournaments as OtcSummary[]).find((x) => x.id === rid)!;
+    check('results: the list carries the final classification', sum.official === true && sum.final?.standings.length === 4);
+    check('results: no account ids in the list', !JSON.stringify(sum).includes('"userId"'));
+
+    // hidden: no date set yet
+    const nacOf = async (who: string | null): Promise<OtcNacionalView & { mine: boolean | null }> => {
+      let out: any = null;
+      otc.setOtcCallerForTest(() => (who ? as(who) : null));
+      await otc.handleOtcApi(req(), new URL(`http://x/api/otc/nacional/${season}`), (_c, b) => (out = b), async () => '');
+      otc.setOtcCallerForTest(null);
+      return out;
+    };
+    let pubN = await nacOf(null);
+    check('nacional: 4 teams ⇒ 1 place', pubN.regionals[0]?.slots === 1, pubN.regionals);
+    check('nacional: hidden from the public while no date is set', pubN.qualifiers === null && !pubN.revealed);
+    check('nacional: hidden from the qualified team itself', (await nacOf(champ)).qualifiers === null && (await nacOf(champ)).mine === null);
+    const listN = (list.nacional as OtcNacionalView[]).find((x) => x.season === season)!;
+    check('nacional: the list endpoint hides it too', !!listN && listN.qualifiers === null);
+    const adm = await nacOf('robotech');
+    check('nacional: Robotech always sees it', adm.qualifiers?.length === 1 && adm.qualifiers[0].userId === champ, adm.qualifiers);
+    check('nacional: a team cannot set the date', (await err('op', { op: 'setReveal', season, revealAt: '2020-01-01T00:00:00Z' })).includes('permissão'));
+    check('nacional: registering before the reveal is refused, no hint', (await err(champ, { op: 'register', id: nacR.tournament.id })).includes('ainda não foram revelados'));
+    check('nacional: Robotech cannot bulk-add before the reveal', (await err('robotech', { op: 'addQualifiers', id: nacR.tournament.id })).includes('revelada'));
+
+    // a future date: still hidden, the date is public
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    await ok('robotech', { op: 'setReveal', season, revealAt: future });
+    pubN = await nacOf(null);
+    check('nacional: a future date keeps it hidden, the date is shown', pubN.qualifiers === null && pubN.revealAt === future);
+    const notYet = await err(champ, { op: 'register', id: nacR.tournament.id });
+    check('nacional: the refusal names the date', notYet.includes('serão revelados em'), notYet);
+    check('nacional: a non-qualified team gets the SAME answer before the reveal', (await err(runner, { op: 'register', id: nacR.tournament.id })) === notYet);
+
+    // the date passes
+    await ok('robotech', { op: 'setReveal', season, revealAt: new Date(Date.now() - 1000).toISOString() });
+    pubN = await nacOf(null);
+    check('nacional: visible after the reveal', pubN.revealed && pubN.qualifiers?.length === 1 && pubN.qualifiers[0].number === fin!.standings[0].number);
+    check('nacional: no account ids for the public', pubN.qualifiers!.every((x) => x.userId === ''));
+    check('nacional: the team learns it qualified', (await nacOf(champ)).mine === true && (await nacOf(runner)).mine === false);
+    check('nacional: a team that did not qualify is refused', (await err(runner, { op: 'register', id: nacR.tournament.id })).includes('classificadas'));
+    const reg = (await ok(champ, { op: 'register', id: nacR.tournament.id })) as OtcView;
+    check('nacional: a qualified team enters, approved at once', reg.me?.team?.userId === champ && reg.tournament.teams.length === 1);
+    const bulk = (await ok('robotech', { op: 'addQualifiers', id: nacR.tournament.id })) as OtcView;
+    check('nacional: bulk add is idempotent', bulk.tournament.teams.length === 1);
+
+    // clearing the date hides it again
+    await ok('robotech', { op: 'setReveal', season, revealAt: '' });
+    check('nacional: clearing the date hides it again', (await nacOf(null)).qualifiers === null);
+  }
 
   // ---- deleting ----
   check('delete: only Robotech', (await err('op', { op: 'delete', id })).includes('permissão'));

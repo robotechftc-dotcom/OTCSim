@@ -1,4 +1,18 @@
-# HANDOFF — 2026-12-19 (Treino: painel escondido, aliança por jogador, 3D com 2 jogadores, listras da aliança)
+# HANDOFF — 2026-12-19b (Torneios: amistoso/oficial, 1 oficial por temporada, resultados, classificados do Nacional)
+
+**State: branch `claude/torneio-oficial-bbaaa6`, commitado, sem push nem deploy.** `build`, `server:check`, `uiaudit`, `docaudit`, `test:otc` (541 + 72 + 16) e `dbtest` passam. **Precisa deploy do servidor** (migração 0902 + regras novas na API).
+
+- **Tipo na criação:** Regional amistoso / Regional oficial / Nacional oficial (`type` no `create`; `official` no documento). Documentos antigos sem `official` = amistoso. Cliente antigo que só manda `kind` cria amistoso (Nacional é sempre oficial).
+- **1 regional oficial por temporada**, no servidor (`assertNoOtherOfficial`, `server/otc.ts`): na inscrição, na aprovação e no `addTeam` da Robotech, por conta E por número de equipe, dentro da transação do `mutate` sob `pg_advisory_xact_lock` da temporada. Amistosos deixaram de ter limite (antes: 1 regional de qualquer tipo). Nacional não conta. Temporada = `season` do documento.
+- **Classificação final** (`syncFinal`, chamado em todo `mutate`): campeã, finalista, depois o ranking das classificatórias. Lista mostra "Resultados oficiais"; página do torneio, "Classificação final". Sem `userId` para não-staff.
+- **Nacional:** `nacionalSlots` = ceil(10%), mínimo 1. `GET /api/otc` traz `nacional[]` por temporada; `GET /api/otc/nacional/<temporada>`. Lista e `mine` só para a Robotech antes de `otc_nacional_reveal.reveal_at` (migração **0902**). Robotech define/tira a data no painel "Nacional <temporada> · classificados" da lista de torneios (`setReveal`). Classificada entra no Nacional oficial com "Entrar com a vaga" (aprovada na hora); `addQualifiers` coloca todas (só depois da data).
+- **Testes:** `npm run dbtest` agora roda também `scripts/otcdbtest.ts` (limite, amistoso livre, outra temporada, número via outra conta, approve/addTeam re-checam, ocultação antes/depois/sem data, Robotech vê sempre, entrada no Nacional). Regras puras em `scripts/otcsmoke.ts` (10% com arredondamento etc.).
+- **Testado no navegador** com um servidor de teste local (PGlite + `server/otc.ts` real, script fora do repo): lista como Robotech e como público, classificação final, recusa antes da data, Robotech salvando a data pelo campo, equipe vendo "Classificada" e entrando no Nacional.
+- ⚠️ **Limite:** classificação final pública + regra dos 10% pública ⇒ dá para deduzir os classificados antes da data. Oculta fica a lista oficial e a confirmação por equipe.
+- ⚠️ **Outra sessão** mexe no campo de operadoras (CreatePanel/AdminPanel de `Tournament.tsx`): o seletor de Tipo fica ao lado, pode dar conflito de merge simples. Migração dela, se houver, não deve usar o nome `0902_otc_nacional_reveal.sql`; outro nome com 0902 aplica normalmente (o runner usa o nome do arquivo), mas é melhor renumerar para 0903.
+- `docs/ui-components.md` regenerado (só contagens de uso).
+
+# (anterior) HANDOFF — 2026-12-19 (Treino: painel escondido, aliança por jogador, 3D com 2 jogadores, listras da aliança)
 
 **State:** `build`, `server:check`, `uiaudit` passam; `npm test` só com a falha antiga `theme: COLORS.backdrop`.
 

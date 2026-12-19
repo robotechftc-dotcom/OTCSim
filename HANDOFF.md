@@ -1,4 +1,12 @@
-# HANDOFF — 2026-12-19f (OTC: painel estadual das operadoras)
+# HANDOFF — 2026-12-19g (painel estadual: push + build da branch consertado)
+
+**State:** branch `feat/imprecisao-em-movimento-mh1l8o` com push. `build`, `server:check` e `test:otc` (101 + 16) passam. `npm test`: só as duas falhas antigas (`theme: COLORS.backdrop` e `fieldDims.gen.ts` vs `emit-dims.mjs`, que esta branch não toca). **Servidor ainda precisa de deploy** para o painel (migração 0904).
+
+- `b3e2db4`: os dois checks que o painel quebrou — o aviso `otc.announce` ganhou uma linha de texto, e o CSV dos Relatórios agora sai por `saveBlob`.
+- `b76d5a6`: o trabalho de 19e (reset no BIOBUZZ, `retireSeasons`) foi commitado, porque `App.tsx` já o usava.
+- **Fora do commit, só na pasta:** número de equipe de OUTRA sessão (`0905_team_number.sql`, `repo.ts`, `server/index.ts`, `api.ts`, `Admin.tsx`, `dbtest.ts`). Não revisado nem testado aqui.
+
+# (anterior) HANDOFF — 2026-12-19f (OTC: painel estadual das operadoras)
 
 **State:** commitado em `feat/imprecisao-em-movimento`, sem push. `build`, `server:check`, `uiaudit`, `test:otc` (561 + 101 + 16) e `dbtest` passam. **Precisa deploy do servidor** (migração `0904_otc_state_panel.sql` + rota `GET /api/otc/painel` + ops `setRosterState`/`announce`). Arquivos desta sessão: `src/net/otcPanel.ts`, `src/ui/OperatorPanel.tsx`, `src/ui/otcLabels.ts` (rótulos tirados de `Tournament.tsx`), `src/ui/Tournament.tsx`, `src/ui/otc.css`, `src/net/otcApi.ts`, `src/notices.ts`, `src/ui/NoticeDialog.tsx`, `server/otc.ts`, a migração, `scripts/otcsmoke.ts`, `scripts/otcdbtest.ts`, `docs/otc.md`, `docs/ui-components.md`, `.claude/launch.json` (`otc-dev-c` 8789 + `dev-net-c` 5192, porque outra sessão usa 8787/5190). Ficaram fora do commit mudanças de outras sessões (`settings.ts`, `App.tsx`, `smoke.ts`, `repo.ts`, `index.ts`, `api.ts`, `Admin.tsx`).
 
@@ -7,6 +15,16 @@
 - **Rota:** `painel` cai em `/torneio/<id>`; nunca colide com id real (alfabeto sem `i`/`l`). Seção vai no `#hash`.
 - **Comunicados:** aviso novo `otc.announce` na caixa de avisos (0057) + histórico em `otc_announcements`. Cliente antigo ignora o tipo desconhecido (sem cartão em branco).
 - **Testado no navegador** (servidor de teste local, contas op1/robotech/equipe1): painel com números certos, aprovar inscrição, enviar comunicado (9 equipes), Competição/Equipes, seletor de estado na lista da Robotech, equipe recusada (403 e sem botão). **Não testado:** download dos CSV no navegador (coberto pelos testes), tema escuro, celular.
+
+# (anterior) HANDOFF — 2026-12-19e (reset de configurações caía no DECODE; dados de DECODE/Chain apagados dos settings)
+
+**State:** commitado em `b76d5a6` (o `App.tsx` já chamava `retireSeasons` desde `91af4ab`, o que quebrava o build da branch). Só cliente, sem deploy. `build` e `server:check` passam; `npm test` shared: só a antiga `theme: COLORS.backdrop`; lane BIOBUZZ: só `perf:`/orçamento de reconcile (máquina ocupada).
+
+- **Bug:** "Resetar todas as configurações" gravava `defaultSettings()`, cujo jogo era DECODE (oculto em todo canal no OTC). A guarda de temporada oculta em `App` só roda ao carregar a página, então o reset deixava o jogador no DECODE até recarregar.
+- **Correção:** `DEFAULT_GAME = 'biobuzz'`; `defaultSettings()` agora sai em BIOBUZZ com o loadout próprio dele. A base com cara de DECODE virou `baseSettings()` (privada) e `coerceSettings` continua validando contra ela, para não mudar os fallbacks de blobs existentes.
+- **Temporadas anteriores (pedido do dono: só os dados dos settings, o código dos jogos fica):** `retireSeasons(s, gameVisible)` troca um blob ativo em DECODE/Chain para BIOBUZZ e apaga `loadouts`, `practiceSeats` e `bindings.perGame` dessas temporadas. Roda na carga local (`App` init, no lugar da guarda antiga) e na carga da conta (`onSyncLoad`), que reenvia o blob limpo para a conta. Devolve o MESMO objeto quando não há o que limpar. `savedAutos` não tem jogo, ficou.
+- **Não feito:** nada apagado no banco (recordes, replays, ranked de DECODE/Chain continuam lá). Não testado no navegador.
+- **Testes:** bloco "RETIRED SEASONS" em `smoke.ts`; check de Discord/assists ajustados ao novo padrão.
 
 # (anterior) HANDOFF — 2026-12-19d (sincronização da conta desfazia a troca de "Centrado no campo")
 

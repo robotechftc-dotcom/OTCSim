@@ -63,7 +63,26 @@ export const DEFAULT_MOBILE_LAYOUT: GameSettings['mobileLayout'] = {
  */
 export const PERF_DISPLAY_LEVELS: readonly PerfDisplay[] = ['off', 'simple', 'detailed', 'graphs'];
 
+/**
+ * THE SEASON A FRESH (OR RESET) SETTINGS BLOB OPENS ON — the current OTC season.
+ *
+ * It used to be DECODE, which OTC hides on every channel (`seasons.ts`). The hidden-season
+ * guard in `App` only ran at page load, so "Resetar todas as configurações" put a player on
+ * DECODE until they reloaded. `defaultSettings()` is now built on this game; the DECODE-shaped
+ * base it starts from stays `baseSettings()`, which `coerceSettings` still validates against so
+ * an existing blob's fallbacks are unchanged.
+ */
+export const DEFAULT_GAME: GameId = 'biobuzz';
+
+/** a fresh settings blob, on `DEFAULT_GAME` with that game's own default loadout */
 export function defaultSettings(): GameSettings {
+  const base = baseSettings();
+  const lo = defaultLoadout(DEFAULT_GAME);
+  return { ...base, game: DEFAULT_GAME, ...lo, assists: coerceAssists(lo.spec.assists, PLAYER_ASSISTS) };
+}
+
+/** the DECODE-shaped base every field defaults from (see `DEFAULT_GAME`) */
+function baseSettings(): GameSettings {
   return {
     game: 'decode',
     mode: 'match',
@@ -270,7 +289,7 @@ function defaultSpecFor(game: GameId): RobotSpec {
 
 /** a fresh loadout for a game: its default robot + empty libraries */
 function defaultLoadout(game: GameId): GameLoadout {
-  const d = defaultSettings();
+  const d = baseSettings();
   const seed = defaultSpecFor(game);
   return {
     // BOTH arguments are the game's own seed, not just the base: `coerceSpec` builds its output
@@ -385,6 +404,43 @@ export function resolveAccountLoad(
   return { settings: account.game !== g ? switchGame(account, g) : account, push: false };
 }
 
+/**
+ * DROP EVERY TRACE OF A RETIRED SEASON from a settings blob — OTC keeps only BIOBUZZ.
+ *
+ * DECODE and Chain Reaction stay REGISTERED (DECODE is the mandatory fallback for old replays
+ * and snapshots), but a player's settings must not carry their robots, start positions,
+ * practice seats or key overrides any more. If the ACTIVE game is retired the blob moves to
+ * `DEFAULT_GAME` first (via `switchGame`, so the active slice is restored, not leaked), then
+ * the retired games' archives are deleted outright.
+ *
+ * Returns `s` ITSELF when nothing was dropped, so a caller can compare by identity and only
+ * save/push when something actually changed.
+ */
+export function retireSeasons(s: GameSettings, keep: (g: GameId) => boolean): GameSettings {
+  let out = keep(s.game) ? s : switchGame(s, DEFAULT_GAME);
+  const dropFrom = <T,>(rec: Partial<Record<GameId, T>> | undefined): Partial<Record<GameId, T>> | undefined => {
+    if (!rec) return rec;
+    const ids = Object.keys(rec) as GameId[];
+    if (ids.every(keep)) return rec;
+    const next: Partial<Record<GameId, T>> = {};
+    for (const g of ids) if (keep(g)) next[g] = rec[g];
+    return next;
+  };
+  const loadouts = dropFrom(out.loadouts);
+  const practiceSeats = dropFrom(out.practiceSeats);
+  const perGame = dropFrom(out.bindings.perGame);
+  if (loadouts !== out.loadouts || practiceSeats !== out.practiceSeats || perGame !== out.bindings.perGame) {
+    out = { ...out, loadouts, practiceSeats };
+    if (perGame !== out.bindings.perGame) {
+      const bindings = { ...out.bindings };
+      if (perGame && Object.keys(perGame).length > 0) bindings.perGame = perGame;
+      else delete bindings.perGame;
+      out.bindings = bindings;
+    }
+  }
+  return out;
+}
+
 type AudioVolume = GameSettings['audio']['volume'];
 
 /** the legacy ON/OFF pair an older client would read, derived from the levels.
@@ -414,9 +470,9 @@ export function syncAudioMirrors(s: GameSettings): GameSettings {
  * missing, or corrupt falls back to its default. Shared by the localStorage
  * load and the per-account (server) load, so both paths sanitize identically. */
 export function coerceSettings(raw: unknown): GameSettings {
-  const out = defaultSettings();
+  if (typeof raw !== 'object' || raw === null) return defaultSettings();
+  const out = baseSettings();
   try {
-    if (typeof raw !== 'object' || raw === null) return out;
     const s = raw as Record<string, unknown>;
     if (isGameId(s.game)) out.game = s.game;
     if (s.mode === 'match' || s.mode === 'free') out.mode = s.mode;
@@ -428,7 +484,7 @@ export function coerceSettings(raw: unknown): GameSettings {
     if (s.spec !== undefined) out.spec = coerceSpec(s.spec, out.spec, out.game);
     /**
      * A BLOB THAT NAMES A GAME BUT CARRIES NO ROBOT still gets that game's OWN seed, not DECODE's
-     * — `out.spec` came from `defaultSettings()`, whose `game` is always `'decode'`.
+     * — `out.spec` came from `baseSettings()`, whose `game` is always `'decode'`.
      *
      * ⚠️ ONLY WHEN THERE IS NO STORED ROBOT. The branch above is untouched on purpose: for a
      * spec that really was saved, `base` is only a source of fallbacks for fields that are absent

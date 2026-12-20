@@ -392,8 +392,6 @@ export function AdminAnalytics() {
 
   const t = report?.totals;
   const prev = report?.previous;
-  const bounceRate = t && t.sessions ? (t.bounces / t.sessions) * 100 : 0;
-  const prevBounce = prev && prev.sessions ? (prev.bounces / prev.sessions) * 100 : 0;
   const avgSession = t && t.sessions ? t.seconds / t.sessions : 0;
   const prevAvg = prev && prev.sessions ? prev.seconds / prev.sessions : 0;
 
@@ -487,7 +485,6 @@ export function AdminAnalytics() {
             <Tile label="Visitantes" value={fmt(t?.visitors ?? 0)} change={delta(t?.visitors ?? 0, prev?.visitors ?? 0)} sub="soma dos únicos por dia" />
             <Tile label="Visualizações" value={fmt(t?.views ?? 0)} change={delta(t?.views ?? 0, prev?.views ?? 0)} />
             <Tile label="Sessões" value={fmt(t?.sessions ?? 0)} change={delta(t?.sessions ?? 0, prev?.sessions ?? 0)} sub={ownOnly} />
-            <Tile label="Taxa de rejeição" value={fmtPct(bounceRate)} change={delta(bounceRate, prevBounce)} good="down" sub={ownOnly} />
             <Tile label="Sessão média" value={fmtDuration(avgSession)} change={delta(avgSession, prevAvg)} sub={ownOnly} />
             <Tile label="On-line agora" value={fmtExact(report.online)} good="none" sub="sockets ativos, todas as regiões" />
           </div>

@@ -7,6 +7,7 @@ import { ReportDialog } from './ReportDialog';
 import { ScoreReportDialog } from './ScoreReportDialog';
 import type { MatchResultInfo } from '../net/session';
 import type { MatchDriver, RecordRankInfo, StaffRole } from '../net/protocol';
+import { TeamLogoMark } from './TeamLogo';
 import type { Replay, ReplayResult } from '../sim/replay';
 import type { RobotSetup } from '../sim/spawn';
 import { moduleFor } from '../games';
@@ -259,6 +260,8 @@ interface RosterEntry {
    */
   supporter?: boolean;
   role?: StaffRole;
+  /** the TEAM LOGO path (`MatchDriver.logo`, 0906), on the same live-room terms as the badges */
+  logo?: string;
   /** `0` is UNSET, not team zero (`RobotSpec.teamNumber`) — every bot and every stock preset
    *  is 0, so the row tests truthiness and prints the app's usual `-` for the rest. */
   teamNumber: number;
@@ -285,6 +288,7 @@ function rosterFor(
         elo: eloResults?.find((r) => r.robotId === s.id) ?? null,
         supporter: d?.supporter,
         role: d?.role,
+        logo: d?.logo,
       };
     });
 }
@@ -334,6 +338,8 @@ function RosterList({
         <li key={p.robotId} className="resx-roster-row" style={{ animationDelay: `${i * 90}ms` }}>
           {order(
             <span className="resx-roster-name">
+              {/* fixed-width, and before the clip, so `Marquee`'s measurement is untouched */}
+              <TeamLogoMark path={p.logo} />
               <Marquee text={p.name} />
               {/* A SIBLING of the clip, never inside it: `Marquee` MEASURES its text
                   against the clip to decide whether to marquee, so anything else in there

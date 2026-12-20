@@ -883,6 +883,7 @@ export class Room {
           name: c.player.name,
           supporter: c.player.supporter,
           role: c.player.role,
+          ...(c.player.logo ? { logo: c.player.logo } : {}),
         });
     }
     // A BOT IS A DRIVER, named as its roster row is. `botPlayer` builds the same string, but

@@ -503,6 +503,9 @@ export class GameController {
           : robotId === this.localRobotId2
             ? playerLabel(2)
             : undefined;
+  /** the TEAM LOGO URL driving `robotId` (0906), for the label pass — a field for the same
+   *  no-allocation-per-frame reason as `driverName`. Only a networked match has any. */
+  private readonly driverLogo = (robotId: number): string | undefined => this.session?.driverLogo?.(robotId);
   private readonly ctx: CanvasRenderingContext2D;
   private readonly audio = new MatchAudio();
   private raf = 0;
@@ -1865,7 +1868,7 @@ export class GameController {
     if (this.sceneLoading) {
       this.ctx.setTransform(1, 0, 0, 1, 0, 0);
       this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    } else this.renderer.render(this.ctx, world, this.lastCmd, this.localRobotId, !!this.scene, this.driverName);
+    } else this.renderer.render(this.ctx, world, this.lastCmd, this.localRobotId, !!this.scene, this.driverName, this.driverLogo);
     this.renderTimes.push(performance.now() - drawT0);
     this.sampleFrame(dtMs);
     this.raf = requestAnimationFrame(this.loop);

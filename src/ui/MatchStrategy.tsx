@@ -10,6 +10,7 @@ import { selectStart, switchCategory, saveStart, deleteSavedStart, indexCategory
 import { useRoleSwap, useDismissable } from './useRoleSwap';
 import { RoleSwapBar } from './RoleSwapBar';
 import { SupporterBadge } from './SupporterBadge';
+import { TeamLogoMark } from './TeamLogo';
 import { BadgeMarks } from './BadgeMark';
 import type { LobbyClient } from '../net/lobbyClient';
 import type { LobbyPlayer, PlayerIntro, QueueMode } from '../net/protocol';
@@ -255,6 +256,7 @@ export function MatchStrategy({
                   {/* the roster composition the lobby uses, because this IS the lobby roster
                       for a ranked room — the reveal named an opponent with no badge and no
                       title while the same person's row in a custom room carried both. */}
+                  <TeamLogoMark path={p.logo} />
                   <span className="pnm">
                     {p.name}
                     <SupporterBadge supporter={p.supporter} role={p.role} />
@@ -294,6 +296,7 @@ export function MatchStrategy({
                   </div>
                   <div className="ds-strat-meta">
                     <span className="pnm">
+                      <TeamLogoMark path={pl.logo} />
                       {pl.name}
                       {isMe ? ' (você)' : ''}
                       <SupporterBadge supporter={pl.supporter} role={pl.role} />

@@ -483,6 +483,27 @@ export interface PublicProfile extends BadgeFields {
   /** the account's state (UF, 0906): null until picked after the first login; absent from an
    *  older server. Name it through `stateName` (src/net/otcPanel.ts). */
   state?: string | null;
+  /** the TEAM LOGO's version (0906), or null/absent for none — see `teamLogoUrl` */
+  logoV?: number | null;
+}
+
+export { teamLogoUrl } from './env';
+
+/** set (a `data:image/…;base64,` URL) or remove (`null`) the signed-in account's team logo.
+ *  Resolves to the new `logoPath`, or null when removed. */
+export async function updateTeamLogo(logo: string | null): Promise<string | null> {
+  const base = gameServerHttpUrl();
+  if (!base) throw new Error('Trocar a logo precisa do servidor de jogo, e esta versão não tem um.');
+  const token = await getAuthToken();
+  if (!token) throw new Error(SIGN_IN_AGAIN);
+  const res = await fetchAuthed(token, base + '/api/user/logo', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ logo }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { logo?: string | null; error?: string };
+  if (!res.ok) throw new Error(data.error ?? `Não foi possível salvar a logo (erro ${res.status}). Tente de novo em instantes.`);
+  return data.logo ?? null;
 }
 
 /** a user's public profile (display handle + unique username), keyed by user id */

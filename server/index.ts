@@ -14,7 +14,7 @@ import {
   workerPerf,
   type RoomHandle,
 } from './roomHost';
-import { coerceCaps, decodeClientMsg, encodeMsg, BB3D_REFUSAL, DEFAULT_ROOM_CONFIG, physicsAllowed, RATED_FORMATS, SERVER_CAPS, type ClientMsg, type LiveRoom, type RoomConfig, type ServerMsg, type SiteStatus } from '../src/net/protocol';
+import { coerceCaps, logoPath, decodeClientMsg, encodeMsg, BB3D_REFUSAL, DEFAULT_ROOM_CONFIG, physicsAllowed, RATED_FORMATS, SERVER_CAPS, type ClientMsg, type LiveRoom, type RoomConfig, type ServerMsg, type SiteStatus } from '../src/net/protocol';
 import { sanitizePlayer } from '../src/net/sanitize';
 import { stripUnentitledCosmetics } from '../src/cosmetics';
 import { authConfigured, emailGateRefusal, verifyAuthToken } from './auth';
@@ -3751,6 +3751,8 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         if (p?.role) client.player.role = p.role;
         // the worn badges and their counters (0048), on the same server-authored terms
         if (p?.badges?.length) client.player.badges = p.badges;
+        // the team logo (0906), as a path on THIS server — the bytes are fetched by the clients
+        if (p?.logoV) client.player.logo = logoPath(user.userId, p.logoV);
         client.earnedCosmetics = p?.cosmetics ?? [];
       }
       markAuthed(user.userId);

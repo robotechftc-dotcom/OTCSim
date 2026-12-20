@@ -27,6 +27,7 @@ import './ui/shell.css';
 // large, actively-edited cascade and these rules are additive.
 import './ui/tutorial.css';
 import './ui/otc.css';
+import './ui/otcAccount.css';
 
 // The inline script in index.html already stamped data-theme for the first paint.
 // This re-stamps from the same key and, when the pref is 'system', arms the

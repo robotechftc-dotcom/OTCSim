@@ -144,6 +144,34 @@ pessoas participem apenas dos regionais de seus estados". Regras puras em `src/n
   `OtcView`; o painel manda `me.states` além de `me.state`. Um servidor antigo não manda nada disso e
   o cliente novo se comporta como antes (sem filtro, botão de inscrição normal).
 
+## Login obrigatório, estado da equipe e vídeo da página inicial (2026-12-20)
+
+- **Login antes de tudo.** Sem login, o site mostra só o cartão "Entre para continuar"
+  (`src/ui/LoginWall.tsx`), inclusive no jogo e no lobby. Ficam abertas sem login: termos,
+  privacidade, download e as duas telas de retorno de e-mail (redefinir senha, verificar e-mail).
+  **Não bloqueia** quando: o build não tem auth (`VITE_NEON_AUTH_URL` vazio) ou servidor de jogo;
+  a página é de um servidor de LAN (`lanServerUrl()`); é uma atividade do Discord; ou a leitura da
+  sessão falhou (offline, o fallback do app desktop) — "sem como confirmar, não prende".
+- **Estado (UF) escolhido uma vez.** Depois do nome de usuário vem o `StateGate` (termos → nome →
+  estado, um dentro do outro). Grava `profiles.state` (0906) por `POST /api/user/state`, que só
+  aceita enquanto a coluna é nula (`setInitialState`, `server/db/repo.ts`). O perfil
+  (`GET /api/user/<id>`) traz `state`.
+- **Troca só por pedido.** No fim da seção de conta (página Perfil › Conta, painel "Estado da
+  equipe") a equipe pede a troca (novo UF + motivo opcional). Um pedido em análise por conta
+  (índice único parcial, 0907); dá para cancelar. O admin decide no console, aba **OTC**:
+  aprovar troca `profiles.state` na mesma transação; recusar não muda nada. Os dois avisam a
+  equipe pela caixa de avisos (0057, tipos `state.approved` / `state.rejected`, com a nota do
+  admin) e entram no `admin_audit` (`state.approve` / `state.reject`).
+  Rotas: `server/accountState.ts` (fora de `/api/admin/`, que o `index.ts` intercepta antes).
+- **Vídeo da página inicial.** O admin envia/substitui/remove na aba **OTC** do console; todo
+  mundo logado vê na home, abaixo do menu (`src/ui/HomeVideo.tsx`, `<video controls
+  preload="metadata" playsinline>`). Sem vídeo, a janela não aparece (o admin vê um aviso). O
+  arquivo vai para o disco do servidor (`MEDIA_DIR`), os metadados para `home_video` (0907).
+  Só .mp4/.webm (extensão, tipo e primeiros bytes), limite `HOME_VIDEO_MAX_MB` (500). O arquivo
+  é público (a tag `<video>` não manda token); a página só o mostra depois do login. **A VPS
+  precisa de um volume para `/data/media`**: ver `docs/deploy.md`, "Home-page video on the VPS".
+- Testes: `scripts/statedbtest.ts` (dentro de `npm run dbtest`).
+
 ## Subir o servidor (Fly, região gru)
 
 ```bash

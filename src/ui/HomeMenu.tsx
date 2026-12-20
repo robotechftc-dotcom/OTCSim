@@ -7,6 +7,7 @@ import { fetchGlobalStats, type GlobalStats } from '../net/api';
 import { railItems } from './NavRail';
 import { QueueCounts } from './QueueCounts';
 import { SponsorPresents } from './Sponsor';
+import { HomeVideo } from './HomeVideo';
 import type { ShellNav } from './AppShell';
 import { discordAvatarUrl, discordDisplayName, inDiscordActivity, type DiscordParticipant } from '../net/discordActivity';
 
@@ -27,6 +28,8 @@ export function HomeMenu({
   discord,
   onNav,
   onGame,
+  isAdmin = false,
+  onAdminVideo,
 }: {
   settings: GameSettings;
   /** the game server is configured — gates the live player counters */
@@ -37,6 +40,9 @@ export function HomeMenu({
   onNav: (n: ShellNav) => void;
   /** switch the selected game (DECODE / Chain Reaction) */
   onGame: (g: GameId) => void;
+  /** OTC: an admin sees the video window's empty state, with a way to the upload */
+  isAdmin?: boolean;
+  onAdminVideo?: () => void;
 }) {
   // only the games whose modules are registered AND whose season is visible on
   // this release channel are selectable; the switcher hides itself until there are
@@ -166,6 +172,9 @@ export function HomeMenu({
           </button>
         ))}
       </nav>
+
+      {/* OTC: the presentation video the admin uploads (Painel de controle › OTC) */}
+      <HomeVideo isAdmin={isAdmin} onConsole={onAdminVideo} />
 
       {stats && (
         <div className="ds-homestats">

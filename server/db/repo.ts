@@ -535,6 +535,9 @@ export interface PublicProfile {
   /** the account's TEAM NUMBER (0905): 1..99999, shown zero-padded ("00042"). Optional on the
    *  same "not asked / older server" terms as `supporter`; null for a row without one. */
   teamNumber?: number | null;
+  /** the account's STATE (UF, 0906): null until the player picks it after the first login.
+   *  Optional on the same "not asked / older server" terms as `teamNumber`. */
+  state?: string | null;
   /** the EQUIPPED BADGES and their counters (`profiles.equipped_badges`, 0048). Optional on
    *  the same "not asked / older server" terms as `supporter`/`role`. */
   badges?: EquippedBadge[];
@@ -665,11 +668,12 @@ export async function getProfile(userId: string): Promise<PublicProfile | null> 
     cosmetics: string[];
     equipped_badges: unknown;
     team_number: number | null;
+    state: string | null;
   }>(
     // the equipped badges (0048) ride along for the reason `badgeCols` gives: this is the one
     // profile read the room join already makes, and a roster that shows the status disc but
     // not the badges reads as the badges having been lost
-    `select handle, username, role, cosmetics, equipped_badges, team_number, ${SUPPORTER_COL} from profiles where user_id = $1`,
+    `select handle, username, role, cosmetics, equipped_badges, team_number, state, ${SUPPORTER_COL} from profiles where user_id = $1`,
     [userId],
   );
   return rows[0]
@@ -682,6 +686,7 @@ export async function getProfile(userId: string): Promise<PublicProfile | null> 
         badges: asEquipped(rows[0].equipped_badges),
         cosmetics: rows[0].cosmetics ?? [],
         teamNumber: rows[0].team_number ?? null,
+        state: rows[0].state ?? null,
       }
     : null;
 }
@@ -719,8 +724,9 @@ export async function getProfileByUsername(username: string): Promise<PublicProf
     supporter: boolean;
     role: string | null;
     team_number: number | null;
+    state: string | null;
   }>(
-    `select user_id, handle, username, role, team_number, ${SUPPORTER_COL} from profiles where username = $1`,
+    `select user_id, handle, username, role, team_number, state, ${SUPPORTER_COL} from profiles where username = $1`,
     [username],
   );
   const r = rows[0];
@@ -732,6 +738,7 @@ export async function getProfileByUsername(username: string): Promise<PublicProf
         supporter: !!r.supporter,
         role: asRole(r.role),
         teamNumber: r.team_number ?? null,
+        state: r.state ?? null,
       }
     : null;
 }
@@ -8009,4 +8016,217 @@ export async function replaceImportedAnalytics(
     }
     return { deleted: Number(gone[0]?.n ?? 0), inserted: rows.length, firstDay, lastDay };
   });
+}
+// ------------------------------------------------ OTC: the player's state (0906, 0907) ---
+
+/**
+ * THE PLAYER'S STATE (UF) IS SET ONCE BY THE PLAYER, THEN ONLY BY THE ADMIN.
+ *
+ * `setInitialState` is the player's own write, the gate after the first login: it lands only
+ * while `profiles.state` is still null (the `where state is null` IS the lock, so two tabs
+ * racing the gate cannot both win with different answers). Asking again for the state already
+ * stored is a no-op success, so a double click or a retried request is not an error. Any other
+ * value once one is set is `locked`: the change goes through `requestStateChange` and an admin.
+ *
+ * The UF must already be clean (`cleanUf`, src/net/otcPanel.ts) — the route checks it. The
+ * profile row must exist (the route calls `ensureProfile` first); without one this answers
+ * `missing`.
+ */
+export type InitialStateResult = { ok: true; state: string } | { ok: false; reason: 'locked' | 'missing'; state: string | null };
+
+export async function setInitialState(userId: string, uf: string): Promise<InitialStateResult> {
+  const set = await q<{ state: string }>(
+    'update profiles set state = $2 where user_id = $1 and state is null returning state',
+    [userId, uf],
+  );
+  if (set.length) return { ok: true, state: set[0].state };
+  const cur = await q<{ state: string | null }>('select state from profiles where user_id = $1', [userId]);
+  if (!cur.length) return { ok: false, reason: 'missing', state: null };
+  if (cur[0].state === uf) return { ok: true, state: uf };
+  return { ok: false, reason: 'locked', state: cur[0].state };
+}
+
+/** one state change request, as the player and the admin console both read it */
+export interface StateRequestRow {
+  id: string;
+  userId: string;
+  fromState: string | null;
+  toState: string;
+  reason: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  /** who asked, for the console (null on the player's own read) */
+  handle?: string | null;
+  username?: string | null;
+  teamNumber?: number | null;
+  /** the account's state NOW — differs from `fromState` if it changed since the request */
+  currentState?: string | null;
+}
+
+/** a reason or a decision note: trimmed, control characters out, capped, null when empty */
+export const STATE_REQUEST_TEXT_MAX = 300;
+export function cleanStateRequestText(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  // eslint-disable-next-line no-control-regex
+  const s = raw.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, STATE_REQUEST_TEXT_MAX).trim();
+  return s || null;
+}
+
+const STATE_REQ_COLS = `r.id::text as id, r.user_id as "userId", r.from_state as "fromState", r.to_state as "toState",
+  r.reason, r.status, r.created_at as "createdAt", r.decided_at as "decidedAt", r.decision_note as "decisionNote"`;
+
+export type StateRequestResult =
+  | { ok: true; request: StateRequestRow }
+  | { ok: false; reason: 'no_state' | 'same' | 'pending' | 'missing' };
+
+/**
+ * File a change request. Refused when the account has no state yet (that is the gate's job,
+ * not a request), when it asks for the state it already has, and while another request of the
+ * same account is pending — the partial unique index enforces that last one, so two requests
+ * filed at once cannot both land.
+ */
+export async function requestStateChange(userId: string, toUf: string, reason: string | null): Promise<StateRequestResult> {
+  const cur = await q<{ state: string | null }>('select state from profiles where user_id = $1', [userId]);
+  if (!cur.length) return { ok: false, reason: 'missing' };
+  if (!cur[0].state) return { ok: false, reason: 'no_state' };
+  if (cur[0].state === toUf) return { ok: false, reason: 'same' };
+  try {
+    const rows = await q<StateRequestRow>(
+      `insert into state_change_requests as r (user_id, from_state, to_state, reason)
+       values ($1, $2, $3, $4) returning ${STATE_REQ_COLS}`,
+      [userId, cur[0].state, toUf, reason],
+    );
+    return { ok: true, request: rows[0] };
+  } catch (e) {
+    if ((e as { code?: string }).code === '23505') return { ok: false, reason: 'pending' };
+    throw e;
+  }
+}
+
+/** withdraw your own pending request. True when there was one to withdraw. */
+export async function cancelStateRequest(userId: string): Promise<boolean> {
+  const rows = await q<{ id: string }>(
+    `delete from state_change_requests where user_id = $1 and status = 'pending' returning id`,
+    [userId],
+  );
+  return rows.length > 0;
+}
+
+/** the account's state and its LATEST request (pending or decided), for the account page */
+export async function myStateInfo(userId: string): Promise<{ state: string | null; request: StateRequestRow | null }> {
+  const [p, r] = await Promise.all([
+    q<{ state: string | null }>('select state from profiles where user_id = $1', [userId]),
+    q<StateRequestRow>(
+      `select ${STATE_REQ_COLS} from state_change_requests r where r.user_id = $1 order by r.created_at desc, r.id desc limit 1`,
+      [userId],
+    ),
+  ]);
+  return { state: p[0]?.state ?? null, request: r[0] ?? null };
+}
+
+/**
+ * The console's list: pending requests oldest first (the queue), or the recently decided ones
+ * newest first (the history). Capped in the data layer like every admin list.
+ */
+export async function listStateRequests(status: 'pending' | 'decided', limit = 100): Promise<StateRequestRow[]> {
+  const n = Math.max(1, Math.min(200, Math.floor(limit)));
+  return q<StateRequestRow>(
+    `select ${STATE_REQ_COLS}, p.handle, p.username, p.team_number as "teamNumber", p.state as "currentState"
+       from state_change_requests r join profiles p on p.user_id = r.user_id
+      where ${status === 'pending' ? "r.status = 'pending'" : "r.status <> 'pending'"}
+      order by ${status === 'pending' ? 'r.created_at asc, r.id asc' : 'r.decided_at desc nulls last, r.id desc'}
+      limit $1`,
+    [n],
+  );
+}
+
+export type StateDecisionResult =
+  | { ok: true; request: StateRequestRow }
+  | { ok: false; reason: 'not_found' | 'decided' };
+
+/**
+ * APPROVE or REJECT one pending request, in one transaction: the request row is locked, an
+ * approval writes `profiles.state`, and the player is told through the notice inbox (0057,
+ * kinds `state.approved` / `state.rejected`) with the admin's note as the message. A request
+ * already decided (by another admin a second earlier) is refused, never decided twice.
+ */
+export async function decideStateRequest(
+  id: string,
+  adminId: string,
+  approve: boolean,
+  note: string | null,
+): Promise<StateDecisionResult> {
+  if (!/^\d{1,18}$/.test(id)) return { ok: false, reason: 'not_found' };
+  return tx<StateDecisionResult>(async (query) => {
+    const cur = await query<{ status: string }>(
+      'select status from state_change_requests where id = $1::bigint for update',
+      [id],
+    );
+    if (!cur.length) return { ok: false, reason: 'not_found' };
+    if (cur[0].status !== 'pending') return { ok: false, reason: 'decided' };
+    const rows = await query<StateRequestRow>(
+      `update state_change_requests r
+          set status = $2, decided_at = now(), decided_by = $3, decision_note = $4
+        where r.id = $1::bigint
+        returning ${STATE_REQ_COLS}`,
+      [id, approve ? 'approved' : 'rejected', adminId, note],
+    );
+    const req = rows[0];
+    if (approve) await query('update profiles set state = $2 where user_id = $1', [req.userId, req.toState]);
+    await addNotices(
+      [
+        {
+          userId: req.userId,
+          kind: approve ? 'state.approved' : 'state.rejected',
+          data: { from: req.fromState, to: req.toState },
+          message: note,
+        },
+      ],
+      query,
+    );
+    return { ok: true, request: req };
+  });
+}
+
+// ------------------------------------------------------- OTC: the home-page video (0907) ---
+
+/** the home video's metadata; the bytes are on disk (`server/homeVideo.ts`) */
+export interface HomeVideoRow {
+  file: string;
+  origName: string | null;
+  mime: string;
+  sizeBytes: number;
+  uploadedBy: string | null;
+  updatedAt: string;
+}
+
+export async function getHomeVideo(): Promise<HomeVideoRow | null> {
+  const rows = await q<HomeVideoRow & { sizeBytes: string | number }>(
+    `select file, orig_name as "origName", mime, size_bytes as "sizeBytes", uploaded_by as "uploadedBy", updated_at as "updatedAt"
+       from home_video where id = 1`,
+  );
+  return rows[0] ? { ...rows[0], sizeBytes: Number(rows[0].sizeBytes) } : null;
+}
+
+/** store the new video's metadata; returns the PREVIOUS file name (to delete from disk) */
+export async function setHomeVideo(v: Omit<HomeVideoRow, 'updatedAt'>): Promise<string | null> {
+  return tx(async (query) => {
+    const prev = await query<{ file: string }>('select file from home_video where id = 1 for update');
+    await query(
+      `insert into home_video (id, file, orig_name, mime, size_bytes, uploaded_by, updated_at)
+       values (1, $1, $2, $3, $4, $5, now())
+       on conflict (id) do update set file = excluded.file, orig_name = excluded.orig_name, mime = excluded.mime,
+         size_bytes = excluded.size_bytes, uploaded_by = excluded.uploaded_by, updated_at = now()`,
+      [v.file, v.origName, v.mime, v.sizeBytes, v.uploadedBy],
+    );
+    return prev[0]?.file ?? null;
+  });
+}
+
+/** remove the video; returns the file name that was stored (to delete from disk), or null */
+export async function clearHomeVideo(): Promise<string | null> {
+  const rows = await q<{ file: string }>('delete from home_video where id = 1 returning file');
+  return rows[0]?.file ?? null;
 }

@@ -25,8 +25,13 @@ export interface OtcListMe {
   signedIn: boolean;
   admin: boolean;
   team: OtcAccountTeam | null;
-  /** the state panel is open to this account (a roster operator, or Robotech); absent from an older server */
-  panel?: { state: string | null } | null;
+  /**
+   * the state panel is open to this account (a roster operator, or Robotech); absent from an
+   * older server. `states` (0908) is absent from a server older than operator state lists.
+   */
+  panel?: { state: string | null; states?: string[] } | null;
+  /** this account's state (`profiles.state`, a UF; null = not chosen); absent from an older server */
+  state?: string | null;
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {

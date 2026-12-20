@@ -16,6 +16,7 @@ import type { OtcRegStatus } from '../net/otcTournament';
 import { Select } from './Select';
 import { saveBlob } from './saveBlob';
 import { STATUS_LABEL, dateTime, kindLabel } from './otcLabels';
+import { statesOf, statesText } from '../net/otcStates';
 import { onUserActive, userIdle } from './userActivity';
 
 /**
@@ -100,7 +101,8 @@ export function OperatorPanel({ onOpen, onList }: { onOpen: (id: string) => void
     };
   }, [load]);
 
-  const state = stateName(data?.me.state);
+  // an operator may run several states (0908); an older server reports one
+  const state = statesText(statesOf(data?.me));
   const title = state ? `Painel estadual — ${state}` : 'Painel estadual';
 
   if (!data) {
@@ -757,7 +759,7 @@ function Reports({ p }: { p: OtcPanelData }) {
 // ---------------------------------------------------------------------------------------
 
 function Settings({ data }: { data: OtcPanelResponse }) {
-  const state = stateName(data.me.state);
+  const states = statesOf(data.me);
   return (
     <div className="ds-panel">
       <div className="ds-panel-h">
@@ -767,15 +769,15 @@ function Settings({ data }: { data: OtcPanelResponse }) {
         <dl className="otc-dl">
           <dt>Conta</dt>
           <dd>{data.me.name}</dd>
-          <dt>Estado</dt>
-          <dd>{state ? `${state} (${data.me.state})` : 'Não definido'}</dd>
+          <dt>{states.length > 1 ? 'Estados' : 'Estado'}</dt>
+          <dd>{states.length ? states.map((uf) => `${stateName(uf) ?? uf} (${uf})`).join(', ') : 'Não definido'}</dd>
           <dt>Torneios que você opera</dt>
           <dd>{data.panel.tournaments.length}</dd>
         </dl>
         <p className="ds-hint">
           {data.me.admin
-            ? 'A Robotech vê todos os torneios. O estado de cada operadora é definido em Operadoras cadastradas, na página de torneios.'
-            : 'O estado e os torneios que você opera são definidos pela Robotech. Para mudar, fale com ela.'}
+            ? 'A Robotech vê todos os torneios. Os estados de cada operadora são definidos em Operadoras cadastradas, na página de torneios.'
+            : 'Seus estados e os torneios que você opera são definidos pela Robotech. Para mudar, fale com ela.'}
         </p>
       </div>
     </div>

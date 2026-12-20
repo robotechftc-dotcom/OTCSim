@@ -413,6 +413,112 @@ async function main(): Promise<void> {
     check('announce: another operator does not', (await getAs('ref', '/api/otc/painel')).code === 403);
   }
 
+  // ---- regionals by state (0906 profiles.state, 0908 operator states) ----
+  {
+    const getAs = async (who: string | null, path: string): Promise<{ code: number; body: any }> => {
+      let code = 0;
+      let body: any = null;
+      otc.setOtcCallerForTest(() => (who ? as(who) : null));
+      await otc.handleOtcApi(req(), new URL(`http://x${path}`), (c, b) => ((code = c), (body = b)), async () => '');
+      otc.setOtcCallerForTest(null);
+      return { code, body };
+    };
+    type RosterRow = { userId: string; state: string | null; states: string[] };
+    // operator states: Robotech only, validated, several per operator, the first kept in `state`
+    check('opstates: only Robotech assigns them', (await err('op', { op: 'setRosterStates', userId: 'op', states: ['SE'] })).includes('permissão'));
+    check('opstates: an invalid UF is refused', (await err('robotech', { op: 'setRosterStates', userId: 'op', states: ['SE', 'XX'] })).includes('Estado'));
+    let rs = (await ok('robotech', { op: 'setRosterStates', userId: 'op', states: ['se', 'AL'] })).operators as RosterRow[];
+    const opRow = rs.find((x) => x.userId === 'op');
+    check('opstates: several states, in BR_STATES order, first mirrored in state', opRow?.states.join() === 'AL,SE' && opRow.state === 'AL', opRow);
+    rs = (await ok('robotech', { op: 'addRosterOperator', username: '@ref', states: ['BA'] })).operators as RosterRow[];
+    check('opstates: added with a list of states', rs.find((x) => x.userId === 'ref')?.states.join() === 'BA', rs);
+    rs = (await ok('robotech', { op: 'addRosterOperator', username: '@ref' })).operators as RosterRow[];
+    check('opstates: re-adding with none keeps them', rs.find((x) => x.userId === 'ref')?.states.join() === 'BA', rs);
+    rs = (await ok('robotech', { op: 'setRosterState', userId: 'ref', state: 'PE' })).operators as RosterRow[];
+    check('opstates: an older client\'s setRosterState replaces the list with one', rs.find((x) => x.userId === 'ref')?.states.join() === 'PE', rs);
+    await ok('robotech', { op: 'setRosterStates', userId: 'ref', states: ['BA'] });
+    const pnl = await getAs('op', '/api/otc/painel');
+    check('opstates: the panel is titled by all her states', pnl.body.me.states?.join() === 'AL,SE' && pnl.body.me.state === 'AL', pnl.body.me);
+    // the migration's backfill: a 0904 row (one state, empty list) gains it; running it again changes nothing
+    await db.query(`insert into profiles (user_id, handle, username) values ('velha', 'velha', 'velha')`);
+    await db.query(`insert into otc_operator_roster (owner_id, operator_id, state) values ('robotech', 'velha', 'RN')`);
+    const fs = await import('node:fs');
+    const sql = fs.readFileSync(new URL('../server/db/migrations/0908_otc_operator_states.sql', import.meta.url), 'utf8');
+    await db.exec(sql);
+    await db.exec(sql);
+    rs = (await ok('robotech', { op: 'operatorRoster' })).operators as RosterRow[];
+    check('opstates: 0908 backfills a single-state row, idempotently', rs.find((x) => x.userId === 'velha')?.states.join() === 'RN', rs);
+    await ok('robotech', { op: 'removeRosterOperator', userId: 'velha' });
+
+    // team accounts with a state, without one
+    for (const [u, st] of [['se1', 'SE'], ['se2', 'SE'], ['al1', 'AL'], ['nul1', null]] as const) {
+      await db.query('insert into profiles (user_id, handle, username, state) values ($1, $1, $1, $2)', [u, st]);
+    }
+
+    // a regional is created with a state; an invalid one and an operator of another state are refused
+    check('regstate: an invalid state is refused', (await err('robotech', { op: 'create', name: 'X', type: 'regional-amistoso', season: '2026-27', state: 'ZZ' })).includes('Estado do regional'));
+    const offState = await err('robotech', { op: 'create', name: 'X', type: 'regional-amistoso', season: '2026-27', state: 'SE', operatorIds: ['ref'] });
+    check('regstate: an operator of another state cannot be named', offState.includes('@ref opera Bahia') && offState.includes('Sergipe (SE)'), offState);
+    const rv = (await ok('robotech', { op: 'create', name: 'Regional SE', type: 'regional-oficial', season: '2030-31', state: 'se', operatorIds: ['op'] })) as OtcView;
+    const rid = rv.tournament.id;
+    check('regstate: created with its state, as a UF', rv.tournament.state === 'SE', rv.tournament.state);
+    check('regstate: setOperators refuses another state\'s operator', (await err('robotech', { op: 'setOperators', id: rid, userIds: ['op', 'ref'] })).includes('@ref opera Bahia'));
+    await ok('op', { op: 'setRegistration', id: rid, open: true });
+
+    // registration: same state in, another state and no state out
+    const reg1 = (await ok('se1', { op: 'register', id: rid })) as OtcView;
+    check('regstate: an account of the state registers', reg1.me?.registration?.status === 'pending' && reg1.me?.state === 'SE', reg1.me);
+    const alErr = await err('al1', { op: 'register', id: rid });
+    check('regstate: an account of another state is refused', alErr.includes('só para equipes de Sergipe (SE)') && alErr.includes('Alagoas (AL)'), alErr);
+    const nulErr = await err('nul1', { op: 'register', id: rid });
+    check('regstate: an account with no state is told to choose it', nulErr.includes('Escolha o estado'), nulErr);
+    const docRegs = (await db.query<{ n: number }>(`select jsonb_array_length(doc->'registrations')::int as n from otc_tournaments where id = $1`, [rid])).rows[0].n;
+    check('regstate: nothing was written for the refused ones', docRegs === 1, docRegs);
+    // approval re-checks (a registration that predates the state, or a state that changed)
+    await db.query(`update otc_tournaments set doc = jsonb_set(doc, '{registrations}', doc->'registrations' || $2::jsonb) where id = $1`, [
+      rid,
+      JSON.stringify([{ userId: 'al1', number: 77001, name: 'al1', status: 'pending', at: 'x' }]),
+    ]);
+    const apErr = await err('op', { op: 'approve', id: rid, userId: 'al1' });
+    check('regstate: approve re-checks the state', apErr.startsWith('A equipe 77001 (al1) é de Alagoas'), apErr);
+    check('regstate: approve passes for the state', ((await ok('op', { op: 'approve', id: rid, userId: 'se1' })) as OtcView).tournament.teams.length === 1);
+    check('regstate: Robotech adding directly re-checks it', (await err('robotech', { op: 'addTeam', id: rid, username: '@nul1' })).includes('ainda não escolheu o estado'));
+    check('regstate: Robotech adds an account of the state', ((await ok('robotech', { op: 'addTeam', id: rid, username: '@se2' })) as OtcView).tournament.teams.length === 2);
+
+    // the account's state is in the views, the regional's state in the list
+    const det = await getAs('al1', `/api/otc/${rid}`);
+    check('regstate: the tournament view tells the account its state', det.body.me.state === 'AL' && det.body.tournament.state === 'SE', det.body.me);
+    const lst = await getAs('se1', '/api/otc');
+    check('regstate: the list carries each regional\'s state and the account\'s', lst.body.me.state === 'SE' && (lst.body.tournaments as OtcSummary[]).find((x) => x.id === rid)?.state === 'SE');
+
+    // Robotech changes the state; only Robotech; never on the Nacional; operators must fit
+    check('regstate: an operator cannot change it', (await err('op', { op: 'setState', id: rid, state: 'AL' })).includes('permissão'));
+    check('regstate: an empty state is refused', (await err('robotech', { op: 'setState', id: rid, state: '' })).includes('Escolha o estado'));
+    check('regstate: a state her operators do not run is refused', (await err('robotech', { op: 'setState', id: rid, state: 'BA' })).includes('@op opera'));
+    const moved = (await ok('robotech', { op: 'setState', id: rid, state: 'AL' })) as OtcView;
+    check('regstate: Robotech changes it', moved.tournament.state === 'AL');
+    check('regstate: the new state is what counts', (await err('se1', { op: 'withdraw', id: rid })) === '' && (await err('se1', { op: 'register', id: rid })).includes('Alagoas (AL)'));
+    // the official limit still applies on top (al1 is in no other official regional of 2030-31)
+    check('regstate: after the change an account of the new state registers', ((await ok('al1', { op: 'register', id: rid })) as OtcView).me?.registration?.userId === 'al1');
+
+    // the Nacional is open to every state and has none
+    const nacS = (await ok('robotech', { op: 'create', name: 'Nacional 30', type: 'nacional-oficial', season: '2030-31', state: 'SE', operatorIds: ['ref'] })) as OtcView;
+    check('regstate: the Nacional has no state, whatever was sent', !nacS.tournament.state, nacS.tournament.state);
+    check('regstate: the Nacional takes operators of any state', nacS.tournament.operators[0]?.userId === 'ref');
+    check('regstate: the Nacional\'s state cannot be set', (await err('robotech', { op: 'setState', id: nacS.tournament.id, state: 'SE' })).includes('todos os estados'));
+    check('regstate: the Nacional takes an account of any state', ((await ok('robotech', { op: 'addTeam', id: nacS.tournament.id, username: '@nul1' })) as OtcView).tournament.teams.length === 1);
+
+    // a regional without a state (an older client, or written before 0908) stays open to all
+    const old = (await ok('robotech', { op: 'create', name: 'Sem estado', kind: 'regional', season: '2030-31', operators: '@ref' })) as OtcView;
+    check('regstate: an older client creates a regional with no state', !old.tournament.state);
+    await ok('ref', { op: 'setRegistration', id: old.tournament.id, open: true });
+    check('regstate: a stateless regional takes another state', !!(await ok('nul1', { op: 'register', id: old.tournament.id })) && !!(await ok('al1', { op: 'register', id: old.tournament.id })));
+    // and a stored document that predates the field entirely
+    await db.query(`update otc_tournaments set doc = doc - 'state' where id = $1`, [rid]);
+    check('regstate: a document without the field is open', !!(await ok('nul1', { op: 'register', id: rid })));
+    for (const x of [rid, nacS.tournament.id, old.tournament.id]) await ok('robotech', { op: 'delete', id: x });
+  }
+
   // ---- deleting ----
   check('delete: only Robotech', (await err('op', { op: 'delete', id })).includes('permissão'));
   await ok('robotech', { op: 'delete', id });

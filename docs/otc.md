@@ -89,8 +89,9 @@ oficial** (`official` no documento; os torneios criados antes disso não têm o 
 
 `/torneio/painel` (botão "Abrir painel" na página de torneios). Abre para quem está na lista de
 **Operadoras cadastradas** de algum organizador, e para a Robotech (que vê todos os torneios).
-Cada operadora tem um **estado** (UF), escolhido pela Robotech na lista (migração `0904`,
-coluna `state` em `otc_operator_roster`); o título do painel é "Painel estadual — <estado>".
+Cada operadora tem um ou mais **estados** (UF), escolhidos pela Robotech na lista (migração `0904`,
+coluna `state`; desde a `0908`, a lista `states`); o título do painel é "Painel estadual — <estados>"
+("Alagoas e Sergipe"). Ver "Regionais por estado", abaixo.
 
 O painel cobre os torneios em que a conta é operadora. Seções (submenu lateral, o mesmo de
 Configurar): **Dashboard** (equipes cadastradas, inscrições aprovadas, em análise, competidores,
@@ -105,6 +106,43 @@ com torneios, V-D-E e melhor colocação), **Inscrições** (aprovar/recusar com
   aprovada) como aviso `otc.announce` (`player_notices`, 0057); o histórico fica em
   `otc_announcements` (0904). Op `announce { tournamentId?, message }`.
 - "Competidores" = pessoas distintas que pilotaram numa partida confirmada (nomes do resultado).
+
+## Regionais por estado (2026-12-20)
+
+Pedido do dono: "o administrador designa estados específicos a operadores e regionais, para que as
+pessoas participem apenas dos regionais de seus estados". Regras puras em `src/net/otcStates.ts`
+(testadas em `otcsmoke.ts`), aplicadas no servidor (`server/otc.ts`) e testadas em `otcdbtest.ts`
+("opstates:", "regstate:").
+
+- **Estado da conta** = `profiles.state` (migração `0906`, escolhido no portão do primeiro login, que
+  é outro trabalho). Null = não escolheu.
+- **Estado do regional** = `state` no documento do torneio (UF). A Robotech escolhe ao criar (campo
+  obrigatório no cliente para regional amistoso e oficial) e muda no painel "Robotech" da página do
+  torneio (op `setState { id, state }`, só admin). **O Nacional nunca tem estado**: aberto a todos.
+- **Regional sem estado** (criado antes disso, ou por um cliente antigo que não manda `state`):
+  **aberto a todos os estados**. A Robotech vê "sem estado" na lista e um aviso no painel para
+  escolher um; os outros veem "aberto a todos os estados".
+- **Inscrição:** na inscrição, na aprovação e na entrada direta pela Robotech (`addTeam`), dentro da
+  transação do `mutate` (igual ao limite de um regional oficial), o servidor recusa uma conta de
+  outro estado ("Este regional é só para equipes de Sergipe (SE). Sua conta é de Alagoas (AL)…") e uma
+  conta sem estado ("…Escolha o estado da sua conta para se inscrever"). Se a Robotech muda o estado
+  de um regional, quem já estava fica (a operadora pode remover); daí em diante vale o novo estado,
+  inclusive na aprovação de inscrições pendentes.
+- **Operadoras:** uma operadora tem uma LISTA de estados (`otc_operator_roster.states`, `0908`; a
+  coluna `state` da `0904` continua gravada com o primeiro, para cliente/servidor antigo). Se a conta
+  está na lista de mais de um organizador, vale a união. Ela só pode ser nomeada (criar torneio,
+  `setOperators`) para regionais de um dos seus estados, e a Robotech não muda o estado de um
+  regional para um que as operadoras dele não operam. **Operadora sem estado** (cadastrada antes)
+  não tem restrição. O seletor de operadoras, ao criar e no painel Robotech, mostra só as do estado
+  escolhido (e as sem estado). Ops: `setRosterStates { userId, states[] }` (nova),
+  `addRosterOperator` aceita `states[]` ou `state`, `setRosterState` (antiga) troca a lista por um.
+- **Lista de torneios:** cada torneio mostra o estado. Uma conta com estado abre em "Meu estado (UF)"
+  (regionais do estado, regionais sem estado e o Nacional), com a opção "Todos os estados"; a Robotech
+  abre em todos. Na página de um regional de outro estado, o botão "Inscrever" some e aparece o motivo.
+- **Painel estadual:** continua cobrindo os torneios que a conta opera; o título lista os estados dela.
+- **Compatibilidade:** `GET /api/otc` manda `me.state` e `state` em cada torneio; `me.state` no
+  `OtcView`; o painel manda `me.states` além de `me.state`. Um servidor antigo não manda nada disso e
+  o cliente novo se comporta como antes (sem filtro, botão de inscrição normal).
 
 ## Subir o servidor (Fly, região gru)
 
@@ -130,7 +168,8 @@ Neon Auth>`. O `vercel.json` do DSIM só publica as branches `main` e `alpha`.
 |---|---|
 | `src/net/otcTournament.ts` | todas as regras, puras (inscrição, sorteio, cartões, ranking, eliminatórias) |
 | `server/otc.ts` | permissões, banco (um documento JSON por torneio), API `/api/otc…`, admissão na sala, resultado do fim da partida |
-| `server/db/migrations/0900_*.sql` … `0903_*.sql` | torneios, códigos de sala, equipe de cada conta, lista de operadoras do organizador (0902), data de revelação do Nacional (0903) |
+| `server/db/migrations/0900_*.sql` … `0908_*.sql` | torneios, códigos de sala, equipe de cada conta, lista de operadoras do organizador (0902), data de revelação do Nacional (0903), estado e comunicados das operadoras (0904), número da equipe (0905), estado da conta (0906), lista de estados da operadora (0908) |
+| `src/net/otcStates.ts` | regionais por estado: quem entra em qual regional, quem opera qual (puro) |
 | `server/room.ts` | política OTC na sala: aliança fixa, sem bot, só o árbitro inicia/encerra, números do ranking |
 | `server/index.ts` | admissão na entrada da sala e ponte para os controles do árbitro |
 | `server/regions.ts` | `DEPLOY_REGIONS` configurável por variável de ambiente |

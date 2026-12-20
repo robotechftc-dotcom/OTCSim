@@ -45,6 +45,8 @@ async function main(): Promise<void> {
   const as = (u: string) => ({ userId: u, name: u, admin: u === 'robotech' });
   // every account is a team numbered at creation (0905); the dev accounts get FTC-looking numbers
   for (let i = 1; i <= 12; i++) await db.query('update profiles set team_number = $2 where user_id = $1', [`equipe${i}`, 30000 + i]);
+  // regionals by state (0906/0908): equipe1–6 are from Sergipe, 7–10 from Alagoas, 11–12 chose none
+  for (let i = 1; i <= 10; i++) await db.query('update profiles set state = $2 where user_id = $1', [`equipe${i}`, i <= 6 ? 'SE' : 'AL']);
   otc.setOtcCallerForTest(() => as(current));
 
   const cors = {

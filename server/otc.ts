@@ -12,6 +12,10 @@
  *                       starts, aborts, confirms and replays matches.
  *   team              — one account per team (its number from creation, its name the account's @username): applies, plays.
  *
+ * REGIONALS BY STATE (0908, src/net/otcStates.ts): Robotech gives each regional a state and
+ * each roster operator a list of states; a team account (`profiles.state`) enters only the
+ * regionals of its state, and an operator is named only to regionals of hers.
+ *
  * Storage: one JSON document per tournament (0900), changed only under a row lock; the room
  * codes it minted in `otc_codes`; the account's team is `profiles.team_number` + `handle` (0905).
  *
@@ -64,6 +68,7 @@ import {
   type OtcTournament,
 } from '../src/net/otcTournament';
 import { cleanAnnouncement, cleanUf, operatorPanel, type OtcAnnouncement, type OtcPanelResponse } from '../src/net/otcPanel';
+import { cleanUfList, operatorStateRefusal, teamStateRefusal, tournamentState } from '../src/net/otcStates';
 import type { Alliance } from '../src/types';
 import type { MatchOutcome } from './room';
 
@@ -209,6 +214,66 @@ async function assertNoOtherOfficial(
   }
 }
 
+/**
+ * REGIONALS BY STATE (owner, 2026-12-20): a regional with a state admits only team accounts of
+ * that state (`profiles.state`, 0906). Read inside the writing transaction, like the official
+ * limit above, so a regional whose state Robotech just changed is judged by the new one. The
+ * Nacional and a regional with no state (written before this) are open to every state.
+ */
+async function assertTeamState(
+  query: Query,
+  t: OtcTournament,
+  userId: string,
+  who: 'self' | { number: number; name: string },
+): Promise<void> {
+  if (!tournamentState(t)) return;
+  const rows = await query<{ state: string | null }>('select state from profiles where user_id = $1', [userId]);
+  const refusal = teamStateRefusal(t, rows[0]?.state ?? null, who);
+  if (refusal) throw new OtcError(refusal);
+}
+
+/** the account's state (`profiles.state`, 0906), or null */
+async function accountState(userId: string): Promise<string | null> {
+  const rows = await q<{ state: string | null }>('select state from profiles where user_id = $1', [userId]);
+  return cleanUf(rows[0]?.state ?? null);
+}
+
+/**
+ * Each operator's states, the UNION of her roster entries across organizers (0908). An account
+ * on no roster, or whose entries have no state, maps to [] = not restricted.
+ */
+async function operatorStates(ids: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>(ids.map((id) => [id, []]));
+  if (!ids.length) return out;
+  const rows = await q<{ operator_id: string; states: string[] | null }>(
+    'select operator_id, states from otc_operator_roster where operator_id = any($1)',
+    [ids],
+  );
+  for (const r of rows) {
+    const cur = out.get(r.operator_id) ?? [];
+    out.set(r.operator_id, cleanUfList([...cur, ...(r.states ?? [])]) ?? cur);
+  }
+  return out;
+}
+
+/** refuse naming an operator to a regional outside her states */
+async function assertOperatorStates(t: Pick<OtcTournament, 'kind' | 'state'>, people: OtcPerson[]): Promise<void> {
+  if (!tournamentState(t)) return;
+  const states = await operatorStates(people.map((p) => p.userId));
+  for (const p of people) {
+    const refusal = operatorStateRefusal(t, { name: p.name, states: states.get(p.userId) ?? [] });
+    if (refusal) throw new OtcError(refusal);
+  }
+}
+
+/** a regional's state from a request: null for "none sent" (an older client), else a valid UF or an error */
+function regionalStateOf(raw: unknown): string | null {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const uf = cleanUf(raw);
+  if (!uf) throw new OtcError('Estado do regional inválido.');
+  return uf;
+}
+
 async function revealAtOf(season: string): Promise<string | null> {
   const rows = await q<{ reveal_at: Date | string }>('select reveal_at from otc_nacional_reveal where season = $1', [season]);
   if (!rows[0]) return null;
@@ -321,7 +386,7 @@ const isOperator = (t: OtcTournament, c: Caller | null): boolean =>
 const isReferee = (t: OtcTournament, c: Caller | null): boolean =>
   isOperator(t, c) || (!!c && t.referees.some((p) => p.userId === c.userId));
 
-function meOf(t: OtcTournament, c: Caller | null): OtcMe {
+function meOf(t: OtcTournament, c: Caller | null, state?: string | null): OtcMe {
   return {
     signedIn: !!c,
     admin: !!c?.admin,
@@ -329,6 +394,7 @@ function meOf(t: OtcTournament, c: Caller | null): OtcMe {
     referee: isReferee(t, c),
     team: c ? (teamOfUser(t, c.userId) ?? null) : null,
     registration: c ? (t.registrations.find((r) => r.userId === c.userId) ?? null) : null,
+    state: state ?? null,
   };
 }
 
@@ -372,41 +438,58 @@ async function peopleByIds(raw: unknown): Promise<OtcPerson[]> {
   });
 }
 
-/** a roster operator: the account and the state she runs (0904; null = not set) */
-type RosterOperator = OtcPerson & { state: string | null };
+/**
+ * A roster operator: the account and the states she runs (0908; [] = none set). `state` is the
+ * first of them, for an older client that shows one (0904).
+ */
+type RosterOperator = OtcPerson & { state: string | null; states: string[] };
 
 /** the organizer's registered operators (0902), oldest first */
 async function operatorRoster(ownerId: string): Promise<RosterOperator[]> {
-  const rows = await q<{ user_id: string; username: string | null; handle: string; state: string | null }>(
-    `select p.user_id, p.username, p.handle, r.state
+  const rows = await q<{ user_id: string; username: string | null; handle: string; states: string[] | null }>(
+    `select p.user_id, p.username, p.handle, r.states
        from otc_operator_roster r join profiles p on p.user_id = r.operator_id
       where r.owner_id = $1
       order by r.added_at, p.user_id
       limit 100`,
     [ownerId],
   );
-  return rows.map((r) => ({ ...personOfRow(r), state: r.state }));
+  return rows.map((r) => {
+    const states = cleanUfList(r.states ?? []) ?? [];
+    return { ...personOfRow(r), state: states[0] ?? null, states };
+  });
+}
+
+/** write one roster entry's states (and the 0904 `state` column, as the first of them) */
+async function setRosterStates(ownerId: string, operatorId: string, states: string[]): Promise<void> {
+  await q('update otc_operator_roster set states = $3, state = $4 where owner_id = $1 and operator_id = $2', [
+    ownerId,
+    operatorId,
+    states,
+    states[0] ?? null,
+  ]);
 }
 
 /**
- * Is this account a STATE OPERATOR (on any organizer's roster), and which state? The most
- * recently registered entry with a state wins. Null when it is on no roster.
+ * Is this account a STATE OPERATOR (on any organizer's roster), and which states? The union of
+ * her entries (0908), in BR_STATES order; `state` is the first, for an older client. Null when
+ * it is on no roster.
  */
-async function stateOperatorOf(userId: string): Promise<{ state: string | null } | null> {
-  const rows = await q<{ state: string | null }>(
-    `select state from otc_operator_roster where operator_id = $1
-      order by (state is null), added_at desc limit 1`,
-    [userId],
-  );
-  return rows.length ? { state: rows[0].state } : null;
+async function stateOperatorOf(userId: string): Promise<PanelAccess | null> {
+  const rows = await q<{ states: string[] | null }>('select states from otc_operator_roster where operator_id = $1', [userId]);
+  if (!rows.length) return null;
+  const states = cleanUfList(rows.flatMap((r) => r.states ?? [])) ?? [];
+  return { state: states[0] ?? null, states };
 }
 
+type PanelAccess = { state: string | null; states: string[] };
+
 /** who may open the state panel: Robotech, or an operator on a roster */
-async function panelAccess(c: Caller | null): Promise<{ state: string | null } | null> {
+async function panelAccess(c: Caller | null): Promise<PanelAccess | null> {
   if (!c) return null;
   const s = await stateOperatorOf(c.userId);
   if (s) return s;
-  return c.admin ? { state: null } : null;
+  return c.admin ? { state: null, states: [] } : null;
 }
 
 /** the tournaments the panel covers: the ones this account operates; every one for Robotech */
@@ -444,9 +527,9 @@ async function announcementsOf(c: Caller): Promise<OtcAnnouncement[]> {
   }));
 }
 
-async function panelOf(c: Caller, state: string | null): Promise<OtcPanelResponse> {
+async function panelOf(c: Caller, access: PanelAccess): Promise<OtcPanelResponse> {
   return {
-    me: { name: c.name, admin: c.admin, state },
+    me: { name: c.name, admin: c.admin, state: access.state, states: access.states },
     panel: operatorPanel(await panelTournaments(c)),
     announcements: await announcementsOf(c),
   };
@@ -566,26 +649,41 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     if (!c.admin) deny();
     const [p] = await peopleOf([body.username]);
     if (!p) throw new OtcError('Informe o @usuário da operadora.');
-    // the state is optional here (an older client sends none); an invalid one is an error
-    const state = body.state === undefined || body.state === '' ? null : cleanUf(body.state);
-    if (body.state !== undefined && body.state !== '' && !state) throw new OtcError('Estado inválido.');
+    // states are optional here (an older client sends none, or one `state`); an invalid one is
+    // an error. Re-adding with none keeps what she had.
+    let states: string[] | null = null;
+    if (Array.isArray(body.states)) {
+      states = cleanUfList(body.states);
+      if (!states) throw new OtcError('Estado inválido.');
+    } else if (body.state !== undefined && body.state !== '' && body.state !== null) {
+      const uf = cleanUf(body.state);
+      if (!uf) throw new OtcError('Estado inválido.');
+      states = [uf];
+    }
     await ensureProfile(c.userId, c.name);
     await q(
-      `insert into otc_operator_roster (owner_id, operator_id, state) values ($1, $2, $3)
-       on conflict (owner_id, operator_id) do update set state = coalesce(excluded.state, otc_operator_roster.state)`,
-      [c.userId, p.userId, state],
+      `insert into otc_operator_roster (owner_id, operator_id, state, states) values ($1, $2, $3, coalesce($4::text[], '{}'))
+       on conflict (owner_id, operator_id) do update
+         set states = coalesce($4::text[], otc_operator_roster.states),
+             state = coalesce($3, otc_operator_roster.state)`,
+      [c.userId, p.userId, states?.[0] ?? null, states?.length ? states : null],
     );
     return { operators: await operatorRoster(c.userId) };
   }
-  if (op === 'setRosterState') {
+  if (op === 'setRosterStates') {
+    // Robotech assigns an operator's states (0908); [] clears them
     if (!c.admin) deny();
-    const state = body.state === '' || body.state === null ? null : cleanUf(body.state);
-    if (body.state !== '' && body.state !== null && !state) throw new OtcError('Estado inválido.');
-    await q('update otc_operator_roster set state = $3 where owner_id = $1 and operator_id = $2', [
-      c.userId,
-      String(body.userId ?? ''),
-      state,
-    ]);
+    const states = cleanUfList(body.states);
+    if (!states) throw new OtcError('Estado inválido.');
+    await setRosterStates(c.userId, String(body.userId ?? ''), states);
+    return { operators: await operatorRoster(c.userId) };
+  }
+  if (op === 'setRosterState') {
+    // KEPT for an older client, which shows one state: it replaces the whole list with it
+    if (!c.admin) deny();
+    const state = body.state === '' || body.state === null || body.state === undefined ? null : cleanUf(body.state);
+    if (body.state !== '' && body.state !== null && body.state !== undefined && !state) throw new OtcError('Estado inválido.');
+    await setRosterStates(c.userId, String(body.userId ?? ''), state ? [state] : []);
     return { operators: await operatorRoster(c.userId) };
   }
 
@@ -612,7 +710,7 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       'insert into otc_announcements (author_id, tournament_id, tournament_name, message, recipients) values ($1, $2, $3, $4, $5)',
       [c.userId, tid, tname, message, sent],
     );
-    return panelOf(c, access.state);
+    return panelOf(c, access);
   }
   if (op === 'removeRosterOperator') {
     if (!c.admin) deny();
@@ -635,12 +733,16 @@ async function act(c: Caller, body: Body): Promise<unknown> {
         },
         now(),
       );
+      // a regional's state (this client always sends one; an older client none: open to all)
+      if (t.kind === 'regional') t.state = regionalStateOf(body.state);
       if (body.operatorIds !== undefined || body.operators !== undefined) {
-        setPeople(t, 'operators', await operatorsFrom(body.operatorIds, body.operators));
+        const people = await operatorsFrom(body.operatorIds, body.operators);
+        await assertOperatorStates(t, people);
+        setPeople(t, 'operators', people);
       }
       try {
         await q('insert into otc_tournaments (id, doc) values ($1, $2)', [t.id, JSON.stringify(t)]);
-        return viewOf(t, meOf(t, c));
+        return viewOf(t, meOf(t, c, await accountState(c.userId)));
       } catch (e) {
         if (isUniqueViolation(e) && attempt < 4) continue;
         throw e;
@@ -670,7 +772,8 @@ async function act(c: Caller, body: Body): Promise<unknown> {
 
   const t0 = await getTournament(id);
   if (!t0) throw new OtcError('Torneio não encontrado.');
-  const view = (t: OtcTournament): unknown => ({ ...viewOf(t, meOf(t, c)), online: onlineTeams(t.id) });
+  const myState = await accountState(c.userId);
+  const view = (t: OtcTournament): unknown => ({ ...viewOf(t, meOf(t, c, myState)), online: onlineTeams(t.id) });
   const myTeam = teamOfUser(t0, c.userId)?.number ?? null;
 
   switch (op) {
@@ -681,7 +784,22 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     case 'setOperators': {
       if (!c.admin) deny();
       const people = await operatorsFrom(body.userIds, body.usernames);
+      await assertOperatorStates(t0, people);
       return view(await mutate(id, (t) => setPeople(t, 'operators', people)));
+    }
+    case 'setState': {
+      // Robotech sets (or changes) a REGIONAL's state. Teams already in stay (staff can remove
+      // them); every registration, approval and direct entry from now on is judged by the new one.
+      if (!c.admin) deny();
+      if (t0.kind !== 'regional') throw new OtcError('O Nacional é aberto a todos os estados.');
+      const uf = regionalStateOf(body.state);
+      if (!uf) throw new OtcError('Escolha o estado do regional.');
+      await assertOperatorStates({ kind: t0.kind, state: uf }, t0.operators);
+      return view(
+        await mutate(id, (t) => {
+          t.state = uf;
+        }),
+      );
     }
     case 'addTeam': {
       if (!c.admin) deny();
@@ -694,7 +812,10 @@ async function act(c: Caller, body: Body): Promise<unknown> {
         await mutate(
           id,
           (t) => addTeamDirect(t, p.userId, team, now()),
-          (query, t) => assertNoOtherOfficial(query, t, p.userId, team.number),
+          async (query, t) => {
+            await assertTeamState(query, t, p.userId, team);
+            await assertNoOtherOfficial(query, t, p.userId, team.number);
+          },
         ),
       );
     }
@@ -743,7 +864,10 @@ async function act(c: Caller, body: Body): Promise<unknown> {
           (t) => approve(t, uid),
           async (query, t) => {
             const r = t.registrations.find((x) => x.userId === uid);
-            if (r) await assertNoOtherOfficial(query, t, uid, r.number);
+            if (r) {
+              await assertTeamState(query, t, uid, { number: r.number, name: r.name });
+              await assertNoOtherOfficial(query, t, uid, r.number);
+            }
           },
         ),
       );
@@ -859,12 +983,16 @@ async function act(c: Caller, body: Body): Promise<unknown> {
         if (!q) throw new OtcError('O Nacional oficial é das equipes classificadas nos regionais oficiais (as 10% melhores de cada um).');
         return view(await mutate(id, (t) => addTeamDirect(t, c.userId, { number: q.number, name: q.name }, now())));
       }
-      // one OFFICIAL regional per season (friendlies are free), checked under the season lock
+      // the regional's state (0906), then one OFFICIAL regional per season (friendlies are
+      // free), both checked inside the transaction (the official one under the season lock)
       return view(
         await mutate(
           id,
           (t) => register(t, c.userId, mine, now()),
-          (query, t) => assertNoOtherOfficial(query, t, c.userId, mine.number),
+          async (query, t) => {
+            await assertTeamState(query, t, c.userId, 'self');
+            await assertNoOtherOfficial(query, t, c.userId, mine.number);
+          },
         ),
       );
     }
@@ -927,7 +1055,13 @@ export async function handleOtcApi(
       for (const s of await nacionalSeasons(all)) nacional.push(await nacionalFor(s, c, all));
       json(200, {
         tournaments: all.map(summaryOf),
-        me: { signedIn: !!c, admin: !!c?.admin, team: c ? await accountTeam(c.userId) : null, panel: await panelAccess(c) },
+        me: {
+          signedIn: !!c,
+          admin: !!c?.admin,
+          team: c ? await accountTeam(c.userId) : null,
+          panel: await panelAccess(c),
+          state: c ? await accountState(c.userId) : null,
+        },
         nacional,
       });
       return true;
@@ -935,7 +1069,7 @@ export async function handleOtcApi(
     if (req.method === 'GET' && p === '/api/otc/painel') {
       const access = await panelAccess(c);
       if (!c || !access) json(403, { error: 'Este painel é das operadoras estaduais.' });
-      else json(200, await panelOf(c, access.state));
+      else json(200, await panelOf(c, access));
       return true;
     }
     const nm = p.match(/^\/api\/otc\/nacional\/(\d{4}-\d{2})$/);
@@ -981,7 +1115,7 @@ export async function handleOtcApi(
         else json(200, { match: next.id, code: next.code, side: next.red.includes(team.number) ? 'red' : 'blue' });
         return true;
       }
-      json(200, { ...viewOf(t, meOf(t, c)), online: onlineTeams(t.id) });
+      json(200, { ...viewOf(t, meOf(t, c, c ? await accountState(c.userId) : null)), online: onlineTeams(t.id) });
       return true;
     }
     json(404, { error: 'unknown endpoint' });

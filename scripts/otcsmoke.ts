@@ -40,6 +40,7 @@ import {
 } from '../src/net/otcTournament';
 import { cleanAnnouncement, cleanUf, operatorPanel, panelCounts, panelReport, toCsv, weeklyRegistrations } from '../src/net/otcPanel';
 import { noticeView } from '../src/notices';
+import { cleanUfList, inMyState, operatorStateRefusal, stateLabel, teamStateRefusal, tournamentState } from '../src/net/otcStates';
 
 let failures = 0;
 let checks = 0;
@@ -524,6 +525,41 @@ const withAlliances = (k: number): OtcTournament => {
 
   const nv = noticeView({ kind: 'otc.announce', game: null, data: { tournament: 'Regional Dois', from: '@op' } });
   check('notice: an announcement is worded', nv?.title === 'Comunicado: Regional Dois' && nv.meta === 'Torneio OTC · @op');
+}
+
+// ---- regionals by state (0908, src/net/otcStates.ts) ----
+{
+  check('states: a list is validated, deduped, in BR_STATES order', JSON.stringify(cleanUfList(['se', 'AL', 'SE'])) === '["AL","SE"]');
+  check('states: one bad UF refuses the whole list', cleanUfList(['SE', 'XX']) === null);
+  check('states: a non-array is the empty list', JSON.stringify(cleanUfList(undefined)) === '[]');
+  check('states: label', stateLabel('SE') === 'Sergipe (SE)' && stateLabel(null) === null);
+  const reg = { kind: 'regional' as const, state: 'SE' };
+  const legacy = { kind: 'regional' as const };
+  const nac = { kind: 'nacional' as const, state: 'SE' };
+  check('states: a regional is restricted to its UF', tournamentState(reg) === 'SE');
+  check('states: a legacy regional (no state) is open', tournamentState(legacy) === null && teamStateRefusal(legacy, null, 'self') === null);
+  check('states: the Nacional is open whatever its document says', tournamentState(nac) === null && teamStateRefusal(nac, 'AL', 'self') === null);
+  check('states: same state enters', teamStateRefusal(reg, 'se', 'self') === null);
+  const other = teamStateRefusal(reg, 'AL', 'self');
+  check('states: another state is refused, naming both', !!other && other.includes('Sergipe (SE)') && other.includes('Alagoas (AL)'), other);
+  const none = teamStateRefusal(reg, null, 'self');
+  check('states: no account state is refused, asking to choose it', !!none && none.includes('Escolha o estado'), none);
+  const staff = teamStateRefusal(reg, 'AL', { number: 42, name: 'Abelhas' });
+  check('states: staff wording names the team', !!staff && staff.startsWith('A equipe 42 (Abelhas) é de Alagoas'), staff);
+  check('states: an operator without states is not restricted', operatorStateRefusal(reg, { name: '@op', states: [] }) === null);
+  check('states: an operator of the state passes', operatorStateRefusal(reg, { name: '@op', states: ['AL', 'SE'] }) === null);
+  const opRef = operatorStateRefusal(reg, { name: '@op', states: ['AL'] });
+  check('states: an operator of another state is refused', !!opRef && opRef.startsWith('@op opera Alagoas'), opRef);
+  check('states: operators are free on the Nacional', operatorStateRefusal(nac, { name: '@op', states: ['AL'] }) === null);
+  check('states: "Meu estado" keeps mine, open regionals and the Nacional', inMyState(reg, 'SE') && inMyState(legacy, 'SE') && inMyState(nac, 'AL') && !inMyState(reg, 'AL'));
+  check('states: with no account state the filter keeps everything', inMyState(reg, null));
+  const t = newTournament('st1', 'Regional', { kind: 'regional' }, '2026-12-20T00:00:00.000Z');
+  check('states: a new document has no state until the server sets one', t.state === undefined);
+  t.state = 'SE';
+  check('states: the summary carries a regional\'s state', summaryOf(t).state === 'SE');
+  const n = newTournament('st2', 'Nacional', { kind: 'nacional' }, '2026-12-20T00:00:00.000Z');
+  n.state = 'SE';
+  check('states: the summary never gives the Nacional one', summaryOf(n).state === null);
 }
 
 console.log(`otcsmoke: ${checks - failures}/${checks} passed`);

@@ -31,6 +31,7 @@ import { formatTeamNumber } from '../net/api';
 import { OperatorPanel } from './OperatorPanel';
 import { STATUS_LABEL, dateTime, kindLabel } from './otcLabels';
 import { BR_STATES, stateName } from '../net/otcPanel';
+import { inMyState, operatorStateRefusal, stateLabel, statesOf, statesText, teamStateRefusal, tournamentState } from '../net/otcStates';
 
 /** `/torneio/painel`: the state operator's panel (OperatorPanel.tsx) */
 const OTC_PANEL_ID = 'painel';
@@ -95,14 +96,17 @@ function Err({ text }: { text: string }) {
 
 // ---- the organizer's operator roster ----------------------------------------------------
 
+/** a roster operator as the server lists her: `states` (0908) or `state` (0904) are absent from an older server */
+type RosterOperator = OtcPerson & { state?: string | null; states?: string[] };
+
 /** the organizer's registered operators (server 0902); `null` while loading or not admin */
 function useOperatorRoster(enabled: boolean) {
-  const [roster, setRoster] = useState<OtcPerson[] | null>(null);
+  const [roster, setRoster] = useState<RosterOperator[] | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    otcAct<{ operators: OtcPerson[] }>('operatorRoster')
+    otcAct<{ operators: RosterOperator[] }>('operatorRoster')
       .then((r) => live && (setRoster(r.operators), setError('')))
       .catch((e: Error) => live && setError(e.message));
     return () => {
@@ -112,28 +116,43 @@ function useOperatorRoster(enabled: boolean) {
   return { roster, setRoster, error };
 }
 
-/** pick operators from a list of accounts (one or more) */
+/**
+ * pick operators from a list of accounts (one or more). With a regional's `state`, only the
+ * operators who run it (or who have no state yet) are offered; one already picked who does not
+ * fit stays visible, marked, so she can be unticked (the server refuses saving her).
+ */
 function OperatorPicker({
   options,
   picked,
   onChange,
   disabled,
+  state,
 }: {
-  options: OtcPerson[];
+  options: RosterOperator[];
   picked: string[];
   onChange: (ids: string[]) => void;
   disabled?: boolean;
+  state?: string | null;
 }) {
   const toggle = (id: string): void =>
     onChange(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+  const fits = (p: RosterOperator): boolean => !state || statesOf(p).length === 0 || statesOf(p).includes(state);
+  const shown = options.filter((p) => fits(p) || picked.includes(p.userId));
+  if (!shown.length) {
+    return <p className="ds-hint">Nenhuma operadora cadastrada opera {stateName(state) ?? 'este estado'}. Atribua o estado em “Operadoras cadastradas”.</p>;
+  }
   return (
     <div className="otc-picks" role="group" aria-label="Operadoras">
-      {options.map((p) => (
-        <label key={p.userId} className="ds-checkline">
-          <input type="checkbox" checked={picked.includes(p.userId)} disabled={disabled} onChange={() => toggle(p.userId)} />
-          {p.name}
-        </label>
-      ))}
+      {shown.map((p) => {
+        const st = statesOf(p);
+        return (
+          <label key={p.userId} className="ds-checkline">
+            <input type="checkbox" checked={picked.includes(p.userId)} disabled={disabled} onChange={() => toggle(p.userId)} />
+            {p.name}
+            <span className="otc-dim">{fits(p) ? (st.length ? st.join(', ') : 'sem estado') : `não opera ${state}`}</span>
+          </label>
+        );
+      })}
     </div>
   );
 }
@@ -142,18 +161,98 @@ function OperatorPicker({
 const usernamesOf = (people: OtcPerson[], ids: string[]): string =>
   ids.map((id) => people.find((p) => p.userId === id)?.name ?? '').filter((n) => n.startsWith('@')).join(' ');
 
-/** a roster operator as the server lists her: the state is absent from an older server */
-type RosterOperator = OtcPerson & { state?: string | null };
-
 const STATE_OPTIONS = [{ value: '', label: 'Sem estado' }, ...BR_STATES.map((s) => ({ value: s.uf, label: `${s.name} (${s.uf})` }))];
+/**
+ * a tournament's state as a list row or a title shows it: the regional's state, "todos os
+ * estados" for the Nacional, and for a regional with none (written before states existed)
+ * "sem estado" to Robotech, who should set one, "aberto a todos os estados" to everyone else
+ */
+function stateTag(t: { kind: OtcSummary['kind']; state?: string | null }, admin: boolean): string {
+  if (t.kind !== 'regional') return 'todos os estados';
+  const uf = tournamentState(t);
+  if (uf) return stateLabel(uf) ?? uf;
+  return admin ? 'sem estado' : 'aberto a todos os estados';
+}
 
-function RosterPanel({ roster, onChange }: { roster: RosterOperator[] | null; onChange: (r: OtcPerson[]) => void }) {
+const REGIONAL_STATE_OPTIONS = [{ value: '', label: 'Escolha o estado' }, ...STATE_OPTIONS.slice(1)];
+
+/** tick the states an operator runs (0908): one or more */
+function StatesPicker({ picked, onChange, disabled, label }: { picked: string[]; onChange: (s: string[]) => void; disabled?: boolean; label: string }) {
+  const toggle = (uf: string): void => onChange(picked.includes(uf) ? picked.filter((x) => x !== uf) : [...picked, uf]);
+  return (
+    <div className="otc-picks" role="group" aria-label={label}>
+      {BR_STATES.map((s) => (
+        <label key={s.uf} className="ds-checkline">
+          <input type="checkbox" checked={picked.includes(s.uf)} disabled={disabled} onChange={() => toggle(s.uf)} />
+          {s.uf}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function RosterRow({
+  p,
+  busy,
+  save,
+}: {
+  p: RosterOperator;
+  busy: boolean;
+  save: (op: string, args: Record<string, unknown>, after?: () => void) => void;
+}) {
+  const current = statesOf(p);
+  const [editing, setEditing] = useState<string[] | null>(null);
+  // an older server knows one state per operator: offer the single picker there
+  const multi = p.states !== undefined;
+  return (
+    <li className="otc-roster-row">
+      <span className="otc-recent-name">
+        {p.name}
+        <span className="otc-dim">{statesText(current) ?? 'Sem estado: pode operar regionais de qualquer estado'}</span>
+      </span>
+      {!multi ? (
+        <Select
+          value={p.state ?? ''}
+          options={STATE_OPTIONS}
+          onChange={(v) => save('setRosterState', { userId: p.userId, state: v })}
+          ariaLabel={`Estado de ${p.name}`}
+        />
+      ) : editing === null ? (
+        <button className="ds-btn ghost small" disabled={busy} onClick={() => setEditing(current)}>
+          Estados
+        </button>
+      ) : null}
+      <button className="ds-btn ghost small" disabled={busy} onClick={() => save('removeRosterOperator', { userId: p.userId })}>
+        Remover
+      </button>
+      {editing !== null && (
+        <div className="otc-roster-edit">
+          <StatesPicker picked={editing} onChange={setEditing} disabled={busy} label={`Estados de ${p.name}`} />
+          <div className="ds-field-row">
+            <button
+              className="ds-btn primary small"
+              disabled={busy}
+              onClick={() => save('setRosterStates', { userId: p.userId, states: editing }, () => setEditing(null))}
+            >
+              Salvar estados
+            </button>
+            <button className="ds-btn ghost small" disabled={busy} onClick={() => setEditing(null)}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function RosterPanel({ roster, onChange }: { roster: RosterOperator[] | null; onChange: (r: RosterOperator[]) => void }) {
   const [user, setUser] = useState('');
   const [uf, setUf] = useState('');
   const { busy, err, run } = useAct();
   const save = (op: string, args: Record<string, unknown>, after?: () => void): void =>
     run(op, args, (v) => {
-      onChange((v as { operators: OtcPerson[] }).operators);
+      onChange((v as { operators: RosterOperator[] }).operators);
       after?.();
     });
   return (
@@ -163,8 +262,8 @@ function RosterPanel({ roster, onChange }: { roster: RosterOperator[] | null; on
       </div>
       <div className="ds-panel-body stack">
         <p className="ds-hint">
-          Cadastre aqui as contas que operam torneios e o estado de cada uma. Ao criar um torneio, você escolhe desta lista; a
-          operadora vê o painel estadual dos torneios que opera.
+          Cadastre aqui as contas que operam torneios e os estados de cada uma. Uma operadora só pode operar regionais dos
+          seus estados; sem estado, opera qualquer um.
         </p>
         {roster === null ? (
           <div className="ds-loading">Carregando…</div>
@@ -173,18 +272,7 @@ function RosterPanel({ roster, onChange }: { roster: RosterOperator[] | null; on
         ) : (
           <ul className="otc-teamlist">
             {roster.map((p) => (
-              <li key={p.userId}>
-                <span>{p.name}</span>
-                <Select
-                  value={p.state ?? ''}
-                  options={STATE_OPTIONS}
-                  onChange={(v) => save('setRosterState', { userId: p.userId, state: v })}
-                  ariaLabel={`Estado de ${p.name}`}
-                />
-                <button className="ds-btn ghost small" disabled={busy} onClick={() => save('removeRosterOperator', { userId: p.userId })}>
-                  Remover
-                </button>
-              </li>
+              <RosterRow key={p.userId} p={p} busy={busy} save={save} />
             ))}
           </ul>
         )}
@@ -268,6 +356,11 @@ function TournamentList({ onOpen, onBack }: { onOpen: (id: string) => void; onBa
   }, []);
   usePoll(load, 15000);
   const ops = useOperatorRoster(!!me?.admin);
+  // "Meu estado" by default for a team account with a state; Robotech starts on every state
+  const myState = me?.state ?? null;
+  const [scope, setScope] = useState<'' | 'mine' | 'all'>('');
+  const effScope = scope || (myState && !me?.admin ? 'mine' : 'all');
+  const shown = list && effScope === 'mine' ? list.filter((t) => inMyState(t, myState)) : list;
 
   return (
     <>
@@ -282,7 +375,7 @@ function TournamentList({ onOpen, onBack }: { onOpen: (id: string) => void; onBa
           <div className="ds-panel-body">
             <div className="otc-panel-entry">
               <span className="otc-recent-name">
-                {me.panel.state ? `Painel estadual — ${stateName(me.panel.state)}` : 'Painel estadual'}
+                {statesText(statesOf(me.panel)) ? `Painel estadual — ${statesText(statesOf(me.panel))}` : 'Painel estadual'}
                 <span className="otc-dim">Equipes, inscrições, resultados e comunicados dos torneios que você opera.</span>
               </span>
               <button className="ds-btn primary" onClick={() => onOpen(OTC_PANEL_ID)}>
@@ -296,6 +389,19 @@ function TournamentList({ onOpen, onBack }: { onOpen: (id: string) => void; onBa
       <div className="ds-panel">
         <div className="ds-panel-h">
           <h2 className="ds-panel-title">Torneios</h2>
+          {myState && (
+            <div className="otc-myteam">
+              <Select
+                value={effScope}
+                options={[
+                  { value: 'mine', label: `Meu estado (${myState})` },
+                  { value: 'all', label: 'Todos os estados' },
+                ]}
+                onChange={(v) => setScope(v as 'mine' | 'all')}
+                ariaLabel="Estados dos torneios"
+              />
+            </div>
+          )}
         </div>
         {error ? (
           <div className="ds-empty">
@@ -309,13 +415,18 @@ function TournamentList({ onOpen, onBack }: { onOpen: (id: string) => void; onBa
             <div className="big">Nenhum torneio ainda</div>
             Os torneios aparecem aqui quando a Robotech criar.
           </div>
+        ) : !shown?.length ? (
+          <div className="ds-empty">
+            <div className="big">Nenhum torneio de {stateName(myState)}</div>
+            Escolha “Todos os estados” para ver os outros.
+          </div>
         ) : (
           <div className="ds-panel-body ds-opts">
-            {list.map((t) => (
+            {shown.map((t) => (
               <button key={t.id} className="ds-opt" onClick={() => onOpen(t.id)}>
                 <span className="ot">{t.name}</span>
                 <span className="od">
-                  {kindLabel(t)} {t.season} · {STATUS_LABEL[t.status]}
+                  {kindLabel(t)} {t.season} · {stateTag(t, !!me?.admin)} · {STATUS_LABEL[t.status]}
                   {t.registrationOpen ? ' · inscrições abertas' : ''} · {t.teams}{' '}
                   {t.teams === 1 ? 'equipe' : 'equipes'}
                 </span>
@@ -398,14 +509,20 @@ function CreatePanel({
   rosterError,
   onCreated,
 }: {
-  roster: OtcPerson[] | null;
+  roster: RosterOperator[] | null;
   rosterError: string;
   onCreated: (id: string) => void;
 }) {
   const [name, setName] = useState('');
   const [type, setType] = useState<'regional-amistoso' | 'regional-oficial' | 'nacional-oficial'>('regional-amistoso');
   const [season, setSeason] = useState('2026-27');
+  const [uf, setUf] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
+  const regional = !type.startsWith('nacional');
+  // every regional has a state (the Nacional is open to all)
+  const needsState = regional && !uf;
+  // a picked operator who does not run the chosen state (the server refuses her too)
+  const misfit = regional && uf ? (roster ?? []).find((p) => picked.includes(p.userId) && operatorStateRefusal({ kind: 'regional', state: uf }, { name: p.name, states: statesOf(p) })) : undefined;
   const [mpt, setMpt] = useState('5');
   const { busy, err, run } = useAct();
   return (
@@ -436,6 +553,12 @@ function CreatePanel({
             <span className="cap">Temporada</span>
             <input className="ds-input" value={season} maxLength={7} onChange={(e) => setSeason(e.target.value)} />
           </label>
+          {regional && (
+            <label className="ds-field col">
+              <span className="cap">Estado</span>
+              <Select value={uf} ariaLabel="Estado do regional" options={REGIONAL_STATE_OPTIONS} onChange={setUf} />
+            </label>
+          )}
         </div>
         <div className="ds-field col">
           <span className="cap">Operadoras</span>
@@ -446,21 +569,25 @@ function CreatePanel({
           ) : roster.length === 0 ? (
             <p className="ds-hint">Nenhuma operadora cadastrada. Cadastre em “Operadoras cadastradas”, abaixo.</p>
           ) : (
-            <OperatorPicker options={roster} picked={picked} onChange={setPicked} disabled={busy} />
+            <OperatorPicker options={roster} picked={picked} onChange={setPicked} disabled={busy} state={regional ? uf || null : null} />
           )}
         </div>
-        <p className="ds-hint">{TYPE_HINT[type]}</p>
+        <p className="ds-hint">
+          {TYPE_HINT[type]}
+          {regional ? ' Só equipes do estado escolhido podem se inscrever.' : ''}
+        </p>
         <FormatPickers mpt={mpt} setMpt={setMpt} />
         <div className="ds-field-row">
           <button
             className="ds-btn primary"
-            disabled={busy || !name.trim()}
+            disabled={busy || !name.trim() || needsState || !!misfit}
             onClick={() =>
               run(
                 'create',
                 {
                   name,
                   type,
+                  ...(regional ? { state: uf } : {}),
                   // `kind` too, so an older server still makes the right kind (as a friendly)
                   kind: type.startsWith('nacional') ? 'nacional' : 'regional',
                   season,
@@ -474,6 +601,8 @@ function CreatePanel({
           >
             Criar torneio
           </button>
+          {needsState && <span className="ds-hint">Escolha o estado do regional.</span>}
+          {misfit && <span className="ds-hint err">{misfit.name} não opera {stateName(uf)}.</span>}
         </div>
         <Err text={err} />
       </div>
@@ -551,7 +680,7 @@ function TournamentDetail({
       </button>
       <h1 className="ds-h1">{t.name}</h1>
       <p className="ds-sub">
-        {kindLabel(t)} {t.season} · {STATUS_LABEL[t.status]} · {t.teams.length} equipes
+        {kindLabel(t)} {t.season} · {stateTag(t, !!me?.admin)} · {STATUS_LABEL[t.status]} · {t.teams.length} equipes
         {t.playoffAlliances ? ` · ${t.playoffAlliances} alianças` : ''}
         {t.operators.length ? ` · operadora: ${t.operators.map((p) => p.name).join(', ')}` : ''}
       </p>
@@ -747,6 +876,10 @@ function TeamBox({ view, onChange, onPlay }: { view: OtcView; onChange: (v: OtcV
           </button>
         </div>
       );
+    } else if (t.registrationOpen && teamStateRefusal(t, me.state, 'self') && me.state !== undefined) {
+      // a regional of another state (or an account with none): the server refuses it too.
+      // `me.state` undefined = an older server, which knows no states: leave the button.
+      body = <p className="ds-hint">{teamStateRefusal(t, me.state, 'self')}</p>;
     } else if (t.registrationOpen) {
       body = (
         <div className="otc-next">
@@ -1504,6 +1637,7 @@ function AdminPanel({ view, onChange, onDeleted }: { view: OtcView; onChange: (v
   const { busy, err, run } = useAct(onChange);
   const { roster } = useOperatorRoster(true);
   const [ops, setOps] = useState<string[]>(() => t.operators.map((p) => p.userId));
+  const [uf, setUf] = useState(t.state ?? '');
   // the roster, plus anyone already operating this tournament who is not on it (typed before the roster)
   const opOptions = useMemo(
     () => [...(roster ?? []), ...t.operators.filter((p) => !(roster ?? []).some((r) => r.userId === p.userId))],
@@ -1520,12 +1654,24 @@ function AdminPanel({ view, onChange, onDeleted }: { view: OtcView; onChange: (v
         <h2 className="ds-panel-title">Robotech</h2>
       </div>
       <div className="ds-panel-body stack">
+        {t.kind === 'regional' && (
+          <div className="ds-field col">
+            <span className="cap">Estado do regional</span>
+            {!t.state && <p className="ds-hint">Este regional não tem estado: qualquer equipe pode se inscrever. Escolha um.</p>}
+            <div className="ds-field-row">
+              <Select value={uf} options={REGIONAL_STATE_OPTIONS} onChange={setUf} ariaLabel="Estado do regional" />
+              <button className="ds-btn" disabled={busy || !uf || uf === (t.state ?? '')} onClick={() => run('setState', { id: t.id, state: uf })}>
+                Salvar estado
+              </button>
+            </div>
+          </div>
+        )}
         <div className="ds-field col">
           <span className="cap">Operadoras deste torneio</span>
           {opOptions.length === 0 ? (
             <p className="ds-hint">Nenhuma operadora cadastrada. Cadastre na página de torneios, em “Operadoras cadastradas”.</p>
           ) : (
-            <OperatorPicker options={opOptions} picked={ops} onChange={setOps} disabled={busy} />
+            <OperatorPicker options={opOptions} picked={ops} onChange={setOps} disabled={busy} state={tournamentState(t)} />
           )}
           <div className="ds-field-row">
             <button

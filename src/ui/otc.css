@@ -475,3 +475,22 @@
 .otc-panel-row > .ds-panel {
   margin: 0;
 }
+
+/* ---- regionals by state (0908): the roster row and its states editor ----------------------
+   A roster row is the team list's row, wrapping so the 27-state checkbox grid opens on its
+   own full-width line under the name. */
+
+.otc-teamlist li.otc-roster-row {
+  flex-wrap: wrap;
+}
+
+.otc-roster-row > .otc-recent-name {
+  flex: 1;
+}
+
+.otc-roster-edit {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-3);
+}

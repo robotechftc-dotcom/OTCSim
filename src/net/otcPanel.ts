@@ -149,7 +149,8 @@ export interface OtcAnnouncement {
 
 /** what `GET /api/otc/painel` answers */
 export interface OtcPanelResponse {
-  me: { name: string; admin: boolean; state: string | null };
+  /** `state` is the first of `states` (0908); `states` is absent from an older server */
+  me: { name: string; admin: boolean; state: string | null; states?: string[] };
   panel: OtcPanelData;
   announcements: OtcAnnouncement[];
 }

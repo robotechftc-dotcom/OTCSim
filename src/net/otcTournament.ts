@@ -122,6 +122,12 @@ export interface OtcTournament {
   official?: boolean;
   /** e.g. "2026-27": the season the one-official-regional rule and the Nacional are keyed by */
   season: string;
+  /**
+   * A REGIONAL's state (UF, e.g. 'SE'): only team accounts of that state enter it, and only
+   * operators of that state run it (src/net/otcStates.ts). Absent on a regional written before
+   * states existed: open to every state ("sem estado"). Always absent/null on the Nacional.
+   */
+  state?: string | null;
   status: OtcStatus;
   registrationOpen: boolean;
   matchesPerTeam: number;
@@ -1253,6 +1259,8 @@ export interface OtcSummary {
   /** absent from an older server: a friendly */
   official?: boolean;
   season: string;
+  /** a regional's state (UF); null/absent = open to every state (and from an older server) */
+  state?: string | null;
   status: OtcStatus;
   registrationOpen: boolean;
   teams: number;
@@ -1267,6 +1275,7 @@ export const summaryOf = (t: OtcTournament): OtcSummary => ({
   kind: t.kind,
   official: isOfficial(t),
   season: t.season,
+  state: t.kind === 'regional' ? (t.state ?? null) : null,
   status: t.status,
   registrationOpen: t.registrationOpen,
   teams: t.teams.length,
@@ -1284,6 +1293,8 @@ export interface OtcMe {
   team: OtcTeam | null;
   /** this account's application, if any */
   registration: OtcRegistration | null;
+  /** this account's state (`profiles.state`, a UF; null = not chosen); absent from an older server */
+  state?: string | null;
 }
 
 export interface OtcView {

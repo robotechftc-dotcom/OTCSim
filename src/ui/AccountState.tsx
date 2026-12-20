@@ -21,6 +21,7 @@ export function AccountStatePanel() {
   const [state, setState] = useState<string | null | undefined>(undefined);
   const [request, setRequest] = useState<StateRequest | null>(null);
   const [loadErr, setLoadErr] = useState(false);
+  const [unsupported, setUnsupported] = useState(false);
   const [to, setTo] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -32,6 +33,12 @@ export function AccountStatePanel() {
     fetchMyState()
       .then((r) => {
         if (!alive) return;
+        // an OLDER SERVER answers this path with its public-profile route (no `request` key):
+        // nothing to show until it is deployed
+        if (!('request' in r)) {
+          setUnsupported(true);
+          return;
+        }
         setState(r.state);
         setRequest(r.request);
         setLoadErr(false);
@@ -45,7 +52,7 @@ export function AccountStatePanel() {
     };
   }, [userId]);
 
-  if (!userId) return null;
+  if (!userId || unsupported) return null;
 
   const pending = request?.status === 'pending' ? request : null;
   const decided = request && request.status !== 'pending' ? request : null;

@@ -1,4 +1,13 @@
-# HANDOFF — 2026-12-20c (home: regulamento da OTC para baixar, embaixo do vídeo)
+# HANDOFF — 2026-12-20d (PIN penaliza em 1 s, não 3)
+
+**State:** branch `claude/admiring-edison-3nemke`. `npm test` passa exceto duas falhas que JÁ existiam antes desta mudança (conferido com `git stash`): `theme: COLORS.backdrop … match --ds-bg` (DECODE) e `fieldDims.gen.ts is exactly what emit-dims.mjs renders` (BIOBUZZ). `build` e `server:check` passam. **Precisa deploy do servidor** (é regra de falta e muda o texto de uma falta).
+
+- `PIN_SECONDS` (`src/config.ts`) 3 → **1**, a pedido do dono. É compartilhado: DECODE G422 (MINOR em 1 s e outra a cada 1 s) e BIOBUZZ G421 (MAJOR em 1 s e outro a cada 1 s). Chain Reaction não tem regra de pin. `PIN_END_S` (os critérios A/B "por mais de 3 s" que ENCERRAM o pin) não mudou.
+- Texto da falta BIOBUZZ: `G421 PRENDEU um adversário por mais de 1 s`.
+- Testes: as cenas de pin em `scripts/smoke.ts` e `scripts/smoke-biobuzz/rules.ts` agora derivam os tempos de `PIN_SECONDS` em vez de 3 s fixo. `duel()` (G402) passou a contar só as linhas G402: um empurrão de 4 s contra um sólido também virava G421 com o limite de 1 s.
+- ⚠️ Replays antigos re-simulados vão cobrar pin mais cedo (não houve bump de SIM_PATCH/versão).
+
+# (anterior) HANDOFF — 2026-12-20c (home: regulamento da OTC para baixar, embaixo do vídeo)
 
 **State:** branch `claude/amazing-mayer-zh5mbs`. `build`, `server:check`, `uiaudit`, `docaudit`, `dbtest` (ALL PASS + otcdbtest 144/144 + statedbtest 54/54) passam. **Precisa deploy do servidor** (migração `0909_home_rules.sql` + rotas `/api/home-rules*`).
 

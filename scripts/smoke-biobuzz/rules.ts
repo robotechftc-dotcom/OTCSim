@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Alliance, Artifact, ArtifactColor, RobotCommand, RobotSpec, World } from '../../src/types';
-import { BALL_REST_SPEED, PIN_WALL_SLOP, SIM_DT, START_TOUCH_TOL } from '../../src/config';
+import { BALL_REST_SPEED, PIN_SECONDS, PIN_WALL_SLOP, SIM_DT, START_TOUCH_TOL } from '../../src/config';
 import { MATCH_SETTLE_MAX_S, newSettleClock, settleStep } from '../../src/sim/settle';
 import { bbPinSolid } from '../../src/games/biobuzz/colliders';
 import { createBiobuzzWorld } from '../../src/games/biobuzz/spawn';
@@ -1006,6 +1006,7 @@ function driveX(dir: 1 | -1): RobotCommand {
  * means on a robot that did not.
  */
 type DuelOut = {
+  /** G402 MAJORs only — see the note at the end of `duel` */
   redMajor: number;
   blueMajor: number;
   contactAt: number;
@@ -1089,8 +1090,14 @@ function duel(opts: {
       const e = w.events[k];
       if (!e.includes('G402')) continue;
       // the line names the VICTIM, so "- BLUE" is red's foul
-      if (e.includes('- BLUE') && out.redFoulAt < 0) out.redFoulAt = i;
-      if (e.includes('- RED') && out.blueFoulAt < 0) out.blueFoulAt = i;
+      if (e.includes('- BLUE')) {
+        if (out.redFoulAt < 0) out.redFoulAt = i;
+        out.redMajor++;
+      }
+      if (e.includes('- RED')) {
+        if (out.blueFoulAt < 0) out.blueFoulAt = i;
+        out.blueMajor++;
+      }
     }
     if (w.rrContacts.length > 0) {
       out.contactTicks++;
@@ -1115,8 +1122,12 @@ function duel(opts: {
     }
     i = j - 1;
   }
-  out.redMajor = w.match.fouls.red.major;
-  out.blueMajor = w.match.fouls.blue.major;
+  /**
+   * G402 MAJORs ONLY, counted off the event lines rather than `fouls.red.major`. A duel that
+   * grinds for more than `PIN_SECONDS` against a solid is ALSO a G421 pin, and since the pin
+   * tariff dropped to 1 s (2026-12-20) a 4 s grinding hit picked up two G421 MAJORs on top of
+   * its one G402 — which is G421's business, tested in `pinChecks`, not this rule's.
+   */
   return out;
 }
 
@@ -1697,7 +1708,7 @@ function penaltyChecks(check: Check): void {
    * cycles and no manual, so a bare rule id — or a rule LABEL, which is the same failure wearing
    * more words — tells them a number and not what they did. Two of the five failed the audit:
    *   · `G402 AUTO interference`  →  `G402 crossing into the opponent’s half in AUTO`
-   *   · `G421 PINNING`            →  `G421 PINNING an opponent for more than 3 s`
+   *   · `G421 PINNING`            →  `G421 PINNING an opponent for more than 1 s` (PIN_SECONDS)
    *
    * They are pinned by reading the ENGINE'S SOURCE for the exact bytes, not by comparing the
    * engine's output to itself — an equality against the string the code just produced passes for
@@ -1715,7 +1726,7 @@ function penaltyChecks(check: Check): void {
     const foulLines: [string, string][] = [
       ['G402 invadiu a metade adversária no AUTÔNOMO', 'the ACT is CROSSING, not "AUTO interference"'],
       ['G410 NECTAR numa FLOWER antes de 1:00', 'the element, the place and the cue'],
-      ['G421 PRENDEU um adversário por mais de 3 s', 'the act AND the threshold, not a bare "PINNING"'],
+      ['G421 PRENDEU um adversário por mais de 1 s', 'the act AND the threshold, not a bare "PINNING"'],
     ];
     for (const [line, why] of foulLines) {
       check(`UI COPY: ${line.slice(0, 4)} names ${why}`, src.includes(`'${line}'`), line);
@@ -2584,7 +2595,7 @@ function pinChecks(check: Check): void {
     const aggX = WITNESS.x - 10.5 - PIN_WALL_SLOP;
     place(w, 0, aggX, WITNESS.y); // red, its BACK where DECODE keeps a goal
     place(w, 1, aggX - 20.5, WITNESS.y); // blue, idle, held in front of it
-    const out = bill(w, ticks(3.3), new Map<number, RobotCommand>([[0, driveX(-1)]]));
+    const out = bill(w, ticks(PIN_SECONDS + 0.3), new Map<number, RobotCommand>([[0, driveX(-1)]]));
     check(
       'G421: an aggressor standing where DECODE keeps a GOAL is not "cornered" here — the pin bills',
       out.major.red === 1,
@@ -2594,10 +2605,10 @@ function pinChecks(check: Check): void {
 
   {
     const w = frame();
-    const under = bill(w, ticks(2.9), press);
-    check('G421: under three seconds of PINNING bills nothing', under.major.red === 0, String(under.major.red));
+    const under = bill(w, ticks(PIN_SECONDS - 0.1), press);
+    check(`G421: under ${PIN_SECONDS} s of PINNING bills nothing`, under.major.red === 0, String(under.major.red));
 
-    const first = bill(w, ticks(0.4), press); // 3.3 s
+    const first = bill(w, ticks(0.4), press); // PIN_SECONDS + 0.3 s
     check('G421: an IDLE victim held against the frame bills — G421 has no struggle test',
       first.major.red === 1, String(first.major.red));
     check("G421: it is a MAJOR, not DECODE's MINOR", first.minor.red === 0, String(first.minor.red));
@@ -2607,8 +2618,8 @@ function pinChecks(check: Check): void {
 
     // "...and an additional MAJOR FOUL for every 3 seconds in which the situation is not
     // corrected" (manual-distilled §3.1, Table 10-4)
-    const second = bill(w, ticks(3.0), press); // 6.3 s
-    check('G421: another MAJOR for every further 3 s', second.major.red === 2, String(second.major.red));
+    const second = bill(w, ticks(PIN_SECONDS), press); // 2 × PIN_SECONDS + 0.3 s
+    check(`G421: another MAJOR for every further ${PIN_SECONDS} s`, second.major.red === 2, String(second.major.red));
     check('G421: two majors are 40 to blue', second.pts.blue === 2 * BB_PTS.foulMajor, String(second.pts.blue));
   }
 
@@ -2620,8 +2631,8 @@ function pinChecks(check: Check): void {
   {
     const w = frame();
     w.robots[1].passive = true; // blue is a Boneco
-    const out = bill(w, ticks(6.3), press);
-    check('G421 DUMMY: pinning a Boneco for 6.3 s bills 2 MAJORs', out.major.red === 2, String(out.major.red));
+    const out = bill(w, ticks(2 * PIN_SECONDS + 0.3), press);
+    check(`G421 DUMMY: pinning a Boneco for ${2 * PIN_SECONDS + 0.3} s bills 2 MAJORs`, out.major.red === 2, String(out.major.red));
     check('G421 DUMMY: ...and the 40 points go to the Boneco\'s alliance',
       out.pts.blue === 2 * BB_PTS.foulMajor, String(out.pts.blue));
   }
@@ -2678,8 +2689,10 @@ function pinChecks(check: Check): void {
    */
   {
     const w = frame();
-    const long = bill(w, ticks(18.1), press);
-    check('G421: 18 s of pinning = 15 s in violation = 6 MAJOR (Table 10-6)',
+    // the sim's tariff is PIN_SECONDS (1 s, stricter than the manual's 3), so Table 10-6's
+    // arithmetic is scaled: 6 × PIN_SECONDS of pinning is one MAJOR on entry plus five more
+    const long = bill(w, ticks(6 * PIN_SECONDS + 0.1), press);
+    check(`G421: ${6 * PIN_SECONDS} s of pinning = 6 MAJOR (Table 10-6, at a ${PIN_SECONDS} s tariff)`,
       long.major.red === 6, String(long.major.red));
     check('G421: ...which is 120 points to the victim', long.pts.blue === 120, String(long.pts.blue));
     check('G421: and no CARD — G421 has no card escalation, only the running tariff',
@@ -2731,8 +2744,8 @@ function pinChecks(check: Check): void {
    */
   {
     const w = frame();
-    const held = bill(w, ticks(2.5), press);
-    check('G421: 2.5 s of pinning is still under the tariff', held.major.red === 0, String(held.major.red));
+    const held = bill(w, ticks(PIN_SECONDS - 0.5), press);
+    check(`G421: ${PIN_SECONDS - 0.5} s of pinning is still under the tariff`, held.major.red === 0, String(held.major.red));
     check('HUD: a pin that is counting reads as counting', biobuzzFieldHud(w).pins[0]?.counting === true);
 
     const off = bill(w, ticks(0.7)); // no command — the pinner stops pressing
@@ -2740,15 +2753,15 @@ function pinChecks(check: Check): void {
     const paused = biobuzzFieldHud(w).pins;
     // (one check, not two: the next one asserts `paused.length === 1` AND the paused count, and
     // its detail already says 'no pin' when the length is wrong.)
-    check('G421: and its count PAUSED rather than resetting — ~2.5 s, not 0',
-      paused.length === 1 && Math.abs(paused[0].seconds - 2.5) < 0.05,
+    check(`G421: and its count PAUSED rather than resetting — ~${PIN_SECONDS - 0.5} s, not 0`,
+      paused.length === 1 && Math.abs(paused[0].seconds - (PIN_SECONDS - 0.5)) < 0.05,
       paused.length === 1 ? paused[0].seconds.toFixed(3) : 'no pin');
     // the HUD line bug: a paused pin stays on the books, and a HUD that drew it froze its
     // countdown on screen for as long as the robots stayed within 2 ft of each other
     check('HUD: a PAUSED pin is not counting, so the PIN line goes away', paused[0]?.counting === false);
 
-    const resumed = bill(w, ticks(0.6), press); // 2.5 + 0.6 = 3.1 s of actual pinning
-    check('G421: the count RESUMES — 2.5 s + 0.6 s crosses the tariff', resumed.major.red === 1, String(resumed.major.red));
+    const resumed = bill(w, ticks(0.6), press); // (PIN_SECONDS − 0.5) + 0.6 s of actual pinning
+    check(`G421: the count RESUMES — ${PIN_SECONDS - 0.5} s + 0.6 s crosses the tariff`, resumed.major.red === 1, String(resumed.major.red));
     check('HUD: and a resumed pin is counting again', biobuzzFieldHud(w).pins[0]?.counting === true);
   }
 
@@ -2759,15 +2772,15 @@ function pinChecks(check: Check): void {
    */
   {
     const w = frame();
-    bill(w, ticks(2.5), press);
+    bill(w, ticks(PIN_SECONDS - 0.5), press);
     place(w, 1, 24 - 10.5 + 30, 0); // 30 in away — past PIN_ESCAPE_DIST (24)
     const away = bill(w, ticks(3.5), press);
     check('G421: 2 ft of daylight for more than 3 s bills nothing', away.major.red === 0, String(away.major.red));
     check('G421: ...and ENDS the pin — the accumulator is gone',
       Object.keys(w.penalties.pins).length === 0, Object.keys(w.penalties.pins).join(','));
     place(w, 1, 24 - 10.5, 0); // back into the hold
-    const restart = bill(w, ticks(2.5), press);
-    check('G421: a pin that ENDED restarts from zero, not from 2.5 s', restart.major.red === 0, String(restart.major.red));
+    const restart = bill(w, ticks(PIN_SECONDS - 0.5), press);
+    check(`G421: a pin that ENDED restarts from zero, not from ${PIN_SECONDS - 0.5} s`, restart.major.red === 0, String(restart.major.red));
   }
 
   /**
@@ -2806,7 +2819,7 @@ function pinChecks(check: Check): void {
   {
     // CENTRES ≥ 24 APART, FOOTPRINTS < 24 APART: A is NOT satisfied, so the pin survives the idle
     const w = frame();
-    bill(w, ticks(2.5), press);
+    bill(w, ticks(PIN_SECONDS - 0.5), press);
     const victimX = 24 - 10.5;
     const pinnerX = victimX - 30; // centres 30 in apart; footprint gap 9 in; pinner moved 9.5 (B not met)
     place(w, 0, pinnerX, 0);
@@ -2818,16 +2831,16 @@ function pinChecks(check: Check): void {
     const st = w.penalties.pins['0-1'];
     check('G421.A: a 24-in CENTRE distance with a <24-in gap does not satisfy A (sepFor stays 0)',
       !!st && st.sepFor === 0, st ? st.sepFor.toFixed(3) : 'pin ended');
-    check('G421.A: ...so 3.5 s idling there does NOT end the pin, and its 2.5 s are still on it',
-      !!st && Math.abs(st.seconds - 2.5) < 0.05, st ? st.seconds.toFixed(3) : 'pin ended');
+    check(`G421.A: ...so 3.5 s idling there does NOT end the pin, and its ${PIN_SECONDS - 0.5} s are still on it`,
+      !!st && Math.abs(st.seconds - (PIN_SECONDS - 0.5)) < 0.05, st ? st.seconds.toFixed(3) : 'pin ended');
     place(w, 0, victimX - 20.5, 0); // back into the hold
     const resumed = bill(w, ticks(0.6), press);
-    check('G421.A: coming back in resumes the count — 2.5 + 0.6 s bills', resumed.major.red === 1, String(resumed.major.red));
+    check(`G421.A: coming back in resumes the count — ${PIN_SECONDS - 0.5} + 0.6 s bills`, resumed.major.red === 1, String(resumed.major.red));
   }
   {
     // FOOTPRINTS ≥ 24 APART, EACH ROBOT < 24 FROM WHERE THE PIN BEGAN: A alone ends it
     const w = frame();
-    bill(w, ticks(2.5), press);
+    bill(w, ticks(PIN_SECONDS - 0.5), press);
     place(w, 0, 24 - 10.5 - 20.5 - 23, 0); // pinner back 23 in (B not met)
     place(w, 1, 24 - 10.5 + 2, 0); // victim on 2 in (B not met)
     const [pinner, victim] = w.robots;
@@ -2852,14 +2865,14 @@ function pinChecks(check: Check): void {
    */
   {
     const w = frame();
-    bill(w, ticks(2.5), press);
+    bill(w, ticks(PIN_SECONDS - 0.5), press);
     check('G421: a live pin is on the books during TELEOP', Object.keys(w.penalties.pins).length === 1);
     w.match.phase = 'transition';
     bill(w, 1, press);
     check('G421: the pin clocks are cleared outside the played periods',
       Object.keys(w.penalties.pins).length === 0, Object.keys(w.penalties.pins).join(','));
     w.match.phase = 'teleop';
-    const resumed = bill(w, ticks(2.5), press);
+    const resumed = bill(w, ticks(PIN_SECONDS - 0.5), press);
     check('G421: so the same hold starts over when play resumes', resumed.major.red === 0, String(resumed.major.red));
   }
 
@@ -2867,17 +2880,17 @@ function pinChecks(check: Check): void {
   {
     const w = frame();
     check('HUD: no pins on a quiet field', biobuzzFieldHud(w).pins.length === 0);
-    bill(w, ticks(1.0), press);
+    bill(w, ticks(PIN_SECONDS / 2), press);
     const [pin] = biobuzzFieldHud(w).pins;
     check('HUD: a live PIN names the pinner and the victim', !!pin && pin.pinner === 0 && pin.pinned === 1,
       pin ? `${pin.pinner}→${pin.pinned}` : 'none');
-    check('HUD: nextIn counts down to the MAJOR — ~2 s left after 1 s of pinning',
-      !!pin && Math.abs(pin.nextIn - 2) < 0.05, pin ? pin.nextIn.toFixed(3) : 'none');
+    check(`HUD: nextIn counts down to the MAJOR — ~${PIN_SECONDS / 2} s left after ${PIN_SECONDS / 2} s of pinning`,
+      !!pin && Math.abs(pin.nextIn - PIN_SECONDS / 2) < 0.05, pin ? pin.nextIn.toFixed(3) : 'none');
     check('HUD: nothing billed yet', !!pin && pin.billed === 0);
-    bill(w, ticks(2.5), press); // 3.5 s total
+    bill(w, ticks(PIN_SECONDS), press); // 1.5 × PIN_SECONDS total
     const [after] = biobuzzFieldHud(w).pins;
     check('HUD: after the tariff lands, billed is 1 and nextIn restarts',
-      !!after && after.billed === 1 && after.nextIn > 2.4 && after.nextIn <= 3,
+      !!after && after.billed === 1 && after.nextIn > PIN_SECONDS / 2 - 0.1 && after.nextIn <= PIN_SECONDS,
       after ? `${after.billed}/${after.nextIn.toFixed(3)}` : 'none');
   }
 }

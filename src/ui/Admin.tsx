@@ -28,6 +28,7 @@ import { AdminLive } from './AdminLive';
 import { AdminReports, type WatchReplay } from './AdminReports';
 import { AdminAudit } from './AdminAudit';
 import { AdminAccess } from './AdminAccess';
+import { AdminOtc } from './AdminOtc';
 import { AdminBanners } from './AdminBanners';
 import { AdminUser } from './AdminUser';
 import { adminFail } from './adminCopy';
@@ -35,7 +36,7 @@ import { AccountName, When, confirmed, downloadCsv } from './adminBits';
 
 const AdminAnalytics = lazy(() => import('./AdminAnalytics').then((m) => ({ default: m.AdminAnalytics })));
 
-type AdminTab = 'live' | 'users' | 'moderation' | 'content' | 'server' | 'audit' | 'analytics' | 'access';
+type AdminTab = 'live' | 'users' | 'moderation' | 'content' | 'server' | 'audit' | 'analytics' | 'access' | 'otc';
 /* ⚠️ APPEND, DO NOT REORDER. The tab order is the order of an incident: Live is what you
    open when something is happening, Users is where you land from every name on the page,
    and the deliberate, unhurried jobs follow. Audit sits last because it is read after the
@@ -50,6 +51,8 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: 'analytics', label: 'Estatísticas' },
   // lockdown access groups (0051): beta testers, developers, contributors
   { id: 'access', label: 'Acesso' },
+  // OTC fork: state change requests + the home-page video (AdminOtc.tsx)
+  { id: 'otc', label: 'OTC' },
 ];
 const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
 
@@ -539,6 +542,8 @@ export function Admin({
       {tab === 'audit' && <AdminAudit onOpenUser={openAccount} />}
 
       {tab === 'access' && <AdminAccess onOpenUser={openAccount} />}
+
+      {tab === 'otc' && <AdminOtc onOpenUser={openAccount} />}
 
       {/* LAZY, unlike every other tab here, and for the reason `GraphicsSection` is:
           the dashboard and its hand-rolled SVG charts are ~20 KB that only an admin who

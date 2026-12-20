@@ -1,0 +1,166 @@
+/* ---- OTC: login wall, state panel and the home video (fork-only) ------------------------
+   LoginWall.tsx, AccountState.tsx, HomeVideo.tsx, AdminOtc.tsx. Tokens only
+   (docs/ui-standard.md). The login card mirrors the closed screen's card (`.ds-closed-*` in
+   shell.css) without sharing its classes: two components never share a container class. */
+
+.otc-login {
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--ds-s-7) var(--ds-s-4);
+  background: var(--ds-bg);
+  color: var(--ds-ink);
+  font-family: var(--ds-font-ui);
+}
+
+.otc-login-card {
+  box-sizing: border-box;
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-4);
+  padding: var(--ds-s-6) var(--ds-s-5);
+  background: var(--ds-panel);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-round-lg);
+  box-shadow: var(--ds-block);
+}
+
+.otc-login-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s-2);
+}
+
+.otc-login-word {
+  font-size: var(--ds-t-xl);
+  font-weight: 800;
+  letter-spacing: var(--ds-track-tight);
+}
+
+.otc-login-title {
+  margin: 0;
+  font-size: var(--ds-t-h1);
+  font-weight: 800;
+  line-height: var(--ds-lh-heading);
+  letter-spacing: var(--ds-track-tight);
+}
+
+.otc-login-msg {
+  margin: 0;
+  font-size: var(--ds-t-lg);
+  line-height: var(--ds-lh-prose);
+}
+
+.otc-login-note {
+  margin: 0;
+  color: var(--ds-mut);
+  font-size: var(--ds-t-md);
+}
+
+.otc-login-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-s-2);
+}
+
+.otc-login-legal {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s-2);
+  margin: 0;
+  padding-top: var(--ds-s-4);
+  border-top: 1px solid var(--ds-line);
+  color: var(--ds-mut);
+  font-size: var(--ds-t-sm);
+}
+
+/* a text link that is a button (it navigates inside the app) */
+.otc-login-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.otc-login-link:hover {
+  color: var(--ds-ink);
+}
+.otc-login-link:active {
+  color: var(--ds-accent);
+}
+.otc-login-link:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+  border-radius: var(--ds-round-sm);
+}
+.otc-login-link:disabled {
+  color: var(--ds-mut);
+  cursor: default;
+}
+
+/* ---- account page: the state change request ---- */
+.otc-state-form,
+.otc-state-pending {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-3);
+}
+
+.otc-state-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-1);
+  max-width: 420px;
+  font-size: var(--ds-t-sm);
+  color: var(--ds-mut);
+}
+
+/* ---- the home-page video window ---- */
+.otc-video {
+  width: 100%;
+  margin-top: var(--ds-s-5);
+}
+
+.otc-video-player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--ds-tile);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-round-lg);
+}
+
+.otc-video-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-s-2);
+  width: 100%;
+  margin-top: var(--ds-s-5);
+  padding: var(--ds-s-4);
+  border: 1px dashed var(--ds-line);
+  border-radius: var(--ds-round-lg);
+}
+
+.otc-video-admin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-2);
+  max-width: 560px;
+}
+
+.otc-video-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s-2);
+}
+.otc-video-progress progress {
+  flex: 1 1 auto;
+}

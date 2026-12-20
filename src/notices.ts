@@ -21,6 +21,7 @@ import { REPORT_LABELS, type ReportReason } from './report';
 import { tierOf } from './standing';
 import { SEASONS } from './seasons';
 import { RANKED_PLACEMENT } from './config';
+import { stateName } from './net/otcPanel';
 
 export const NOTICE_KINDS = [
   /** to every player in a match whose score a moderator corrected */
@@ -39,6 +40,9 @@ export const NOTICE_KINDS = [
   'rating.recalculated',
   /** OTC fork: a state operator's announcement to the teams of her tournaments (server/otc.ts) */
   'otc.announce',
+  /** OTC fork: the admin approved / rejected this account's state change request (0907) */
+  'state.approved',
+  'state.rejected',
 ] as const;
 
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
@@ -379,6 +383,23 @@ export function noticeView(
         meta: from ? `Torneio OTC · ${from}` : 'Torneio OTC',
         lines: ['A operadora enviou esta mensagem a todas as equipes do torneio.'],
         tone: 'info',
+      };
+    }
+    case 'state.approved':
+    case 'state.rejected': {
+      // the admin's note, if any, is `message` (shown verbatim under the card)
+      const to = typeof d.to === 'string' ? (stateName(d.to) ?? d.to) : null;
+      const from = typeof d.from === 'string' ? (stateName(d.from) ?? d.from) : null;
+      const approved = n.kind === 'state.approved';
+      return {
+        title: approved ? 'Troca de estado aprovada' : 'Troca de estado recusada',
+        meta: 'Conta',
+        lines: [
+          approved
+            ? `Seu estado agora é ${to ?? 'o que você pediu'}.`
+            : `Seu estado continua ${from ?? 'o mesmo'}. O pedido para ${to ?? 'outro estado'} foi recusado.`,
+        ],
+        tone: approved ? 'good' : 'info',
       };
     }
     default:

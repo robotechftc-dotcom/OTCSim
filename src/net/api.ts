@@ -480,6 +480,9 @@ export interface PublicProfile extends BadgeFields {
   /** the account's team number (1..99999, given at creation); absent from an older server.
    *  Show it through `formatTeamNumber`. */
   teamNumber?: number | null;
+  /** the account's state (UF, 0906): null until picked after the first login; absent from an
+   *  older server. Name it through `stateName` (src/net/otcPanel.ts). */
+  state?: string | null;
 }
 
 /** a user's public profile (display handle + unique username), keyed by user id */

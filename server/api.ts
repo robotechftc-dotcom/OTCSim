@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { handleAccountStateApi } from './accountState';
+import { handleHomeVideoApi } from './homeVideo';
 import { createHash } from 'node:crypto';
 import type { GameId } from '../src/types';
 import { coerceGameId, isGameId, serverPhysics } from '../src/games/types';
@@ -695,6 +697,10 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
         if (refusal) return json(503, { error: refusal, code: 'site_closed' }), true;
       }
     }
+
+    // ---- OTC: the player's state (UF) and the home-page video (fork-only, 0906/0907) ----
+    if (await handleAccountStateApi(req, url, json, (r) => readBody(r, 4096))) return true;
+    if (await handleHomeVideoApi(req, res, url, json)) return true;
 
     // ---- authenticated write: set your own display name --------------------
     if (req.method === 'POST' && url.pathname === '/api/user/handle') {

@@ -38,6 +38,7 @@ import { cleanMessage, ratingRefund } from '../src/notices';
 import { noticeCorrection, noticeMisscore, noticeReportTriage, noticeStandingEdit, costOf } from './notices';
 import { recalcAct } from './ratingRecalc';
 import { handleApi } from './api';
+import { HTTP_REQUEST_TIMEOUT_MS } from './homeVideo';
 import { ADMIN_IDS, ADMIN_LIST, OWNER_ID } from './staff';
 import {
   refreshLockdown,
@@ -4307,6 +4308,9 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
 // the (sub-second, but real on a shared CPU) WASM init, so Fly saw "app not listening
 // on 8080" and flapped the machine. A match can't start until physicsReady() (guarded
 // in room.ts), so serving /health ahead of physics is safe.
+// OTC: the admin's home-video upload (server/homeVideo.ts) can take longer than Node's default
+// 5-minute budget for receiving a whole request; the header phase keeps its own 60 s limit.
+httpServer.requestTimeout = HTTP_REQUEST_TIMEOUT_MS;
 httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`[server] DECODE game server listening on 0.0.0.0:${PORT}`);
 /**

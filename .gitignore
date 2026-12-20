@@ -30,3 +30,6 @@ scripts/.smokeshard-*.ts
 # Serena MCP per-developer project config
 .serena/
 .impeccable/
+
+# OTC: home video uploaded to a local dev server (server/homeVideo.ts, MEDIA_DIR default)
+/media/

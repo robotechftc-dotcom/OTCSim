@@ -78,6 +78,8 @@ import { Changelog } from './Changelog';
 import { Profile } from './Profile';
 import { TermsGate } from './TermsGate';
 import { UsernameGate } from './UsernameGate';
+import { StateGate } from './StateGate';
+import { LoginWall, useLoginWall } from './LoginWall';
 import { Account } from './Account';
 import { Appearance } from './Appearance';
 import { RewardDialog } from './RewardDialog';
@@ -1956,6 +1958,17 @@ export function App() {
       </FriendsProvider>,
     );
 
+  /* OTC: THE LOGIN WALL (`LoginWall.tsx`). Signed out, every screen but the public ones is
+     replaced by the sign-in card — the game and the lobby included, which render outside the
+     shell, so this sits above every early return. The gates after sign-in (terms → username →
+     state) are the shell's, below. */
+  const loginWall = useLoginWall();
+  const publicScreen =
+    screen === 'privacy' || screen === 'terms' || screen === 'download' || screen === 'accountreset' || screen === 'accountverify';
+  if (loginWall !== 'open' && !publicScreen) {
+    return <LoginWall checking={loginWall === 'checking'} onPrivacy={() => navigate('privacy')} onTerms={() => navigate('terms')} />;
+  }
+
   // full-screen surfaces (outside the shell)
   if (screen === 'game') {
     return fullScreen(
@@ -2218,6 +2231,8 @@ export function App() {
       {authEnabled && (
         <TermsGate suspended={legalScreen}>
           <UsernameGate suspended={legalScreen}>
+            {/* OTC: the account's state (UF), picked once after the username (`StateGate.tsx`) */}
+            <StateGate suspended={legalScreen}>
             {/* THE CLAIM DIALOG waits behind both gates (it is their child), and behind every
                 other modal this shell can raise — an announcement, a start guard. It is
                 inside `AppShell`, which a match, a lobby and the ranked screen replace, so it
@@ -2233,6 +2248,7 @@ export function App() {
             <NoticeDialog
               blocked={legalScreen || annActive || showChainDisclaimer || blockedByActive || rejoinGone || badStart || startBlocked || !!pendingStart}
             />
+            </StateGate>
           </UsernameGate>
         </TermsGate>
       )}
@@ -2243,6 +2259,12 @@ export function App() {
           multiplayer={multiplayer}
           discord={inActivity ? { people: discordPeople, onJoin: joinDiscordLobby } : null}
           onNav={goNav}
+          isAdmin={isAdmin}
+          onAdminVideo={() => {
+            navigate('admin');
+            // the console keeps its tab in the hash (Admin.tsx `readHash`), read when it mounts
+            window.history.replaceState(null, '', `${window.location.pathname}#tab=otc`);
+          }}
           onGame={(g) => {
             update(switchGame(settings, g));
             if (isWebHistory) {

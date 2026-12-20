@@ -24,6 +24,7 @@ import {
 } from '../net/api';
 import { AuthDisabled } from './AuthDisabled';
 import { AuthPanel } from './AuthPanel';
+import { AccountStatePanel } from './AccountState';
 import { copyText } from './copyText';
 import { DesktopUpdate } from './DesktopUpdate';
 import { fmtDay } from './fmtDate';
@@ -112,6 +113,10 @@ export function Account({
       {showAuth && <ReplayPrivacy />}
 
       {showAuth && SUPPORT_ENABLED && <Membership onDonate={onDonate} />}
+
+      {/* OTC: the account's state, LAST in the account section (owner: "no final da seção de
+          conta"): the current UF and the request to the admin to change it */}
+      {showAuth && <AccountStatePanel />}
 
       {/* THE TWO IRREVERSIBLE ACTIONS, grouped under one heading at the foot of the page
           (design review 08-15) rather than as two more peers of Server and Privacy.

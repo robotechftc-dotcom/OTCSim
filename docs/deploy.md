@@ -19,6 +19,38 @@ set `VPS_RESTART_CMD` if none of those match. Manual run, on the VPS:
 `VPS_PATH=/path/to/OTCSim bash scripts/vps-deploy.sh`. Run it by hand from the Actions tab
 with **Run workflow**.
 
+### Home-page video on the VPS (OTC, migration 0907)
+
+The admin uploads the presentation video from the console (Painel de controle › OTC). The game
+server streams it to **disk**, never to Postgres (`server/homeVideo.ts`), so the VPS needs:
+
+- **A persistent directory.** The image sets `MEDIA_DIR=/data/media` and declares
+  `VOLUME /data/media`, so Docker gives the container a volume there and `scripts/vps-deploy.sh`
+  carries it over on every redeploy (it copies the old container's mounts). That anonymous
+  volume survives deploys but not a hand-run `docker rm -v` or `docker volume prune` while the
+  container is gone, so the safer setup is a NAMED volume, once, on the VPS:
+  ```bash
+  docker volume create otcsim-media
+  # recreate the container ONCE with the same docker run as today, plus:
+  #   -v otcsim-media:/data/media
+  ```
+  From then on the deploy script keeps that named volume on its own. To use a host folder
+  instead: `-v /opt/otcsim-media:/data/media`.
+- **Optional env vars:** `MEDIA_DIR` (where the file lives; default `/data/media` in the image,
+  `./media` when run outside Docker), `HOME_VIDEO_MAX_MB` (upload cap, default `500`),
+  `HTTP_REQUEST_TIMEOUT_MS` (how long one request may take to arrive, default 30 min — Node's own
+  default of 5 min would cut a large upload on a slow uplink).
+- ⚠️ **A reverse proxy in front of the container must accept the body.** If HTTPS on the VPS is
+  terminated by nginx, its default `client_max_body_size 1m` refuses the upload with a 413
+  before it reaches the server: set `client_max_body_size 600m;` (above `HOME_VIDEO_MAX_MB`) and
+  a long `proxy_read_timeout`/`client_body_timeout` on that `server` block, and preferably
+  `proxy_request_buffering off;` so the file streams through. Caddy has no body limit by default.
+  Cloudflare's free plan caps a request body at 100 MB.
+- **Serving.** `GET /api/home-video/file` answers Range requests (206), with an ETag and a year
+  of caching for the versioned URL the client uses, so the browser streams and seeks instead of
+  pulling the whole file. One server only: a second machine would not have the file.
+- **Disk:** one video at a time; a replacement deletes the old file after the new one is in.
+
 ---
 
 ## The ALPHA preview server (a second Fly app)

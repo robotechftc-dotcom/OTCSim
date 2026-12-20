@@ -44,7 +44,7 @@ import { hyp, rot } from '../math';
  *                                       YELLOW CARD if excessive) — CONTROLLING more
  *                                       than POSSESSION_LIMIT artifacts (hopper +
  *                                       herded loose balls) past a short grace
- *   G422  pinning ≥3 s                 (MINOR, and another every 3 s it is not corrected)
+ *   G422  pinning ≥1 s (sim; manual 3 s) (MINOR, and another every 1 s it is not corrected)
  *   G417  operating an OPPONENT's GATE  (MAJOR) — contacting/working their gate
  *   G418  artifact off an opponent RAMP (MAJOR per artifact) — each classified
  *                                       ball that leaves an opponent's ramp

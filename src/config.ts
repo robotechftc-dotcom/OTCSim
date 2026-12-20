@@ -332,8 +332,12 @@ export const MOMENTARY_S = 3;
  *
  * Note what is NOT in it: any speed threshold, any requirement that the pinned ROBOT be against
  * a wall, and any escalation to a MAJOR. The sim had all three.
+ *
+ * ⚠️ DELIBERATELY STRICTER THAN THE MANUAL (2026-12-20, owner's call): the sim bills a PIN
+ * after 1 s, not 3, and every further 1 s it is not corrected. The criterion-A/B "for more
+ * than 3 seconds" end clock (`PIN_END_S`) is unchanged.
  */
-export const PIN_SECONDS = 3;
+export const PIN_SECONDS = 1;
 /** "2 ft. (~61 cm)" — the separation in criterion A and the displacement in criterion B. */
 export const PIN_ESCAPE_DIST = 24; // in
 /** The pinned robot counts as "prevented from moving" while it is not gaining

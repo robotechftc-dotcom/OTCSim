@@ -1,4 +1,4 @@
-# HANDOFF — 2026-12-20d (limpeza: Chain Reaction removido; DSIM fora da tela)
+# HANDOFF — 2026-12-20e (limpeza: Chain Reaction removido; DSIM fora da tela)
 
 **State:** branch `claude/sweet-gauss-nnsith`. `build`, `server:check`, `uiaudit` (uiindex regenerado), `docaudit`, `contrast`, `test:mm` (232), `dbtest` (ALL PASS + statedbtest 54/54), `test:otc` (581 + 144 + 16), `bundleaudit` passam. `npm test`: 2 falhas, ambas **pré-existentes** e fora do que foi tocado — `theme: COLORS.backdrop/backdropDark match --ds-bg` (paleta da OTC mudou o CSS e não o `config.ts`) e `fieldDims.gen.ts is exactly what emit-dims.mjs renders` (rodar `npm run field-cad`). **Precisa deploy do servidor** (o protocolo perdeu os bits de botão de CR; compatível: bits 4 e 8 ficam reservados).
 
@@ -9,6 +9,15 @@
 - **Testes**: os checks de CR saíram de `smoke.ts`/`smoke-biobuzz/`; os que usavam CR como "o outro jogo" (atalhos por jogo, fila por jogo, replays, matchmaker) agora usam BIOBUZZ ou DECODE. Os checks de desempenho do BIOBUZZ (`STEP_BUDGET` 1.8, `ROOM_BUDGET` 1.2) agora comparam contra **DECODE** em vez de CR — passaram nesta rodada, mas o orçamento foi calibrado contra CR; se ficarem instáveis, remedir.
 - **DSIM fora da tela** (pedido: "só o que aparece"): sem os links Discord/Instagram/GitHub do DSIM na home e no rodapé da tela de carregamento (`index.html`); sem o botão GitHub e o link de releases em Novidades; sem as linhas CLA e Discord em Colaboradores; sem o logo do DSIM (`Logo.tsx` apagado; cabeçalho, login e tela fechada mostram só "OTC Simulator"); "Apoiar o DSIM" → "Apoiar o OTC Simulator"; selo de dono, recompensa de estrela, PDF/gráfico do admin e nomes de arquivo (`otcsim-…`) sem "DSIM". **Mantidos de propósito** (licença PolyForm exige): `APP_CREDIT` ("Baseado no DSIM, de Dohun Kim"), `LICENSE`, `NOTICE`, a linha "fork do DSIM" com link em Colaboradores e o Dohun Kim na lista.
 - **Ainda dizem DSIM e não foram mexidos** (decisão do dono): favicon/ícones PNG/`og.png` (arte do DSIM, sem texto); o app desktop (`electron/main.cjs` abre `playdsim.com`, título "DSIM", releases do repo do DSIM) e a página de download (baixa os instaladores `DSIM-*.exe` do repo do DSIM); a página Apoiar aponta para o Ko-fi do DSIM (só aparece com `VITE_SUPPORT_ENABLED`); `SITE_URL = playdsim.com` em `seo.ts`/`index.html` (canonical/og) e o texto do download dentro do Discord. Nomes internos (`dsim:` IPC, `__dsimQueue`, comentários) ficaram, como pedido.
+
+# (anterior) HANDOFF — 2026-12-20d (PIN penaliza em 1 s, não 3)
+
+**State:** branch `claude/admiring-edison-3nemke`. `npm test` passa exceto duas falhas que JÁ existiam antes desta mudança (conferido com `git stash`): `theme: COLORS.backdrop … match --ds-bg` (DECODE) e `fieldDims.gen.ts is exactly what emit-dims.mjs renders` (BIOBUZZ). `build` e `server:check` passam. **Precisa deploy do servidor** (é regra de falta e muda o texto de uma falta).
+
+- `PIN_SECONDS` (`src/config.ts`) 3 → **1**, a pedido do dono. É compartilhado: DECODE G422 (MINOR em 1 s e outra a cada 1 s) e BIOBUZZ G421 (MAJOR em 1 s e outro a cada 1 s). Chain Reaction não tem regra de pin. `PIN_END_S` (os critérios A/B "por mais de 3 s" que ENCERRAM o pin) não mudou.
+- Texto da falta BIOBUZZ: `G421 PRENDEU um adversário por mais de 1 s`.
+- Testes: as cenas de pin em `scripts/smoke.ts` e `scripts/smoke-biobuzz/rules.ts` agora derivam os tempos de `PIN_SECONDS` em vez de 3 s fixo. `duel()` (G402) passou a contar só as linhas G402: um empurrão de 4 s contra um sólido também virava G421 com o limite de 1 s.
+- ⚠️ Replays antigos re-simulados vão cobrar pin mais cedo (não houve bump de SIM_PATCH/versão).
 
 # (anterior) HANDOFF — 2026-12-20c (home: regulamento da OTC para baixar, embaixo do vídeo)
 

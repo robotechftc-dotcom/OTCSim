@@ -190,6 +190,7 @@ import {
   ENDGAME_START,
   PRE_COUNTDOWN,
   COLORS,
+  PIN_SECONDS,
 } from '../src/config';
 import {
   CHASSIS_COLOR_KEYS, ACCENT_KEYS, DECAL_KEYS, PLATE_KEYS, COSMETIC_DEFAULTS,
@@ -11543,14 +11544,14 @@ function pinWorld(): World {
  */
 const PIN_CMDS = new Map([[0, cmd({ driveY: 1 })], [1, cmd({ driveY: -1 })]]);
 
-// ---- G422 pinning: 3-count fires, then resets on separation -----------------
+// ---- G422 pinning: the PIN_SECONDS count fires, then resets on separation ---
 {
   const w = pinWorld();
-  runCmds(w, PIN_CMDS, 2.7);
-  check('no pin foul before the 3 s threshold', w.match.fouls.blue.minor === 0, `blueMinor=${w.match.fouls.blue.minor}`);
-  runCmds(w, PIN_CMDS, 0.5); // cross 3 s
+  runCmds(w, PIN_CMDS, PIN_SECONDS - 0.3);
+  check(`no pin foul before the ${PIN_SECONDS} s threshold`, w.match.fouls.blue.minor === 0, `blueMinor=${w.match.fouls.blue.minor}`);
+  runCmds(w, PIN_CMDS, 0.5); // cross PIN_SECONDS
   check(
-    'a 3 s pin draws a MINOR foul on the pinner',
+    `a ${PIN_SECONDS} s pin draws a MINOR foul on the pinner`,
     w.match.fouls.blue.minor === 1,
     `blueMinor=${w.match.fouls.blue.minor}`,
   );
@@ -11573,7 +11574,7 @@ const PIN_CMDS = new Map([[0, cmd({ driveY: 1 })], [1, cmd({ driveY: -1 })]]);
   );
 }
 
-// ---- G422 pinning: it keeps billing, every 3 s, and it is never a MAJOR ------
+// ---- G422 pinning: it keeps billing, every PIN_SECONDS, never a MAJOR -------
 {
   /**
    * "Violation: MINOR FOUL and an additional MINOR FOUL for every 3 seconds in which the
@@ -11586,26 +11587,26 @@ const PIN_CMDS = new Map([[0, cmd({ driveY: 1 })], [1, cmd({ driveY: -1 })]]);
    * an indefinite hold for one MINOR is the version that actually changes how you would play.
    */
   const w = pinWorld();
-  runCmds(w, PIN_CMDS, 3.2);
-  check('a pin bills its first MINOR at 3 s', w.match.fouls.blue.minor === 1 && w.match.fouls.blue.major === 0, `${w.match.fouls.blue.minor}/${w.match.fouls.blue.major}`);
-  runCmds(w, PIN_CMDS, 3);
+  runCmds(w, PIN_CMDS, PIN_SECONDS + 0.2);
+  check(`a pin bills its first MINOR at ${PIN_SECONDS} s`, w.match.fouls.blue.minor === 1 && w.match.fouls.blue.major === 0, `${w.match.fouls.blue.minor}/${w.match.fouls.blue.major}`);
+  runCmds(w, PIN_CMDS, PIN_SECONDS);
   check(
-    '...and another MINOR for every 3 s it is not corrected',
+    `...and another MINOR for every ${PIN_SECONDS} s it is not corrected`,
     w.match.fouls.blue.minor === 2 && w.match.fouls.blue.major === 0,
-    `after 6.2 s: ${w.match.fouls.blue.minor}/${w.match.fouls.blue.major}`,
+    `after ${2 * PIN_SECONDS + 0.2} s: ${w.match.fouls.blue.minor}/${w.match.fouls.blue.major}`,
   );
-  runCmds(w, PIN_CMDS, 3);
+  runCmds(w, PIN_CMDS, PIN_SECONDS);
   check(
     '...and it keeps billing for as long as it is held',
     w.match.fouls.blue.minor === 3 && w.match.fouls.blue.major === 0,
-    `after 9.2 s: ${w.match.fouls.blue.minor}/${w.match.fouls.blue.major}`,
+    `after ${3 * PIN_SECONDS + 0.2} s: ${w.match.fouls.blue.minor}/${w.match.fouls.blue.major}`,
   );
   // separate properly (criterion A: 2 ft apart for MORE than 3 s), then pin again
   w.robots[0].pos = { x: 0, y: 20 };
   runCmds(w, new Map(), 3.2);
   const before = w.match.fouls.blue.minor;
   w.robots[0].pos = { x: 0, y: 44 };
-  runCmds(w, PIN_CMDS, 3.2);
+  runCmds(w, PIN_CMDS, PIN_SECONDS + 0.2);
   check(
     'a repeat pin is another MINOR — G422 has no escalation',
     w.match.fouls.blue.minor === before + 1 && w.match.fouls.blue.major === 0,
@@ -11624,12 +11625,12 @@ const PIN_CMDS = new Map([[0, cmd({ driveY: 1 })], [1, cmd({ driveY: -1 })]]);
    * pinner could wipe a two-and-a-half-second count by easing off for seven tenths of a second.
    */
   const resumed = pinWorld();
-  runCmds(resumed, PIN_CMDS, 2.5);
+  runCmds(resumed, PIN_CMDS, PIN_SECONDS - 0.5);
   resumed.robots[0].pos = { x: 0, y: 20 }; // >2ft clear
   runCmds(resumed, new Map(), 2.0); // under 3s — pauses, does not end
   const during = resumed.match.fouls.blue.minor;
   resumed.robots[0].pos = { x: 0, y: 44 };
-  runCmds(resumed, PIN_CMDS, 0.7); // 2.5 + 0.7 crosses the 3-count
+  runCmds(resumed, PIN_CMDS, 0.7); // (PIN_SECONDS − 0.5) + 0.7 crosses the count
   check(
     'backing off briefly PAUSES the pin count — it resumes, it does not reset',
     during === 0 && resumed.match.fouls.blue.minor === 1,
@@ -11637,15 +11638,15 @@ const PIN_CMDS = new Map([[0, cmd({ driveY: 1 })], [1, cmd({ driveY: -1 })]]);
   );
 
   const ended = pinWorld();
-  runCmds(ended, PIN_CMDS, 2.5);
+  runCmds(ended, PIN_CMDS, PIN_SECONDS - 0.5);
   ended.robots[0].pos = { x: 0, y: 20 };
   runCmds(ended, new Map(), 3.4); // more than 3s apart — criterion A ends it
   ended.robots[0].pos = { x: 0, y: 44 };
-  runCmds(ended, PIN_CMDS, 0.7);
+  runCmds(ended, PIN_CMDS, Math.min(0.7, PIN_SECONDS - 0.3));
   check(
     '...and separating for more than 3 s ENDS it, so the count starts over',
     ended.match.fouls.blue.minor === 0,
-    `${ended.match.fouls.blue.minor} fouls after 2.5s + 3.4s apart + 0.7s`,
+    `${ended.match.fouls.blue.minor} fouls after a held count + 3.4s apart + a sub-threshold hold`,
   );
 }
 
@@ -11669,36 +11670,40 @@ const PIN_CMDS = new Map([[0, cmd({ driveY: 1 })], [1, cmd({ driveY: -1 })]]);
    * Counted as G422 EVENTS, not as `fouls.blue.minor` — a pin scene on the far wall can pick up
    * G424/G425 of its own.
    */
+  /** the hold either side of the walk, scaled to the tariff: the ENDED pin restarts ~0.4 s
+   * before the tail begins (3.4 s − the 3 s end clock), so tail + 0.4 must stay under it */
+  const B_HOLD = PIN_SECONDS - 0.5;
+  const B_TAIL = PIN_SECONDS / 2;
   const walked = (walk: number): number => {
     const w = pinWorld();
     // park the artifacts: a pair on the far wall otherwise collects the spike-mark pile, which
     // is a different scene (and G408's, not G422's)
     for (const ball of w.balls) ball.state = { kind: 'held', robot: 99 };
-    runCmds(w, PIN_CMDS, 2.5); // a real hold, still under the 3 s threshold
+    runCmds(w, PIN_CMDS, B_HOLD); // a real hold, still under the PIN_SECONDS threshold
     for (const r of w.robots) r.pos = { x: r.pos.x + walk, y: r.pos.y };
     runCmds(w, PIN_CMDS, 3.4); // >3 s spent 2 ft from where it began ⇒ criterion B ends it
-    runCmds(w, PIN_CMDS, 0.7); // ...so the 2.5 s already banked no longer crosses the 3-count
+    runCmds(w, PIN_CMDS, B_TAIL); // ...so the count already banked no longer crosses the threshold
     return pins(w).onBlue;
   };
   check(
     'a pin that travels 2 ft from where it began stops billing (criterion B)',
     walked(30) === 0,
-    `${walked(30)} G422 after 2.5 s of a hold, 30in of travel for 3.4 s, then 0.7 s more`,
+    `${walked(30)} G422 after ${B_HOLD} s of a hold, 30in of travel for 3.4 s, then ${B_TAIL} s more`,
   );
   check(
     '...and the threshold is the rule’s own 2 ft: a pin that shuffles a FOOT keeps its count',
-    walked(12) === 2,
+    walked(12) === Math.floor((B_HOLD + 3.4 + B_TAIL) / PIN_SECONDS),
     `${walked(12)} G422 for the same run walked only 12in`,
   );
   // ...and the same hold that does NOT travel keeps billing, which is the contrast that
   // makes the criterion mean something
   const still = pinWorld();
   for (const ball of still.balls) ball.state = { kind: 'held', robot: 99 };
-  runCmds(still, PIN_CMDS, 10);
+  runCmds(still, PIN_CMDS, 3 * PIN_SECONDS + 1);
   check(
-    '...while a hold that stays put bills every 3 s throughout',
+    `...while a hold that stays put bills every ${PIN_SECONDS} s throughout`,
     pins(still).onBlue === 3,
-    `${pins(still).onBlue} G422 over 10 s`,
+    `${pins(still).onBlue} G422 over ${3 * PIN_SECONDS + 1} s`,
   );
 }
 
@@ -11716,7 +11721,7 @@ const PIN_CMDS = new Map([[0, cmd({ driveY: 1 })], [1, cmd({ driveY: -1 })]]);
     w.robots[0].spec.drivetrain = 'tank';
     w.robots[0].spec.massLb = 42;
     w.robots[0].spec.driveRpm = 200;
-    runCmds(w, new Map([[0, cmd({ driveY: 1, leftDrive: 1, rightDrive: 1 })], [1, cmd(victimCmd)]]), 3.4);
+    runCmds(w, new Map([[0, cmd({ driveY: 1, leftDrive: 1, rightDrive: 1 })], [1, cmd(victimCmd)]]), PIN_SECONDS + 0.4);
     return w.match.fouls.blue.minor;
   };
   const sideDriveOnly = held({ leftDrive: -1, rightDrive: -1 });
@@ -11843,9 +11848,9 @@ const PIN_CMDS = new Map([[0, cmd({ driveY: 1 })], [1, cmd({ driveY: -1 })]]);
   // ...and the same scene in the CORNER: the victim's sideways exit is the +x wall
   w.robots[1].pos = { x: 62, y: 63 };
   w.robots[0].pos = { x: 62, y: 44 };
-  runCmds(w, cmds, 2.7);
+  runCmds(w, cmds, PIN_SECONDS - 0.3);
   check(
-    'a wall pin the victim is STRAFING out of does not foul before 3 s either',
+    `a wall pin the victim is STRAFING out of does not foul before ${PIN_SECONDS} s either`,
     w.match.fouls.blue.minor === 0,
     `blueMinor=${w.match.fouls.blue.minor}`,
   );

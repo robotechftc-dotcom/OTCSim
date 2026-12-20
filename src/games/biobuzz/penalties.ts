@@ -937,7 +937,7 @@ function bbUpdatePins(world: World, dt: number, commands: Map<number, RobotComma
       // tick, and a pin is not cheaper for having been stepped at 10 Hz.
       while (st.seconds >= PIN_SECONDS * (st.billed + 1)) {
         st.billed += 1;
-        bbAwardFoul(world, pinner.alliance, 'major', 'G421 PRENDEU um adversário por mais de 3 s');
+        bbAwardFoul(world, pinner.alliance, 'major', 'G421 PRENDEU um adversário por mais de 1 s');
         pen.pinFouls[pinner.id] = (pen.pinFouls[pinner.id] ?? 0) + 1;
       }
     }

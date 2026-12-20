@@ -1,4 +1,14 @@
-# HANDOFF — 2026-12-19g (OTC: conta = equipe, número automático; lista de usuários do painel admin)
+# HANDOFF — 2026-12-20 (OTC: logo da equipe, escolhida pelo usuário, mostrada nas partidas)
+
+**State:** branch `claude/gifted-newton-uuhnjq`. `build`, `server:check`, `uiaudit`, `docaudit`, `dbtest` (ALL PASS, 15 checks novos "logo:") passam. `bundleaudit`: `main` já estava acima da linha de base antes (1013,59 → 1014,09 KB gzip com esta mudança). **Precisa deploy do servidor** (migração `0906_team_logo.sql`, rotas `POST /api/user/logo` e `GET /api/logo/<userId>`, logo no roster/`matchStart.drivers`).
+
+- **O que é:** Perfil › Aparência ganhou o painel "Logo da equipe" (`src/ui/TeamLogo.tsx`): escolher arquivo, prévia, Salvar / Cancelar / Remover. O cliente corta em quadrado pelo centro, reduz para 128×128 e codifica em WebP (PNG se o navegador não tiver WebP), baixando a qualidade até ≤ 40 KB.
+- **Servidor:** `profiles.logo` (bytea) + `logo_type` + `logo_at` (0906, check de 64 KiB e só png/jpeg/webp). `parseLogo` (`server/api.ts`) confere o tipo pela ASSINATURA dos bytes e limita a 48 KB (`LOGO_MAX_BYTES`). `GET /api/logo/<id>?v=<logo_at ms>` serve com `immutable` + `nosniff` + CSP; nova logo = nova URL. `getProfile` lê só a versão (`logoV`), nunca os bytes.
+- **Na partida:** na entrada da sala, `client.player.logo = logoPath(userId, logoV)` (server-authored, nunca aceito do cliente) → `LobbyPlayer.logo` e `MatchDriver.logo`. Aparece: rótulo sobre o robô (2D e 3D, `renderer.ts` + `src/render/teamLogos.ts`, imagem com `crossOrigin` para não sujar o canvas da exportação de vídeo), lista do lobby, janela de estratégia do ranked, roster dos resultados. Campos opcionais: cliente/servidor antigos ignoram.
+- **Vale a partir da próxima entrada na sala** (lido uma vez no join, como os badges).
+- **Não testado no navegador com conta real** (precisa de servidor + login). O codificador foi checado no Chromium.
+
+# (anterior) HANDOFF — 2026-12-19g (OTC: conta = equipe, número automático; lista de usuários do painel admin)
 
 **State:** commitado em `feat/imprecisao-em-movimento-mzdadp`. `build`, `server:check`, `uiaudit`, `docaudit`, `dbtest` (ALL PASS) e `test:otc` (561 + 109 + 16) passam. `bundleaudit`: `main` já estava acima da linha de base ANTES desta mudança (medido com e sem). `npm test` não rodado (nada em `src/sim`/`src/games`). **Precisa deploy do servidor** (migração `0905_team_number.sql`, rota `/api/admin/users` com `sort` e `q` vazio, OTC lendo a equipe do perfil).
 

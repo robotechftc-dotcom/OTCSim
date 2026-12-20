@@ -4,7 +4,7 @@ import type { MatchResultInfo, NetSession, NetStatus, RematchVote, Snapshot } fr
 import type { Transport } from './transport';
 import { setServerNotice } from './notice';
 import { applyPushedStatus } from './siteStatus';
-import { regionLabel, isKnownRegion, selectedServer } from './env';
+import { regionLabel, isKnownRegion, selectedServer, teamLogoUrl } from './env';
 import { restoreWireClocks } from './wireClocks';
 import {
   CLIENT_CAPS,
@@ -78,6 +78,8 @@ export class ServerSession implements NetSession {
   drivers: MatchDriver[];
   /** `drivers` as a lookup, rebuilt wherever `drivers` is written — see `driverName`. */
   private names = new Map<number, string>();
+  /** `drivers`' team logos as full URLs, rebuilt with `names` — see `driverLogo`. */
+  private logos = new Map<number, string>();
   /** the Fly region hosting this match (raw, for reconnect routing) */
   readonly region?: string;
   /** per-driver overall-ELO change, arrives shortly after matchResult (ranked) */
@@ -257,8 +259,18 @@ export class ServerSession implements NetSession {
     return this.names.get(robotId);
   }
 
+  /** the full URL of the team logo driving `robotId`, or undefined for none */
+  driverLogo(robotId: number): string | undefined {
+    return this.logos.get(robotId);
+  }
+
   private rebuildNames(): void {
     this.names = new Map(this.drivers.map((d) => [d.robotId, d.name]));
+    this.logos = new Map();
+    for (const d of this.drivers) {
+      const url = teamLogoUrl(d.logo);
+      if (url) this.logos.set(d.robotId, url);
+    }
   }
 
   requestRestart(): void {

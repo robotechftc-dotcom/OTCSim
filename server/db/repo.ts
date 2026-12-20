@@ -504,6 +504,46 @@ async function restoreTombstone(userId: string): Promise<void> {
   );
 }
 
+// ---- team logo (0906) -------------------------------------------------------
+
+/** `logo_at` as epoch ms (a string: `bigint` comes back as text from `pg`) — the version only,
+ *  never the bytes, so the room-join profile read stays one small row. */
+const LOGO_V_COL = `(extract(epoch from logo_at) * 1000)::bigint as logo_v`;
+
+function logoVOf(v: string | number | null | undefined): number | null {
+  const n = v == null ? NaN : Number(v);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** the image types a team logo may be stored as (mirrors the 0906 check constraint) */
+export type LogoType = 'image/png' | 'image/jpeg' | 'image/webp';
+
+/** set (or with `null`, remove) this account's team logo. Returns the new version (epoch ms),
+ *  or null when removed. The caller validates the bytes; the table re-checks size and type. */
+export async function setTeamLogo(userId: string, logo: { type: LogoType; bytes: Buffer } | null): Promise<number | null> {
+  if (!logo) {
+    await q(`update profiles set logo = null, logo_type = null, logo_at = null, updated_at = now() where user_id = $1`, [userId]);
+    return null;
+  }
+  const rows = await q<{ logo_v: string | null }>(
+    `update profiles set logo = $2, logo_type = $3, logo_at = clock_timestamp(), updated_at = now()
+      where user_id = $1 returning ${LOGO_V_COL}`,
+    [userId, logo.bytes, logo.type],
+  );
+  return logoVOf(rows[0]?.logo_v);
+}
+
+/** the stored logo bytes for `GET /api/logo/<userId>`, or null when the account has none */
+export async function getTeamLogo(userId: string): Promise<{ type: string; bytes: Buffer; v: number | null } | null> {
+  const rows = await q<{ logo: Buffer | Uint8Array | null; logo_type: string | null; logo_v: string | null }>(
+    `select logo, logo_type, ${LOGO_V_COL} from profiles where user_id = $1`,
+    [userId],
+  );
+  const r = rows[0];
+  if (!r?.logo || !r.logo_type) return null;
+  return { type: r.logo_type, bytes: Buffer.from(r.logo), v: logoVOf(r.logo_v) };
+}
+
 export async function setHandle(userId: string, handle: string): Promise<void> {
   await q(`update profiles set handle = $2, updated_at = now() where user_id = $1`, [
     userId,
@@ -535,6 +575,10 @@ export interface PublicProfile {
   /** the account's TEAM NUMBER (0905): 1..99999, shown zero-padded ("00042"). Optional on the
    *  same "not asked / older server" terms as `supporter`; null for a row without one. */
   teamNumber?: number | null;
+  /** the TEAM LOGO's version (0906): `profiles.logo_at` in epoch ms, or null for none. The
+   *  image itself is served by `GET /api/logo/<userId>?v=<this>` — see `logoPath`. Optional on
+   *  the same "not asked / older server" terms as `supporter`. */
+  logoV?: number | null;
   /** the EQUIPPED BADGES and their counters (`profiles.equipped_badges`, 0048). Optional on
    *  the same "not asked / older server" terms as `supporter`/`role`. */
   badges?: EquippedBadge[];
@@ -665,11 +709,12 @@ export async function getProfile(userId: string): Promise<PublicProfile | null> 
     cosmetics: string[];
     equipped_badges: unknown;
     team_number: number | null;
+    logo_v: string | null;
   }>(
     // the equipped badges (0048) ride along for the reason `badgeCols` gives: this is the one
     // profile read the room join already makes, and a roster that shows the status disc but
     // not the badges reads as the badges having been lost
-    `select handle, username, role, cosmetics, equipped_badges, team_number, ${SUPPORTER_COL} from profiles where user_id = $1`,
+    `select handle, username, role, cosmetics, equipped_badges, team_number, ${LOGO_V_COL}, ${SUPPORTER_COL} from profiles where user_id = $1`,
     [userId],
   );
   return rows[0]
@@ -682,6 +727,7 @@ export async function getProfile(userId: string): Promise<PublicProfile | null> 
         badges: asEquipped(rows[0].equipped_badges),
         cosmetics: rows[0].cosmetics ?? [],
         teamNumber: rows[0].team_number ?? null,
+        logoV: logoVOf(rows[0].logo_v),
       }
     : null;
 }
@@ -719,8 +765,9 @@ export async function getProfileByUsername(username: string): Promise<PublicProf
     supporter: boolean;
     role: string | null;
     team_number: number | null;
+    logo_v: string | null;
   }>(
-    `select user_id, handle, username, role, team_number, ${SUPPORTER_COL} from profiles where username = $1`,
+    `select user_id, handle, username, role, team_number, ${LOGO_V_COL}, ${SUPPORTER_COL} from profiles where username = $1`,
     [username],
   );
   const r = rows[0];
@@ -732,6 +779,7 @@ export async function getProfileByUsername(username: string): Promise<PublicProf
         supporter: !!r.supporter,
         role: asRole(r.role),
         teamNumber: r.team_number ?? null,
+        logoV: logoVOf(r.logo_v),
       }
     : null;
 }

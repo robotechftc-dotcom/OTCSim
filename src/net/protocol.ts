@@ -321,6 +321,14 @@ export interface LobbyPlayer {
    */
   badges?: { id: string; n: number }[];
   /**
+   * the TEAM LOGO (0906), as a `logoPath` — absent when the account has none, and always for a
+   * guest or a bot. Server-authored on the same terms as `badges`: read at join off the same
+   * `getProfile` row, never accepted from a client (a self-declared logo path could point the
+   * whole lobby at another account's image). Optional: an older server never sets it and an
+   * older client ignores it.
+   */
+  logo?: string;
+  /**
    * THIS SEAT IS A BOT, and the string is its TIER (plan §6).
    *
    * Server-authored on exactly the same terms as `supporter` and `role` — `sanitizePlayerPatch`
@@ -336,6 +344,20 @@ export interface LobbyPlayer {
    */
   bot?: string;
 }
+
+/**
+ * THE TEAM LOGO's URL PATH on the game server (migration 0906): `GET /api/logo/<userId>?v=<ver>`.
+ * Relative on purpose — the client prefixes `gameServerHttpUrl()`. The version is `logo_at` in
+ * epoch ms; the route serves the bytes `immutable`, so a new upload is a new URL and an old one
+ * is never served stale. ONE builder, used by the server (roster/`MatchDriver`) and the client
+ * (the profile page's own preview), so the two cannot disagree on the shape.
+ */
+export function logoPath(userId: string, v: number): string {
+  return `/api/logo/${encodeURIComponent(userId)}?v=${Math.round(v)}`;
+}
+
+/** the largest team logo the server stores, in bytes (the client aims well under it) */
+export const LOGO_MAX_BYTES = 48 * 1024;
 
 /** a driver's pre-match ranked intro data (ELO, keyed by the robot id the server
  * assigns at matchStart). Sent only for ranked rooms; drives the intro overlay.
@@ -385,6 +407,9 @@ export interface MatchDriver {
    */
   supporter?: boolean;
   role?: StaffRole;
+  /** the TEAM LOGO (`LobbyPlayer.logo`), copied off the same player object. Drawn beside the
+   *  in-match label and on the results roster; absent ⇒ the name alone, as before. */
+  logo?: string;
 }
 
 /** one driver's overall-ELO change, sent after a ranked match is scored so the

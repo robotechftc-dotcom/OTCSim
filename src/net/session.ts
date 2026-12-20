@@ -152,6 +152,9 @@ export interface NetSession {
    * at 4 robots and not free at all once somebody reuses it. The implementation keeps a map.
    */
   driverName?(robotId: number): string | undefined;
+  /** the full URL of the TEAM LOGO driving `robotId` (`MatchDriver.logo`), or undefined —
+   *  the label pass's lookup, on the same terms as `driverName`. */
+  driverLogo?(robotId: number): string | undefined;
   /** per-driver overall-ELO change for the results screen (populated shortly
    * after phase 'post' in ranked matches; empty otherwise) */
   eloResults: EloDelta[];

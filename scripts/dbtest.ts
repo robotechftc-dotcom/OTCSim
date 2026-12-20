@@ -21,6 +21,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { setPoolForTests, type DbPool } from '../server/db/pool';
+import { LOGO_MAX_BYTES, logoPath } from '../src/net/protocol';
 import { monthsFor, whyNoMonths, DEFAULT_POLICY, policyFromEnv } from '../server/kofi';
 // a LEAF module (no imports, no env read at module scope — see its own header), so unlike
 // `server/db/repo` this is safe to import up front rather than after the pool swap.
@@ -964,6 +965,44 @@ async function main(): Promise<void> {
     await repo.deleteAccount('acc-1');
     check('access: deleting the account deletes its memberships',
       (await db.query<{ c: string }>(`select count(*)::text as c from access_members where user_id = 'acc-1'`)).rows[0].c === '0');
+
+    // ---- team logo (0906)
+    {
+      const { parseLogo } = await import('../server/api');
+      await repo.ensureProfile('logo-a', 'Logo A');
+      check('logo: a new account has none', (await repo.getProfile('logo-a'))?.logoV === null && (await repo.getTeamLogo('logo-a')) === null);
+      const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 7)]);
+      const v1 = await repo.setTeamLogo('logo-a', { type: 'image/png', bytes: png });
+      const got = await repo.getTeamLogo('logo-a');
+      check('logo: set returns a version and the bytes come back unchanged',
+        typeof v1 === 'number' && v1 > 0 && got?.type === 'image/png' && got.bytes.equals(png) && got.v === v1, JSON.stringify({ v1, got: got?.v }));
+      const prof = await repo.getProfile('logo-a');
+      check('logo: the profile read carries the version, never the bytes',
+        prof?.logoV === v1 && !JSON.stringify(prof).includes('base64') && !('logo' in (prof ?? {})));
+      check('logo: the by-username read carries it too',
+        await (async () => { await repo.setUsername('logo-a', 'logoteam'); return (await repo.getProfileByUsername('logoteam'))?.logoV === v1; })());
+      await new Promise((r) => setTimeout(r, 5));
+      const v2 = await repo.setTeamLogo('logo-a', { type: 'image/png', bytes: png });
+      check('logo: a re-upload is a NEW version (the bytes are served immutable per version)', typeof v2 === 'number' && v2 !== v1);
+      const tooBig = await repo.setTeamLogo('logo-a', { type: 'image/png', bytes: Buffer.alloc(70_000) }).then(() => false, () => true);
+      check('logo: the table refuses more than 64 KiB', tooBig);
+      const badType = await db.query(`update profiles set logo = '\\x00', logo_type = 'image/svg+xml', logo_at = now() where user_id = 'logo-a'`).then(() => false, () => true);
+      check('logo: the table refuses a type other than png/jpeg/webp (no SVG)', badType);
+      check('logo: remove clears it', (await repo.setTeamLogo('logo-a', null)) === null && (await repo.getProfile('logo-a'))?.logoV === null);
+      // the route's parser: the signature must match the claimed type, and the size is capped
+      const b64 = (b: Buffer, t = 'image/png'): string => `data:${t};base64,${b.toString('base64')}`;
+      check('logo: the route accepts a real PNG', parseLogo(b64(png))?.type === 'image/png');
+      check('logo: ...and refuses PNG bytes labelled JPEG', parseLogo(b64(png, 'image/jpeg')) === null);
+      check('logo: ...and refuses SVG', parseLogo(b64(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/svg+xml')) === null);
+      check('logo: ...and refuses more than LOGO_MAX_BYTES',
+        parseLogo(b64(Buffer.concat([png, Buffer.alloc(LOGO_MAX_BYTES)]))) === null);
+      const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 '), Buffer.alloc(20)]);
+      check('logo: ...and accepts a WebP', parseLogo(b64(webp, 'image/webp'))?.type === 'image/webp');
+      check('logo: the path builder', logoPath('a b', 12.4) === '/api/logo/a%20b?v=12');
+      await repo.setTeamLogo('logo-a', { type: 'image/png', bytes: png });
+      await repo.deleteAccount('logo-a');
+      check('logo: deleting the account deletes the logo', (await repo.getTeamLogo('logo-a')) === null);
+    }
 
     // ---- banners
     const T2 = Date.now();

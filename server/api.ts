@@ -7,7 +7,7 @@ import { authorizeUrl, exchangeForId, linkConfigured, readState } from './oauthL
 import { runStarSweep } from './stargazers';
 import { BALANCE_VERSION, SIM_DT } from '../src/config';
 import { monthsFor, policyFromEnv, whyNoMonths } from './kofi';
-import { CHALLENGE_FORMATS } from '../src/net/protocol';
+import { CHALLENGE_FORMATS, LOGO_MAX_BYTES, logoPath } from '../src/net/protocol';
 import { sanitizeReplay } from '../src/net/sanitize';
 import { moderateName, scrubName } from './moderation';
 import { LAN_UPLOADS } from './lanUploads';
@@ -84,6 +84,9 @@ import {
   recordLeaderboard,
   saveUserSettings,
   setHandle,
+  setTeamLogo,
+  getTeamLogo,
+  type LogoType,
   setUsername,
   userMatchHistory,
   usernameAvailable,
@@ -137,6 +140,8 @@ const SITE_WRITE_EXEMPT = new Set(['/api/kofi/webhook', '/api/user/delete']);
  *   GET  /api/user/<id>/stats?season=<n>   — one user's ELO+records+W/L+history
  *   GET  /api/user/<id>                     — a user's public profile (handle)
  *   POST /api/user/handle  {handle}         — set your OWN display name (Bearer JWT)
+ *   POST /api/user/logo {logo|null}         — set / remove your OWN team logo (Bearer JWT)
+ *   GET  /api/logo/<userId>?v=<ver>          — a team logo's bytes (public, immutable per v)
  *   POST /api/user/username {username}       — claim your OWN unique username (Bearer JWT)
  *   GET  /api/username-available?u=<name>    — is a username free + valid-format?
  *   GET  /api/profile/<username>             — public profile by username (handle+id)
@@ -652,6 +657,28 @@ function readFilters(url: URL): { dim: string; val: string }[] {
     .filter((f) => dimColumn(f.dim) !== null);
 }
 
+/**
+ * A TEAM LOGO off the wire (0906): a `data:image/(png|jpeg|webp);base64,…` URL whose decoded
+ * bytes are at most `LOGO_MAX_BYTES` AND whose first bytes are that format's signature. The
+ * MIME the client claims is not trusted on its own — the bytes are served back to every player
+ * in a match under the type stored here, so the two must agree. Null ⇒ refuse.
+ */
+export function parseLogo(raw: unknown): { type: LogoType; bytes: Buffer } | null {
+  if (typeof raw !== 'string' || raw.length > LOGO_MAX_BYTES * 1.4 + 64) return null;
+  const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(raw);
+  if (!m) return null;
+  const bytes = Buffer.from(m[2], 'base64');
+  if (bytes.length < 12 || bytes.length > LOGO_MAX_BYTES) return null;
+  const type = m[1] as LogoType;
+  const sig =
+    type === 'image/png'
+      ? bytes[0] === 0x89 && bytes.toString('latin1', 1, 4) === 'PNG'
+      : type === 'image/jpeg'
+        ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+        : bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP';
+  return sig ? { type, bytes } : null;
+}
+
 export async function handleApi(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
   const url = new URL(req.url ?? '/', 'http://localhost');
   if (!url.pathname.startsWith('/api/')) return false;
@@ -723,6 +750,45 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
         await setHandle(user.userId, clean);
       }
       return json(200, { userId: user.userId, handle: clean }), true;
+    }
+
+    // ---- authenticated write: set / remove your own TEAM LOGO (0906) ----------
+    if (req.method === 'POST' && url.pathname === '/api/user/logo') {
+      const user = await verifyAuthToken(bearer(req));
+      if (!user) return json(401, { error: 'sign in required' }), true;
+      if (!dbEnabled) return json(503, { error: 'Salvar a logo precisa do banco de dados.' }), true;
+      let raw: unknown;
+      try {
+        raw = (JSON.parse(await readBody(req, 96 * 1024)) as { logo?: unknown }).logo;
+      } catch {
+        return json(400, { error: 'bad request' }), true;
+      }
+      const logo = raw === null ? null : parseLogo(raw);
+      if (raw !== null && !logo) {
+        return json(400, { error: 'A logo precisa ser uma imagem PNG, JPEG ou WebP de até 48 KB.' }), true;
+      }
+      await ensureProfile(user.userId, user.handle);
+      const v = await setTeamLogo(user.userId, logo);
+      return json(200, { logo: v ? logoPath(user.userId, v) : null, logoV: v }), true;
+    }
+
+    // ---- public read: a team logo's bytes (0906) -----------------------------------
+    // `immutable` per URL: the path carries `?v=<logo_at>`, so a new upload is a new URL.
+    // `nosniff` + the stored (signature-checked) type: these bytes are only ever an image.
+    if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname.startsWith('/api/logo/')) {
+      const id = decodeURIComponent(url.pathname.slice('/api/logo/'.length));
+      const logo = id && id.length <= 128 && dbEnabled ? await getTeamLogo(id) : null;
+      if (!logo) return json(404, { error: 'no logo' }), true;
+      res.writeHead(200, {
+        'content-type': logo.type,
+        'content-length': String(logo.bytes.length),
+        'cache-control': url.searchParams.get('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=60',
+        'x-content-type-options': 'nosniff',
+        'content-security-policy': "default-src 'none'",
+        ...CORS,
+      });
+      res.end(req.method === 'HEAD' ? undefined : logo.bytes);
+      return true;
     }
 
     // ---- authenticated write: claim your own unique username ----------------

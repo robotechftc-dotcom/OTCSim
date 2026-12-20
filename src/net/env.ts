@@ -458,3 +458,14 @@ export function subscribeLanEnabled(cb: () => void): () => void {
     lanSubs.delete(cb);
   };
 }
+
+/**
+ * A TEAM LOGO path (`logoPath`, as the roster / `MatchDriver` carry it) as a full URL on the
+ * game server, or null when there is none or this build has no server. The ONE place the
+ * relative path is resolved, so the lobby, the field label and the results roster agree.
+ */
+export function teamLogoUrl(path: string | null | undefined): string | null {
+  if (!path || !path.startsWith('/api/logo/')) return null;
+  const base = gameServerHttpUrl();
+  return base ? base + path : null;
+}

@@ -6,6 +6,7 @@ import { gameOf } from '../games';
 import { robotsEnabled } from '../sim/match';
 import type { GameModule, GameScene } from '../games/module';
 import { bbHeightNow } from '../games/biobuzz/config';
+import { logoImage } from './teamLogos';
 
 /**
  * The letterbox around the field follows the app theme (the FIELD itself never does).
@@ -76,6 +77,13 @@ const labelFor = (r: RobotState, driverName?: (robotId: number) => string | unde
   return r.spec.teamNumber > 0 ? `${r.spec.teamNumber} ${r.spec.name}` : r.spec.name;
 };
 
+/** the team logo beside a label (0906): its side and the gap to the text — field inches on
+ *  the 2D pass (beside 4-in text), CSS pixels on the 3D overlay (beside 12-px text) */
+const LOGO_IN = 5;
+const LOGO_GAP_IN = 1;
+const LOGO_PX = 16;
+const LOGO_GAP_PX = 4;
+
 /** a label's fill: its robot's ALLIANCE, in the tints tuned for 12-px type on the field. */
 const labelInk = (r: RobotState): string => (r.alliance === 'red' ? COLORS.redLabel : COLORS.blueLabel);
 
@@ -129,6 +137,9 @@ export class Renderer {
      * to every client 30 times a second.
      */
     driverName?: (robotId: number) => string | undefined,
+    /** the TEAM LOGO URL driving robot `id` (0906), drawn left of the label. Same terms as
+     *  `driverName`: absent ⇒ the label alone, exactly as before logos. */
+    driverLogo?: (robotId: number) => string | undefined,
   ): void {
     const canvas = ctx.canvas;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -189,7 +200,7 @@ export class Renderer {
     // before the hook, or a controller that has not handed the scene over) nothing changes.
     const scene = this.scene;
     if (overlayOnly && scene?.project) {
-      this.drawProjectedOverlay(ctx, world, localRobotId, scene, mod, driverName);
+      this.drawProjectedOverlay(ctx, world, localRobotId, scene, mod, driverName, driverLogo);
       return;
     }
 
@@ -207,14 +218,22 @@ export class Renderer {
         ctx.font = '600 4px system-ui, sans-serif';
         ctx.textAlign = 'center';
         const label = labelFor(r, driverName);
+        // THE TEAM LOGO, left of the name, the pair centred together over the robot. In field
+        // inches like the 4-in text: a 5-in square whose bottom sits a little under the baseline.
+        const logo = logoImage(driverLogo?.(r.id));
+        const shift = logo ? (LOGO_IN + LOGO_GAP_IN) / 2 : 0;
+        if (logo) {
+          const x = shift - ctx.measureText(label).width / 2 - LOGO_GAP_IN - LOGO_IN;
+          ctx.drawImage(logo, x, -14 - LOGO_IN + 1, LOGO_IN, LOGO_IN);
+        }
         // a robot pinned to the far wall pushes its label off the mat onto the
         // light backdrop, so the glyphs carry a dark outline to read on both
         ctx.lineWidth = 0.7;
         ctx.lineJoin = 'round';
         ctx.strokeStyle = LABEL_STROKE;
-        ctx.strokeText(label, 0, -14);
+        ctx.strokeText(label, shift, -14);
         ctx.fillStyle = labelInk(r);
-        ctx.fillText(label, 0, -14);
+        ctx.fillText(label, shift, -14);
         ctx.restore();
       }
     }
@@ -241,6 +260,7 @@ export class Renderer {
     scene: GameScene,
     mod: GameModule,
     driverName?: (robotId: number) => string | undefined,
+    driverLogo?: (robotId: number) => string | undefined,
   ): void {
     const project = scene.project!;
     const out = this.projOut;
@@ -291,14 +311,22 @@ export class Renderer {
       project.call(scene, r.pos.x, r.pos.y, (r.z ?? 0) + bbHeightNow(world, r.spec) + LABEL_CLEARANCE, out);
       if (!out.visible) continue;
       const label = labelFor(r, driverName);
+      // the team logo, left of the name — the 2D pass's layout, in screen pixels
+      const logo = logoImage(driverLogo?.(r.id));
+      const shift = logo ? (LOGO_PX + LOGO_GAP_PX) / 2 : 0;
+      const y = out.y - LABEL_SCREEN_LIFT;
+      if (logo) {
+        const x = out.x + shift - ctx.measureText(label).width / 2 - LOGO_GAP_PX - LOGO_PX;
+        ctx.drawImage(logo, x, y - LOGO_PX + 2, LOGO_PX, LOGO_PX);
+      }
       // the same dark outline the 2D pass gives these: a 3D scene can put any brightness behind
       // a label (a white wall, the dark floor), and the outline is what makes the alliance
       // glyphs hold on both — same reasoning as the field/backdrop case the 2D pass was
       // written for.
       ctx.strokeStyle = LABEL_STROKE;
-      ctx.strokeText(label, out.x, out.y - LABEL_SCREEN_LIFT);
+      ctx.strokeText(label, out.x + shift, y);
       ctx.fillStyle = labelInk(r);
-      ctx.fillText(label, out.x, out.y - LABEL_SCREEN_LIFT);
+      ctx.fillText(label, out.x + shift, y);
     }
   }
 

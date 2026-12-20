@@ -11,6 +11,7 @@ import { inDiscordActivity } from '../net/discordActivity';
 import { SITE_HOST } from '../lib/authFlows';
 import { BadgeArt, BadgeMarks } from './BadgeMark';
 import { DisplayName, Username } from './ProfileName';
+import { TeamLogoPicker } from './TeamLogo';
 import { ProfileTabs, type ProfileTab } from './ProfileTabs';
 import { DecalPreview } from './RewardDialog';
 import { ensureRewards, equipBadges, reopenRewards, useRewards } from './rewardsStore';
@@ -149,6 +150,7 @@ function SignedIn({
           <Username userId={user.id} />
         </div>
       </div>
+      <TeamLogoPicker userId={user.id} />
       <BadgePicker />
       <RobotLook onRobotBuilder={onRobotBuilder} />
     </>

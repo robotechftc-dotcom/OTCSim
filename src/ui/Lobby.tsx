@@ -13,6 +13,7 @@ import { selectStart, switchCategory, saveStart, deleteSavedStart, indexCategory
 import { useRoleSwap, useDismissable } from './useRoleSwap';
 import { RoleSwapBar } from './RoleSwapBar';
 import { SupporterBadge } from './SupporterBadge';
+import { TeamLogoMark } from './TeamLogo';
 import { BadgeMarks } from './BadgeMark';
 import { Menu } from './Menu';
 import { buildWords, teamLine } from './robotLabels';
@@ -1279,6 +1280,7 @@ export function Lobby({
               return (
                 <div key={p.clientId} className={`ds-player ${p.alliance}`}>
                   <span className="pdot" />
+                  <TeamLogoMark path={p.logo} />
                   {/* the badge TRAILS the whole name, as it does in `.fr-nameline`,
                       `.lb-name` and the career chip. Between the name and its "(you)"
                       suffix it read as "Alice ♥ (you)". */}

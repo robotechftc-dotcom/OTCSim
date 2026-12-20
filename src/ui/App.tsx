@@ -114,7 +114,6 @@ import {
 import { applyRouteMeta } from '../seo';
 import { trackPageview } from '../pageviews';
 import type { GameId } from '../games/types';
-import { chainDisclaimerSeen, markChainDisclaimerSeen } from '../chainDisclaimer';
 import { startSelectionLegal } from './startPositions';
 import { setPadNavPrefs } from '../input/padNav';
 import { LoadBoundary } from './LoadBoundary';
@@ -570,13 +569,6 @@ export function App() {
    * a forged one could do is show a moderator's panel to somebody the API then refuses.
    */
   const [replayMatch, setReplayMatch] = useState<string | null>(null);
-  // one-time "this simulation isn't realistic" disclaimer (shown the first time the Play
-  // screen opens with CR selected, on this device; dismissal persists in localStorage)
-  const [showChainDisclaimer, setShowChainDisclaimer] = useState(false);
-  const dismissChainDisclaimer = (): void => {
-    markChainDisclaimerSeen();
-    setShowChainDisclaimer(false);
-  };
   /** an announcement is on screen — the claim dialog waits for it rather than stacking */
   const [annActive, setAnnActive] = useState(false);
   // launched from Controls: enter Free Drive with the mobile-layout editor already open
@@ -671,14 +663,6 @@ export function App() {
   useEffect(() => {
     setPadNavPrefs(settings.bindings.pad);
   }, [settings.bindings.pad]);
-
-  // surface the one-time Chain Reaction disclaimer on the first PLAY with CR loaded, not on the
-  // switch itself (design review 22-06): firing on `settings.game` threw a blocking modal over
-  // home before the player had done anything. The Play screen is where a match starts, and the
-  // dialog is modal, so it is read before one can.
-  useEffect(() => {
-    setShowChainDisclaimer(screen === 'modes' && settings.game === 'chain' && !chainDisclaimerSeen());
-  }, [screen, settings.game]);
 
   /** the single way screens change — updates state AND the URL */
   const navigate = (next: Screen, args: Partial<RouteArgs> = {}): void => {
@@ -2239,14 +2223,14 @@ export function App() {
                 can never appear over a field. "Equip now" on a decal puts it on the active
                 robot, the same edit the builder's own swatch makes. */}
             <RewardDialog
-              blocked={legalScreen || annActive || showChainDisclaimer || blockedByActive || rejoinGone || badStart || startBlocked || !!pendingStart}
+              blocked={legalScreen || annActive || blockedByActive || rejoinGone || badStart || startBlocked || !!pendingStart}
               onEquipCosmetic={equipCosmetic}
             />
             {/* THE NOTICE POP-UP (0057): what a moderator did about this player's report, match
                 or standing. Same place and the same waits as the claim dialog, and it yields to
                 that dialog too, so the two backdrops never stack. */}
             <NoticeDialog
-              blocked={legalScreen || annActive || showChainDisclaimer || blockedByActive || rejoinGone || badStart || startBlocked || !!pendingStart}
+              blocked={legalScreen || annActive || blockedByActive || rejoinGone || badStart || startBlocked || !!pendingStart}
             />
             </StateGate>
           </UsernameGate>
@@ -2314,23 +2298,6 @@ export function App() {
              section rather than gaining a disabled tile. */
           onTutorial={moduleFor(settings.game).tutorial ? startTutorial : undefined}
         />
-      )}
-      {/* one-time "this sim isn't realistic" disclaimer for Chain Reaction */}
-      {showChainDisclaimer && (
-        <OverlayDialog title="Chain Reaction no OTC Simulator" onClose={dismissChainDisclaimer}>
-          <p className="ds-sub overlay-sub">
-            Chain Reaction é o jogo da <b>Competição de CAD do Discord Unofficial FTC</b> . A versão daqui é uma aproximação grosseira, só por diversão: <b>os robôs não andam, lançam nem pontuam como os reais</b>, então não baseie decisões de CAD nela.
-          </p>
-          {/* SENTENCE CASE, and `.ds-dialog-actions` to drop the all-caps
-              tracking with it. These five are SHELL dialogs — the same surface
-              as Announcements' "Got it" and every `.ds-btn` around them — not
-              the match overlays in GameView, whose caps match the HUD they sit
-              on. Shipping `GOT IT` here beside `Got it` there was one word in
-              two casings in one shell. */}
-          <div className="overlay-buttons ds-dialog-actions">
-            <button onClick={dismissChainDisclaimer}>Entendi</button>
-          </div>
-        </OverlayDialog>
       )}
       {/* the start guards live here, not on `modes`, because a start can also be
           triggered from a lobby/queue screen that this shell doesn't render.

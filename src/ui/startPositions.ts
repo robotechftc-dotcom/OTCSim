@@ -1,7 +1,6 @@
 import type { Alliance, GameId, GameSettings, RobotSpec, StartCat, StartPose, StartSel } from '../types';
 import type { LobbyPlayer } from '../net/protocol';
 import { START_POSES, MAX_SAVED_STARTS, MAX_SAVED_STARTS_SUPPORTER } from '../config';
-import { chainAnchorCat, chainDefaultIndex } from '../games/chain/config';
 import { simModuleFor } from '../games/sim';
 
 export const otherCat = (c: StartCat): StartCat => (c === 'close' ? 'far' : 'close');
@@ -93,10 +92,9 @@ export function categoryPresets(cat: StartCat): CatPreset[] {
   return out;
 }
 
-/** the fallback preset index for a category (its first preset) — game-aware: CR maps
- * the category onto its TOP/BOTTOM Lab-corner anchors, DECODE onto its Close/Far presets. */
+/** the fallback preset index for a category (its first preset) — game-aware: a game with
+ * its own roles answers through its module, DECODE maps onto its Close/Far presets. */
 export function categoryDefaultIndex(cat: StartCat, game?: GameId): number {
-  if (game === 'chain') return chainDefaultIndex(cat);
   // a game with its own roles answers through its module (BIOBUZZ's TOP / BOTTOM)
   const byModule = simModuleFor(game).startDefaultIndex;
   if (byModule) return byModule(cat);
@@ -105,7 +103,6 @@ export function categoryDefaultIndex(cat: StartCat, game?: GameId): number {
 
 /** the category a preset/anchor index belongs to (game-aware, see above) */
 export function indexCategory(index: number, game?: GameId): StartCat {
-  if (game === 'chain') return chainAnchorCat(index);
   const byModule = simModuleFor(game).startAnchorCategory;
   if (byModule) return byModule(index);
   return START_POSES[index]?.cat ?? 'close';

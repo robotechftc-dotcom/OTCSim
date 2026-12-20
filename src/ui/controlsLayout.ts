@@ -54,8 +54,6 @@ export const ACTION_LABELS: Record<KeyAction, string> = {
   rotateCW: 'Girar para a direita',
   intake: 'Intake (segurar)',
   fire: 'Lançar (segurar)',
-  catalyst: 'Pegar / colocar catalisador',
-  fling: 'Arremesso da catapulta',
   bbPlaceNectar: 'Colocar NECTAR',
   bbPlace: 'Colocar POLLEN',
   bbNectar: 'Jogador humano: entregar NECTAR',

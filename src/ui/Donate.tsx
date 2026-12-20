@@ -113,14 +113,14 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
   if (!SUPPORT_ENABLED) {
     return (
       <>
-        <h1 className="ds-h1">Apoiar o DSIM</h1>
+        <h1 className="ds-h1">Apoiar o OTC Simulator</h1>
         {/* The `.ds-sub` here read "Not open yet." — the same sentence as the
             panel's "There is nothing to pay for yet", 30px apart. The panel keeps
             it because it also says the part worth knowing. */}
         <section className="ds-panel">
           <div className="ds-panel-body">
             <p className="ds-hint">
-              O DSIM é gratuito e continua gratuito. Ainda não há nada para pagar. Uma forma de ajudar com os servidores está chegando.
+              O OTC Simulator é gratuito e continua gratuito. Ainda não há nada para pagar. Uma forma de ajudar com os servidores está chegando.
             </p>
           </div>
         </section>
@@ -130,9 +130,9 @@ export function Donate({ signedIn }: { signedIn: boolean }) {
 
   return (
     <>
-      <h1 className="ds-h1">Apoiar o DSIM</h1>
+      <h1 className="ds-h1">Apoiar o OTC Simulator</h1>
       <p className="ds-sub">
-        O DSIM é gratuito e continua gratuito. Servidores e banco de dados não são. É isto que os mantém funcionando.
+        O OTC Simulator é gratuito e continua gratuito. Servidores e banco de dados não são. É isto que os mantém funcionando.
       </p>
 
       {/* The desktop build carries NO ads — AdSense does not permit serving inside

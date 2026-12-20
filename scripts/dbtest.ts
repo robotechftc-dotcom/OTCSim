@@ -2782,8 +2782,8 @@ async function main(): Promise<void> {
       ['discord', '2v2'],
       ['lan', '1v1'],
     ];
-    for (const [src, mode] of plays) await repo.countPlay('chain', src, mode);
-    await repo.countPlay('chain', 'practice', 'solo');
+    for (const [src, mode] of plays) await repo.countPlay('biobuzz', src, mode);
+    await repo.countPlay('biobuzz', 'practice', 'solo');
     repo.clearStatsCache();
     const after = await repo.getGlobalStats();
     const d = (k: keyof repo.GlobalStats['byCategory']): number => after.byCategory[k] - before.byCategory[k];
@@ -2792,15 +2792,15 @@ async function main(): Promise<void> {
     check('plays: 1v1 / 2v2 = ranked only', d('1v1') === 1 && d('2v2') === 1, `+${d('1v1')} / +${d('2v2')}`);
     check('plays: custom = custom + Discord + LAN', d('custom') === 3, `+${d('custom')}`);
     check('plays: the headline sums every source', after.games - before.games === 9, `+${after.games - before.games}`);
-    check('plays: ...and per game', after.byGame.chain - before.byGame.chain === 9);
+    check('plays: ...and per game', after.byGame.biobuzz - before.byGame.biobuzz === 9);
     check(
       'plays: the raw split keeps each source apart',
-      after.detail.some((r) => r.game === 'chain' && r.source === 'discord' && r.mode === '2v2' && r.n >= 1) &&
-        after.detail.some((r) => r.game === 'chain' && r.source === 'practice' && r.n >= 2),
+      after.detail.some((r) => r.game === 'biobuzz' && r.source === 'discord' && r.mode === '2v2' && r.n >= 1) &&
+        after.detail.some((r) => r.game === 'biobuzz' && r.source === 'practice' && r.n >= 2),
     );
     check(
       'plays: a repeat increments one row per day, it does not add one',
-      (await n(`select count(*) as n from play_counts where game = 'chain' and source = 'practice'`)) === 1,
+      (await n(`select count(*) as n from play_counts where game = 'biobuzz' and source = 'practice'`)) === 1,
     );
 
     // persistMatch: classification, and an ANONYMOUS room still counts

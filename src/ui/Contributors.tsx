@@ -123,30 +123,6 @@ export function Contributors({ onOpenProfile }: { onOpenProfile: (username: stri
               .
             </p>
           </div>
-          <div className="ds-field credit-row">
-            <span className="cap">Acordo de colaboração</span>
-            <p className="ds-hint">
-              Um pull request precisa de um{' '}
-              <a href={`${LINKS.repo}/blob/main/CLA.md`} target="_blank" rel="noreferrer">
-                Contributor License Agreement assinado
-              </a>
-              .{' '}
-              <a href={`${LINKS.repo}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noreferrer">
-                CONTRIBUTING.md
-              </a>{' '}
-              explica como assinar.
-            </p>
-          </div>
-          <div className="ds-field credit-row">
-            <span className="cap">Comunidade</span>
-            <p className="ds-hint">
-              Entre no{' '}
-              <a href={LINKS.discord} target="_blank" rel="noreferrer">
-                Discord
-              </a>
-              .
-            </p>
-          </div>
         </div>
       </section>
     </>

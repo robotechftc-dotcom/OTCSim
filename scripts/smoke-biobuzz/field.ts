@@ -4,8 +4,6 @@ import { worldHash } from '../../src/net/checksum';
 import { slimWorld, unslimWorld } from '../../src/net/protocol';
 import { moduleFor } from '../../src/games';
 import { simModuleFor } from '../../src/games/sim';
-import { createChainWorld } from '../../src/games/chain/spawn';
-import { chainStep } from '../../src/games/chain/step';
 import { DEFAULT_ASSISTS, DEFAULT_SPEC } from '../../src/sim/spawn';
 import {
   BB_CELL_OPEN,
@@ -2549,18 +2547,18 @@ export function fieldChecks(check: Check): void {
       // ...and it does not collide with any other button bit: every flag set at once comes back
       // set, and none alone sets another.
       const all = localizeCommand(
-        cmd({ intake: true, fire: true, catalyst: true, fling: true, driveMode: true,
+        cmd({ intake: true, fire: true, driveMode: true,
               bbPlaceNectar: true, bbPlace: true, bbNectar: true }),
       );
       const only = localizeCommand(press(true));
       check(
-        'human player: its protocol bit is its own — all eight set, and `bbNectar` alone sets one',
-        all.intake && all.fire && all.catalyst && all.fling && all.driveMode &&
+        'human player: its protocol bit is its own — all six set, and `bbNectar` alone sets one',
+        !!all.intake && all.fire && !!all.driveMode &&
           all.bbPlaceNectar && all.bbPlace && all.bbNectar &&
-          !only.intake && !only.fire && !only.catalyst && !only.fling && !only.driveMode &&
+          !only.intake && !only.fire && !only.driveMode &&
           !only.bbPlaceNectar && !only.bbPlace,
         `all ${JSON.stringify(all.bbNectar)} · only-nectar sets ${
-          ['intake', 'fire', 'catalyst', 'fling', 'driveMode', 'bbPlaceNectar', 'bbPlace',
+          ['intake', 'fire', 'driveMode', 'bbPlaceNectar', 'bbPlace',
             'bbNectar']
             .filter((k) => (only as unknown as Record<string, boolean>)[k]).join(',')
         }`,
@@ -2906,8 +2904,9 @@ export function fieldChecks(check: Check): void {
 
   // -- PERFORMANCE BUDGET ---------------------------------------------------
   /**
-   * A 2v2 BIOBUZZ world must not cost more than `STEP_BUDGET` x a 2v2 Chain Reaction world per
-   * step, MEASURED IN THE SAME RUN.
+   * A 2v2 BIOBUZZ world must not cost more than `STEP_BUDGET` x a 2v2 DECODE world per
+   * step, MEASURED IN THE SAME RUN. (The reference was Chain Reaction until that season was
+   * removed; the variables below still say `cr` for the reference side.)
    *
    * Same run matters more than the threshold does: an absolute millisecond budget is a
    * statement about the machine that happened to run CI, and it either fails on a loaded laptop
@@ -2961,7 +2960,7 @@ export function fieldChecks(check: Check): void {
       return (performance.now() - t0) / n;
     };
     const sides: Side[] = [
-      { build: () => createChainWorld('match', 5, crSetups), step: chainStep },
+      { build: () => simModuleFor('decode').createWorld('match', 5, crSetups), step: simModuleFor('decode').step },
       { build: () => createBiobuzzWorld('match', 5, bbSetups), step: biobuzzStep },
     ];
     for (const side of sides) warm(side);
@@ -2975,7 +2974,7 @@ export function fieldChecks(check: Check): void {
     }
     const ratio = median(rounds.map((x) => x.ratio));
     check(
-      `perf: a 2v2 BIOBUZZ step costs <= ${STEP_BUDGET}x a 2v2 Chain Reaction step`,
+      `perf: a 2v2 BIOBUZZ step costs <= ${STEP_BUDGET}x a 2v2 DECODE step`,
       ratio <= STEP_BUDGET,
       `median paired ratio=${ratio.toFixed(2)} of [${rounds.map((x) => x.ratio.toFixed(2)).join(', ')}] ` +
         `· bb median ${median(rounds.map((x) => x.bb)).toFixed(3)}ms · cr median ${median(rounds.map((x) => x.cr)).toFixed(3)}ms`,
@@ -3879,7 +3878,7 @@ export function roomChecks(check: Check): void {
    *  its first seat. */
   const started = (
     code: string,
-    game: 'biobuzz' | 'chain',
+    game: 'biobuzz' | 'decode',
     spec: RobotSpec,
     onOutcome?: (game: string | undefined) => void,
     seats = roster(),
@@ -4020,7 +4019,7 @@ export function roomChecks(check: Check): void {
   {
     const WARM = 300;
     const N = 600;
-    type RoomSide = { code: string; game: 'biobuzz' | 'chain'; spec: RobotSpec };
+    type RoomSide = { code: string; game: 'biobuzz' | 'decode'; spec: RobotSpec };
     /** one timed window, in ms per room tick */
     const roomWindow = (side: RoomSide, k: number): number => {
       const timed = started(`${side.code}-${k}`, side.game, side.spec).room;
@@ -4029,7 +4028,7 @@ export function roomChecks(check: Check): void {
       return (performance.now() - t0) / N;
     };
     const sides: RoomSide[] = [
-      { code: 'smoke-perf-cr', game: 'chain', spec: DEFAULT_SPEC },
+      { code: 'smoke-perf-dec', game: 'decode', spec: DEFAULT_SPEC },
       { code: 'smoke-perf-bb', game: 'biobuzz', spec: BB_DEFAULT_SPEC },
     ];
     for (const side of sides) started(`${side.code}-warm`, side.game, side.spec).room.advanceForTest(WARM);
@@ -4045,7 +4044,7 @@ export function roomChecks(check: Check): void {
     }
     const ratio = median(rounds.map((x) => x.ratio));
     check(
-      `perf: a 2v2 BIOBUZZ ROOM tick costs <= ${ROOM_BUDGET}x a 2v2 Chain Reaction room tick`,
+      `perf: a 2v2 BIOBUZZ ROOM tick costs <= ${ROOM_BUDGET}x a 2v2 DECODE room tick`,
       ratio <= ROOM_BUDGET,
       `median paired ratio=${ratio.toFixed(2)} of [${rounds.map((x) => x.ratio.toFixed(2)).join(', ')}] ` +
         `· bb median ${median(rounds.map((x) => x.bb)).toFixed(3)}ms · cr median ${median(rounds.map((x) => x.cr)).toFixed(3)}ms`,

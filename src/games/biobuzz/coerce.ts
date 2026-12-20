@@ -241,18 +241,14 @@ export function coerceBiobuzzSpec(raw: RobotSpec, base: RobotSpec = BB_DEFAULT_S
     delete (out as { stowHeightIn?: number }).stowHeightIn;
   }
 
-  // CR-ONLY FIELDS ARE STRIPPED, not carried. A spec that was a Chain Reaction build before
-  // the player switched game arrives here with a catalyst mechanism and a ground clearance
-  // BIOBUZZ has no mechanism for; leaving them on the spec means the wire, the snapshot and
-  // the builder's summary all describe hardware this robot does not have. `chainIntake` is
-  // WRITTEN by the shared pass on the way through, so it has to go too.
-  delete out.chainIntake;
-  delete out.catalystType;
-  delete out.catalystMount;
-  delete out.catalystSwing;
-  delete out.catapultRange;
-  delete out.catapultYaw;
-  delete out.groundClearance;
+  // LEGACY CHAIN REACTION FIELDS ARE STRIPPED, not carried. The season is gone, but an account
+  // blob saved while it existed can still arrive with a catalyst mechanism and a ground
+  // clearance; left on the spec, the wire, the snapshot and the builder's summary would all
+  // describe hardware this robot does not have.
+  const legacy = out as unknown as Record<string, unknown>;
+  for (const k of ['chainIntake', 'catalystType', 'catalystMount', 'catalystSwing', 'catapultRange', 'catapultYaw', 'groundClearance']) {
+    delete legacy[k];
+  }
 
   return out;
 }

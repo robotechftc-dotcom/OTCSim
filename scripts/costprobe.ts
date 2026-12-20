@@ -11,7 +11,7 @@
  * estimate is MEASURED here, off the real `step()` and the real slim + ball-delta codec
  * `Room.broadcastSnapshot` sends through, and re-measured whenever someone asks.
  *
- * WHAT IT MEASURES, per scenario (DECODE, Chain Reaction and BIOBUZZ, solo + 2v2):
+ * WHAT IT MEASURES, per scenario (DECODE and BIOBUZZ, solo + 2v2):
  *   · cores/room       — cpu-seconds per second of match. This is the figure fly.toml's
  *                        sizing block is written against; take it before resizing a VM.
  *   · bytes/snapshot   — the exact `{t:'snapshot'}` frame the server broadcasts.
@@ -211,8 +211,6 @@ const bbBits = (tick: number): Partial<RobotCommand> => ({
 const SCENARIOS: Scenario[] = [
   { key: 'decode-solo', game: 'decode', robots: 1, label: 'DECODE solo record run' },
   { key: 'decode-2v2', game: 'decode', robots: 4, label: 'DECODE 2v2 versus' },
-  { key: 'chain-solo', game: 'chain', robots: 1, label: 'Chain Reaction solo' },
-  { key: 'chain-2v2', game: 'chain', robots: 4, label: 'Chain Reaction 2v2' },
   // BIOBUZZ is `scored: false` and alpha-only, so it reaches no leaderboard and is NOT in the
   // extrapolation below — but a room of it costs exactly what a room of anything else costs,
   // and it is the game currently growing per-tick fields.
@@ -349,7 +347,7 @@ async function wireBytes(frames: string[]): Promise<number> {
 }
 
 /**
- * A busy robot: driving, intaking and firing throughout, and working the catalyst in CR.
+ * A busy robot: driving, intaking and firing throughout.
  * Not a replay-grade scene — the point is a LOADED room (elements moving, shots in flight,
  * contacts resolving), because an idle room costs neither the CPU nor the bytes that decide
  * the bill. `PLAYER_ASSISTS.fieldCentric` is true, so the drive vector is field-frame.
@@ -366,8 +364,6 @@ const command = (tick: number, seat: number, s?: Scenario): RobotCommand => {
     park: false,
     ld: 0,
     rd: 0,
-    catalyst: tick % 300 < 30,
-    fling: false,
     // a game's own mechanism buttons, and NOTHING for a scenario that declares none — see
     // `Scenario.bits` for why that matters to the two older games' numbers.
     ...s?.bits?.(tick, seat),
@@ -601,8 +597,7 @@ if (pricedScenarios.length) {
   );
 }
 
-// Extrapolated on DECODE, the default scored game. Chain Reaction's columns are printed
-// above for comparison — its 300 particles make it the pessimistic case for bandwidth.
+// Extrapolated on DECODE, the default scored game.
 // BIOBUZZ is deliberately NOT extrapolated: it is `scored: false` and alpha-channel only, so
 // there is no population of it to extrapolate FROM. Its per-room columns are the useful half
 // and they are printed above; when it becomes a playable season, give it a share here.

@@ -27,7 +27,8 @@ import {
   visibleSeasonsOn,
 } from '../../src/seasons';
 import { HOME_DESC } from '../../src/seo';
-import { CHAIN_CATALYST_LABELS } from '../../src/games/chain/labels';
+/** Chain Reaction's catalyst names, kept as FOREIGN vocabulary after that season was removed. */
+const CHAIN_CATALYST_LABELS = { arm: 'Claw arm', launcher: 'Claw + catapult', turret: 'Turret claw', rail: 'Rail turret claw' };
 import { INTAKE_SHORT } from '../../src/ui/labelData';
 import type { RobotSpec } from '../../src/types';
 import type { HudSnapshot } from '../../src/game';
@@ -146,30 +147,29 @@ export function coreChecks(check: Check): void {
   }
   check('coerceGameId(undefined) is decode', coerceGameId(undefined) === 'decode');
   check('coerceGameId("nope") is decode', coerceGameId('nope') === 'decode');
-  check('coerceGameId honours its fallback', coerceGameId('nope', 'chain') === 'chain');
+  check('coerceGameId honours its fallback', coerceGameId('nope', 'biobuzz') === 'biobuzz');
   check('coerceGameId("DECODE") is decode (no case folding)', coerceGameId('DECODE') === 'decode');
   check('isGameId rejects a non-string', !isGameId(3));
   check('isGameId rejects "nope"', !isGameId('nope'));
 
   // ---- per-game start-index clamp (item 3) --------------------------------
-  // The clamp used DECODE's five anchors for every game. CR has four, so index 4
-  // survived a switch to CR; a game with FEWER anchors than DECODE would accept
-  // an index it cannot resolve at all.
+  // The clamp used DECODE's five anchors for every game. A game with FEWER anchors
+  // than DECODE (BIOBUZZ) would accept an index it cannot resolve at all.
   section('per-game start-index clamp');
-  const cr = simModuleFor('chain').startPoseCount;
+  const cr = simModuleFor('biobuzz').startPoseCount;
   const dec = simModuleFor('decode').startPoseCount;
-  check('DECODE has more anchors than CR (the reason this bug hid)', dec > cr, `${dec} vs ${cr}`);
-  check('CR keeps index 3', coerceStartIndex(3, 'chain') === 3);
+  check('DECODE has more anchors than BIOBUZZ (the reason this bug hid)', dec > cr, `${dec} vs ${cr}`);
+  check(`BIOBUZZ keeps index ${cr - 1}`, coerceStartIndex(cr - 1, 'biobuzz') === cr - 1);
   check('DECODE keeps index 4', coerceStartIndex(4, 'decode') === 4);
-  check(`CR clamps index 4 to ${cr - 1}`, coerceStartIndex(4, 'chain') === cr - 1);
+  check(`BIOBUZZ clamps index 4 to ${cr - 1}`, coerceStartIndex(4, 'biobuzz') === cr - 1);
   check(
     'an unknown game clamps as decode',
     coerceStartIndex(4, 'nope' as GameId) === 4 &&
       coerceStartIndex(99, 'nope' as GameId) === dec - 1,
   );
   check('an absent game clamps as decode', coerceStartIndex(4, undefined) === 4);
-  check('a negative index clamps to 0', coerceStartIndex(-2, 'chain') === 0);
-  check('a non-number index is 0', coerceStartIndex('3', 'chain') === 0);
+  check('a negative index clamps to 0', coerceStartIndex(-2, 'biobuzz') === 0);
+  check('a non-number index is 0', coerceStartIndex('3', 'biobuzz') === 0);
   check('NaN is 0', coerceStartIndex(Number.NaN, 'decode') === 0);
   // coerceSetup reads the same count
   const setup = (startIndex: number, game?: GameId): number =>
@@ -183,9 +183,9 @@ export function coreChecks(check: Check): void {
       },
       game,
     ).startIndex;
-  check('coerceSetup: CR keeps index 3', setup(3, 'chain') === 3);
+  check(`coerceSetup: BIOBUZZ keeps index ${cr - 1}`, setup(cr - 1, 'biobuzz') === cr - 1);
   check('coerceSetup: DECODE keeps index 4', setup(4, 'decode') === 4);
-  check(`coerceSetup: CR clamps index 4 to ${cr - 1}`, setup(4, 'chain') === cr - 1);
+  check(`coerceSetup: BIOBUZZ clamps index 4 to ${cr - 1}`, setup(4, 'biobuzz') === cr - 1);
   check('coerceSetup: an unknown game clamps as decode', setup(4, 'nope' as GameId) === 4);
 
   // ---- channel visibility (item 4) ----------------------------------------
@@ -195,11 +195,9 @@ export function coreChecks(check: Check): void {
   section('season channel visibility');
   const stable = visibleGameIdsOn('stable');
   const alpha = visibleGameIdsOn('alpha');
-  // OTC: DECODE e Chain Reaction ficam ocultos em todos os canais; só o BIOBUZZ aparece.
+  // OTC: DECODE fica oculto em todos os canais; só o BIOBUZZ aparece.
   check('decode is hidden on stable (OTC)', !stable.includes('decode'));
-  check('chain is hidden on stable (OTC)', !stable.includes('chain'));
   check('decode is hidden on alpha too (OTC)', !alpha.includes('decode'));
-  check('chain is hidden on alpha too (OTC)', !alpha.includes('chain'));
   check('biobuzz is the only visible season (OTC)', stable.join() === 'biobuzz' && alpha.join() === 'biobuzz');
   for (const s of SEASONS) {
     const on = (c: string): boolean => !s.channels || (s.channels as readonly string[]).includes(c);
@@ -315,7 +313,6 @@ export function coreChecks(check: Check): void {
     const rows = moduleFor('biobuzz').resultsRows;
     check('biobuzz FILLS the resultsRows slot', typeof rows === 'function');
     check('decode does NOT fill it (its inline branch stays the live path)', !moduleFor('decode').resultsRows);
-    check('chain does NOT fill it (its inline branch stays the live path)', !moduleFor('chain').resultsRows);
     // ONLY the titles need a hud here: every value goes through `n()`, which reads 0 from an
     // absent slice rather than throwing, so the order is pinnable without stepping a world.
     // The values themselves are covered by the scoring checks in `rules.ts`.
@@ -393,7 +390,6 @@ export function coreChecks(check: Check): void {
   const bbTiles = moduleFor('biobuzz').statTiles;
   check('biobuzz FILLS the statTiles slot', typeof bbTiles === 'function');
   check('decode does NOT fill it (its inline branch stays the live path)', !moduleFor('decode').statTiles);
-  check('chain does NOT fill it (its inline branch stays the live path)', !moduleFor('chain').statTiles);
 
   /** one tile as the hero renders it: value, caption, and the optional second caption. */
   const fmt = (t: { value: string; label: string; sub?: string }): string =>
@@ -446,7 +442,6 @@ export function coreChecks(check: Check): void {
     const summary = moduleFor('biobuzz').labels?.configSummary;
     check('biobuzz FILLS the labels.configSummary slot', typeof summary === 'function');
     check('decode does NOT fill labels (its inline arm stays the live path)', !moduleFor('decode').labels);
-    check('chain does NOT fill labels (its inline arm stays the live path)', !moduleFor('chain').labels);
 
     // THE WIRING, pinned at the source. A correct summary that no screen reads is the whole bug
     // this section exists for, and it is invisible to every check that calls the function
@@ -466,15 +461,11 @@ export function coreChecks(check: Check): void {
       card.includes('<span className="om">{buildWords(spec, game).join(\' · \')}</span>'),
     );
     check(
-      'buildWords reads the statTiles SLOT before the DECODE and CR arms',
+      'buildWords reads the statTiles SLOT before the DECODE arm',
       /const tiles = moduleFor\(game\)\.statTiles\?\.\(spec\);\s*\n\s*if \(tiles\)/.test(labelsSrc.replace(/\r\n/g, '\n')),
     );
-    // and BOTH shipped arms are there: DECODE names the intake, CR the archetype and catalyst.
+    // and the shipped inline arm is there: DECODE names the intake.
     check('the DECODE arm names the intake', labelsSrc.includes('`${INTAKE_SHORT[spec.intake]} intake`'));
-    check(
-      'the CR arm names the archetype and the catalyst',
-      labelsSrc.includes('CHAIN_MODE_LABELS[mode]') && labelsSrc.includes('CHAIN_CATALYST_LABELS[spec.catalystType'),
-    );
     // THE PRESET LIST is keyed on the SAME slot as always, so a card can never describe a robot
     // out of a different game's list.
     check(
@@ -567,15 +558,13 @@ export function coreChecks(check: Check): void {
       'a Box Tube CHANGES the card line',
       words(rawOf(LOADOUTS[0].mech)).join() !== words(rawOf(LOADOUTS[1].mech)).join(),
     );
-    // DECODE and CR take their own arms, in their own words
+    // DECODE takes its own arm, in its own words
     const decodeWords = buildWords({ ...DEFAULT_SPEC, intake: 'vector', canSort: true, flywheelInertia: 0.9 }, 'decode');
     check(
       'DECODE card line: drivetrain, intake, sorter, shot range',
       decodeWords.join(' · ') === `${decodeWords[0]} · Vetorial intake · sorter · ${shotRange(0.9)}`,
       decodeWords.join(' · '),
     );
-    const chainWords = buildWords({ ...DEFAULT_SPEC }, 'chain').join(' · ').toLowerCase();
-    check('a CR card line never says POLLEN or intake style', !chainWords.includes('pollen') && !chainWords.includes('sloped'), chainWords);
     // THE TEAM LINE: number then name, and nothing at all when there is neither
     check('teamLine: number · name', teamLine({ teamNumber: 12345, teamName: 'Robo Hornets' }) === '12345 · Robo Hornets');
     check('teamLine: empty when there is no team', teamLine({ teamNumber: 0, teamName: '  ' }) === '');

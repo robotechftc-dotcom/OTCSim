@@ -163,7 +163,7 @@ const r2 = (n: number): number => Math.round(n * 100) / 100;
  * collide identically). */
 const ZERO_DRIVE: RobotCommand = {
   driveX: 0, driveY: 0, rotate: 0, leftDrive: 0, rightDrive: 0,
-  intake: false, fire: false, catalyst: false, fling: false, driveMode: false,
+  intake: false, fire: false, driveMode: false,
 };
 
 function driverCommand(seed: number, t: number, idle: boolean): RobotCommand {
@@ -181,8 +181,6 @@ function driverCommand(seed: number, t: number, idle: boolean): RobotCommand {
     rightDrive: Math.cos(t * 0.9 + a) * 0.8,
     intake: Math.sin(t * 0.5 + a) > 0,
     fire: Math.sin(t * 0.23 + a * 5) > 0.7,
-    catalyst: Math.sin(t * 0.17 + a * 7) > 0.85,
-    fling: false,
     driveMode: false,
   };
 }
@@ -448,7 +446,7 @@ function planRooms(o: Opts): RoomPlan[] {
   };
   for (let i = 0; i < o.rooms; i++) {
     const shape = shapeFor(i);
-    const game: GameId = o.game === 'mix' ? (i % 4 === 3 ? 'chain' : 'decode') : o.game;
+    const game: GameId = o.game === 'mix' ? (i % 4 === 3 ? 'biobuzz' : 'decode') : o.game;
     const bare = generateRoomCode();
     const code = o.region ? `${o.region}-${bare}` : bare;
     if (shape === 'solo') {

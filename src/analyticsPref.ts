@@ -8,7 +8,7 @@ import { ANALYTICS_KEY } from './storageKeys';
  * transform and `undefined` under plain Node — so importing it from `scripts/smoke.ts` throws at
  * load. A privacy control that could not be tested headlessly would be a privacy control
  * verified by reading, and this one has four behaviours worth actually exercising. Same shape as
- * `src/net/predictionPref.ts` and `src/chainDisclaimer.ts`: no React, no DOM beyond storage,
+ * `src/net/predictionPref.ts`: no React, no DOM beyond storage,
  * guarded against storage being unavailable.
  *
  * DEFAULT ON, and that is a considered position rather than a convenient one. What is measured

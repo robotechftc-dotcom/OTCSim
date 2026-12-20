@@ -16,8 +16,6 @@ export type KeyAction =
   | 'rotateCW'
   | 'intake'
   | 'fire'
-  | 'catalyst'
-  | 'fling'
   | 'bbPlaceNectar'
   | 'bbPlace'
   | 'bbNectar'
@@ -46,8 +44,6 @@ export type ViewAction = (typeof VIEW_ACTIONS)[number];
 export type PadAction =
   | 'fire'
   | 'intake'
-  | 'catalyst'
-  | 'fling'
   | 'bbPlaceNectar'
   | 'bbPlace'
   | 'bbNectar'
@@ -222,16 +218,14 @@ export interface ControlBindings {
 
 // ---- WHICH GAMES USE WHICH ACTION -------------------------------------------------
 // The table that makes a duplicate LEGAL. Two actions conflict only if some game uses BOTH, so
-// `catalyst` (Chain Reaction) and `bbPlace` (BIOBUZZ) may share a key or a button in the main
-// map — no game ever offers both, so nothing is ambiguous — while `fire`, which every game
-// reads, still steals from whatever had its key.
+// actions of different games may share a key or a button in the main map — no game ever offers
+// both, so nothing is ambiguous — while `fire`, which every game reads, still steals from
+// whatever had its key.
 //
 // It is a plain table keyed by `GameId` rather than a `GameModule.ui` slot on purpose: it is
 // DOM-free, the headless smoke can pin every row, and a game module would have to be imported
 // by the input layer to ask. Each row below was checked against the SIM, not against intent —
 // which `RobotCommand` bit that game's `step` actually reads:
-//   catalyst → `src/games/chain/play.ts` (the claw's grab/place); no other game reads it
-//   fling    → `src/games/chain/play.ts` (the catapult throw)
 //   bbPlace / bbPlaceNectar → `src/games/biobuzz/play.ts` + `sim3d/elements3d.ts`
 //   bbNectar → `src/games/biobuzz/play.ts` (`bbHumanPlayerTick`, shared by the 2D and 3D paths)
 //   bbRamp → `src/games/biobuzz/robot.ts` (the `ramp` intake archetype only)
@@ -253,8 +247,6 @@ export const ACTION_GAMES: Readonly<Record<KeyAction, readonly GameId[]>> = {
   rotateCW: ALL,
   intake: ALL,
   fire: ALL,
-  catalyst: ['chain'],
-  fling: ['chain'],
   bbPlaceNectar: ['biobuzz'],
   bbPlace: ['biobuzz'],
   bbNectar: ['biobuzz'],
@@ -374,8 +366,6 @@ export const KEY_ACTIONS: KeyAction[] = [
   'rotateCW',
   'intake',
   'fire',
-  'catalyst',
-  'fling',
   'bbPlaceNectar',
   'bbPlace',
   'bbNectar',
@@ -395,8 +385,6 @@ export const KEY_ACTIONS: KeyAction[] = [
 export const PAD_ACTIONS: PadAction[] = [
   'fire',
   'intake',
-  'catalyst',
-  'fling',
   'bbPlaceNectar',
   'bbPlace',
   'bbNectar',
@@ -438,23 +426,14 @@ export const DEFAULT_BINDINGS: ControlBindings = {
      * can't have the default keybind not have duplicates. That is unrealistic and unhelpful
      * and we will run out.")
      *
-     * `actionsConflict` has always permitted this — two actions collide only if some game uses
-     * BOTH, and no session ever offers Chain Reaction's claw alongside BIOBUZZ's Box Tube —
-     * and the steal policy's own comment names `catalyst`/`bbPlace` as the example. The
-     * defaults simply never used the capability, so every new season had to find another free
-     * key and BIOBUZZ ended up on x/z/n/l/t while c and v sat idle in it. That does not scale,
-     * and it put the two games' equivalent controls under different fingers for no reason.
-     *
+     * `actionsConflict` permits this — two actions collide only if some game uses BOTH.
      * So a key means a ROLE, and each game fills it:
      *
-     *     c   the primary manipulator: PLACE into the structure in reach
-     *         chain `catalyst` (claw grab/place) . biobuzz `bbPlace` (pollen into the flower)
-     *     v   send it AWAY at range
-     *         chain `fling` (catapult throw)     . biobuzz `bbPass` (pass to a partner)
-     *     x   biobuzz's SECOND place — nectar, which Chain Reaction has no equivalent of
+     *     c   the primary manipulator: PLACE into the structure in reach (biobuzz `bbPlace`)
+     *     v   send it AWAY at range (biobuzz `bbPass`)
+     *     x   biobuzz's SECOND place — nectar
      *     z   biobuzz `bbRamp`
-     *
-     * A player who drives both seasons learns one hand. `fire` and `intake` are in every game
+     * `fire` and `intake` are in every game
      * and still steal from everything, which is unchanged.
      */
     /* ⚠️ THE ORDER OF THESE ENTRIES IS `KEY_ACTIONS` ORDER, NOT READING ORDER, and it is
@@ -462,13 +441,10 @@ export const DEFAULT_BINDINGS: ControlBindings = {
        and three checks compare the result to this literal with `JSON.stringify` — which is
        order-sensitive. Grouping the shared pairs together here (nicer to read) broke all three.
        The role table above is where the pairing is documented; this list stays canonical. */
-    catalyst: ['c'],
-    fling: ['v'],
     // BIOBUZZ Box Tube: place a held NECTAR into the FLOWER in reach. Its own key because
     // BIOBUZZ is the one game with TWO place targets; 'x' keeps it adjacent to 'c'.
     bbPlaceNectar: ['x'],
-    // ...and POLLEN into the flower shares 'c' with Chain Reaction's claw — both games'
-    // primary "place into the structure in reach". See the role table above.
+    // ...and POLLEN into the flower on 'c', the primary "place into the structure in reach".
     bbPlace: ['c'],
     // BIOBUZZ HUMAN PLAYER: enter one NECTAR into the alliance's own LOADING ZONE. 'n' for
     // nectar, and deliberately NOT on the c/v/b/x/z mechanism row: this is the one button that
@@ -482,7 +458,7 @@ export const DEFAULT_BINDINGS: ControlBindings = {
     // unrelated conflict test grow a stray per-game override.
     bbRamp: ['z'],
     // BIOBUZZ: PASS to your partner — launch the held element at a field POINT rather than at
-    // your own hive. Shares 'v' with Chain Reaction's catapult throw; see the role table above.
+    // your own hive. See the role table above.
     bbPass: ['v'],
     // THE VIEW KEYS (`VIEW_ACTIONS`). T flips 2D and 3D, and I / O raise and lower the eye —
     // the keys they always had. The CAMERA moved off C, which is Place POLLEN, onto L: next to
@@ -504,16 +480,9 @@ export const DEFAULT_BINDINGS: ControlBindings = {
       fire: [7, 0], // RT or A
       intake: [6, 1], // LT or B
       /**
-       * ⚠️ **THE SAME ROLE-SHARING THE KEYBOARD DOES, AND ON THE PAD IT FIXES A REAL HOLE.**
-       * `bbPass` used to ship **completely unbound** here, with a comment explaining that the
-       * standard mapping's 0..15 were all spoken for — while `catalyst` (Chain Reaction only)
-       * held LB and `fling` (Chain Reaction only) held L3, two buttons BIOBUZZ never reads.
-       * There was no shortage of buttons; the defaults were just refusing to reuse one.
+       * LB (4) places into the structure (`bbPlace`) and L3 (10) passes (`bbPass`).
        *
-       *     LB (4)   place into the structure: chain `catalyst` . biobuzz `bbPlace`
-       *     L3 (10)  send it away:            chain `fling`    . biobuzz `bbPass`
-       *
-       * That also retires the argument for a default COMBO, which was the other way to reach
+       * Binding `bbPass` to a button retires the argument for a default COMBO, which was the other way to reach
        * `bbPass` and is worth NOT doing: `padChords.ts`'s fast path is "no combo bound => the
        * old any-button test, no state", so the first default combo moves EVERY player onto the
        * resolver's stateful path to give one season one button.
@@ -521,12 +490,10 @@ export const DEFAULT_BINDINGS: ControlBindings = {
        * RS (11) comes free as a result, and Deploy ramp takes it (below).
        */
       /* PAD_ACTIONS ORDER, for the reason the keys list gives. */
-      catalyst: [4], // LB
-      fling: [10], // L3 (left stick click)
       // D-UP — place a NECTAR. The d-pad because placement is a MOMENTARY press, which can
       // afford to cost the drive thumb its stick.
       bbPlaceNectar: [12],
-      bbPlace: [4], // LB — shared with `catalyst`; no game offers both
+      bbPlace: [4], // LB
       // D-LEFT. Its own direction, one step from the two other d-pad actions: two actions on
       // one index is a silent double-fire, not a conflict the rebinder reports.
       bbNectar: [14],
@@ -535,7 +502,7 @@ export const DEFAULT_BINDINGS: ControlBindings = {
       // A saved map keeps its own ramp button: this only reaches a map that has never had one,
       // and `mergeBindings` will not stack it on a button such a map already uses.
       bbRamp: [11],
-      bbPass: [10], // L3 — shared with `fling`
+      bbPass: [10], // L3 (left stick click)
       driveMode: [5], // RB — the only unused face/shoulder button
       flipFront: [3], // Y
       park: [2], // X
@@ -813,7 +780,7 @@ export function mergeBindings(saved: unknown): ControlBindings {
  * Validate a stored `perGame` ENTRY BY ENTRY against an already-validated main map, the same
  * way combos are: one bad row must not cost a player the rest of their overrides. Unknown game
  * ids, unknown actions, and actions the game does not USE are dropped outright — an override
- * for `catalyst` under BIOBUZZ can never fire, so keeping it would only be a trap for the
+ * for an action BIOBUZZ does not use can never fire, so keeping it would only be a trap for the
  * conflict rules. Every list goes through the same validators as main and the same cap.
  *
  * ── THE MIGRATION (2026-09-22) — only OVERRIDABLE actions survive as overrides ─────────────
@@ -954,8 +921,8 @@ function scrubSharedFromSeason(main: ControlBindings, ov: GameBindingOverride, g
 
 // ---- THE EFFECTIVE MAP ------------------------------------------------------------
 // What a game actually plays on: main, with that game's overrides applied, and every action
-// the game does not use EMPTIED. Emptying is not cosmetic — it is what stops a Chain Reaction
-// catalyst bind firing, masking or consuming inside BIOBUZZ's chord resolver, which reads a
+// the game does not use EMPTIED. Emptying is not cosmetic — it is what stops another game's
+// bind firing, masking or consuming inside BIOBUZZ's chord resolver, which reads a
 // `PadBindings` and has no idea what a game is.
 
 /** is `action`'s keyboard bind desynced (overridden) in `game`? Never, for an action that may
@@ -1016,8 +983,8 @@ export function effectiveBindings(b: ControlBindings, game: GameId): ControlBind
 // and half of a lift combo at once, which is the whole reason combos exist.
 //
 // TWO ACTIONS CONFLICT ONLY IF SOME GAME USES BOTH (`actionsConflict`). In the MAIN map that
-// makes `catalyst` (Chain Reaction) and `bbPlace` (BIOBUZZ) able to share a key or a button —
-// no session ever offers both, so the duplicate is not one. `fire` is in every game and still
+// lets actions of different games share a key or a button — no session ever offers both, so
+// the duplicate is not one. `fire` is in every game and still
 // steals from everything.
 //
 // THE GAME-SCOPE EDITS ARE THE SAME FUNCTIONS, APPLIED TO THE EFFECTIVE MAP. That is not a

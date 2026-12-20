@@ -366,8 +366,6 @@ import { mkWorld, type Check } from './harness';
 // COSMETICS (Day 4, `docs/cosmetics-plan.md`) — the 2D halo/decal helpers are DOM-free, so they
 // are checked directly against a stub context, same as the tape probe above.
 import { drawDecal, drawRobot as drawDecodeRobot, ROBOT_TRIM } from '../../src/render/drawRobot';
-import { drawChainRobot } from '../../src/games/chain/drawRobot';
-import { createChainWorld } from '../../src/games/chain/spawn';
 import { createBiobuzzWorld } from '../../src/games/biobuzz/spawn';
 import { drawBiobuzzRobot } from '../../src/games/biobuzz/drawRobot';
 import { createWorld as createDecodeWorld } from '../../src/sim/spawn';
@@ -1103,7 +1101,6 @@ export function renderChecks(check: Check): void {
   const mod = moduleFor('biobuzz');
   check('biobuzz fills the GameModule.scene slot, and it is a function', typeof mod.scene === 'function');
   check('decode does NOT fill it (no 3D renderer)', moduleFor('decode').scene === undefined);
-  check('chain does NOT fill it (no 3D renderer)', moduleFor('chain').scene === undefined);
 
   // ══ DAY 2 ═══════════════════════════════════════════════════════════════════════════════
 
@@ -1972,11 +1969,10 @@ function cosmeticsChecks(check: Check): void {
       '...and the wheel mesh is built on a FLAT SWEEPER, not a tint3d of it',
       robotsSrc.includes('wheelGeometry(BB_FLYWHEEL_R, fwW), solidMat(SWEEPER, 0.45, 0.2)'),
     );
-    // the 2D sprites make the same promise, in both games — one `drawRoller` call each, and the
-    // accent is not what they hand it
+    // the 2D sprite makes the same promise — one `drawRoller` call, and the accent is not what
+    // it hands it
     for (const [game, file] of [
       ['biobuzz', join(root, 'src', 'games', 'biobuzz', 'drawRobot.ts')],
-      ['chain', join(root, 'src', 'games', 'chain', 'drawRobot.ts')],
     ] as const) {
       const src = readFileSync(file, 'utf8');
       check(
@@ -2177,15 +2173,13 @@ function cosmeticsChecks(check: Check): void {
     for (const a of ['red', 'blue'] as const) {
       const worlds = {
         decode: createDecodeWorld('free', 5, [seat(a)]),
-        chain: createChainWorld('free', 5, [seat(a)]),
         biobuzz: createBiobuzzWorld('free', 5, [seat(a)]),
       };
       const draws = {
         decode: (c: CanvasRenderingContext2D, on: boolean) => drawDecodeRobot(c, worlds.decode.robots[0], on, []),
-        chain: (c: CanvasRenderingContext2D, on: boolean) => drawChainRobot(c, worlds.chain.robots[0], on, [], { x: 0, y: 1 }, worlds.chain),
         biobuzz: (c: CanvasRenderingContext2D, on: boolean) => drawBiobuzzRobot(c, worlds.biobuzz.robots[0], on, [], { x: 0, y: 1 }, worlds.biobuzz),
       };
-      for (const game of ['decode', 'chain', 'biobuzz'] as const) {
+      for (const game of ['decode', 'biobuzz'] as const) {
         const strokes = [...strokesOf((c) => draws[game](c, false)), ...strokesOf((c) => draws[game](c, true))];
         const bad = strokes.filter((st) => ALLIANCE.includes(st));
         check(
@@ -4250,8 +4244,8 @@ function graphicsChecks(check: Check, allFiles: string[]): void {
       // ── THE SLOTS, AND THE HOSTS THAT FILL THEM ──────────────────────────────────────────
       check('biobuzz fills previewScene, and it is a function', typeof bbMod.previewScene === 'function');
       check(
-        'decode and chain do NOT (no 3D generator for either)',
-        moduleFor('decode').previewScene === undefined && moduleFor('chain').previewScene === undefined,
+        'decode does NOT (no 3D generator for it)',
+        moduleFor('decode').previewScene === undefined,
       );
       check('biobuzz fills the savedThumb slot', typeof bbMod.savedThumb === 'function');
       check(
@@ -10067,7 +10061,7 @@ function environmentAndReadoutChecks(check: Check): void {
       'the module slot draws the read-out',
       record((ctx) => BIOBUZZ_MODULE.drawSceneOverlay!(ctx, fw, flatView(0))).discs.filter(isElement).length === drawn.length,
     );
-    for (const id of ['decode', 'chain'] as const) {
+    for (const id of ['decode'] as const) {
       check(`${id} fills no 3D overlay slot, so a scene of its own would draw none of this`, !moduleFor(id).drawSceneOverlay);
     }
 

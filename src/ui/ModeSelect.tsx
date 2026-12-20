@@ -66,7 +66,7 @@ export function ModeSelect({
    * shows nothing about one.
    *
    * The CARD below is offered only to a device that has not been through it (`tutorialSeen`,
-   * per-device and fail-open like `chainDisclaimer`). It is not a permanent tile: once you have
+   * per-device and fail-open like `theme.ts`). It is not a permanent tile: once you have
    * played, an offer to be taught is clutter on the page you go through to start every run, and
    * Controls keeps an entry that runs it again for anybody who wants it.
    */

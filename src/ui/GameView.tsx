@@ -1004,18 +1004,8 @@ function Hud({
   const timer = timerPanel(hud);
   const redScore = hud.alliance === 'red' ? hud.score.total : hud.oppTotal;
   const blueScore = hud.alliance === 'blue' ? hud.score.total : hud.oppTotal;
-  // Chain Reaction is scored (its own breakdown); DECODE shows motif + its breakdown.
-  const cr = hud.game === 'chain';
-  /**
-   * ...and DECODE is DECODE, named POSITIVELY.
-   *
-   * The motif dots, the CLASSIFIED / OVERFLOW / PATTERN / RAMP row and the hopper
-   * pips + power gauge + gate chip are DECODE's elements, and they were gated on
-   * `!cr` — "every game that is not Chain Reaction", which was the same set as
-   * DECODE right up until there was a third game, and then silently put DECODE's
-   * chrome on it. Byte-identical for both games that existed: `!cr` and `dec` agree
-   * on `decode` (true) and on `chain` (false).
-   */
+  /** DECODE's own chrome (motif dots, the CLASSIFIED / OVERFLOW / PATTERN / RAMP row, the
+   * hopper pips + power gauge + gate chip), named POSITIVELY so another game never gets it. */
   const dec = hud.game === 'decode';
 
   return (
@@ -1067,21 +1057,6 @@ function Hud({
             {hud.score.autoPattern + (hud.phase === 'post' ? hud.score.telePattern : 0)} PTS
           </span>
           <span>RAMPA {hud.rampCount}/9</span>
-          <FoulChip hud={hud} />
-        </div>
-      )}
-
-      {hud.mode === 'match' && cr && hud.chain && (
-        <div className="breakdown-row" data-hud-band>
-          {/* EACH FACT ONCE (design review 05-14, 22-11). MULT and CATALYSTS were printed here
-              AND drawn as the badge + pips in `ChainHudChips`, which every pointer now gets, so
-              the card is their one home. ASCENDED / PARKED is the `.park-status` card on a fine
-              pointer and this chip on a coarse one, never both: a landscape gutter has no height
-              for a third card, and this row is the one a phone renders at full size. */}
-          <span>PARTÍCULAS {hud.chain.scored}</span>
-          {coarsePointer && hud.chain.endgame !== 'none' && (
-            <span>{hud.chain.endgame === 'ascended' ? 'SUBIU' : 'ESTACIONADO'}</span>
-          )}
           <FoulChip hud={hud} />
         </div>
       )}
@@ -1224,18 +1199,6 @@ function Hud({
                   </span>
                 </span>
               )}
-            </div>
-          )}
-          {/* a THIRD card CR's ring-stand/lab-area endgame status. Only while it's actually
-              true (`hud.chain.endgame` is already phase-gated to 'none' outside endgame by
-              the sim itself, see `chainStep`), so no default/reminder state to render.
-              Border colour matches the existing on-canvas badge over the robot
-              (`drawChain.ts`: ascended gold, parked white) see HUD-RELOCATION.md. */}
-          {/* NOT on a phone: there the breakdown row prints ASCENDED / PARKED instead (and only
-              there — see that row), because a landscape gutter has no height for a third card. */}
-          {!coarsePointer && cr && hud.chain && (hud.chain.endgame === 'ascended' || hud.chain.endgame === 'parked') && (
-            <div className={`park-status ${hud.chain.endgame}`}>
-              {hud.chain.endgame === 'ascended' ? 'SUBIU' : 'ESTACIONADO'}
             </div>
           )}
           {/* a phone gets the `simple` line at most, HERE: frame rate and ping fit the gutter,

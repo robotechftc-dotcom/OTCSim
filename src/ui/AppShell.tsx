@@ -8,7 +8,6 @@ import type { GameId } from '../games/types';
 import { MenuAd } from './AdSlot';
 import { FriendsPanel } from './FriendsPanel';
 import { FriendToasts } from './friendsContext';
-import { Logo } from './Logo';
 import { NavRail } from './NavRail';
 import { SponsorFooterMark } from './Sponsor';
 import { usePresence } from './usePresence';
@@ -130,7 +129,6 @@ export function AppShell({
     <div className="ds-app">
       <header className="ds-bar">
         <button className="ds-mark" onClick={() => onNav('home')} aria-label={`${APP_NAME} home`}>
-          <Logo size={24} />
           {APP_NAME}
         </button>
         {/* WHICH SEASON IS LOADED, on every shell screen (owner, 2026-09-22: "the UI does not show

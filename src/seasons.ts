@@ -2,7 +2,7 @@
  * App branding + the SEASON registry.
  *
  * The product is **DSIM** — a 2D/3D FTC driver-practice simulator. Each FTC-style
- * game is a "season"; three are playable today (DECODE, Chain Reaction, BIOBUZZ).
+ * game is a "season"; two are registered today (DECODE, BIOBUZZ — Chain Reaction was removed).
  * `src/sim/` is the SHARED deterministic core used by every season — DECODE's own
  * geometry/scoring rules also live there, predating the game seam, and were never
  * relocated. A season's own rules live in `src/games/<id>/`. This module is the
@@ -25,9 +25,9 @@ export const APP_BLURB = 'Simulador de pilotagem on-line da Online Tech Challeng
 
 /** external links surfaced in the footer / download page */
 export const LINKS = {
+  /** upstream DSIM — linked only from the Contributors credit (license attribution) and the
+   *  desktop download's release assets */
   repo: 'https://github.com/genius0412/dsim',
-  discord: 'https://discord.gg/YB4tXnx7Pj',
-  instagram: 'https://www.instagram.com/playdsim/',
   /** Ko-fi page - donations + the supporter membership tier. The Donate screen
    *  reads it from this one place; the webhook (server/api.ts) is what actually
    *  grants the tier once a payment is claimed. */
@@ -89,17 +89,7 @@ export const SEASONS: readonly Season[] = [
     // replays/snapshots antigos), só não aparece em nenhuma tela.
     channels: [],
   },
-  {
-    key: 'chain',
-    name: 'Chain Reaction',
-    presenter: 'goBILDA',
-    program: 'Unofficial FTC · CAD Competition',
-    years: '2026',
-    blurb: 'Lance partículas pelo acelerador, prenda catalisadores para multiplicar e suba no suporte ou estacione no Lab.',
-    playable: true,
-    // OTC: oculto em todos os canais (veja DECODE acima).
-    channels: [],
-  },
+
   {
     // PUBLIC since 2026-09-13 (the promotion to production). It was alpha-only while it was
     // built before kickoff; `channels` is still the switch if a future season needs the same.

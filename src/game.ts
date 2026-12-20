@@ -4,7 +4,6 @@ import type {
   ArtifactColor,
   BallState,
   CardColor,
-  ChainScoreMode,
   DrivetrainType,
   GameId,
   GameMode,
@@ -39,10 +38,6 @@ import {
   type PredictionMode,
   type PredictionPref,
 } from './net/predictionPref';
-import { accelMultiplier as chainAccelMultiplier, type EndgameState } from './games/chain/state';
-import { chainCatalystGeom, chainHopperCap } from './games/chain/config';
-import { chainCatalystPrompt } from './games/chain/play';
-import { beamRide } from './games/chain/beams';
 import { robotsEnabled } from './sim/match';
 import { ReplayRecorder, worldResult, type Replay, type ReplayResult } from './sim/replay';
 import { MATCH_SETTLE_MAX_S, newSettleClock, settleStep } from './sim/settle';
@@ -359,38 +354,9 @@ export interface HudSnapshot {
    *
    * `unknown` on purpose: it is opaque to every shared screen and is cast back to
    * its own shape by the game's own components (the `hudChips` / `scoreBar` /
-   * `resultsRows` slots). `chain` below is the pre-slot version of the same idea
-   * and stays as it is — the CR HUD reads it in a dozen places.
+   * `resultsRows` slots).
    */
   gameHud?: unknown;
-  /** Chain Reaction scoring readout (present only for CR) */
-  chain?: {
-    /** your alliance's particles scored (count) */
-    scored: number;
-    oppScored: number;
-    /** your accelerator's points-per-particle (1 + catalysts on your hooks) */
-    mult: number;
-    oppMult: number;
-    /** catalysts your alliance has seated on hooks */
-    catalysts: number;
-    oppCatalysts: number;
-    /** particle POINTS (catalyst multiplier folded in) — for the results breakdown */
-    particlePts: number;
-    oppParticlePts: number;
-    /** your robot's endgame status */
-    endgame: EndgameState;
-    /** your robot is carrying a catalyst */
-    carrying: boolean;
-    /** a catalyst action is available RIGHT NOW at your position (in range) */
-    ringAction: 'pickup' | 'place' | 'fling' | null;
-    /** your robot's ball-storage capacity (the builder slider) */
-    storage: number;
-    /** your robot's scoring archetype (turret shooter / dumper) */
-    mode: ChainScoreMode;
-    /** foul POINTS your alliance has been AWARDED (opponent's violations) */
-    foulPts: number;
-    oppFoulPts: number;
-  };
   mode: GameMode;
   phase: MatchPhase;
   timeLeft: number;
@@ -413,10 +379,6 @@ export interface HudSnapshot {
   aimAssist: boolean;
   autoIntake: boolean;
   autoFire: boolean;
-  /** Chain Reaction: does the local robot's catalyst have a CATAPULT to throw with? The
-   * throw is its own action, so the touch pad only shows its button on a build that
-   * actually has one. False for DECODE and for claw-only catalysts. */
-  catalystFling: boolean;
   hopper: ArtifactColor[];
   /** local robot's current drive power draw (0..POWER_DRAW_MAX) — flywheel
    * spin-up + intake pulling current off the drive motors; shown as the HUD gauge */
@@ -589,7 +551,6 @@ export class GameController {
   private prevFireTick: Record<number, number> = {};
   private prevIntakeTick: Record<number, number> = {};
   private prevGateOpen: Record<Alliance, boolean> = { red: false, blue: false };
-  private prevBeamOn: Record<number, number> = {}; // wheels-on-a-beam per robot (CR terrain SFX)
 
   /** which game this controller builds its INITIAL world for (solo: the player's
    * setting; networked: DECODE for now). Once running, the STEP/DRAW/HUD always
@@ -1571,12 +1532,9 @@ export class GameController {
   private seedActionAudio(): void {
     this.prevFireTick = {};
     this.prevIntakeTick = {};
-    this.prevBeamOn = {};
-    const chain = this.world.game === 'chain';
     for (const r of this.world.robots) {
       this.prevFireTick[r.id] = actionTick(r.lastFireAt);
       this.prevIntakeTick[r.id] = actionTick(r.lastIntakeAt);
-      this.prevBeamOn[r.id] = chain ? beamRide(r).onCount : 0;
     }
     this.prevGateOpen = {
       red: this.world.goals.red.gateOpen,
@@ -1605,9 +1563,8 @@ export class GameController {
   }
 
   private handleActionAudio(): void {
-    const chain = this.world.game === 'chain';
     for (const r of this.world.robots) {
-      // ⚠️ `>`, NOT `!==` — a HIGH-WATER MARK, like the beam counter three rows down.
+      // ⚠️ `>`, NOT `!==` — a HIGH-WATER MARK, like the intake counter below.
       // `reconcile` snaps the world back to the server's and REPLAYS buffered inputs, so a
       // predicted shot's `lastFireAt` goes FORWARD, back to the server's value, and forward
       // again — and `!==` fired on every one of those, re-cueing the same shot two or three
@@ -1625,12 +1582,6 @@ export class GameController {
       if (took > (this.prevIntakeTick[r.id] ?? 0)) {
         this.prevIntakeTick[r.id] = took;
         this.audio.sfxIntake();
-      }
-      // CR terrain: a "thunk" whenever a wheel newly mounts a beam (rising edge of the count)
-      if (chain) {
-        const on = beamRide(r).onCount;
-        if (on > (this.prevBeamOn[r.id] ?? 0)) this.audio.sfxBeam();
-        this.prevBeamOn[r.id] = on;
       }
     }
     for (const a of ['red', 'blue'] as Alliance[]) {
@@ -3555,33 +3506,12 @@ export class GameController {
     const a = this.viewAlliance();
     const opp: Alliance = a === 'blue' ? 'red' : 'blue';
     const goal = w.goals[a];
-    // Chain Reaction scoring readout (present only for CR worlds)
-    const chain: HudSnapshot['chain'] = w.chain
-      ? {
-          scored: w.chain.scored[a],
-          oppScored: w.chain.scored[opp],
-          mult: chainAccelMultiplier(w.chain, a),
-          oppMult: chainAccelMultiplier(w.chain, opp),
-          catalysts: w.chain.catalysts.filter((c) => c.hook?.alliance === a).length,
-          oppCatalysts: w.chain.catalysts.filter((c) => c.hook?.alliance === opp).length,
-          particlePts: w.chain.particlePoints[a],
-          oppParticlePts: w.chain.particlePoints[opp],
-          endgame: w.chain.endgame[this.localRobotId] ?? 'none',
-          carrying: w.chain.catalysts.some((c) => c.carriedBy === this.localRobotId),
-          ringAction: chainCatalystPrompt(w.chain, r)?.action ?? null,
-          storage: chainHopperCap(r.spec),
-          mode: r.spec.scoreMode ?? 'turret',
-          foulPts: w.match.scores[a].foulPoints,
-          oppFoulPts: w.match.scores[opp].foulPoints,
-        }
-      : undefined;
     const mod = gameOf(w);
     return {
       game: w.game ?? 'decode',
       physics: this.interp3d() ? '3d' : '2d',
       prediction: this.getPredictionStats(),
       gameHud: mod.hud?.(w, this.localRobotId),
-      chain,
       mode: w.mode,
       phase: w.match.phase,
       timeLeft: Math.max(0, w.match.phaseTimeLeft),
@@ -3598,7 +3528,6 @@ export class GameController {
       aimAssist: r.aimAssist,
       autoIntake: r.autoIntake,
       autoFire: r.autoFire,
-      catalystFling: w.game === 'chain' && chainCatalystGeom(r.spec).fling,
       hopper: [...r.hopper],
       powerDraw: r.powerDraw,
       inLaunchZone: w.mode === 'free' || robotInLaunchZone(r),

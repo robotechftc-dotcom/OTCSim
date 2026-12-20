@@ -31,49 +31,20 @@ import { simModuleFor } from '../games/sim';
 /**
  * The BIOBUZZ arm of `coerceSpec`, from a LEAF module. It holds this game's own clamps (the
  * size envelope per intake mount, the archetype mass floor, the hopper ceiling) so that no
- * BIOBUZZ number lives in `src/sim/` — the same split Chain Reaction's arm uses, and the repo
+ * BIOBUZZ number lives in `src/sim/` — the repo
  * rule in `docs/biobuzz-contract.md`. It must stay a leaf: it is a DEPENDENCY of this file, so
  * an import there that reached back here would be a cycle around the shared chokepoint.
  */
 import { coerceBiobuzzSpec } from '../games/biobuzz/coerce';
 import {
-  CHAIN_CLEARANCE_DEFAULT,
-  CHAIN_CLEARANCE_MAX,
-  CHAIN_CLEARANCE_MIN,
-  CHAIN_STORAGE_DEFAULT,
-  CHAIN_STORAGE_MIN,
-  chainStorageMax,
-  chainMassFloorBump,
-  CHAIN_CATALYST_TYPES,
-  CHAIN_DEFAULT_CATALYST,
-  CHAIN_DEFAULT_CATALYST_MOUNT,
-  CHAIN_CATAPULT_RANGE_MIN,
-  CHAIN_CATAPULT_RANGE_MAX,
-  CHAIN_CATAPULT_RANGE_DEFAULT,
-  CHAIN_CATAPULT_YAW_DEFAULT,
-  CHAIN_CATAPULT_YAW_STEP,
-  CHAIN_DEFAULT_SCORE_MODE,
-  CHAIN_DEFAULT_INTAKE,
-  CHAIN_SCORE_MODES,
-  CHAIN_INTAKE_STYLES,
-  chainSizeLimits,
-  chainMountFits,
-} from '../games/chain/config';
-import {
-  CHAIN_DEFAULT_INTAKE_MOUNT,
-  CHAIN_DEFAULT_SHOOTER_MOUNT,
-  CHAIN_CATALYST_MOUNTS,
-  CHAIN_RAIL_MOUNTS,
+  DEFAULT_INTAKE_MOUNT,
+  DEFAULT_SHOOTER_MOUNT,
+  SCORE_MODES,
   intakeMountOf,
-  SWING_MOUNTS,
-  isEdgePos,
-  isSwingMount,
   isTurreted,
-  mountsClash,
-  railEdgeOf,
   shooterEdgeOf,
   shooterMountOf,
-} from '../games/chain/mounts';
+} from './mounts';
 import { nextRandom, wrapAngle, rot, clamp } from '../math'; // Import wrapAngle
 import { COSMETIC_AXES, clampCosmetics, type Cosmetics } from '../cosmetics';
 import { butterflyTankRpmLimits, lengthLimits, massLimits, rpmLimits, widthLimits } from './drivetrain';
@@ -178,24 +149,8 @@ export function coerceSpec(raw: unknown, base: RobotSpec = DEFAULT_SPEC, game?: 
   }
 
   // 1) SIZE: length from the intake preset, width floored per drivetrain (DECODE).
-  // CR sizes are bounded per BUILD: the sweeper is structure inside the 18" start cube, and
-  // its MOUNT decides which axis it eats (ends → length, flanks → width). Resolve the mount
-  // first — it is normalised further down, but the size clamp needs it now.
-  let preMount = intakeMountOf(
-    (sp.intakeMount !== undefined || sp.intakeSide !== undefined ? sp : base) as RobotSpec,
-  );
-  // a mount whose intake cannot fit the start cube is not a legal build — fall back to the
-  // single front sweeper rather than clamping to an oversized chassis
-  if (game === 'chain' && !chainMountFits({ ...out, intakeMount: preMount }, preMount)) preMount = 'front';
-  const crSize = chainSizeLimits({ ...out, intakeMount: preMount });
-  const len =
-    game === 'chain'
-      ? { min: crSize.minLength, max: crSize.maxLength }
-      : lengthLimits(out.intake);
-  const wid =
-    game === 'chain'
-      ? { min: crSize.minWidth, max: crSize.maxWidth }
-      : widthLimits(out.intake, out.drivetrain);
+  const len = lengthLimits(out.intake);
+  const wid = widthLimits(out.intake, out.drivetrain);
   out.length = clampFinite(sp.length, len.min, len.max, base.length);
   out.width = clampFinite(sp.width, wid.min, wid.max, base.width);
 
@@ -217,41 +172,15 @@ export function coerceSpec(raw: unknown, base: RobotSpec = DEFAULT_SPEC, game?: 
   // 3) INERTIA in 0..1
   out.flywheelInertia = clampFinite(sp.flywheelInertia, 0, 1, base.flywheelInertia);
 
-  // 4) MASS range from DRIVETRAIN × INERTIA (the floor rises with inertia), PLUS any
-  // heavy game mechanism. The CR scoring archetype is resolved just below for storage,
-  // so read it here from the raw/base input the same way — a twin turret carries a whole
-  // second flywheel assembly and cannot be built at the lightest weights.
-  const preMode = (CHAIN_SCORE_MODES as readonly string[]).includes(sp.scoreMode as string)
-    ? (sp.scoreMode as RobotSpec['scoreMode'])
-    : (base.scoreMode ?? CHAIN_DEFAULT_SCORE_MODE);
-  const preCatalyst = (CHAIN_CATALYST_TYPES as readonly string[]).includes(sp.catalystType as string)
-    ? (sp.catalystType as RobotSpec['catalystType'])
-    : (base.catalystType ?? CHAIN_DEFAULT_CATALYST);
-  // the catapult's RANGE feeds its weight, so it has to be resolved before the mass clamp
-  // (it is written to `out` further down, in the catalyst block)
-  const preRange = clampFinite(
-    sp.catapultRange !== undefined ? sp.catapultRange : base.catapultRange,
-    CHAIN_CATAPULT_RANGE_MIN,
-    CHAIN_CATAPULT_RANGE_MAX,
-    CHAIN_CATAPULT_RANGE_DEFAULT,
-  );
-  const mass = massLimits(
-    out.drivetrain,
-    out.flywheelInertia,
-    game === 'chain'
-      ? chainMassFloorBump({ ...out, scoreMode: preMode, catalystType: preCatalyst, catapultRange: preRange })
-      : 0,
-  );
+  // 4) MASS range from DRIVETRAIN × INERTIA (the floor rises with inertia).
+  const mass = massLimits(out.drivetrain, out.flywheelInertia, 0);
   out.massLb = clampFinite(sp.massLb, mass.min, mass.max, base.massLb);
 
-  // Chain Reaction scoring archetype + intake design (enum checks, defaulted). Resolved
-  // BEFORE ball storage: the storage MAX depends on the archetype (+ the size above).
-  out.scoreMode = (CHAIN_SCORE_MODES as readonly string[]).includes(sp.scoreMode as string)
+  // launcher archetype (enum check, defaulted). BIOBUZZ re-derives it from its own loadout,
+  // but still reads it to migrate a legacy spec that has no `bbMech`.
+  out.scoreMode = (SCORE_MODES as readonly string[]).includes(sp.scoreMode as string)
     ? (sp.scoreMode as RobotSpec['scoreMode'])
-    : (base.scoreMode ?? CHAIN_DEFAULT_SCORE_MODE);
-  out.chainIntake = (CHAIN_INTAKE_STYLES as readonly string[]).includes(sp.chainIntake as string)
-    ? (sp.chainIntake as RobotSpec['chainIntake'])
-    : (base.chainIntake ?? CHAIN_DEFAULT_INTAKE);
+    : (base.scoreMode ?? 'turret');
   // COSMETICS: chassisColor/accent/decal/plate — four closed axes, `src/cosmetics.ts`. SHAPE
   // ONLY, never entitlement (plan §3.3, docs/cosmetics-plan.md): this coercer also runs over
   // REPLAY RE-SIMULATION, which must always reproduce the look a run was recorded with,
@@ -282,52 +211,13 @@ export function coerceSpec(raw: unknown, base: RobotSpec = DEFAULT_SPEC, game?: 
   out.decal = cosmetics.decal;
   out.plate = cosmetics.plate;
   // MECHANISM MOUNTS. Enum-checked, with the legacy `intakeSide`/`shooterRear` booleans as the
-  // fallback so old saves + older peers migrate (see games/chain/mounts.ts). `intakeMountOf`/
+  // fallback so old saves + older peers migrate (see `./mounts.ts`). `intakeMountOf`/
   // `shooterMountOf` do exactly that resolution, so run them on the RAW input first, then fall
   // back to the base spec's resolved mount when the raw value carried nothing at all.
   const rawMounts = sp as Pick<RobotSpec, 'intakeMount' | 'intakeSide' | 'shooterMount' | 'shooterRear'>;
   const hasIntakeMount = sp.intakeMount !== undefined || sp.intakeSide !== undefined;
   const hasShooterMount = sp.shooterMount !== undefined || sp.shooterRear !== undefined;
-  // CATALYST mechanism: type + mount, enum-checked like the others. Resolved BEFORE the
-  // mass clamp above reads it? No — mass is clamped earlier, so the floor uses the RAW
-  // type via `preMode`'s sibling below; keep both in sync if a new heavy mechanism lands.
-  out.catalystType = (CHAIN_CATALYST_TYPES as readonly string[]).includes(sp.catalystType as string)
-    ? (sp.catalystType as RobotSpec['catalystType'])
-    : (base.catalystType ?? CHAIN_DEFAULT_CATALYST);
-  // 'frontback' is not in CHAIN_CATALYST_MOUNTS any more (it was the swing, not a place), but
-  // it still arrives from old saves and older clients — accept it here and migrate it below.
-  out.catalystMount =
-    (CHAIN_CATALYST_MOUNTS as readonly string[]).includes(sp.catalystMount as string) ||
-    sp.catalystMount === 'frontback'
-      ? (sp.catalystMount as RobotSpec['catalystMount'])
-      : (base.catalystMount ?? CHAIN_DEFAULT_CATALYST_MOUNT);
-  // the axis, accepting BOTH legacy shapes: the boolean this field briefly was (⇒ fore-aft,
-  // the only kind that existed then) and the `'frontback'` mount before that
-  out.catalystSwing =
-    sp.catalystSwing === true || sp.catalystSwing === 'fb'
-      ? 'fb'
-      : sp.catalystSwing === 'lr'
-        ? 'lr'
-        : sp.catalystSwing === false
-          ? undefined
-          : base.catalystSwing;
-  // CATAPULT build: range (in) and the fixed mounting yaw (deg, 15° steps). Only meaningful
-  // on the launcher, but kept on the spec unconditionally so switching mechanism back and
-  // forth doesn't silently discard the build.
-  out.catapultRange = Math.round(
-    clampFinite(
-      sp.catapultRange !== undefined ? sp.catapultRange : base.catapultRange,
-      CHAIN_CATAPULT_RANGE_MIN,
-      CHAIN_CATAPULT_RANGE_MAX,
-      CHAIN_CATAPULT_RANGE_DEFAULT,
-    ),
-  );
-  {
-    const rawYaw = sp.catapultYaw !== undefined ? sp.catapultYaw : base.catapultYaw;
-    const y = clampFinite(rawYaw, -180, 180, CHAIN_CATAPULT_YAW_DEFAULT);
-    out.catapultYaw = Math.round(y / CHAIN_CATAPULT_YAW_STEP) * CHAIN_CATAPULT_YAW_STEP;
-  }
-  out.intakeMount = game === 'chain' ? preMount : hasIntakeMount ? intakeMountOf(rawMounts) : intakeMountOf(base);
+  out.intakeMount = hasIntakeMount ? intakeMountOf(rawMounts) : intakeMountOf(base);
   out.shooterMount = hasShooterMount ? shooterMountOf(rawMounts) : shooterMountOf(base);
   // A TURRETLESS launcher fires along a LINE spanning a chassis SIDE, so a corner or centre
   // mount is not something it can be built as — fold it to the nearest edge. A TURRET keeps any
@@ -353,115 +243,20 @@ export function coerceSpec(raw: unknown, base: RobotSpec = DEFAULT_SPEC, game?: 
   // from the intake mount and re-mirrors the legacy booleans. Wiping them here instead spawned
   // every turretless build with a front drum whatever edge was picked and bolted every turret
   // to the front whatever the nine positions offered.
-  if (game !== undefined && game !== 'chain' && game !== 'biobuzz') {
-    out.intakeMount = CHAIN_DEFAULT_INTAKE_MOUNT;
-    out.shooterMount = CHAIN_DEFAULT_SHOOTER_MOUNT;
+  if (game !== undefined && game !== 'biobuzz') {
+    out.intakeMount = DEFAULT_INTAKE_MOUNT;
+    out.shooterMount = DEFAULT_SHOOTER_MOUNT;
   }
   // MIRROR the deprecated booleans so a spec routed through an older peer/server (which drops
   // the fields it doesn't know) round-trips to the nearest legal mount instead of resetting.
   out.intakeSide = out.intakeMount === 'side';
   out.shooterRear = out.shooterMount === 'back';
 
-  /**
-   * CATALYST PLACEMENT — resolved HERE, AFTER the per-game mount reset above.
-   *
-   * It depends on the SHOOTER mount, so it has to run once that is final. Running it any
-   * earlier is not just untidy, it breaks IDEMPOTENCY: a DECODE spec has its shooter mount
-   * reset to the default further down, so a first pass would place the catalyst against the
-   * raw mount and a second pass against the reset one, and coerceSpec runs at several layers.
-   *
-   * Two rules, both physical:
-   *  1. A RAIL's track spans a whole chassis SIDE, so it can only be bolted to one of the
-   *     four EDGES. A corner has no span to run along and the frontback swing is a different
-   *     mechanism. Folded like the turretless launcher's firing edge is folded.
-   *  2. NO TWO MECHANISMS SHARE A CELL. There is one piece of frame in a given spot and only
-   *     one thing can be mounted to it, so a catalyst is pushed off any cell the shooter or
-   *     the intake already occupies (`occupiedCells` handles the edge-spanning and frontback
-   *     cases, which take more than one cell each).
-   *
-   * Done at the chokepoint rather than in the builder so a spec that changes archetype,
-   * mount or intake later can never end up with two mechanisms in the same place — including
-   * one arriving from an older client that never knew the rule.
-   */
-  {
-    const railed = out.catalystType === 'rail';
-    /**
-     * THE SWING, resolved before anything else reads the mount.
-     *
-     * `'frontback'` was the old way of saying "a centre-pivot swing" — a MOUNT that was
-     * really a mechanism, which is why "a swing, on the right" could not be expressed. It is
-     * migrated here rather than at the call sites so every reader (sim, renderers, picker,
-     * the wire) sees one shape.
-     *
-     * Then two physical rules: a RAIL is a track, not a pivot, so it never swings; and a
-     * pivot needs a front and a back to swing between, so it lives on the centre line or a
-     * flank. An illegal pairing drops the SWING rather than moving the mount — the player
-     * chose where to bolt it, and silently relocating hardware is the thing this whole block
-     * exists to avoid.
-     */
-    if (out.catalystMount === ('frontback' as RobotSpec['catalystMount'])) {
-      out.catalystMount = 'center';
-      out.catalystSwing = 'fb';
-    }
-    // Only the ARM swings (a turret aims itself, a rail traverses), and a pivot only works
-    // where BOTH of its ends are reachable — which depends on the axis, so the mechanism and
-    // the position are checked together.
-    if (
-      out.catalystType !== 'arm' ||
-      (out.catalystSwing && !isSwingMount(out.catalystMount as string, out.catalystSwing))
-    ) {
-      out.catalystSwing = undefined;
-    }
-    // ...and the middle of a chassis reaches nothing without one, so a centre mount that is
-    // not a pivot falls to the front edge.
-    if (out.catalystMount === 'center' && !out.catalystSwing) out.catalystMount = 'front';
-    if (railed && !isEdgePos(out.catalystMount as string)) {
-      out.catalystMount = railEdgeOf(out.catalystMount as string);
-    }
-    // What the SHOOTER is sitting on. A turretless launcher fires along a line spanning its
-    // edge, so it takes that whole side; a turret is a single bolted cell.
-    //
-    // The INTAKE is deliberately NOT a blocker. A sweeper is a low roller at floor level and
-    // a claw arm reaches over it — real robots stack those two all the time — whereas the
-    // shooter and the catalyst both want the deck. Counting the sweeper would also make two
-    // of the shipped preset builds illegal (front+back sweepers plus a front/back swing claw),
-    // which is a strong hint the rule is about the deck rather than about the edge.
-    const blockers = [{ pos: out.shooterMount as string, spansEdge: !isTurreted(out.scoreMode) }];
-    const clashes = (m: string): boolean =>
-      blockers.some((b) => mountsClash({ pos: m, spansEdge: railed, swing: out.catalystSwing ?? null }, b));
-    if (clashes(out.catalystMount as string)) {
-      // The fallback set has to be places THIS mechanism can legally live, or the relocation
-      // silently produces a build the next pass has to fix again — which is exactly how this
-      // broke idempotency: a swing pushed onto a corner had its swing quietly dropped on the
-      // second pass, so coerceSpec(coerceSpec(x)) !== coerceSpec(x).
-      const options = railed
-        ? (CHAIN_RAIL_MOUNTS as readonly string[])
-        : out.catalystSwing
-          ? (SWING_MOUNTS[out.catalystSwing] as readonly string[])
-          : (CHAIN_CATALYST_MOUNTS as readonly string[]).filter((m) => m !== 'center');
-      const free = options.find((m) => !clashes(m));
-      // if EVERY position clashes the build is over-stuffed; leave the mount alone rather
-      // than inventing one, and let the builder's own warning explain it
-      if (free) out.catalystMount = free as RobotSpec['catalystMount'];
-    }
+  // Fields of the retired Chain Reaction season (catalyst, catapult, ground clearance, intake
+  // style): an old save or an older peer can still carry them, so drop them here.
+  for (const k of ['chainIntake', 'catalystType', 'catalystMount', 'catalystSwing', 'catapultRange', 'catapultYaw', 'groundClearance']) {
+    delete (out as unknown as Record<string, unknown>)[k];
   }
-  // Chain Reaction ball storage — clamped to the archetype+size max (chainStorageMax). NOTE: the
-  // intake-mount storage penalty depends on out.intakeMount, so it's resolved BEFORE this clamp.
-  out.ballStorage = Math.round(
-    clampFinite(
-      sp.ballStorage,
-      CHAIN_STORAGE_MIN,
-      chainStorageMax(out),
-      base.ballStorage ?? CHAIN_STORAGE_DEFAULT,
-    ),
-  );
-  // Chain Reaction ground clearance (inches) — over-a-beam capability vs raised CoG
-  out.groundClearance = clampFinite(
-    sp.groundClearance,
-    CHAIN_CLEARANCE_MIN,
-    CHAIN_CLEARANCE_MAX,
-    base.groundClearance ?? CHAIN_CLEARANCE_DEFAULT,
-  );
 
   // DRIVER ASSISTS ride the robot (both games), every flag defaulting ON. Each flag is
   // validated independently, so an old spec with no `assists` (or a partial one off the
@@ -487,12 +282,6 @@ export function coerceSpec(raw: unknown, base: RobotSpec = DEFAULT_SPEC, game?: 
    * what makes idempotency load-bearing rather than tidy. The BIOBUZZ smoke suite asserts
    * `f(f(x)) === f(x)` over a hostile input matrix and over all 26 shipped builds.
    *
-   * It also STRIPS the Chain Reaction fields a BIOBUZZ robot has no mechanism for (the
-   * catalyst, the catapult, the ground clearance), which is why it has to run after the blocks
-   * above write them. Moving it ahead of the CR blocks would put those fields BACK on the spec
-   * after the strip, so a BIOBUZZ robot would carry a catalyst mount again — the ordering is
-   * load-bearing in both directions.
-   *
    * ⚠️ WHAT "LAST" DOES NOT MEAN, and the trap for the first `bb*` spec field: this arm is
    * handed `out`, not the RAW input. `out` starts as a copy of `base` and gains only the fields
    * the passes above explicitly read off `sp`, so a value that no shared pass knows about is
@@ -500,9 +289,7 @@ export function coerceSpec(raw: unknown, base: RobotSpec = DEFAULT_SPEC, game?: 
    * spec's value on every load, every wire ingress and every `createWorld`, which reads as "the
    * builder keeps forgetting my setting". The fix, when a BIOBUZZ-only field lands, is to carry
    * it across HERE (copy it onto `out`, or hand `coerceBiobuzzSpec` the raw `sp` as a second
-   * input) — NOT to move the arm earlier, for the two order reasons above. Chain Reaction has
-   * the same shape and does not hit it only because every CR field is read off `sp` by name in
-   * this function. `docs/biobuzz-contract.md` §4 is where a new field is registered; add the
+   * input) — NOT to move the arm earlier. `docs/biobuzz-contract.md` §4 is where a new field is registered; add the
    * carry-across in the same change.
    */
   if (game === 'biobuzz') {
@@ -529,6 +316,8 @@ export function coerceSpec(raw: unknown, base: RobotSpec = DEFAULT_SPEC, game?: 
     // click handler fires and the patch reaches this function correctly.
     out.bbPassTarget = sp.bbPassTarget as RobotSpec['bbPassTarget'];
     out.bbPassPreset = sp.bbPassPreset as RobotSpec['bbPassPreset'];
+    // the hopper size: no shared pass clamps it, `coerceBiobuzzSpec` does (`bbStorageMax`)
+    if (sp.ballStorage !== undefined) out.ballStorage = sp.ballStorage as RobotSpec['ballStorage'];
     // ⚠️ AND THE MASS, RAW — this one is a carry-across of a SHARED field, for the opposite
     // reason to the four above: the shared pass DID read it, and that is the problem. BIOBUZZ
     // owns its own mass model (`bbMassLimits`: a bare chassis per drivetrain plus every
@@ -567,8 +356,7 @@ export function coerceAssists(raw: unknown, base: AssistConfig = DEFAULT_ASSISTS
   // would leave anyone who had switched it off before the removal stuck on manual aim with
   // no control to switch it back.
   //
-  // The SIM still branches on `r.aimAssist` (the manual-aim turret path in robot.ts, and
-  // Chain's `chainAimAssist`), so the behaviour is intact and tested — tests set the flag
+  // The SIM still branches on `r.aimAssist` (the manual-aim turret path in robot.ts), so the behaviour is intact and tested — tests set the flag
   // on the spawned robot directly. Restoring the option is deleting this line and putting
   // the toggle back in Menu.tsx.
   out.aimAssist = true;
@@ -870,7 +658,6 @@ export function createWorld(mode: GameMode, seed: number, setups: RobotSetup[], 
       turretHeading: pose.heading,
       moduleAngles: [0, 0, 0, 0], // swerve pods (FL,FR,BL,BR) start pointing forward
       moduleTargets: [0, 0, 0, 0], // and their commanded targets
-      catalystRail: 0, // CR rail carriage (unused in DECODE)
       // BUTTERFLY starts on its MECANUM set — a robot that begins holonomic can always
       // drop traction, and it matches DRIVETRAIN_PRESETS.butterfly (the mecanum half).
       butterflyTank: false,

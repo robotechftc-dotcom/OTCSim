@@ -326,7 +326,7 @@ function Membership({ onDonate }: { onDonate?: () => void }) {
         )}
         {onDonate && (
           <button className="ds-btn ghost" onClick={onDonate}>
-            {ent?.supporter ? 'Gerenciar assinatura' : 'Apoiar o DSIM'}
+            {ent?.supporter ? 'Gerenciar assinatura' : 'Apoiar o OTC Simulator'}
           </button>
         )}
       </div>

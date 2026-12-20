@@ -478,7 +478,7 @@ async function scenarios(s: Server): Promise<void> {
   check(L('the roster reaches both seats'), !!(await A.until('roster', (m) => m.players.length === 2)));
   check(L('a joiner with another season is refused by name'), await (async () => {
     const X = await open();
-    X.join(code, { kind: 'versus', game: 'chain' }, 'X', 'red');
+    X.join(code, { kind: 'versus', game: 'biobuzz' }, 'X', 'red');
     const e = await X.until('error');
     X.close();
     return e?.code === 'game_mismatch';

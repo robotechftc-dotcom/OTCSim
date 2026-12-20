@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { APP_NAME } from '../seasons';
-import { Logo } from './Logo';
 
 /**
  * THE CONSOLE HEADER — Back + the DSIM mark, then the page title with its sub-line — for every
@@ -40,7 +39,6 @@ export function ConsoleHead({
           {backLabel}
         </button>
         <span className="ds-mark">
-          <Logo size={24} />
           {APP_NAME}
         </span>
       </div>

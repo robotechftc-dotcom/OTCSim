@@ -11,7 +11,6 @@ import {
   PRACTICE_SAVE_MIN_TICKS,
 } from '../src/replaySavePolicy';
 import { createWorld, DEFAULT_ASSISTS, DEFAULT_SPEC, PLAYER_ASSISTS, coerceAssists, coerceAutoPath, coerceSpec, coerceSetup, coerceStartPose } from '../src/sim/spawn';
-import { drawWheels } from '../src/games/chain/parts';
 import { sanitizePlayer, sanitizePlayerPatch } from '../src/net/sanitize';
 import { allianceDuo, derivedRole, savedStartCap } from '../src/ui/startPositions';
 import { queuedModes, queuedGames, queuesFor, anyoneQueued, widenHint } from '../src/ui/queueDepth';
@@ -203,7 +202,6 @@ import {
   robotIntersectsRect,
   wheelContacts,
 } from '../src/sim/physics';
-import { beamBlock, beamDrag, beamDragFactor, beamStrafeBlock, beamForwardness, beamRide, canCrossBeams, cogFactor, wheelsOnBeam, CHAIN_BEAMS } from '../src/games/chain/beams';
 import { butterflyTankRpmLimits, driveParams, massLimits, rpmLimits, motorStep, driveSummary, widthLimits, pushForce, shoveMass } from '../src/sim/drivetrain';
 import { DEFAULT_GAME, PERF_DISPLAY_LEVELS, coerceSettings, defaultSettings, hasStoredSettings, practiceSeatsFor, practiceSetups, resolveAccountLoad, retireSeasons, saveSettings, switchGame, syncAudioMirrors } from '../src/settings';
 import { legalRegion, routeTarget } from '../server/routing';
@@ -428,7 +426,6 @@ import { moduleFor, gameOf } from '../src/games';
 import { Renderer } from '../src/render/renderer';
 import type { GameScene } from '../src/games/module';
 import { decodeColliders } from '../src/games/decode/colliders';
-import { createChainWorld } from '../src/games/chain/spawn';
 import {
   MATCH_SETTLE_HOLD_S,
   MATCH_SETTLE_MAX_S,
@@ -436,62 +433,9 @@ import {
   newSettleClock,
   settleStep,
 } from '../src/sim/settle';
-import { chainStep } from '../src/games/chain/step';
-import { chainGoalAimHeading, chainCatalystPrompt, updateChain } from '../src/games/chain/play';
-import { chainColliders } from '../src/games/chain/colliders';
-import {
-  CHAIN_HALF_X,
-  CHAIN_HALF_Y,
-  CHAIN_ACCEL_DEPTH,
-  CHAIN_ACCEL_HALF_Y,
-  CHAIN_HOOK_Y,
-  CHAIN_PARTICLE_SIM,
-  CHAIN_PARTICLE_R,
-  CHAIN_PRESETS,
-  CHAIN_RAIL_RATE,
-  CHAIN_REAL_PRESETS,
-  chainMassFloorBump,
-  chainStorageMax,
-  CHAIN_TWIN_MASS_FLOOR,
-  CHAIN_TWIN_FIRE_MULT,
-  CHAIN_TWIN_BARREL_OFFSET,
-  CHAIN_DRUM_SPEED,
-  CHAIN_MIN_LENGTH,
-  CHAIN_MAX_LENGTH,
-  CHAIN_PRISM,
-  chainArmReach,
-} from '../src/games/chain/config';
-import { CHAIN_HOOKS_PER_GOAL, accelMultiplier, catalystRailHalf, catalystRailTarget, catalystMouth, catalystTrackTarget, chainEvalStart, chainStartExtents, chainHeadingFits, chainNearestFittingHeading, chainSnapStartPose, chainIntakeMouths, chainMirrorStart, chainSnapStart, chainStartLegal, hookPos, labAreas, onRingStand, ringStandBoxes, ringStands } from '../src/games/chain/state';
-import {
-  CHAIN_CATALYSTS,
-  CHAIN_CATALYST_TYPES,
-  CHAIN_DEFAULT_CATALYST,
-  CHAIN_HALF_Y,
-  CHAIN_STORAGE_MAX,
-  CHAIN_EXPANSION,
-  CHAIN_CATALYST_OD,
-  CHAIN_MAX_LENGTH,
-  chainSizeLimits,
-  chainMountFits,
-  CHAIN_CATAPULT_RANGE_MIN,
-  CHAIN_CATAPULT_RANGE_MAX,
-  catapultMassFor,
-  catapultCycleFor,
-  CHAIN_NET_RESTITUTION,
-  CHAIN_WALL_RESTITUTION,
-  CHAIN_NET_VZ_KEEP,
-  CHAIN_START_POSES,
-  CHAIN_LAB,
-  CHAIN_RINGSTAND_BOX,
-  CHAIN_HALF_Y,
-  CHAIN_MIN_WIDTH,
-  CHAIN_MAX_WIDTH,
-  CHAIN_BEAM_CURB_SLOP,
-  chainMassFloorBump,
-  chainStorageMax,
-} from '../src/games/chain/config';
 import { HOST_STEPS, OTC_REPO, cloneFolder, lanPaths } from '../src/lan/lanOptions';
-import { CHAIN_CATALYST_MOUNTS, CHAIN_INTAKE_MOUNTS, CHAIN_TURRET_POSITIONS, MOUNT_ANGLE, RAIL_DIR, catalystMountOf, catalystMountPositions, catalystSwingOf, isSwingMount, swingAxesFor, intakeMountOf, isEdgePos, isTurreted, mountsClash, shooterMountOf, turretLocal, turretRadius } from '../src/games/chain/mounts';
+import { drawWheels } from '../src/games/biobuzz/parts';
+import { INTAKE_MOUNTS, TURRET_POSITIONS, MOUNT_ANGLE, intakeMountOf, isEdgePos, isTurreted, shooterMountOf, turretLocal, turretRadius } from '../src/sim/mounts';
 
 // the sim now steps a Rapier physics world (robots) — load the WASM before any
 // step() runs. tsx runs this file as ESM, so top-level await is available.
@@ -624,28 +568,7 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
   const bad = coerceSetup({ id: 0, alliance: 'blue', spec: DEFAULT_SPEC, assists: DEFAULT_ASSISTS, startIndex: 0, startPose: { x: 0, y: 0, headingDeg: 0 } });
   check('coerceSetup snaps an illegal custom startPose legal', !!bad.startPose && evalStartPose(DEFAULT_SPEC, mirrorStartPose(bad.startPose, 'blue'), 'blue').legal);
 
-  // ...but G304 IS DECODE'S RULE, so the snap is gated on the module's `startLegality`.
-  // `sanitizeReplay` → `coerceSetup(…, 'chain')` used to run DECODE's launch-line / touching-
-  // a-surface repair over a CR pose, moving it somewhere CR never asked for, before
-  // `chainSnapStartPose` ever saw it.
   {
-    const mid = { x: 0, y: 0, headingDeg: 0 }; // illegal under G304, fine under CR's G04
-    const cr = coerceSetup({ id: 0, alliance: 'blue', spec: DEFAULT_SPEC, assists: DEFAULT_ASSISTS, startIndex: 0, startPose: mid }, 'chain');
-    check(
-      'coerceSetup does NOT snap a CR pose to G304 (startLegality: false)',
-      cr.startPose?.x === 0 && cr.startPose?.y === 0,
-      `${cr.startPose?.x},${cr.startPose?.y}`,
-    );
-    // and the SIZE ENVELOPE follows the game too: DECODE's intake-preset length limit cut a
-    // legal CR chassis, so the replay viewer re-simulated a robot nobody built.
-    const big = { ...DEFAULT_SPEC, length: 17, width: 17 };
-    const asCr = coerceSetup({ id: 0, alliance: 'blue', spec: big, assists: DEFAULT_ASSISTS, startIndex: 0 }, 'chain').spec;
-    const asDecode = coerceSetup({ id: 0, alliance: 'blue', spec: big, assists: DEFAULT_ASSISTS, startIndex: 0 }, 'decode').spec;
-    check(
-      'coerceSetup resolves the CR size envelope for a CR setup (DECODE would cut it)',
-      asCr.length === 17 && asDecode.length < 17,
-      `CR ${asCr.length}" vs DECODE ${asDecode.length}"`,
-    );
     // ⚠️ THE NO-BUMP GUARD. Threading `game` any further arms `coerceSpec`'s mount-reset
     // branch, which rewrites `intakeMount` to 'front'. That is PHYSICS — `footprintExtents`
     // grows the collider on the mounted edge — so every stored replay carrying a non-front
@@ -901,7 +824,7 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
     const def = coerceSettings({});
     check(
       'practice seats: absent reads as three None, in every game',
-      (['decode', 'chain', 'biobuzz'] as const).every((g) => practiceSeatsFor(def, g).every((x) => x.kind === 'none')),
+      (['decode', 'biobuzz'] as const).every((g) => practiceSeatsFor(def, g).every((x) => x.kind === 'none')),
     );
     check(
       "practice seats: an absent entry's tier is the game's own default (the bot's, else 'medium')",
@@ -919,7 +842,6 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
     const bad = coerceSettings({
       practiceSeats: {
         biobuzz: [seat('ai'), seat('robot'), seat('none')], // unknown kind
-        chain: [seat('dummy'), seat('dummy')], // two seats, not three
         decode: [seat('ai'), seat('none'), { kind: 'none', tier: 'x'.repeat(40) }], // runaway tier
         pong: [seat('ai'), seat('ai'), seat('ai')], // not a game
       },
@@ -927,7 +849,6 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
     check(
       'practice seats: a bad kind, a short line-up, a runaway tier and an unknown game are all dropped',
       bad.practiceSeats?.biobuzz === undefined &&
-        bad.practiceSeats?.chain === undefined &&
         bad.practiceSeats?.decode === undefined &&
         !('pong' in (bad.practiceSeats ?? {})),
       JSON.stringify(bad.practiceSeats),
@@ -963,8 +884,8 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
       decode.setups.length === 1 && decode.setups[0].id === 2 && decode.setups[0].passive === true && decode.botTiers.size === 0,
       JSON.stringify(decode.setups.map((x) => x.id)),
     );
-    const other = practiceSetups({ ...base, practiceSeats: { decode: [seat('dummy'), seat('dummy'), seat('dummy')] } }, 'chain', 7);
-    check("practice line-up: per game — DECODE's line-up does not spawn in Chain Reaction", other.setups.length === 0);
+    const other = practiceSetups({ ...base, practiceSeats: { decode: [seat('dummy'), seat('dummy'), seat('dummy')] } }, 'biobuzz', 7);
+    check("practice line-up: per game — DECODE's line-up does not spawn in BIOBUZZ", other.setups.length === 0);
   }
 }
 
@@ -1008,18 +929,18 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
   check('retired seasons: a corrupt blob falls back to BIOBUZZ', coerceSettings(null).game === 'biobuzz');
 
   const keepBB = (g: string): boolean => g === 'biobuzz';
-  // an old account blob: active on DECODE, a Chain archive, seats + key overrides for both
-  let old = switchGame(switchGame(coerceSettings({ game: 'decode' }), 'chain'), 'decode');
+  // an old account blob: active on DECODE, seats + key overrides
+  let old = coerceSettings({ game: 'decode' });
   old = {
     ...old,
     practiceSeats: { ...(old.practiceSeats ?? {}), decode: practiceSeatsFor(old, 'decode'), biobuzz: practiceSeatsFor(old, 'biobuzz') },
-    bindings: { ...old.bindings, perGame: { decode: {}, chain: {} } },
+    bindings: { ...old.bindings, perGame: { decode: {} } },
   };
   const clean = retireSeasons(old, keepBB);
   check('retired seasons: an active DECODE blob moves to BIOBUZZ', clean.game === 'biobuzz', clean.game);
   check(
-    'retired seasons: DECODE and Chain loadouts are gone',
-    clean.loadouts?.decode === undefined && clean.loadouts?.chain === undefined,
+    'retired seasons: the DECODE loadout is gone',
+    clean.loadouts?.decode === undefined,
     JSON.stringify(Object.keys(clean.loadouts ?? {})),
   );
   check(
@@ -1157,7 +1078,7 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
       pads[1].axes[1] = 0;
       pads[0].buttons[0] = { pressed: true, value: 1 };
       [a, b] = im.pollLocal();
-      const anyBit = (c: RobotCommand) => c.intake || c.fire || !!c.bbPlace || !!c.bbPass || !!c.bbRamp || !!c.bbNectar || !!c.catalyst || !!c.fling || !!c.bbPlaceNectar;
+      const anyBit = (c: RobotCommand) => c.intake || c.fire || !!c.bbPlace || !!c.bbPass || !!c.bbRamp || !!c.bbNectar || !!c.bbPlaceNectar;
       check('input: two pads — a button on pad 1 never reaches P2', !anyBit(b), JSON.stringify(b));
       pads[0].buttons[0] = btn();
       // player 1's pad unplugged: P2's pad does NOT slide over to P1 (past the dropout grace)
@@ -1182,8 +1103,8 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
       else delete g.navigator;
     }
 
-    // THE SIM, all three games: each local robot moves on ITS command only
-    for (const game of ['decode', 'chain', 'biobuzz'] as const) {
+    // THE SIM, both games: each local robot moves on ITS command only
+    for (const game of ['decode', 'biobuzz'] as const) {
       const s0 = { ...coerceSettings({ game }), alliance: 'blue' as const, localPlayers: cfg({ p2Seat: 'opponent' }) };
       const { setups, player2Id } = practiceSetups(s0, game, 5, true);
       const me = { id: 0, alliance: 'blue' as const, spec: s0.spec, assists: s0.assists, startIndex: s0.startIndex };
@@ -1205,44 +1126,6 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
         JSON.stringify({ a1, b1, a2, b2 }),
       );
     }
-  }
-}
-
-// ---- PER-GAME loadouts: switching games swaps robot + saved robots + start positions;
-// nothing bleeds (split from the block above; already self-contained) ---------------------
-{
-  {
-    let s = coerceSettings({ game: 'decode' });
-    // build a DECODE loadout: name the robot + save one + pick a start
-    s = { ...s, spec: { ...s.spec, name: 'DecodeBot' }, savedRobots: [{ ...s.spec, name: 'DSaved' }], startIndex: 2 };
-    // switch to CR: the flat fields become CR's (fresh) — DECODE's are archived, not visible
-    s = switchGame(s, 'chain');
-    check('per-game: switching to CR hides DECODE saved robots', s.savedRobots.length === 0 && s.game === 'chain');
-    // build a CR loadout: an 18"-long robot + a CR start anchor (index 3, valid only for CR)
-    // 15" is the CR cap for a front-mounted sloped sweeper (18" cube − 3" reach); the
-    // sweeper is structure and now counts toward the start cube, so 18" is no longer legal.
-    const crCap = chainSizeLimits({ ...DEFAULT_SPEC, intake: 'sloped', intakeMount: 'front' }).maxLength;
-    s = { ...s, spec: coerceSpec({ ...s.spec, name: 'ChainBot', length: crCap }, undefined, 'chain'), savedRobots: [{ ...s.spec, name: 'CSaved' }], startIndex: 3 };
-    check('per-game: a CR chassis keeps its max legal length + anchor 3', s.spec.length === crCap && s.startIndex === 3);
-    // back to DECODE: our DECODE loadout returns intact (name/saved/start), CR's is archived
-    s = switchGame(s, 'decode');
-    check('per-game: DECODE loadout restored on switch back', s.spec.name === 'DecodeBot' && s.savedRobots[0]?.name === 'DSaved' && s.startIndex === 2);
-    // and CR's 18" build is preserved in the archive (would clamp to ~15 if it lived under DECODE)
-    s = switchGame(s, 'chain');
-    check('per-game: CR loadout (max-length build) survives the round-trip', s.spec.name === 'ChainBot' && s.spec.length === crCap && s.startIndex === 3);
-
-    /* THE ARCHIVED GAME'S REMEMBERED START SURVIVES A RELOAD.
-       `coerceLoadout` validated the stored `startMemory` and then returned the DEFAULT one,
-       so every JSON round-trip quietly reset the game the player was not currently on: pick
-       close=2 / far=3 under DECODE, play a CR match, reload, switch back — anchors 0 and 1. */
-    s = { ...s, startMemory: { close: { index: 2, pose: null }, far: { index: 3, pose: null } } };
-    const stored = JSON.parse(JSON.stringify(switchGame(s, 'decode'))) as unknown;
-    const back = switchGame(coerceSettings(stored), 'chain');
-    check(
-      'per-game: an archived startMemory survives the JSON round-trip',
-      back.startMemory.close.index === 2 && back.startMemory.far.index === 3,
-      `close=${back.startMemory.close.index} far=${back.startMemory.far.index}`,
-    );
   }
 }
 
@@ -6408,8 +6291,6 @@ function queueTenth(w: World): void {
   const buttons: (keyof RobotCommand)[] = [
     'intake',
     'fire',
-    'catalyst',
-    'fling',
     'bbPlaceNectar',
     'bbPlace',
     'driveMode',
@@ -6429,7 +6310,7 @@ function queueTenth(w: World): void {
   /**
    * ⚠️ ONE PAD ACTION SHIPS UNBOUND, AND THE LIST IS AN ALLOWLIST SO A SECOND ONE CANNOT
    * JOIN IT QUIETLY. The standard mapping has sixteen buttons and this game now has more
-   * actions than that: fire 7/0, intake 6/1, catalyst 4, fling 10, place 13/12, nectar 14,
+   * actions than that: fire 7/0, intake 6/1, place 4, pass 10, place-nectar 12, nectar 14,
    * ramp 11, driveMode 5, flip 3, park 2, start 9, restart 8, and 15 is the in-match MENU
    * button (`PAD_MENU_BUTTON`). 16 is the guide button, which a browser often does not
    * report. `bbPass` therefore has a default KEY and no default BUTTON.
@@ -6499,39 +6380,9 @@ function queueTenth(w: World): void {
     dupKeys.length === 0 && dupPad.length === 0,
     `${dupKeys.join(' ')} ${dupPad.join(' ')}`.trim(),
   );
-  /**
-   * …AND THE SHARING IS REAL, not merely allowed. A default map that happens to be globally
-   * unique passes the check above without ever exercising the cross-game path, and would quietly
-   * drift back to a letter per season — which is the state the owner asked to be rid of. So at
-   * least one key and one pad button must genuinely be held by two non-conflicting actions.
-   */
-  const shared = (list: readonly string[], binds: (a: string) => readonly unknown[]): string[] => {
-    const out: string[] = [];
-    for (let i = 0; i < list.length; i++) {
-      for (let j = i + 1; j < list.length; j++) {
-        if (actionsConflict(list[i] as KeyAction, list[j] as KeyAction)) continue;
-        const bi = binds(list[i]).map((x) => JSON.stringify(x));
-        if (binds(list[j]).some((x) => bi.includes(JSON.stringify(x)))) out.push(`${list[i]}+${list[j]}`);
-      }
-    }
-    return out;
-  };
-  const sharedKeys = shared(KEY_ACTIONS, (a) => DEFAULT_BINDINGS.keys[a as KeyAction]);
-  const sharedPad = shared(PAD_ACTIONS, (a) => DEFAULT_BINDINGS.pad.buttons[a as PadAction]);
-  check(
-    '⚠️ bindings: ...and the defaults ACTUALLY share across games, so the capability cannot rot',
-    sharedKeys.length > 0 && sharedPad.length > 0,
-    `keys ${sharedKeys.join(' ') || 'NONE'} · pad ${sharedPad.join(' ') || 'NONE'}`,
-  );
-  /* EVERY SHARED DEFAULT NAMES THE SAME ROLE IN BOTH GAMES, which a test cannot judge — but it
-     CAN insist the two actions are the ones the design says. A future edit that parks an
-     unrelated pair on one key passes every rule above and is still a surprise under the hand. */
-  check(
-    'bindings: ...and the shared pairs are the intended ROLE pairs (place / send-away), not incidental collisions',
-    JSON.stringify([...sharedKeys].sort()) === JSON.stringify(['catalyst+bbPlace', 'fling+bbPass'].sort()) &&
-      JSON.stringify([...sharedPad].sort()) === JSON.stringify(['catalyst+bbPlace', 'fling+bbPass'].sort()),
-    `keys ${sharedKeys.join(' ')} · pad ${sharedPad.join(' ')}`,
-  );
+  /* The cross-game SHARING checks that used to follow (LB/L3 and c/v held by Chain Reaction's
+     claw/catapult AND BIOBUZZ's place/pass) went with Chain Reaction: DECODE has no
+     season-only actions, so no pair of non-conflicting actions is left to share a default. */
   // Escape is reserved for menu / cancel and is never bindable.
   /* read off the lists directly: the old `keyOwner` map was a by-product of the global
      uniqueness scan above, which is gone — this never needed ownership, only membership. */
@@ -8080,43 +7931,43 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
 
     // ---- PER-GAME depth --------------------------------------------------
     // The matchmaker buckets by game, so a combined count told a DECODE player that
-    // a Chain Reaction queuer was waiting FOR THEM — a number they could act on and
+    // a BIOBUZZ queuer was waiting FOR THEM — a number they could act on and
     // never match from, printed next to the button whose whole job is to get them to
     // act on it. Depth is per game now, everywhere it is shown.
-    const gp = (decode: [number, number], chain: [number, number]) =>
+    const gp = (decode: [number, number], biobuzz: [number, number]) =>
       ({
         online: 0,
         signedIn: 0,
-        queues: { '1v1': decode[0] + chain[0], '2v2': decode[1] + chain[1] },
+        queues: { '1v1': decode[0] + biobuzz[0], '2v2': decode[1] + biobuzz[1] },
         gameQueues: {
           decode: { '1v1': decode[0], '2v2': decode[1] },
-          chain: { '1v1': chain[0], '2v2': chain[1] },
+          biobuzz: { '1v1': biobuzz[0], '2v2': biobuzz[1] },
         },
       }) as never;
 
     check('per-game: DECODE reads its OWN 1v1 depth, not the combined one',
       queuesFor(gp([1, 0], [5, 0]), 'decode')?.['1v1'] === 1);
-    check('per-game: ...and Chain Reaction reads its own',
-      queuesFor(gp([1, 0], [5, 0]), 'chain')?.['1v1'] === 5);
+    check('per-game: ...and BIOBUZZ reads its own',
+      queuesFor(gp([1, 0], [5, 0]), 'biobuzz')?.['1v1'] === 5);
     check('per-game: a game with an empty queue lists NO modes',
       queuedModes(gp([0, 0], [3, 0]), 'decode').length === 0);
     check('per-game: ...while the busy one still does',
-      j(queuedModes(gp([0, 0], [3, 0]), 'chain')) === j(['1v1']));
+      j(queuedModes(gp([0, 0], [3, 0]), 'biobuzz')) === j(['1v1']));
     check('per-game: an unknown game reads as empty, never as the combined total',
       queuesFor(gp([1, 1], [1, 1]), 'nope' as never)?.['1v1'] === 0);
 
     // the TOP BAR lists every game that has somebody waiting, each labelled — and
     // omits a game with an empty queue ENTIRELY, name included
-    const games = ['decode', 'chain'] as const;
+    const games = ['decode', 'biobuzz'] as const;
     const both = queuedGames(gp([1, 3], [2, 0]), games);
-    check('top bar: every busy game is listed', j(both.map((g) => g.game)) === j(['decode', 'chain']));
+    check('top bar: every busy game is listed', j(both.map((g) => g.game)) === j(['decode', 'biobuzz']));
     check('top bar: with each of its non-empty modes',
       j(both[0].modes) === j([{ mode: '1v1', n: 1 }, { mode: '2v2', n: 3 }]));
     check('top bar: a mode at 0 is dropped from a busy game',
       j(both[1].modes) === j([{ mode: '1v1', n: 2 }]));
     const oneGame = queuedGames(gp([0, 0], [2, 0]), games);
     check('top bar: a game with NOTHING queued is omitted entirely (no label)',
-      oneGame.length === 1 && oneGame[0].game === 'chain');
+      oneGame.length === 1 && oneGame[0].game === 'biobuzz');
     check('top bar: nobody queued anywhere → nothing at all',
       queuedGames(gp([0, 0], [0, 0]), games).length === 0);
 
@@ -9978,17 +9829,17 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
     // THE GAME TRAVELS WITH THE SEARCH. Parking exists so the player can go and do
     // something else, and "something else" can be the OTHER game — which moves
     // `settings.game`. A queue that does not remember its own game gets adopted as
-    // whatever the player wandered into: queue Chain Reaction, start a DECODE run,
-    // and the match-found takeover came up as DECODE for a CR match. The parked
+    // whatever the player wandered into: queue BIOBUZZ, start a DECODE run,
+    // and the match-found takeover came up as DECODE for a BIOBUZZ match. The parked
     // search is the authority, not the live setting.
     check('queue keeper: nothing parked to begin with', peekQueue() === null);
-    parkQueue(mk({ game: 'chain' }));
-    check('queue keeper: a search remembers WHICH GAME it queued for', peekQueue()?.game === 'chain');
+    parkQueue(mk({ game: 'biobuzz' }));
+    check('queue keeper: a search remembers WHICH GAME it queued for', peekQueue()?.game === 'biobuzz');
     check(
       'queue keeper: ...and still carries it after an unrelated update',
-      (updateQueue({ size: 3 }), peekQueue()?.game === 'chain'),
+      (updateQueue({ size: 3 }), peekQueue()?.game === 'biobuzz'),
     );
-    check('queue keeper: ...and hands it back on adopt', takeQueue()?.game === 'chain');
+    check('queue keeper: ...and hands it back on adopt', takeQueue()?.game === 'biobuzz');
     check('queue keeper: DECODE searches carry their own game too', (parkQueue(mk()), peekQueue()?.game === 'decode'));
     takeQueue();
 
@@ -10164,16 +10015,16 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
   {
     const ch = {
       token: 'TMFX2K', format: 'rated1v1', mode: '1v1' as const,
-      partyOnly: true, game: 'chain' as const, opponent: 'bob',
+      partyOnly: true, game: 'biobuzz' as const, opponent: 'bob',
     };
     parkQueue({
-      lobby: {} as never, mode: '1v1', game: 'chain', challenge: ch, since: 1, size: 1, need: 2,
+      lobby: {} as never, mode: '1v1', game: 'biobuzz', challenge: ch, since: 1, size: 1, need: 2,
       assignedRoom: null, start: null, strategy: null, found: false, joined: false, error: null,
     });
     check('queue keeper: a parked search remembers its CHALLENGE', peekQueue()?.challenge?.opponent === 'bob');
     const back = takeQueue();
     check('queue keeper: ...and hands the token back on adopt', back?.challenge?.token === 'TMFX2K');
-    check('queue keeper: ...with the challenge’s own game', back?.challenge?.game === 'chain');
+    check('queue keeper: ...with the challenge’s own game', back?.challenge?.game === 'biobuzz');
   }
 }
 
@@ -10347,39 +10198,6 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
     Object.keys(sanitizePlayerPatch({ autoPath: { fileName: 'f', startPoint: { x: 0, y: 0, heading: 'constant' }, lines: [] } }, { ...player, clientId: 'x' })).length === 0,
   );
 
-  // CR's spawn had NO last line of defence: `makeChainRobot` coerced the spec and the assists
-  // but read `alliance` and `startIndex` raw, so a spoofed setup indexed CHAIN_START_POSES out
-  // of range and THREW — taking the room down rather than clamping. ⚠️ The count has to read
-  // the COERCED alliance: on the raw one, `allianceCount['nope']` is NaN and the two-robot
-  // de-confliction the `nth` default exists for is bypassed.
-  {
-    let crw: World | null = null;
-    try {
-      crw = createChainWorld('match', 3, [
-        { id: 0, alliance: 'nope' as never, spec: { length: 1e9 } as never, assists: {} as never, startIndex: 1e9 },
-        { id: 1, alliance: 'blue', spec: DEFAULT_SPEC, assists: DEFAULT_ASSISTS } as never,
-      ]);
-    } catch {
-      crw = null;
-    }
-    check('createChainWorld sanitizes a spoofed setup instead of throwing', crw !== null && crw.robots.length === 2);
-    check(
-      'createChainWorld spawns it somewhere real (no NaN pose from an out-of-range startIndex)',
-      !!crw && crw.robots.every((r) => Number.isFinite(r.pos.x) && Number.isFinite(r.pos.y)),
-      crw ? `${crw.robots.map((r) => r.pos.x.toFixed(1)).join(', ')}` : 'threw',
-    );
-    // and the two blue robots still take DIFFERENT anchors — `coerceSetup` floors an absent
-    // startIndex to 0, so without the `nth` restore they would stack on top of each other
-    const both = createChainWorld('match', 3, [
-      { id: 0, alliance: 'blue', spec: DEFAULT_SPEC, assists: DEFAULT_ASSISTS } as never,
-      { id: 1, alliance: 'blue', spec: DEFAULT_SPEC, assists: DEFAULT_ASSISTS } as never,
-    ]);
-    check(
-      'createChainWorld still de-conflicts two robots on one alliance (they do not stack on anchor 0)',
-      both.robots[0].pos.x !== both.robots[1].pos.x || both.robots[0].pos.y !== both.robots[1].pos.y,
-    );
-  }
-
   // 2v2 start-ROLE swap fields survive server sanitization (the server passes them
   // through so the consent handshake can propagate over the roster)
   const rolePlayer = sanitizePlayer({ name: 'R', alliance: 'red', spec: {}, assists: {}, startRole: 'far', swapReq: true });
@@ -10388,30 +10206,6 @@ function pushContest(A: Partial<RobotSpec>, B: Partial<RobotSpec>, seconds = 3):
   const rolePatch = sanitizePlayerPatch({ startRole: 'close', swapReq: true }, { ...player, clientId: 'x' });
   check('sanitizePlayerPatch passes startRole + swapReq', rolePatch.startRole === 'close' && rolePatch.swapReq === true);
 
-  // GAME-AWARE server clamp: Chain Reaction runs its own chassis length range
-  // (CHAIN_MIN/MAX_LENGTH), wider than DECODE's per-intake range. The server must
-  // clamp with the ROOM's game, or a record-run/ranked CR robot gets silently
-  // resized to a DIFFERENT envelope than the config menu offered.
-  // A length legal in CR (17) but ABOVE the sloped-intake DECODE ceiling (15): the
-  // chain-aware clamp keeps it; the game-less (DECODE) clamp would pull it DOWN. (This used
-  // to probe the other end — a CR chassis SHORTER than DECODE allows — but CR's floor is
-  // 15" now, above DECODE's, so the difference only shows at the top.)
-  const crLen = CHAIN_MAX_LENGTH;
-  const crShort = sanitizePlayer({ name: 'C', alliance: 'blue', spec: { length: crLen, intake: 'sloped' }, assists: {} }, 'chain');
-  check('sanitizePlayer(chain) keeps a CR-legal chassis', crShort.spec.length === crLen, `${crShort.spec.length}`);
-  check('sanitizePlayer(chain) length matches config-menu range (not DECODE intake range)',
-    crShort.spec.length > INTAKE_PRESETS.sloped.maxLength, `${crShort.spec.length} vs decode max ${INTAKE_PRESETS.sloped.maxLength}`);
-  // and the CR ceiling (18) is honoured too — DECODE sloped maxes at 15
-  // the CR cap is per-build now: the 18" start cube MINUS the mounted sweeper's reach
-  const crLongCap = chainSizeLimits({ ...DEFAULT_SPEC, intake: 'sloped', intakeMount: 'front' }).maxLength;
-  const crLong = sanitizePlayer({ name: 'C', alliance: 'blue', spec: { length: crLongCap, intake: 'sloped' }, assists: {} }, 'chain');
-  check('sanitizePlayer(chain) keeps a CR-legal long chassis', crLong.spec.length === crLongCap, `${crLong.spec.length}`);
-  // a spec patch takes the same game-aware clamp
-  const crPatch = sanitizePlayerPatch({ spec: { length: CHAIN_MIN_LENGTH, intake: 'sloped' } }, { ...crShort, clientId: 'x' }, 'chain');
-  check('sanitizePlayerPatch(chain) keeps a CR-legal short chassis', crPatch.spec?.length === CHAIN_MIN_LENGTH, `${crPatch.spec?.length}`);
-  // WITHOUT the game arg the DECODE range still applies (regression guard both ways)
-  const decodeClamp = sanitizePlayer({ name: 'D', alliance: 'blue', spec: { length: CHAIN_MIN_LENGTH, intake: 'sloped' }, assists: {} });
-  check('sanitizePlayer(no game) still clamps to the DECODE intake range', decodeClamp.spec.length >= INTAKE_PRESETS.sloped.minLength, `${decodeClamp.spec.length}`);
 }
 
 // ---- vector intake: WHERE the ball enters decides the swallow time -----------
@@ -14516,20 +14310,20 @@ function pinScene(
   );
   // EVERY held button must survive the wire. The quantizer enumerates bits, so a newly
   // added button silently becomes a no-op in multiplayer (and in any predicted/replayed
-  // step) unless it is added to the mask — which is exactly what happened to `fling` and
+  // step) unless it is added to the mask — which is exactly what happened to a CR button and
   // `driveMode`. This asserts each one round-trips, so the next one can't regress quietly.
   {
-    const btns: (keyof RobotCommand)[] = ['intake', 'fire', 'catalyst', 'fling', 'driveMode', 'bbPlaceNectar', 'bbPlace', 'bbRamp'];
+    const btns: (keyof RobotCommand)[] = ['intake', 'fire', 'driveMode', 'bbPlaceNectar', 'bbPlace', 'bbRamp', 'bbNectar', 'bbPass'];
     const lost = btns.filter((b) => {
       const rt = dequantizeCommand(quantizeCommand(cmd({ [b]: true } as Partial<RobotCommand>)));
       return rt[b] !== true;
     });
     check('wire: every held button survives quantization', lost.length === 0, `dropped: ${lost.join(', ') || 'none'}`);
     // and they are INDEPENDENT bits — one pressed must not set another
-    const only = dequantizeCommand(quantizeCommand(cmd({ fling: true })));
+    const only = dequantizeCommand(quantizeCommand(cmd({ bbPass: true })));
     check(
-      'wire: button bits are independent (fling does not imply catalyst/fire)',
-      only.fling === true && !only.catalyst && !only.fire && !only.intake && !only.driveMode &&
+      'wire: button bits are independent (bbPass does not imply place/fire)',
+      only.bbPass === true && !only.fire && !only.intake && !only.driveMode &&
         !only.bbPlaceNectar && !only.bbPlace && !only.bbRamp,
     );
     // `bbRamp` is bit 256 — the first button past the old protocol's uint8 (`BTN_BBRAMP`,
@@ -14537,7 +14331,7 @@ function pinScene(
     const ramp = dequantizeCommand(quantizeCommand(cmd({ bbRamp: true })));
     check(
       'wire: bbRamp (bit 256) round-trips and sets nothing else',
-      ramp.bbRamp === true && !ramp.fling && !ramp.catalyst && !ramp.fire && !ramp.bbPlace,
+      ramp.bbRamp === true && !ramp.bbPass && !ramp.fire && !ramp.bbPlace,
     );
   }
 
@@ -14689,124 +14483,6 @@ function pinScene(
 }
 
 // ---- RECORD -> REPLAY round-trip, per DRIVETRAIN ----------------------------
-/**
- * REPLAYS CARRY EVERY ARCHETYPE, not just every drivetrain.
- *
- * The drivetrain block below exists because TANK is commanded through fields the container had
- * nowhere to store, and its replays played back dead while every test stayed green. CR's four
- * ARCHETYPES (`RobotSpec.scoreMode`) are the same shape of risk from the other direction: they
- * read the SAME command stream but do different things with it, and three of those things are
- * RANDOMISED — the drum picks a random lateral position across its rollers, the dumper flings
- * with side-to-side variance, and the accelerator re-ejects everything it scores. All of that
- * is seeded off `world.rngState`, so it re-simulates exactly — but only if the replay carries
- * the spec that SELECTS the archetype and the buttons that TRIGGER it, and `catalyst`/`fling`
- * are CR-only bits that DECODE never exercises.
- *
- * Each archetype is checked twice: straight off the recorder, and again through a JSON
- * round-trip, because a replay reaches the verifier as a stored JSON document and an
- * `undefined` optional spec field does not survive that trip.
- */
-{
-  const archetypes = ['turret', 'twinturret', 'drum', 'dumper'] as const;
-  for (const scoreMode of archetypes) {
-    for (const catalystType of ['arm', 'launcher', 'turret', 'rail'] as const) {
-      const label = `${scoreMode}/${catalystType}`;
-      const setup: RobotSetup = {
-        id: 0,
-        alliance: 'blue',
-        spec: coerceSpec({ ...DEFAULT_SPEC, scoreMode, catalystType }, DEFAULT_SPEC, 'chain'),
-        // autoFire ON: a DUMPER only flings inside CHAIN_DUMP_RANGE, and driving it there on
-        // the manual button does not work — holding fire hands `rotate` to `chainAimAssist`,
-        // which fights the steering that is trying to close the distance. The manual bit is
-        // still in the command stream below, so the container still has to carry it.
-        // ROBOT-CENTRIC on purpose: the steering below turns the chassis and then drives
-        // FORWARD, which only means anything if `driveY` is in the robot's frame. Left
-        // field-centric (the player default) `driveY` is a fixed DRIVER-frame direction, the
-        // heading steering does nothing, and the robot just parks in a corner — measured, it
-        // sat at (-63,59) for the whole run with one particle aboard.
-        assists: { ...DEFAULT_ASSISTS, fieldCentric: false, autoIntake: true, autoFire: true },
-        startIndex: 0,
-      };
-      /**
-       * HOME IN on the nearest particle, then intake and fire. Driving a fixed pattern is not
-       * enough here: the field's 300 particles are flung out of the accelerators at match
-       * start and a blind command stream simply misses them, so the archetype's own code —
-       * the drum's random lateral pick, the dumper's scatter — never runs and the determinism
-       * check proves nothing. Steering off the world is fine for a replay: the recorder stores
-       * the commands that were ISSUED, so playback replays those numbers, not this logic.
-       *
-       * Both catalyst buttons are worked too. `fling` is the launcher's catapult and is a
-       * SEPARATE bit from the claw's grab/place, so the container has to carry both.
-       */
-      const src: CommandSource = (tick, w) => {
-        const t = tick / 60;
-        const me = w.robots[0];
-        void t;
-        // EMPTY: hunt the nearest particle. LOADED: take it to the goal — a DUMPER only flings
-        // inside CHAIN_DUMP_RANGE, so a run that never closes on the accelerator never
-        // exercises its scatter at all and the determinism check below is weaker for it than
-        // for the others. Blue's accelerator hangs off the +x wall.
-        let target: { x: number; y: number } | null =
-          me.hopper.length > 0 ? { x: CHAIN_HALF_X, y: 0 } : null;
-        if (!target) {
-          let bestD = Infinity;
-          for (const b of w.balls) {
-            if (b.state.kind !== 'ground') continue;
-            const d = hyp(b.pos.x - me.pos.x, b.pos.y - me.pos.y);
-            if (d < bestD) { bestD = d; target = b.pos; }
-          }
-        }
-        const want = target ? datan2(target.y - me.pos.y, target.x - me.pos.x) : 0;
-        const err = wrapAngle(want - me.heading);
-        return new Map([[0, cmd({
-          driveY: 0.9,
-          rotate: Math.max(-1, Math.min(1, err * 1.5)),
-          intake: true,
-          // FIRE ONLY ONCE LOADED. A turretless archetype (drum/dumper) aims by TURNING, and
-          // `chainAimAssist` hijacks `rotate` the whole time the manual fire button is held —
-          // so holding it while hunting fights the steering above and the robot never reaches
-          // a particle at all. Chase with it off, shoot with it on.
-          fire: me.hopper.length > 0,
-          catalyst: Math.floor(t * 3) % 5 === 0,
-          fling: Math.floor(t * 3) % 7 === 0,
-        })]]);
-      };
-      const run = runRecordMatch(21, [setup], src, { mode: 'free', stopTick: 900, game: 'chain' });
-
-      // not vacuous: the archetype's OWN code has to have run, or the determinism check below
-      // is only asserting that two idle robots idle identically
-      const live = run.world.robots[0];
-      const scored = run.world.chain!.scored.blue;
-      const worked = scored > 0 || live.hopper.length > 0;
-      check(
-        `replay/${label}: the recorded run actually intook and scored`,
-        worked,
-        `scored=${scored} hopper=${live.hopper.length} ticks=${run.replay.ticks} pos=(${live.pos.x.toFixed(0)},${live.pos.y.toFixed(0)})`,
-      );
-
-      check(
-        `replay/${label}: re-simulating the replay reproduces the run exactly`,
-        worldHash(simulateReplay(run.replay)) === worldHash(run.world),
-      );
-      // ...and it still does after the trip through storage, which is JSON
-      const stored: Replay = JSON.parse(JSON.stringify(run.replay));
-      check(
-        `replay/${label}: survives the JSON round-trip a stored replay takes`,
-        worldHash(simulateReplay(stored)) === worldHash(run.world),
-      );
-      // the archetype itself has to be IN the container — a dropped scoreMode would silently
-      // re-simulate as the default and still hash-match only because both sides dropped it
-      check(
-        `replay/${label}: the container carries the archetype and mechanism`,
-        stored.setups[0].spec.scoreMode === scoreMode &&
-          stored.setups[0].spec.catalystType === catalystType &&
-          stored.game === 'chain',
-        `scoreMode=${stored.setups[0].spec.scoreMode} catalystType=${stored.setups[0].spec.catalystType} game=${stored.game}`,
-      );
-    }
-  }
-}
-
 /**
  * ...AND DECODE'S OWN ARCHETYPE AXIS IS THE INTAKE PRESET.
  *
@@ -15449,39 +15125,6 @@ function pinScene(
     oldRebuilt.robots.map((r) => `(${r.pos.x.toFixed(1)},${r.pos.y.toFixed(1)})`).join(' '),
   );
 
-  // CR MULTIPLAYER: a Chain Reaction world's snapshot must round-trip the CR-specific
-  // `chain` state (catalysts / scored / endgame) AND keep game === 'chain', then keep
-  // stepping deterministically on the client (server-authoritative + reconcile).
-  {
-    const crSetup = (id: number, alliance: Alliance): (typeof setups)[number] => ({
-      id,
-      alliance,
-      spec: { ...DEFAULT_SPEC },
-      assists: { ...DEFAULT_ASSISTS },
-      startIndex: id,
-    });
-    const cwmp = createChainWorld('match', 77, [crSetup(0, 'blue'), crSetup(1, 'red')]);
-    cwmp.match.phase = 'teleop';
-    cwmp.match.phaseTimeLeft = 60;
-    const cSpecById = (id: number): RobotSpec => cwmp.robots.find((r) => r.id === id)!.spec;
-    for (let i = 0; i < 40; i++) chainStep(cwmp, SIM_DT, new Map());
-    const cRebuilt = unslimWorld(slimWorld(cwmp), cwmp.balls, cSpecById);
-    check('CR snapshot: game stays "chain" through slim/unslim', cRebuilt.game === 'chain');
-    check(
-      'CR snapshot: the chain state (catalysts/scored) survives serialization',
-      !!cRebuilt.chain &&
-        cRebuilt.chain.catalysts.length === cwmp.chain!.catalysts.length &&
-        cRebuilt.chain.scored.blue === cwmp.chain!.scored.blue,
-    );
-    check('CR snapshot: reassembles to an identical worldHash', worldHash(cRebuilt) === worldHash(cwmp));
-    // the client re-steps the CR world (reconcile replay) without throwing / NaN
-    for (let i = 0; i < 20; i++) chainStep(cRebuilt, SIM_DT, new Map());
-    check(
-      'CR snapshot: stepping the reassembled CR world never NaNs a robot',
-      cRebuilt.robots.every((r) => Number.isFinite(r.pos.x) && Number.isFinite(r.pos.y)),
-    );
-  }
-
   // ball delta codec (shared encodeBallDelta/applyBallDelta, PR2): encode changes
   // vs a client baseline, apply on the client's running baseline, compare.
   const snap = (): Artifact[] => w.balls.map((b) => JSON.parse(JSON.stringify(b)));
@@ -15672,59 +15315,6 @@ function pinScene(
     const full = JSON.stringify(w).length;
     check('round3 actually shortens a serialized world (it is not a no-op)', r < full * 0.95, `${r} vs ${full} B, −${(100 * (1 - r / full)).toFixed(1)}%`);
   }
-}
-
-// THE DIFF KEY IS ROUNDED TOO. Rounding the frame but not the per-ball key leaves the key
-// comparing full-precision floats, so a particle that is stationary to within a thousandth of
-// an inch still reads as CHANGED and is re-sent every frame — which is exactly the saving the
-// rounding was for. A BANDWIDTH property, not a correctness one: over-sending desyncs nobody.
-//
-// ⚠️ THIS MUST BE A CR ROOM. DECODE's artifacts come to rest at EXACTLY zero
-// (`BALL_REST_SPEED`), so their keys are byte-identical either way and the check passes with
-// the key UNROUNDED — vacuous. CR's 300 particles jitter in the sub-thousandth digits, which
-// is the case that costs. `sent > 0` is the other half: a room where nothing is ever sent
-// also passes "nothing was re-sent needlessly".
-{
-  const raw: string[] = [];
-  const mk = (id: string): Client => ({
-    id,
-    send: () => {},
-    sendRaw: (s) => raw.push(s),
-    player: { clientId: id, name: id, teamName: 'T', teamNumber: 1, alliance: 'blue', startIndex: 0, ready: true, spec: { ...DEFAULT_SPEC }, assists: { ...DEFAULT_ASSISTS } },
-    connected: true, disconnectAt: 0,
-  });
-  const crRoom = new Room('smoke-chain-round3', () => {}, { kind: 'versus', game: 'chain' });
-  crRoom.add(mk('c1'));
-  crRoom.onMessage('c1', { t: 'start' });
-  crRoom.advanceForTest(400);
-  const snaps = raw
-    .map((s) => JSON.parse(s) as ServerMsg)
-    .filter((m): m is Extract<ServerMsg, { t: 'snapshot' }> => m.t === 'snapshot');
-  // what the client holds, rebuilt frame by frame exactly as the wire says
-  const held = new Map<number, string>();
-  let sent = 0;
-  let redundant = 0;
-  for (const m of snaps) {
-    for (const b of m.balls.upd) {
-      sent++;
-      const key = JSON.stringify(b);
-      if (held.get(b.id) === key) redundant++;
-      held.set(b.id, key);
-    }
-  }
-  check('CR room: the ball diff actually sends balls (so the next check is not vacuous)', sent > 0, `${sent} ball updates over ${snaps.length} frames`);
-  check(
-    'CR room: no ball is re-sent with wire data the client already holds (the DIFF KEY is rounded too)',
-    redundant === 0,
-    `${redundant}/${sent} redundant`,
-  );
-  // and the diff is doing real work — a keyframe every frame would also score 0 redundant
-  check(
-    'CR room: the steady state is a DELTA, not a keyframe every frame',
-    sent < snaps.length * 300 * 0.9,
-    `${(sent / Math.max(1, snaps.length)).toFixed(1)} balls/frame of 300`,
-  );
-  crRoom.stop();
 }
 
 // ---- SNAPSHOT SPACING IS PER ROOM, AND PER BROADCAST -----------------------
@@ -16743,7 +16333,7 @@ const forceRoomToPost = (room: Room): void => {
 // `simModuleFor(this.game)` on each call — but "should be game-agnostic" is exactly the
 // claim that goes stale, and BIOBUZZ has FEWER start anchors than DECODE, which is the one
 // place a rebuilt roster could pick an index its game cannot resolve.
-for (const game of ['decode', 'chain', 'biobuzz'] as const) {
+for (const game of ['decode', 'biobuzz'] as const) {
   // ⚠️ A SERVER-CONNECTED BIOBUZZ ROOM IS 3D (owner ruling 2026-09-18, `serverPhysics`), and a
   // room whose physics is 3D refuses to tick until `physics3dReady()`. Without this the loop
   // silently measured nothing on the one game it was written to cover: `advanceForTest` ran the
@@ -17153,10 +16743,6 @@ const recordDrive: CommandSource = (tick) => {
 }
 {
   // full SOLO record match → re-simulate → byte-identical (the core guarantee).
-  // Fused with the CR block below (rather than split further) because the CR block's
-  // "differs from a decode re-sim" check needs THIS run's hash — splitting it out
-  // would mean re-running a full decode match a second time just to get it, which
-  // costs strictly more than keeping the two together.
   const solo = recordSetups(DEFAULT_SPEC, 'solo', DEFAULT_ASSISTS, undefined, true);
   const run = runRecordMatch(0x51ce, solo, recordDrive);
   check('record match runs to phase "post"', run.world.match.phase === 'post');
@@ -17180,23 +16766,6 @@ const recordDrive: CommandSource = (tick) => {
   // referential determinism: a second re-sim is identical
   check('simulateReplay is referentially stable', worldHash(simulateReplay(run.replay)) === v.hash);
 
-  // CHAIN REACTION replays: a CR run must re-simulate through the CR module (createWorld +
-  // chainStep), stamp game:'chain', and reproduce its outcome byte-for-byte (the replay is
-  // watchable + verifiable exactly like a DECODE one).
-  {
-    const crSetups = [
-      { id: 0, alliance: 'blue' as Alliance, spec: { ...DEFAULT_SPEC }, assists: { ...DEFAULT_ASSISTS }, startIndex: 0 },
-    ];
-    const crRun = runRecordMatch(0xc4a1, crSetups, recordDrive, { game: 'chain' });
-    check('CR replay: stamped game "chain"', crRun.replay.game === 'chain');
-    check('CR replay: runs to phase "post"', crRun.world.match.phase === 'post' && crRun.world.game === 'chain');
-    const crV = verifyReplay(crRun.replay);
-    check('CR replay: verifyReplay reproduces the final worldHash', crV.hash === crRun.result.hash, `${crV.hash} vs ${crRun.result.hash}`);
-    check('CR replay: simulateReplay is referentially stable', worldHash(simulateReplay(crRun.replay)) === crV.hash);
-    // a DECODE and a CR replay of the SAME seed diverge (different sim module) — proves the
-    // module is actually chosen from replay.game, not hardcoded.
-    check('CR replay: re-sims via the chain module (differs from a decode re-sim)', crV.hash !== v.hash);
-  }
 }
 {
   // DUO (2v0) short run: two command tracks, both re-simulate deterministically.
@@ -18395,7 +17964,7 @@ const recordDrive: CommandSource = (tick) => {
   {
     // an IDLE match of each game settles well inside the cap — a game whose field jitters forever
     // would make every match wait the full cap, which is the failure to catch
-    const idle = (code: string, game: 'decode' | 'chain'): { at: number; saved: number } => {
+    const idle = (code: string, game: 'decode' | 'biobuzz'): { at: number; saved: number } => {
       let saved = 0;
       const room = new Room(code, () => {}, { kind: 'record', record: 'solo', game }, () => { saved++; });
       room.add(mkS('p'));
@@ -18408,9 +17977,6 @@ const recordDrive: CommandSource = (tick) => {
     const d = idle('smoke-settle-idle-decode', 'decode');
     check('settle room: an idle DECODE run finalizes once, after the hold and before the cap',
       d.saved === 1 && d.at >= holdTicks && d.at < capTicks, `${d.at} ticks after the buzzer`);
-    const c = idle('smoke-settle-idle-chain', 'chain');
-    check('settle room: an idle Chain Reaction run finalizes once, after the hold and before the cap',
-      c.saved === 1 && c.at >= holdTicks && c.at < capTicks, `${c.at} ticks after the buzzer`);
   }
 }
 
@@ -20035,19 +19601,19 @@ const mkMM = () => {
   mm.enqueue(rEntry('b', 'iad', { build: 'sha_x' }));
   check('build: two same-build players DO pair', mm.queueSizes()['1v1'] === 0);
 }
-// GAME SEGREGATION: a Chain-Reaction queuer and a DECODE queuer run different
+// GAME SEGREGATION: a BIOBUZZ queuer and a DECODE queuer run different
 // step()s, so they must NEVER be paired into one authoritative room.
 {
   const { mm } = mkMM();
-  mm.enqueue(rEntry('a', 'iad', { game: 'chain' }));
+  mm.enqueue(rEntry('a', 'iad', { game: 'biobuzz' }));
   mm.enqueue(rEntry('b', 'iad', { game: 'decode' }));
-  check('game: a chain and a decode queuer do NOT pair', mm.queueSizes()['1v1'] === 2);
+  check('game: a biobuzz and a decode queuer do NOT pair', mm.queueSizes()['1v1'] === 2);
 }
 {
   const { mm } = mkMM();
-  mm.enqueue(rEntry('a', 'iad', { game: 'chain' }));
-  mm.enqueue(rEntry('b', 'iad', { game: 'chain' }));
-  check('game: two chain queuers DO pair', mm.queueSizes()['1v1'] === 0);
+  mm.enqueue(rEntry('a', 'iad', { game: 'biobuzz' }));
+  mm.enqueue(rEntry('b', 'iad', { game: 'biobuzz' }));
+  check('game: two biobuzz queuers DO pair', mm.queueSizes()['1v1'] === 0);
 }
 {
   // old clients that send no build fall back to channel-only separation (still pair)
@@ -20234,48 +19800,21 @@ const mkMM = () => {
   }
 }
 
-// ------------------------------------------------------------ multi-game (Chain Reaction seam) ----
-// Split into per-topic top-level blocks (registry, start poses, coerceSpec fuzz, rail catalyst,
-// chassis size, drive/wall/determinism, score archetypes, mounts, presets/storage, endgame,
-// beams, catalyst mechanisms, penalties, room integration) so the sharder can spread Chain
-// Reaction's cost across cores instead of pinning the whole section to one process — this used
-// to be a single ~3400-line block. `chainSetup`/`runChain`/`dumperSetup` are pure and used
-// throughout, so they are hoisted here once (preamble) instead of duplicated into every block.
-const chainSetup = (id: number, alliance: Alliance): RobotSetup => ({
-  id,
-  alliance,
-  spec: { ...DEFAULT_SPEC },
-  assists: { ...DEFAULT_ASSISTS },
-  startIndex: id,
-});
-const runChain = (world: World, c: RobotCommand, seconds: number): void => {
-  const commands = new Map(world.robots.map((r) => [r.id, c]));
-  const n = Math.round(seconds / SIM_DT);
-  for (let i = 0; i < n; i++) chainStep(world, SIM_DT, commands);
-};
-const dumperSetup = (): RobotSetup => {
-  const s = chainSetup(0, 'blue');
-  s.spec = { ...DEFAULT_SPEC, scoreMode: 'dumper' };
-  return s;
-};
-
 // ---- registry integrity + back-compat default -------------------------------------------
 {
   check('registry: gameOf({}) defaults to decode', gameOf({}).id === 'decode');
   check('registry: gameOf(undefined) defaults to decode', gameOf(undefined).id === 'decode');
-  check('registry: moduleFor("chain") resolves the chain module', moduleFor('chain').id === 'chain');
+  check('registry: moduleFor("biobuzz") resolves the biobuzz module', moduleFor('biobuzz').id === 'biobuzz');
   check('registry: an unknown game id degrades to decode', moduleFor('nope' as never).id === 'decode');
-  check('chain module is SCORED (ranked + records on, keyed per game)', moduleFor('chain').scored === true);
 
   /* AUTO PATHS ARE DECODE'S, AND ONLY DECODE'S.
      `initializePathTraversal` / `updatePathTraversal` are driven from `src/sim/world.ts` and
-     nowhere else — CR and BIOBUZZ have steps of their own — so a `.pp` path selected under
-     one of those games was accepted, saved, reported "Auto path ON", carried into the match
+     nowhere else — BIOBUZZ has a step of its own — so a `.pp` path selected under
+     that game was accepted, saved, reported "Auto path ON", carried into the match
      and then did NOTHING for the whole autonomous period. The capability says which game can
      run one, and both ends of the path read it: the builder hides the section, and the spawn
      chokepoint drops the data so it never reaches a world, a snapshot or a replay. */
   check('autoPaths: DECODE runs auto paths', moduleFor('decode').autoPaths === true);
-  check('autoPaths: CR does not (its step never traverses one)', moduleFor('chain').autoPaths === false);
   check('autoPaths: BIOBUZZ does not (its step never traverses one)', moduleFor('biobuzz').autoPaths === false);
 }
 
@@ -20293,7 +19832,6 @@ const dumperSetup = (): RobotSetup => {
         game,
       );
     check('coerceSetup keeps a path for DECODE', !!withPath('decode').autoPath && withPath('decode').autoPathEnabled === true);
-    check('coerceSetup drops a path CR cannot run', withPath('chain').autoPath === undefined && withPath('chain').autoPathEnabled === false);
     check('coerceSetup drops a path BIOBUZZ cannot run', withPath('biobuzz').autoPath === undefined && withPath('biobuzz').autoPathEnabled === false);
 
     /* G304 IS DECODE'S RULE, so the snap is DECODE's too. A game with `startLegality: false`
@@ -20306,11 +19844,9 @@ const dumperSetup = (): RobotSetup => {
       ).startPose;
     const dp = pose('decode');
     check('coerceSetup snaps an illegal centre pose for DECODE', !!dp && (dp.x !== 0 || dp.y !== 0));
-    const cp = pose('chain');
-    check('coerceSetup leaves a CR pose where the player put it', !!cp && cp.x === 0 && cp.y === 0 && cp.headingDeg === 0);
   }
 
-// ---- collider extraction: DECODE + Chain Reaction static counts -------------------------
+// ---- collider extraction: DECODE static counts -------------------------
 {
   // the DECODE collider extraction is intact: 4 walls + per-alliance (face + classifier)
   check(
@@ -20318,186 +19854,7 @@ const dumperSetup = (): RobotSetup => {
     decodeColliders.statics.length === 8,
     `${decodeColliders.statics.length}`,
   );
-  // 4 perimeter walls + the 4 SOLID corner assemblies (post + mounting plate). No dynamic.
-  check(
-    'chain colliders: 4 walls + 4 corner ring-stand assemblies, no dynamic',
-    chainColliders.statics.length === 8 && !chainColliders.dynamic,
-    `${chainColliders.statics.length}`,
-  );
 }
-
-// ---- chain starts (G04): every anchor is spawnable, clear of the ring-stand assembly -----
-{
-  // EVERY start anchor must be spawnable: fully inside its Lab Area (G04) and clear of the
-  // corner assembly that eats that same corner — a robot spawned inside a collider is
-  // ejected violently on tick one. The two constraints fight, so this is worth pinning.
-  {
-    const e = 8.5; // a generous chassis half-extent
-    const bad: string[] = [];
-    for (const a of CHAIN_START_POSES) {
-      const inLab =
-        a.pos.x >= CHAIN_HALF_X - CHAIN_LAB + e &&
-        a.pos.x <= CHAIN_HALF_X - e &&
-        Math.abs(a.pos.y) >= CHAIN_HALF_Y - CHAIN_LAB + e &&
-        Math.abs(a.pos.y) <= CHAIN_HALF_Y - e;
-      const clear = ringStandBoxes().every(
-        (b) =>
-          !(Math.abs(a.pos.x - b.x) < CHAIN_RINGSTAND_BOX / 2 + e &&
-            Math.abs(a.pos.y - b.y) < CHAIN_RINGSTAND_BOX / 2 + e),
-      );
-      if (!inLab || !clear) bad.push(`${a.name}(lab=${inLab} clear=${clear})`);
-    }
-    check('chain starts: every anchor is inside its Lab Area AND clear of the corner assembly', bad.length === 0, bad.join(' '));
-    // THE CONSTRAINT ITSELF. G04 wants the robot COMPLETELY inside its Lab square; the
-    // corner assembly is solid and sits in that same square's outer corner. Those only
-    // coexist when the assembly is small enough to leave a chassis-wide band:
-    //     BOX <= LAB - 2*(half-extent)
-    // Enlarging the assembly (or shrinking the Lab) without honouring this makes G04
-    // unsatisfiable for every legal robot — it fails HERE rather than silently spawning
-    // robots inside colliders.
-    const widest = ROBOT_MAX_SIZE / 2;
-    check(
-      'chain starts: the corner assembly leaves room for the widest legal chassis (G04 stays satisfiable)',
-      CHAIN_RINGSTAND_BOX <= CHAIN_LAB - 2 * widest,
-      `box ${CHAIN_RINGSTAND_BOX}" vs lab ${CHAIN_LAB}" − 2×${widest}" = ${CHAIN_LAB - 2 * widest}"`,
-    );
-    // exactly the STAND anchors arm the auto-descent
-    const armed = CHAIN_START_POSES.filter((a) => onRingStand(a.pos)).map((a) => a.name);
-    check(
-      'chain starts: only the STAND anchors count as at-the-ring-stand',
-      armed.length === 2 && armed.every((n) => n.startsWith('STAND')),
-      armed.join(', ') || 'none',
-    );
-  }
-}
-
-// THE START EDITOR's contract (ChainStartEditor). It colours the field from
-  // `chainEvalStart` and stores CANONICAL poses via `chainMirrorStart`, so both have to
-  // agree with what the spawn actually does — a green ring that relocates the robot, or a
-  // pose that jumps corners when the alliance flips, is the whole bug class here.
-  {
-    const spec = DEFAULT_SPEC;
-    const badAnchor = CHAIN_START_POSES.filter((a) => !chainEvalStart(spec, a.pos, (a.heading * 180) / Math.PI).legal).map((a) => a.name);
-    check('chain start editor: every named anchor evaluates LEGAL', badAnchor.length === 0, badAnchor.join(', '));
-
-    // the verdict never contradicts the reasons it shows — a legal pose must satisfy BOTH
-    // sub-rules, so a green ring can never be paired with a broken one
-    let contradiction = '';
-    // sweep HEADINGS too: legality became heading-aware, so a 45deg pose exercises the
-    // widest footprint and 0/90 the narrowest
-    for (const deg of [0, 30, 45, 90, 135]) {
-    for (let x = -CHAIN_HALF_X; x <= CHAIN_HALF_X && !contradiction; x += 3) {
-      for (let y = -CHAIN_HALF_Y; y <= CHAIN_HALF_Y && !contradiction; y += 3) {
-        const ev = chainEvalStart(spec, { x, y }, deg);
-        if (ev.legal !== chainStartLegal(spec, { x, y }, deg)) contradiction = `verdict split at ${x},${y}`;
-        else if (ev.legal && !(ev.inLab && ev.clearOfStand)) contradiction = `legal but unexplained at ${x},${y}`;
-      }
-    }
-    }
-    check('chain start editor: legality and its stated reason never disagree', !contradiction, contradiction);
-
-    // the two failure modes are distinguishable (so the status line can name one)
-    const mid = chainEvalStart(spec, { x: 0, y: 0 }, 0);
-    // a spot INSIDE the Lab band that still overlaps the assembly — the case where the
-    // status line must blame the Ring Stand rather than containment
-    const onStand = chainEvalStart(spec, { x: 62, y: 62 }, 0);
-    check('chain start editor: mid-field fails as OUT OF LAB', !mid.legal && !mid.inLab);
-    check(
-      'chain start editor: in-Lab but on the corner assembly fails as BLOCKED, not out-of-lab',
-      !onStand.legal && onStand.inLab && !onStand.clearOfStand,
-      `inLab=${onStand.inLab} clear=${onStand.clearOfStand}`,
-    );
-
-    // canonical <-> actual mirroring is SELF-INVERSE for both alliances (the editor uses the
-    // one call in both directions), and blue is the identity
-    // a LEGAL custom pose (off-anchor, odd heading) — the spawn only honours a custom pose
-    // verbatim when it is legal, so an illegal probe would test the snap instead of the mirror
-    // 180deg, not a diagonal: heading is no longer free (a turned chassis sweeps wider
-    // than the 24in Lab allows), so a 150deg probe now tests the SNAP, not the mirror
-    const probe = { x: 57, y: -58, headingDeg: 180 };
-    check('chain start editor: the custom-pose probe is itself legal', chainStartLegal(spec, probe, probe.headingDeg));
-    let mirrorOk = true;
-    for (const a of ['blue', 'red'] as const) {
-      const round = chainMirrorStart(chainMirrorStart(probe, a), a);
-      if (
-        Math.abs(round.x - probe.x) > 1e-9 ||
-        Math.abs(round.y - probe.y) > 1e-9 ||
-        Math.abs(round.headingDeg - probe.headingDeg) > 1e-9
-      ) {
-        mirrorOk = false;
-      }
-    }
-    check('chain start editor: canonical<->actual mirror is self-inverse', mirrorOk);
-    check(
-      'chain start editor: blue IS the canonical frame (mirror is identity)',
-      chainMirrorStart(probe, 'blue').x === probe.x &&
-        chainMirrorStart(probe, 'blue').headingDeg === probe.headingDeg,
-    );
-
-    // and the mirror agrees with the SPAWN: a canonical custom pose lands where the editor
-    // drew it, for either alliance
-    for (const a of ['blue', 'red'] as const) {
-      const w = createChainWorld('match', 1, [
-        { id: 0, alliance: a, spec, assists: DEFAULT_ASSISTS, startIndex: 0, startPose: probe },
-      ]);
-      const shown = chainMirrorStart(probe, a);
-      const r = w.robots[0];
-      check(
-        `chain start editor: a custom ${a} pose spawns where the editor showed it`,
-        Math.abs(r.pos.x - shown.x) < 0.01 && Math.abs(r.pos.y - shown.y) < 0.01,
-        `spawn ${r.pos.x.toFixed(2)},${r.pos.y.toFixed(2)} vs shown ${shown.x.toFixed(2)},${shown.y.toFixed(2)}`,
-      );
-    }
-
-    // HEADING is part of the rule now. A chassis turned off-axis sweeps a wider
-    // axis-aligned bound, and the Lab is only 24in across with a solid 6in assembly in
-    // its outer corner — so a big robot has NO legal diagonal start, and the editor has
-    // to be able to say so and repair it by turning rather than sliding.
-    {
-      const big = coerceSpec({ ...DEFAULT_SPEC, length: 18, width: 18 }, DEFAULT_SPEC, 'chain');
-      check(
-        'chain start heading: a squared-up robot fits the Lab',
-        chainHeadingFits(big, 0) && chainHeadingFits(big, 90) && chainHeadingFits(big, 180),
-      );
-      check(
-        'chain start heading: a big robot cannot start diagonally',
-        !chainHeadingFits(big, 45),
-        `ex at 45deg = ${chainStartExtents(big, 45).ex.toFixed(2)}`,
-      );
-      const fixed = chainNearestFittingHeading(big, 45);
-      check('chain start heading: the repair TURNS to a heading that fits', chainHeadingFits(big, fixed), `45 -> ${fixed}`);
-      check('chain start heading: a fitting heading is left alone', chainNearestFittingHeading(big, 0) === 0);
-      // THE invariant tying it together: "fits" must mean a legal pose really exists, and
-      // the pose-level snap must find one — for every spec and every heading.
-      let unplaceable = '';
-      let unrepaired = '';
-      for (const sp of [big, DEFAULT_SPEC, ...CHAIN_PRESETS]) {
-        const spc = coerceSpec({ ...sp }, DEFAULT_SPEC, 'chain');
-        for (let d = 0; d < 360 && !unplaceable && !unrepaired; d += 5) {
-          if (chainHeadingFits(spc, d)) {
-            const sn = chainSnapStart(spc, { x: 0, y: 0 }, d);
-            if (!chainStartLegal(spc, sn, d)) unplaceable = `${spc.name} deg ${d}`;
-          }
-          // and the POSE-level snap (what the spawn runs) always lands legal, whatever
-          // heading it is handed — this is the guard against spawning inside the assembly
-          const rep = chainSnapStartPose(spc, { x: 200, y: -500, headingDeg: d });
-          if (!chainStartLegal(spc, { x: rep.x, y: rep.y }, rep.headingDeg)) {
-            unrepaired = `${spc.name} deg ${d} -> ${rep.x.toFixed(1)},${rep.y.toFixed(1)}@${rep.headingDeg}`;
-          }
-        }
-      }
-      check('chain start heading: every fitting heading has a legal position', !unplaceable, unplaceable);
-      check('chain start heading: the pose snap ALWAYS lands legal, from any heading', !unrepaired, unrepaired);
-    }
-
-    // free placement still cannot beat G04: an out-of-bounds pose SNAPS back into the Lab
-    const snapped = chainSnapStart(spec, { x: 0, y: 0 }, 0);
-    check(
-      'chain start editor: snapping a mid-field pose returns a legal Lab spot',
-      chainStartLegal(spec, snapped, 0),
-      `${snapped.x.toFixed(1)},${snapped.y.toFixed(1)}`,
-    );
-  }
 
   /**
    * A DEAD NETWORK SESSION MUST NOT KEEP SIMULATING.
@@ -20605,9 +19962,9 @@ const dumperSetup = (): RobotSetup => {
 
     const problems: string[] = [];
     const note = (m: string) => { if (problems.length < 6) problems.push(m); };
-    for (const game of ['decode', 'chain', undefined] as (GameId | undefined)[]) {
+    for (const game of ['decode', undefined] as (GameId | undefined)[]) {
       const lbl = game ?? 'no-game';
-      for (let i = 0; i < 300; i++) {
+      for (let i = 0; i < 450; i++) {
         const raw = randomRaw();
         let a: RobotSpec;
         try {
@@ -20622,9 +19979,8 @@ const dumperSetup = (): RobotSetup => {
         const rpm = rpmLimits(a.drivetrain);
         if (a.driveRpm < rpm.min || a.driveRpm > rpm.max) note(`${lbl}: driveRpm ${a.driveRpm}`);
         if ((a.drivetrain === 'butterfly') !== (a.tankRpm !== undefined)) note(`${lbl}: tankRpm presence`);
-        const mass = massLimits(a.drivetrain, a.flywheelInertia, game === 'chain' ? chainMassFloorBump(a) : 0);
+        const mass = massLimits(a.drivetrain, a.flywheelInertia, 0);
         if (a.massLb < mass.min - 1e-9 || a.massLb > mass.max + 1e-9) note(`${lbl}: mass ${a.massLb}`);
-        if ((a.ballStorage ?? 0) > chainStorageMax(a)) note(`${lbl}: storage over max`);
         if (a.intakeSide !== (a.intakeMount === 'side')) note(`${lbl}: intakeSide mirror`);
         if (a.shooterRear !== (a.shooterMount === 'back')) note(`${lbl}: shooterRear mirror`);
         if (!isTurreted(a.scoreMode) && !isEdgePos(a.shooterMount as never)) note(`${lbl}: turretless on ${a.shooterMount}`);
@@ -20636,3056 +19992,9 @@ const dumperSetup = (): RobotSetup => {
         }
       }
     }
-    // a CR build routed through DECODE and back must still be legal (switchGame / mixed rooms)
-    for (let i = 0; i < 100; i++) {
-      const cr = coerceSpec(randomRaw(), DEFAULT_SPEC, 'chain');
-      const back = coerceSpec(coerceSpec(cr, DEFAULT_SPEC, 'decode'), DEFAULT_SPEC, 'chain');
-      if ((back.ballStorage ?? 0) > chainStorageMax(back)) note('cr->decode->chain: storage over max');
-      if (!Number.isFinite(back.massLb)) note('cr->decode->chain: mass not finite');
-    }
     check('coerceSpec: 900 fuzzed specs hold every range/enum/mirror invariant + idempotency',
       problems.length === 0, problems.join(' | '));
   }
-
-  /**
-   * RAIL CATALYST — a claw on a track that TRAVERSES the mounted side, plus the placement
-   * rules that come with occupying a whole side.
-   */
-  {
-    // 1. a rail can only be bolted to an EDGE (its track needs a span to run along)
-    let notEdge = '';
-    for (const m of CHAIN_CATALYST_MOUNTS) {
-      const c = coerceSpec({ ...DEFAULT_SPEC, catalystType: 'rail', catalystMount: m, scoreMode: 'turret', shooterMount: 'center' }, DEFAULT_SPEC, 'chain');
-      if (c.catalystType === 'rail' && !isEdgePos(c.catalystMount as string)) notEdge = `${m} -> ${c.catalystMount}`;
-    }
-    check('chain rail: every mount folds to one of the four edges', !notEdge, notEdge);
-
-    // 2. the catalyst never shares a cell with the SHOOTER, whatever the two are set to
-    let shared = '';
-    for (const sm of CHAIN_TURRET_POSITIONS) {
-      for (const cm of CHAIN_CATALYST_MOUNTS) {
-        for (const mode of ['turret', 'drum'] as const) {
-          for (const ct of ['arm', 'rail'] as const) {
-            const c = coerceSpec(
-              { ...DEFAULT_SPEC, scoreMode: mode, shooterMount: sm, catalystType: ct, catalystMount: cm },
-              DEFAULT_SPEC, 'chain',
-            );
-            if (mountsClash(
-              { pos: c.catalystMount as string, spansEdge: c.catalystType === 'rail' },
-              { pos: c.shooterMount as string, spansEdge: !isTurreted(c.scoreMode) },
-            )) shared = `${mode}/${sm} + ${ct}/${cm} -> ${c.catalystMount}`;
-          }
-        }
-      }
-    }
-    check('chain rail: a catalyst is never left sharing a cell with the shooter', !shared, shared);
-
-    // 3. the CARRIAGE actually moves, at a finite rate, and is clamped to the track
-    {
-      const spec = coerceSpec(
-        { ...DEFAULT_SPEC, catalystType: 'rail', catalystMount: 'back', scoreMode: 'turret', shooterMount: 'center' },
-        DEFAULT_SPEC, 'chain',
-      );
-      const half = catalystRailHalf(spec);
-      check('chain rail: the track spans the mounted side', half > 1, `half=${half.toFixed(2)}`);
-      const w = createChainWorld('match', 5, [
-        { id: 0, alliance: 'blue', spec, assists: { ...DEFAULT_ASSISTS }, startIndex: 0 },
-      ]);
-      const rob = w.robots[0];
-      check('chain rail: the carriage starts centred', rob.catalystRail === 0);
-      // a target far off to one side must pull the carriage that way, and it must take TIME
-      const far = { x: rob.pos.x + 40, y: rob.pos.y + 40 };
-      const want = catalystRailTarget(rob, far);
-      check('chain rail: an off-centre target wants an off-centre carriage', Math.abs(want) > 0.2, `want=${want.toFixed(2)}`);
-      check('chain rail: the wanted position is clamped to the track', Math.abs(want) <= 1 + 1e-9);
-      // and the MOUTH moves with the carriage — that is the whole mechanism
-      const centred = catalystMouth(rob);
-      const slid = catalystMouth({ ...rob, catalystRail: 1 });
-      check(
-        'chain rail: sliding the carriage MOVES the claw',
-        hyp(slid.x - centred.x, slid.y - centred.y) > 1,
-        `moved ${hyp(slid.x - centred.x, slid.y - centred.y).toFixed(2)}in`,
-      );
-      // a plain TURRET claw has no track, so its mouth cannot slide
-      const fixedSpec = coerceSpec({ ...spec, catalystType: 'turret' }, DEFAULT_SPEC, 'chain');
-      check('chain rail: a plain turret claw has no travel', catalystRailHalf(fixedSpec) === 0);
-
-      /**
-       * 3b. THE SWING IS A MECHANISM, NOT A PLACE.
-       *
-       * It used to be the mount value `'frontback'`, welded to the centre cell of the picker,
-       * which made "a swing" and "on the right" mutually exclusive choices — so a fore-aft
-       * swing arm bolted to the right rail (an ordinary build, and one of the shipped presets)
-       * could not be expressed at all. The flag and the position are now independent.
-       */
-      {
-        // a CENTRE turret as the fixture: it occupies one cell in the middle, so it never
-        // relocates the claw and these checks measure the swing rules rather than the clash
-        // rules (which have their own check at the end of this block)
-        const build = (over: Partial<RobotSpec>): RobotSpec =>
-          coerceSpec({ ...DEFAULT_SPEC, catalystType: 'arm', scoreMode: 'turret', shooterMount: 'center', ...over },
-            DEFAULT_SPEC, 'chain');
-
-        // the LEGACY value migrates to the new shape and keeps behaving exactly as it did
-        const legacy = build({ catalystMount: 'frontback' as RobotSpec['catalystMount'] });
-        check(
-          'chain swing: the legacy frontback mount migrates to a centre pivot',
-          catalystMountOf(legacy) === 'center' && catalystSwingOf(legacy) === 'fb' &&
-            JSON.stringify(catalystMountPositions(catalystMountOf(legacy), 'fb')) === JSON.stringify(['front', 'back']),
-          `${catalystMountOf(legacy)} swing=${catalystSwingOf(legacy)}`,
-        );
-
-        // A SWING ON THE RIGHT — the build this whole change exists for. It works the two
-        // RIGHT-hand corners, and nothing on the left.
-        const right = build({ catalystMount: 'right', catalystSwing: true });
-        const ends = catalystMountPositions(catalystMountOf(right), catalystSwingOf(right));
-        check(
-          'chain swing: a RIGHT swing works the front-right and back-right, not the left',
-          catalystSwingOf(right) && catalystMountOf(right) === 'right' &&
-            ends.includes('frontright') && ends.includes('backright') &&
-            !ends.some((e) => e.includes('left')),
-          `${catalystMountOf(right)} -> ${ends.join('+')}`,
-        );
-        check(
-          'chain swing: a LEFT swing mirrors it',
-          JSON.stringify(catalystMountPositions('left', 'fb')) === JSON.stringify(['frontleft', 'backleft']),
-        );
-
-        /**
-         * THE OTHER AXIS. A swing arm can be turned 90°: same one arm on a pivot, reaching
-         * over the two FLANKS instead of the two ends. Which positions it can be bolted to
-         * follows from that — a lateral pivot needs a left and a right, so it lives on the
-         * centre line or an END, exactly mirroring the fore-aft rule.
-         */
-        const lat = build({ catalystMount: 'front', catalystSwing: 'lr' });
-        check(
-          'chain swing: a LEFT-RIGHT swing on the front works both flanks',
-          catalystSwingOf(lat) === 'lr' && catalystMountOf(lat) === 'front' &&
-            JSON.stringify(catalystMountPositions('front', 'lr')) === JSON.stringify(['frontleft', 'frontright']),
-          `${catalystMountOf(lat)} ${catalystSwingOf(lat)}`,
-        );
-        check(
-          'chain swing: a centre pivot swings over the ends or the flanks, by axis',
-          JSON.stringify(catalystMountPositions('center', 'fb')) === JSON.stringify(['front', 'back']) &&
-            JSON.stringify(catalystMountPositions('center', 'lr')) === JSON.stringify(['left', 'right']),
-        );
-        // ...and the legal positions are exactly mirrored between the two axes
-        for (const [axis, illegal] of [['fb', ['front', 'back']], ['lr', ['left', 'right']]] as const) {
-          for (const m of illegal) {
-            const bad = build({ catalystMount: m, catalystSwing: axis });
-            check(
-              `chain swing: a ${axis} pivot cannot be bolted to ${m} (its two ends are not both reachable)`,
-              !catalystSwingOf(bad) && catalystMountOf(bad) === m,
-              `${catalystMountOf(bad)} swing=${catalystSwingOf(bad)}`,
-            );
-          }
-        }
-        check(
-          'chain swing: the CENTRE is the one position both axes can use',
-          isSwingMount('center', 'fb') && isSwingMount('center', 'lr') &&
-            swingAxesFor('center').length === 2 && swingAxesFor('frontleft').length === 0,
-          swingAxesFor('center').join('+'),
-        );
-
-        // a pivot needs a front and a back to swing between, so an END or a CORNER is not a
-        // place one can go — the SWING is dropped, the mount the player chose is kept
-        for (const m of ['front', 'back', 'frontleft', 'backright'] as const) {
-          const bad = build({ catalystMount: m, catalystSwing: 'fb' });
-          check(
-            `chain swing: a pivot cannot be bolted to ${m} (swing dropped, mount kept)`,
-            !catalystSwingOf(bad) && catalystMountOf(bad) === m,
-            `${catalystMountOf(bad)} swing=${catalystSwingOf(bad)}`,
-          );
-        }
-        // ONLY THE ARM SWINGS: a turret claw already aims through a full circle and a rail
-        // already traverses its side, so a pivot buys neither anything — and offering it
-        // would be a control that changes nothing
-        for (const t of ['rail', 'turret', 'launcher'] as const) {
-          const other = build({ catalystType: t, catalystMount: 'center', catalystSwing: 'fb' });
-          check(`chain swing: a ${t} never swings`, !catalystSwingOf(other), `${catalystMountOf(other)} swing=${catalystSwingOf(other)}`);
-        }
-        // ...and nothing reaches from the middle of a chassis without one
-        const middle = build({ catalystMount: 'center' });
-        check(
-          'chain swing: a centre mount with no pivot is moved to an edge',
-          catalystMountOf(middle) !== 'center',
-          catalystMountOf(middle),
-        );
-
-        // THE CENTRE PIVOT MUST NOT CLASH WITH A CENTRE TURRET. A swing claims the ends it
-        // sweeps, not the post it turns on — if it claimed the middle cell, the commonest CR
-        // build in the game (centre turret + centre swing, two shipped presets) would be
-        // illegal and coerceSpec would silently move the claw somewhere else.
-        const rocky = coerceSpec(
-          { ...DEFAULT_SPEC, scoreMode: 'twinturret', shooterMount: 'center',
-            catalystType: 'arm', catalystMount: 'center', catalystSwing: 'fb' },
-          DEFAULT_SPEC, 'chain',
-        );
-        check(
-          'chain swing: a centre pivot coexists with a centre turret',
-          catalystMountOf(rocky) === 'center' && catalystSwingOf(rocky),
-          `${catalystMountOf(rocky)} swing=${catalystSwingOf(rocky)}`,
-        );
-      }
-
-      /**
-       * 4. THE SPRITE AND THE SIM SLIDE THE SAME WAY.
-       *
-       * `drawChainRobot` draws the carriage inside a frame rotated by `MOUNT_ANGLE[pos]` and
-       * offsets it along that frame's +y. The sim used to derive its own axis from the raw
-       * robot frame instead — which matches on `front` and `right` and is exactly INVERTED on
-       * `back` and `left`, so on half the mounts the carriage was drawn sliding one way while
-       * the claw actually worked from the other. Both now read `RAIL_DIR`; this asserts that
-       * table really is the mount's local +y, and that the MOUTH follows it.
-       */
-      for (const mount of ['front', 'back', 'left', 'right'] as const) {
-        const ms = coerceSpec(
-          { ...DEFAULT_SPEC, catalystType: 'rail', catalystMount: mount, scoreMode: 'turret', shooterMount: 'center' },
-          DEFAULT_SPEC, 'chain',
-        );
-        // the renderer's slide axis: local +y taken through the mount rotation it applies
-        const a = MOUNT_ANGLE[mount];
-        const drawn = { x: -dsin(a), y: dcos(a) }; // rotate (0,1) by MOUNT_ANGLE
-        check(
-          `chain rail: RAIL_DIR[${mount}] IS the drawn frame's +y`,
-          Math.abs(RAIL_DIR[mount].x - drawn.x) < 1e-9 && Math.abs(RAIL_DIR[mount].y - drawn.y) < 1e-9,
-          `table (${RAIL_DIR[mount].x},${RAIL_DIR[mount].y}) vs drawn (${drawn.x.toFixed(3)},${drawn.y.toFixed(3)})`,
-        );
-        // and the SIM's mouth moves along that same axis when the carriage slides
-        const w3 = createChainWorld('match', 3, [
-          { id: 0, alliance: 'blue', spec: ms, assists: { ...DEFAULT_ASSISTS }, startIndex: 0 },
-        ]);
-        const rr = w3.robots[0];
-        rr.pos = { x: 0, y: 0 };
-        rr.heading = 0; // robot frame == world frame, so the mouth delta reads directly
-        const hf = catalystRailHalf(ms);
-        const at0 = catalystMouth({ ...rr, catalystRail: 0 });
-        const at1 = catalystMouth({ ...rr, catalystRail: 1 });
-        const moved = { x: at1.x - at0.x, y: at1.y - at0.y };
-        check(
-          `chain rail: a ${mount} carriage at +1 puts the claw where the sprite draws it`,
-          Math.abs(moved.x - RAIL_DIR[mount].x * hf) < 1e-6 && Math.abs(moved.y - RAIL_DIR[mount].y * hf) < 1e-6,
-          `mouth moved (${moved.x.toFixed(2)},${moved.y.toFixed(2)}), sprite slides (${(RAIL_DIR[mount].x * hf).toFixed(2)},${(RAIL_DIR[mount].y * hf).toFixed(2)})`,
-        );
-        // ...and a target on that side must WANT that end, not the opposite one — the sign
-        // the player actually sees
-        const probe = {
-          x: at0.x + RAIL_DIR[mount].x * (hf + 2),
-          y: at0.y + RAIL_DIR[mount].y * (hf + 2),
-        };
-        check(
-          `chain rail: a ${mount} target on the +side wants the +end (no inversion)`,
-          catalystRailTarget(rr, probe) > 0.5,
-          `want=${catalystRailTarget(rr, probe).toFixed(2)}`,
-        );
-      }
-
-      /**
-       * 5. WHAT THE CARRIAGE TRACKS — the behaviour, not the geometry.
-       *
-       * The parts above all passed while the mechanism was visibly broken in a match,
-       * because every one of them tested a piece in isolation. What was wrong was the
-       * TARGET: the carriage stowed itself centred whenever the robot was carrying (i.e.
-       * exactly when a placement needed the reach), it offered empty hooks to an
-       * empty-handed claw, it ignored seated rings, and with nothing nearby it pinned
-       * itself against an end stop chasing a hook across the field. These assert the
-       * mechanism does the job, not that its maths is self-consistent.
-       */
-      const chainOf = (world: World) => world.chain!;
-      const drive = (world: World, ticks: number) => { for (let i = 0; i < ticks; i++) chainStep(world, SIM_DT, new Map()); };
-      const parkAt = (world: World, p: Vec2, headingRad: number) => {
-        const rr = world.robots[0];
-        rr.pos = { x: p.x, y: p.y };
-        rr.heading = headingRad;
-        rr.catalystRail = 0;
-      };
-      {
-        const w2 = createChainWorld('match', 9, [
-          { id: 0, alliance: 'blue', spec, assists: { ...DEFAULT_ASSISTS }, startIndex: 0 },
-        ]);
-        w2.match.phase = 'teleop';
-        w2.match.phaseTimeLeft = 120;
-        const rr = w2.robots[0];
-        const ch = chainOf(w2);
-        const stow = (): void => { for (const c of ch.catalysts) { c.carriedBy = null; c.hook = null; c.pos = { x: -60, y: -60 }; } };
-
-        // (a) CARRYING, parked beside an empty hook: the carriage MUST traverse to place.
-        stow();
-        const hook = hookPos('blue', 1);
-        parkAt(w2, { x: hook.x - 5, y: hook.y - 10 }, 0);
-        ch.catalysts[0].carriedBy = rr.id;
-        const carryTgt = catalystTrackTarget(rr, w2);
-        drive(w2, 120);
-        check(
-          'chain rail: a carried ring tracks an empty HOOK and traverses to place it',
-          !!carryTgt && Math.abs(rr.catalystRail) > 0.2,
-          `target=${carryTgt ? 'hook' : 'null'} carriage=${rr.catalystRail.toFixed(2)}`,
-        );
-
-        // (b) NOTHING IN RANGE: stow centred, never parked against an end stop.
-        stow();
-        parkAt(w2, { x: 0, y: 0 }, 0);
-        drive(w2, 180);
-        check(
-          'chain rail: with nothing in range the carriage stows centred, not at an end stop',
-          Math.abs(rr.catalystRail) < 1e-6,
-          `carriage=${rr.catalystRail.toFixed(3)}`,
-        );
-        check('chain rail: nothing in range means no target at all', catalystTrackTarget(rr, w2) === null);
-
-        // (c) EMPTY-HANDED: a SEATED ring is a legal grab (de-score) and must be tracked...
-        stow();
-        const seat = hookPos('blue', 0);
-        ch.catalysts[0].hook = { alliance: 'blue', index: 0 };
-        parkAt(w2, { x: seat.x - 6, y: seat.y - 8 }, 0);
-        const seatedTgt = catalystTrackTarget(rr, w2);
-        check(
-          'chain rail: an empty claw tracks a SEATED ring (de-scoring is a legal grab)',
-          !!seatedTgt && hyp(seatedTgt.x - seat.x, seatedTgt.y - seat.y) < 0.01,
-          seatedTgt ? `(${seatedTgt.x.toFixed(1)},${seatedTgt.y.toFixed(1)})` : 'null',
-        );
-
-        // ...but an EMPTY hook is not a target for an empty claw: there is nothing on it.
-        stow();
-        parkAt(w2, { x: seat.x - 6, y: seat.y - 8 }, 0);
-        check(
-          'chain rail: an empty claw never tracks an EMPTY hook',
-          catalystTrackTarget(rr, w2) === null,
-        );
-
-        // (d) CARRYING: a loose ring on the floor is not a target — the claw is full.
-        stow();
-        parkAt(w2, { x: 0, y: 0 }, 0);
-        ch.catalysts[0].carriedBy = rr.id;
-        ch.catalysts[1].pos = { x: rr.pos.x + 6, y: rr.pos.y + 4 };
-        check(
-          'chain rail: a full claw never tracks a loose ring it cannot pick up',
-          catalystTrackTarget(rr, w2) === null,
-        );
-
-        // (e) the traverse is RATE-LIMITED and clamped — a machine moving, not a teleport
-        stow();
-        const near = hookPos('blue', 1);
-        parkAt(w2, { x: near.x - 5, y: near.y - 10 }, 0);
-        ch.catalysts[0].carriedBy = rr.id;
-        drive(w2, 1);
-        const afterOne = Math.abs(rr.catalystRail);
-        drive(w2, 240);
-        check(
-          'chain rail: the carriage takes TIME to traverse and stays on the track',
-          afterOne > 0 && afterOne <= CHAIN_RAIL_RATE * SIM_DT + 1e-9 && Math.abs(rr.catalystRail) <= 1 + 1e-9,
-          `one tick moved ${afterOne.toFixed(4)}, settled at ${rr.catalystRail.toFixed(2)}`,
-        );
-      }
-    }
-  }
-
-  /**
-   * CR CHASSIS SIZE. The sweeper DEPLOYS, so it never had to share the 18" starting cube
-   * with the chassis — every build gets the same envelope, and the mount is paid for in
-   * HOPPER volume instead. The floor is 15" (CR robots are hoppers first) and the ceiling is
-   * 17", which the FIELD sets: a bigger chassis has no legal start pose at all.
-   */
-  {
-    const size = (intake: RobotSpec['intake'], mount: RobotSpec['intakeMount']) =>
-      chainSizeLimits({ ...DEFAULT_SPEC, intake, intakeMount: mount });
-    check(
-      'chain size: the floor is 15in on both axes',
-      CHAIN_MIN_LENGTH === 15 && CHAIN_MIN_WIDTH === 15,
-      `${CHAIN_MIN_LENGTH}x${CHAIN_MIN_WIDTH}`,
-    );
-    // A SINGLE sweeper never constrains the chassis any more: the deployed robot is at most
-    // 17 + 5 = 22in, inside the 24in expansion prism whatever the intake.
-    let singleCost = '';
-    for (const intake of ['sloped', 'vector', 'triangle'] as RobotSpec['intake'][]) {
-      for (const mount of ['front', 'back'] as RobotSpec['intakeMount'][]) {
-        const l = size(intake, mount);
-        if (l.maxLength !== CHAIN_MAX_LENGTH || l.maxWidth !== CHAIN_MAX_WIDTH) {
-          singleCost = `${intake}/${mount} -> ${l.maxLength}x${l.maxWidth}`;
-        }
-      }
-    }
-    check('chain size: one sweeper costs the chassis nothing (it fits the prism)', !singleCost, singleCost);
-    // ...but DOUBLE-mounting the longest one still cannot fit. That is the prism talking, not
-    // the start cube: a 15in chassis with a 5in triangle sweeper at BOTH ends is 25in deployed.
-    check(
-      'chain size: the longest intake still cannot be double-mounted (25in > the 24in prism)',
-      !chainMountFits({ ...DEFAULT_SPEC, intake: 'triangle' }, 'frontback') &&
-        !chainMountFits({ ...DEFAULT_SPEC, intake: 'triangle' }, 'side') &&
-        chainMountFits({ ...DEFAULT_SPEC, intake: 'sloped' }, 'frontback') &&
-        chainMountFits({ ...DEFAULT_SPEC, intake: 'vector' }, 'side'),
-    );
-    check(
-      'chain size: coerceSpec refuses an impossible mount instead of building it',
-      coerceSpec({ ...DEFAULT_SPEC, intake: 'triangle', intakeMount: 'frontback' }, undefined, 'chain').intakeMount === 'front',
-    );
-    // coerceSpec clamps to the shared envelope, both directions
-    const big = coerceSpec({ ...DEFAULT_SPEC, length: 24, width: 24 }, undefined, 'chain');
-    const small = coerceSpec({ ...DEFAULT_SPEC, length: 4, width: 4 }, undefined, 'chain');
-    check(
-      'chain size: coerceSpec clamps an oversized build down to 17',
-      big.length === CHAIN_MAX_LENGTH && big.width === CHAIN_MAX_WIDTH,
-      `${big.length}x${big.width}`,
-    );
-    check(
-      'chain size: coerceSpec clamps an undersized build UP to 15',
-      small.length === CHAIN_MIN_LENGTH && small.width === CHAIN_MIN_WIDTH,
-      `${small.length}x${small.width}`,
-    );
-    /**
-     * THE CEILING IS THE FIELD'S. G04 wants the robot completely inside its 24" Lab, whose
-     * outer corner holds the solid 6" Ring-Stand assembly — so every chassis the builder
-     * offers must have SOME legal start pose, or it is a robot you can build and never field.
-     */
-    let unstartable = '';
-    for (let sz = CHAIN_MIN_LENGTH; sz <= CHAIN_MAX_LENGTH && !unstartable; sz += 0.5) {
-      const spec = coerceSpec({ ...DEFAULT_SPEC, length: sz, width: sz }, undefined, 'chain');
-      const anyHeading = [0, 90, 180, 270].some((d) => chainHeadingFits(spec, d));
-      if (!anyHeading) unstartable = `${sz}x${sz}`;
-    }
-    check(
-      'chain size: EVERY buildable chassis has a legal start pose',
-      !unstartable,
-      unstartable ? `${unstartable} cannot start anywhere` : `up to ${CHAIN_MAX_LENGTH}in`,
-    );
-    // ...and one inch past the ceiling genuinely cannot, which is what sets the ceiling
-    const over = { ...coerceSpec({ ...DEFAULT_SPEC }, undefined, 'chain'), length: 18, width: 18 };
-    check(
-      'chain size: an 18in chassis could NOT start — which is why the cap is 17',
-      ![0, 45, 90, 180, 270].some((d) => chainHeadingFits(over, d)),
-    );
-  }
-
-
-  // CUSTOM start poses: whatever a player (or a spoofed client) asks for, the spawned robot
-  // must end up inside its Lab Area and clear of the corner assembly — otherwise it spawns
-  // inside a collider and gets flung across the field on tick one.
-  {
-    const tries: StartPose[] = [
-      { x: 0, y: 0, headingDeg: 180 },        // middle of the field
-      { x: 71, y: 71, headingDeg: 0 },         // deep inside the corner assembly
-      { x: 66, y: 66, headingDeg: 90 },        // dead centre of the assembly
-      { x: 200, y: -500, headingDeg: 45 },     // far outside the field
-      { x: 57, y: -57, headingDeg: 180 },      // already legal — must be left alone
-    ];
-    const bad: string[] = [];
-    for (const sp of tries) {
-      const w = createChainWorld('match', 21, [
-        { id: 0, alliance: 'blue', spec: { ...DEFAULT_SPEC }, assists: { ...DEFAULT_ASSISTS }, startIndex: 0, startPose: sp },
-      ]);
-      const p = w.robots[0].pos;
-      // extents are HEADING-AWARE, and per-axis: re-derive from the spawned robot's own
-      // spec + heading rather than from one scalar, or this re-check is a different
-      // (stricter, and wrong) rule than the one the spawn applied
-      const rspec = w.robots[0].spec;
-      const { ex, ey } = chainStartExtents(rspec, (w.robots[0].heading * 180) / Math.PI);
-      const inLab =
-        p.x >= CHAIN_HALF_X - CHAIN_LAB + ex - 0.01 &&
-        p.x <= CHAIN_HALF_X - ex + 0.01 &&
-        Math.abs(p.y) >= CHAIN_HALF_Y - CHAIN_LAB + ey - 0.01 &&
-        Math.abs(p.y) <= CHAIN_HALF_Y - ey + 0.01;
-      const clear = ringStandBoxes().every(
-        (b) =>
-          !(Math.abs(p.x - b.x) < CHAIN_RINGSTAND_BOX / 2 + ex - 0.01 &&
-            Math.abs(p.y - b.y) < CHAIN_RINGSTAND_BOX / 2 + ey - 0.01),
-      );
-      if (!inLab || !clear) bad.push(`(${sp.x},${sp.y})→(${p.x.toFixed(0)},${p.y.toFixed(0)}) lab=${inLab} clear=${clear}`);
-    }
-    check('chain starts: ANY custom pose is snapped into the Lab and out of the assembly', bad.length === 0, bad.join(' '));
-    // a pose that is already legal is respected, not shoved somewhere else
-    const wOk = createChainWorld('match', 22, [
-      { id: 0, alliance: 'blue', spec: { ...DEFAULT_SPEC }, assists: { ...DEFAULT_ASSISTS }, startIndex: 0, startPose: { x: 57, y: 57, headingDeg: 180 } },
-    ]);
-    check(
-      'chain starts: an already-legal custom pose is used as given',
-      Math.abs(wOk.robots[0].pos.x - 57) < 0.01 && Math.abs(wOk.robots[0].pos.y - 57) < 0.01,
-      `(${wOk.robots[0].pos.x.toFixed(1)},${wOk.robots[0].pos.y.toFixed(1)})`,
-    );
-  }
-
-  // you cannot drive THROUGH a ring stand — the corner assembly is solid
-  {
-    const w = createChainWorld('free', 11, [
-      { id: 0, alliance: 'blue', spec: { ...DEFAULT_SPEC }, assists: { ...DEFAULT_ASSISTS }, startIndex: 0 },
-    ]);
-    const rob = w.robots[0];
-    const box = ringStandBoxes()[0]; // +x/+y corner
-    // approach the box's OPEN −x face. It is flush with both walls, so the only lanes to it
-    // are its two inward faces; y is pulled in so the chassis clears the +y wall.
-    rob.pos = { x: box.x - 20, y: 63 };
-    rob.heading = 0;
-    rob.fieldCentric = false; // driveY = straight ahead (+x)
-    rob.vel = { x: 0, y: 0 };
-    for (let i = 0; i < 90; i++) chainStep(w, SIM_DT, new Map([[rob.id, cmd({ driveY: 1 })]]));
-    const e = robotExtents(rob);
-    const stopped = rob.pos.x + e.front <= box.x - CHAIN_RINGSTAND_BOX / 2 + 1.5;
-    check(
-      'chain: a robot cannot drive into a ring-stand assembly',
-      stopped,
-      `front edge ${(rob.pos.x + e.front).toFixed(1)} vs box face ${(box.x - CHAIN_RINGSTAND_BOX / 2).toFixed(1)}`,
-    );
-  }
-
-
-// ---- chain accelerator/hook manual geometry (mm -> in / 25.4) ----------------------------
-{
-  // manual geometry (mm → in ÷25.4): accelerator 697.49752×1393.65mm, hooks ±688.09375mm
-  const near = (a: number, b: number) => Math.abs(a - b) < 1e-3;
-  check('chain accelerator: depth = 27.4605in (697.49752mm)', near(CHAIN_ACCEL_DEPTH, 27.460532), CHAIN_ACCEL_DEPTH.toFixed(4));
-  check('chain accelerator: half-width = 27.4341in (1393.65mm/2)', near(CHAIN_ACCEL_HALF_Y, 27.434055), CHAIN_ACCEL_HALF_Y.toFixed(4));
-  check('chain hook: y = ±27.0903in (688.09375mm)', near(CHAIN_HOOK_Y, 27.090305), CHAIN_HOOK_Y.toFixed(4));
-  // accelerators sit OUTSIDE the ±72 walls (protrude, don't overlap the play area)
-  check('chain accelerator: protrudes past the wall (outer x = 99.46)', near(CHAIN_HALF_X + CHAIN_ACCEL_DEPTH, 99.460532));
-  // hooks fall within the accelerator mouth (|hookY| < accelerator half-width)
-  check('chain hook: within the accelerator-mouth span', CHAIN_HOOK_Y < CHAIN_ACCEL_HALF_Y);
-}
-
-// ---- chain spawn: registry defaults, staging, catalysts-on-stands, randomize ------------
-// (chainSetup/runChain are hoisted to the top of this section; `cw` is shared by several
-// checks below, so they stay in one block rather than each re-creating the world)
-{
-  const cw = createChainWorld('free', 12345, [chainSetup(0, 'blue'), chainSetup(1, 'red')]);
-  check('chain spawn: world.game === "chain"', cw.game === 'chain');
-  check('chain spawn: 300 particles + 4 catalysts staged (not scattered)', cw.balls.length === CHAIN_PARTICLE_SIM && cw.chain?.catalysts.length === 4);
-  // pre-match: all 300 particles START staged inside the two goals (150 each), NOT on the field
-  {
-    const staged = cw.balls.filter((b) => b.state.kind === 'flight' && (b.state as { staged?: boolean }).staged);
-    const redStaged = staged.filter((b) => b.state.kind === 'flight' && b.state.target === 'red').length;
-    const blueStaged = staged.filter((b) => b.state.kind === 'flight' && b.state.target === 'blue').length;
-    const inGoals = staged.every((b) => Math.abs(b.pos.x) > CHAIN_HALF_X); // behind the alliance wall
-    check(
-      'chain spawn: 300 particles staged in the goals (150 each), none on the field',
-      staged.length === CHAIN_PARTICLE_SIM && redStaged === 150 && blueStaged === 150 && inGoals,
-      `staged=${staged.length} red=${redStaged} blue=${blueStaged} inGoals=${inGoals}`,
-    );
-  }
-  // pre-match randomization: the launchers fling every staged particle onto the field within
-  // a few seconds — count conserved, all end as ground particles inside the field
-  {
-    const rw = createChainWorld('match', 99, [chainSetup(0, 'blue')]);
-    runChain(rw, cmd({}), 4); // ~2.5 s to empty the goals + flight/settle time
-    const anyStaged = rw.balls.some((b) => b.state.kind === 'flight' && (b.state as { staged?: boolean }).staged);
-    const onField = rw.balls.filter((b) => b.state.kind === 'ground').length;
-    check(
-      'chain randomize: goal launchers empty the staged particles onto the field',
-      !anyStaged && rw.balls.length === CHAIN_PARTICLE_SIM && onField > CHAIN_PARTICLE_SIM * 0.9,
-      `staged=${anyStaged} total=${rw.balls.length} ground=${onField}`,
-    );
-  }
-  // START POSITIONS (G04): a robot spawns COMPLETELY in its Lab Area; startIndex picks the anchor
-  {
-    const s0 = chainSetup(0, 'blue');
-    s0.startIndex = 0;
-    const w0 = createChainWorld('match', 1, [s0]);
-    const r0 = w0.robots[0];
-    const inLab = labAreas('blue').some(
-      (L) => r0.pos.x > L.x0 && r0.pos.x < L.x1 && r0.pos.y > L.y0 && r0.pos.y < L.y1,
-    );
-    check('chain start: robot spawns inside its Lab Area (G04)', inLab, `pos=(${r0.pos.x},${r0.pos.y})`);
-    // a different startIndex ⇒ a different (also-legal) pose
-    const s1 = chainSetup(0, 'blue');
-    s1.startIndex = 1;
-    const w1 = createChainWorld('match', 1, [s1]);
-    check('chain start: startIndex selects distinct anchors', w1.robots[0].pos.y !== r0.pos.y);
-    // RED is the x-mirror of BLUE (same anchor, opposite side)
-    const sr = chainSetup(0, 'red');
-    sr.startIndex = 0;
-    const wr = createChainWorld('match', 1, [sr]);
-    check('chain start: red mirrors blue across x', Math.abs(wr.robots[0].pos.x + r0.pos.x) < 0.01 && Math.abs(wr.robots[0].pos.y - r0.pos.y) < 0.01);
-  }
-  // catalysts start ON the four ring stands (never loose on the field)
-  {
-    const stands = ringStands();
-    const onStands = cw.chain!.catalysts.every((c) =>
-      stands.some((s) => Math.hypot(s.x - c.pos.x, s.y - c.pos.y) < 0.01),
-    );
-    check('chain spawn: catalysts start on the ring stands', onStands);
-  }
-  check('chain spawn: inert goals + scores present (worldHash-safe)', !!cw.goals.red && !!cw.goals.blue && !!cw.match.scores.blue);
-  check(
-    'chain spawn: robots start inside the CR field',
-    cw.robots.every((r) => Math.abs(r.pos.x) < CHAIN_HALF_X && Math.abs(r.pos.y) < CHAIN_HALF_Y),
-  );
-  check('chain spawn: worldHash does not throw', Number.isFinite(worldHash(cw)));
-}
-
-// ---- chain drive: moves under command, and stays wall-contained at full speed -----------
-{
-  // drive: a robot moves under a command (freeplay ⇒ robots enabled)
-  const driveW = createChainWorld('free', 7, [chainSetup(0, 'blue')]);
-  const startX = driveW.robots[0].pos.x;
-  const startY = driveW.robots[0].pos.y;
-  runChain(driveW, cmd({ driveX: 1, driveY: 1 }), 1);
-  const moved = Math.hypot(driveW.robots[0].pos.x - startX, driveW.robots[0].pos.y - startY);
-  check('chain drive: the robot actually moves under a command', moved > 2, `moved=${moved.toFixed(1)}in`);
-
-  // wall containment: hammer the field in every direction; the center never leaves
-  const wallW = createChainWorld('free', 9, [chainSetup(0, 'blue')]);
-  let contained = true;
-  const dirs = [
-    { driveX: 1, driveY: 0 },
-    { driveX: -1, driveY: 0 },
-    { driveX: 0, driveY: 1 },
-    { driveX: 0, driveY: -1 },
-  ];
-  for (const d of dirs) {
-    runChain(wallW, cmd(d), 2.5);
-    const r = wallW.robots[0];
-    if (Math.abs(r.pos.x) >= CHAIN_HALF_X || Math.abs(r.pos.y) >= CHAIN_HALF_Y) contained = false;
-  }
-  const wr = wallW.robots[0];
-  check(
-    'chain drive: full-speed wall drive stays contained on the CR field',
-    contained,
-    `pos=(${wr.pos.x.toFixed(1)},${wr.pos.y.toFixed(1)}) half=(${CHAIN_HALF_X},${CHAIN_HALF_Y})`,
-  );
-}
-
-// ---- chain wall SQUARE-UP: a tilted robot driven into a wall settles flush --------------
-// CR now runs the contact-torque pass restricted to its perimeter walls.
-{
-  {
-    const sw = createChainWorld('free', 13, [chainSetup(0, 'blue')]);
-    const rob = sw.robots[0];
-    rob.pos = { x: CHAIN_HALF_X - 12, y: 0 };
-    rob.heading = 0.35; // ~20° tilt off the +x wall
-    runChain(sw, cmd({ driveX: 1 }), 3); // shove toward the +x wall
-    check(
-      'chain drive: driving into a wall squares the robot flush to it',
-      Math.abs(rob.heading) < 0.05,
-      `heading ${rob.heading.toFixed(3)} (want ≈0)`,
-    );
-  }
-}
-
-// ---- chain determinism: identical seed + inputs => identical worldHash -----------------
-{
-  const a = createChainWorld('match', 4242, [chainSetup(0, 'blue'), chainSetup(1, 'red')]);
-  const b = createChainWorld('match', 4242, [chainSetup(0, 'blue'), chainSetup(1, 'red')]);
-  runChain(a, cmd({ driveX: 0.7, rotate: 0.3 }), 2);
-  runChain(b, cmd({ driveX: 0.7, rotate: 0.3 }), 2);
-  check('chain determinism: same seed + inputs ⇒ equal worldHash', worldHash(a) === worldHash(b));
-}
-
-// ---- chain gameplay: intake -> fire -> accelerator score, with the 300-particle count
-// CONSERVED, plus the wide-roller multi-intake case ---------------------------------------
-{
-  // gameplay: intake → fire → accelerator score, with the 300-particle count CONSERVED
-  {
-    const gw = createChainWorld('match', 555, [chainSetup(0, 'blue')]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = true;
-    rob.autoFire = true;
-    // drop a particle right at the robot's intake mouth so it's captured then fired
-    const e = robotExtents(rob);
-    const m = rot({ x: e.front - 1, y: 0 }, rob.heading);
-    gw.balls[0].state = { kind: 'ground' };
-    gw.balls[0].pos = { x: rob.pos.x + m.x, y: rob.pos.y + m.y };
-    gw.balls[0].vel = { x: 0, y: 0 };
-    const total = (): number => gw.balls.length + gw.robots.reduce((n, r) => n + r.hopper.length, 0);
-    const before = total();
-    runChain(gw, cmd({}), 2);
-    check('chain: a particle is intaked, fired, and scored', gw.chain!.scored.blue >= 1, `scored=${gw.chain!.scored.blue}`);
-    check(
-      'chain: particle count conserved through the recycle',
-      total() === before && before === CHAIN_PARTICLE_SIM,
-      `${total()} vs ${before}`,
-    );
-  }
-
-  // wide roller: a row of particles across the full chassis width is intaked in ONE tick
-  {
-    const gw = createChainWorld('match', 771, [chainSetup(0, 'blue')]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = true;
-    rob.autoFire = false; // isolate intake (don't fire them away this tick)
-    const hl = rob.spec.length / 2;
-    const hw = rob.spec.width / 2;
-    // lay 5 particles spread across the mouth width, right at the front edge
-    for (let i = 0; i < 5; i++) {
-      const ly = (i - 2) * (hw * 0.4);
-      const m = rot({ x: hl + 1, y: ly }, rob.heading);
-      gw.balls[i].state = { kind: 'ground' };
-      gw.balls[i].pos = { x: rob.pos.x + m.x, y: rob.pos.y + m.y };
-      gw.balls[i].vel = { x: 0, y: 0 };
-    }
-    const held0 = rob.hopper.length;
-    runChain(gw, cmd({}), 1);
-    check(
-      'chain intake: a wide row is gulped multiple-at-once in one tick',
-      rob.hopper.length - held0 >= 3,
-      `intaked=${rob.hopper.length - held0}`,
-    );
-  }
-}
-
-// ---- chain DUMPER: stand-off scoring, and out-of-range keeps its load -------------------
-// (dumperSetup is hoisted to the top of this section)
-{
-  // DUMPER: aims by facing the goal, then flings the whole hopper — and can shoot from a
-  // STAND-OFF distance (the tall opening hangs over the field), not just point-blank
-  {
-    const gw = createChainWorld('match', 801, [dumperSetup()]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = false; // isolate the dump (don't refill from ambient particles)
-    rob.autoFire = true;
-    rob.heading = 0; // blue faces +x (its goal) — aligned
-    rob.pos = { x: CHAIN_HALF_X - 40, y: 0 }; // 40" back from the wall — a real stand-off
-    rob.hopper = ['green', 'green', 'green', 'green', 'green', 'green'];
-    const before = gw.chain!.scored.blue;
-    runChain(gw, cmd({}), 0.6); // let the fanned burst fly in
-    check(
-      'chain dumper: flings the whole hopper from a stand-off distance',
-      gw.chain!.scored.blue - before >= 4,
-      `scored+=${gw.chain!.scored.blue - before}`,
-    );
-  }
-
-  // DUMPER out of range: beyond CHAIN_DUMP_RANGE the dump never fires (limited range)
-  {
-    const gw = createChainWorld('match', 802, [dumperSetup()]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = false;
-    rob.autoFire = true;
-    rob.heading = 0; // aligned — so RANGE is the only thing gating the shot
-    rob.pos = { x: -20, y: 0 }; // ~92" from the blue mouth — well beyond dump range
-    rob.hopper = ['green', 'green', 'green', 'green'];
-    const before = gw.chain!.scored.blue;
-    runChain(gw, cmd({}), 0.3);
-    check(
-      'chain dumper: out of range keeps its load (limited range)',
-      rob.hopper.length === 4 && gw.chain!.scored.blue === before,
-      `hopper=${rob.hopper.length} scored+=${gw.chain!.scored.blue - before}`,
-    );
-  }
-}
-
-// ---- chain DRUM shooter: any-range scoring, continuous stream, cadence -------------------
-{
-  // DRUM shooter: fires up to 6 at once, from ANY range (aligned)
-  {
-    const s = chainSetup(0, 'blue');
-    s.spec = { ...DEFAULT_SPEC, scoreMode: 'drum' };
-    const gw = createChainWorld('match', 803, [s]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = false;
-    rob.autoFire = true;
-    rob.heading = 0;
-    rob.pos = { x: -30, y: 0 }; // >100" from the goal — a drum shoots from anywhere
-    rob.hopper = Array(10).fill('green');
-    const before = gw.chain!.scored.blue;
-    runChain(gw, cmd({}), 1.2);
-    check(
-      'chain drum: scores from long range (any distance)',
-      gw.chain!.scored.blue - before >= 5,
-      `scored+=${gw.chain!.scored.blue - before}`,
-    );
-  }
-
-  // DRUM streams SINGLE particles CONTINUOUSLY — not a 6-then-wait burst. Over 0.5 s it fires
-  // several shots (one at a time), never dumping a whole line at once.
-  {
-    const s = chainSetup(0, 'blue');
-    s.spec = { ...DEFAULT_SPEC, scoreMode: 'drum' };
-    const gw = createChainWorld('match', 804, [s]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = false;
-    rob.autoFire = true;
-    rob.heading = 0;
-    rob.pos = { x: -30, y: 0 }; // far, so shots don't score+respawn before we count
-    rob.hopper = Array(24).fill('green');
-    const h0 = rob.hopper.length;
-    // one tick fires at most ONE particle (single-ball, not a line)
-    runChain(gw, cmd({}), SIM_DT);
-    const perTick = h0 - rob.hopper.length;
-    runChain(gw, cmd({}), 0.5);
-    const drained = h0 - rob.hopper.length;
-    check('chain drum: single-ball continuous stream (not a 6-then-wait burst)', perTick === 1 && drained >= 4, `perTick=${perTick} drained=${drained} in ~0.5s`);
-  }
-
-  // FIRE CADENCE: the DRUM averages ~24 balls/s (jittered around CHAIN_DRUM_INTERVAL).
-  {
-    const s = chainSetup(0, 'blue');
-    s.spec = { ...DEFAULT_SPEC, scoreMode: 'drum' };
-    const gw = createChainWorld('match', 804, [s]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = false; rob.autoFire = true; rob.heading = 0;
-    rob.pos = { x: -30, y: 0 };
-    const T = 6; rob.hopper = Array(24 * T + 60).fill('green'); // never runs dry
-    const h0 = rob.hopper.length;
-    runChain(gw, cmd({}), T);
-    const bps = (h0 - rob.hopper.length) / T;
-    check('chain drum: cadence averages ~24 balls/s', bps >= 22 && bps <= 26, `${bps.toFixed(1)} bps`);
-  }
-
-  // FIRE CADENCE: the TURRET fires EXACTLY ~13 balls/s (fractional-carry averages to 13, where
-  // a plain tick-quantized re-anchor would land on 12 or 15).
-  {
-    const s = chainSetup(0, 'blue');
-    s.spec = { ...DEFAULT_SPEC, scoreMode: 'turret' };
-    const gw = createChainWorld('match', 805, [s]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = false; rob.autoFire = true;
-    rob.pos = { x: -30, y: 0 };
-    const T = 6; rob.hopper = Array(13 * T + 60).fill('green');
-    const h0 = rob.hopper.length;
-    runChain(gw, cmd({}), T);
-    const bps = (h0 - rob.hopper.length) / T;
-    check('chain turret: cadence averages ~13 balls/s', bps >= 12.5 && bps <= 13.5, `${bps.toFixed(2)} bps`);
-  }
-}
-
-// ---- chain TWIN TURRET: measured rate, storage and weight tradeoff ----------------------
-{
-  // TWIN TURRET: two shooters on one turret — MEASURED rate, storage, and weight, so the
-  // archetype's whole tradeoff is pinned by behaviour rather than by reading constants back.
-  {
-    const rateOf = (mode: RobotSpec['scoreMode']): number => {
-      const s = chainSetup(0, 'blue');
-      s.spec = { ...DEFAULT_SPEC, scoreMode: mode, massLb: 34 };
-      const gw = createChainWorld('match', 806, [s]);
-      gw.match.phase = 'teleop';
-      gw.match.phaseTimeLeft = 120;
-      const rob = gw.robots[0];
-      rob.autoIntake = false;
-      rob.autoFire = true;
-      rob.pos = { x: -30, y: 0 };
-      const T = 6;
-      rob.hopper = Array(30 * T + 60).fill('green');
-      const h0 = rob.hopper.length;
-      runChain(gw, cmd({}), T);
-      return (h0 - rob.hopper.length) / T;
-    };
-    const single = rateOf('turret');
-    const twinBps = rateOf('twinturret');
-    const ratio = twinBps / single;
-    // the headline: FASTER than one turret, but only SLIGHTLY — the second barrel isn't the
-    // bottleneck (one indexer, one aim solution), so it buys a small edge, not a second gun.
-    // Pinned to the constant so the two can't drift apart.
-    check(
-      'chain twin turret: fires slightly faster than a single turret, nowhere near double',
-      ratio > 1.05 && ratio < 1.3,
-      `${single.toFixed(1)} → ${twinBps.toFixed(1)} bps (x${ratio.toFixed(2)})`,
-    );
-    check(
-      'chain twin turret: the measured rate matches CHAIN_TWIN_FIRE_MULT',
-      Math.abs(ratio - CHAIN_TWIN_FIRE_MULT) < 0.06,
-      `measured x${ratio.toFixed(2)} vs constant x${CHAIN_TWIN_FIRE_MULT}`,
-    );
-    // ...and still slower than the drum, which is the dedicated volume archetype
-    check(
-      'chain twin turret: still streams slower than the drum',
-      twinBps < 24,
-      `${twinBps.toFixed(1)} bps vs drum ~24`,
-    );
-    // STORAGE: a second shooter assembly eats centre volume — strictly less than a single
-    // turret, which is already the most cramped archetype
-    const capOf = (mode: RobotSpec['scoreMode']) =>
-      chainStorageMax({ ...DEFAULT_SPEC, scoreMode: mode, intakeMount: 'front' });
-    check(
-      'chain twin turret: holds LESS than a single turret (and far less than a drum)',
-      capOf('twinturret') < capOf('turret') && capOf('turret') < capOf('drum'),
-      `twin ${capOf('twinturret')} < turret ${capOf('turret')} < drum ${capOf('drum')}`,
-    );
-    // WEIGHT: the second flywheel raises the chassis mass FLOOR, so it can't be built
-    // at the lightest weights a single turret can
-    const floorOf = (mode: RobotSpec['scoreMode']) =>
-      coerceSpec({ ...DEFAULT_SPEC, scoreMode: mode, massLb: 1 }, undefined, 'chain').massLb;
-    check(
-      'chain twin turret: raises the mass floor (a whole second flywheel assembly)',
-      floorOf('twinturret') > floorOf('turret') &&
-        floorOf('twinturret') - floorOf('turret') <= CHAIN_TWIN_MASS_FLOOR + 0.01,
-      `turret ${floorOf('turret')} → twin ${floorOf('twinturret')} lb`,
-    );
-    // the weight is MODEST — a second shooter, not a second robot
-    check(
-      'chain twin turret: the weight cost stays modest (< 15% of the mass range)',
-      CHAIN_TWIN_MASS_FLOOR / (DRIVETRAIN_LIMITS.mecanum.maxMass - DRIVETRAIN_LIMITS.mecanum.minMass) < 0.15,
-    );
-    // it is TURRETED: it aims itself, so the fire button must NOT hijack the heading the
-    // way it does for a turretless drum/dumper
-    {
-      const s2 = chainSetup(0, 'blue');
-      s2.spec = { ...DEFAULT_SPEC, scoreMode: 'twinturret' };
-      const gw2 = createChainWorld('match', 807, [s2]);
-      gw2.match.phase = 'teleop';
-      gw2.match.phaseTimeLeft = 120;
-      const rob2 = gw2.robots[0];
-      rob2.pos = { x: -30, y: 20 };
-      rob2.heading = 1.0;
-      const h0 = rob2.heading;
-      runChain(gw2, cmd({ fire: true }), 0.5);
-      check(
-        'chain twin turret: is turreted — holding fire does not steer the chassis',
-        Math.abs(wrapAngle(rob2.heading - h0)) < 1e-6,
-      );
-      // BOTH barrels are really used: fire a short burst and check consecutive shots are
-      // born on OPPOSITE sides of the turret centreline (a mirror pair, not one muzzle).
-      const s3 = chainSetup(0, 'blue');
-      s3.spec = { ...DEFAULT_SPEC, scoreMode: 'twinturret', massLb: 34 };
-      const gw3 = createChainWorld('match', 808, [s3]);
-      gw3.match.phase = 'teleop';
-      gw3.match.phaseTimeLeft = 120;
-      const rob3 = gw3.robots[0];
-      rob3.autoIntake = false;
-      rob3.autoFire = true;
-      rob3.pos = { x: -30, y: 0 };
-      rob3.hopper = Array(20).fill('green');
-      // measure each shot AT BIRTH — a ball sampled later has flown tens of inches, which
-      // would swamp a 1.5" muzzle offset (and make this assertion pass by accident)
-      const seen = new Set(gw3.balls.map((b) => b.id));
-      const lats: number[] = [];
-      for (let i = 0; i < 24; i++) {
-        runChain(gw3, cmd({}), SIM_DT);
-        const dir = { x: dcos(rob3.turretHeading), y: dsin(rob3.turretHeading) };
-        for (const b of gw3.balls) {
-          if (seen.has(b.id)) continue;
-          seen.add(b.id);
-          lats.push((b.pos.x - rob3.pos.x) * -dir.y + (b.pos.y - rob3.pos.y) * dir.x);
-        }
-      }
-      const near = (v: number, t: number) => Math.abs(v - t) < 0.25;
-      check(
-        'chain twin turret: consecutive shots leave from OPPOSITE barrels (±offset, alternating)',
-        lats.length >= 4 &&
-          lats.every((l) => near(l, CHAIN_TWIN_BARREL_OFFSET) || near(l, -CHAIN_TWIN_BARREL_OFFSET)) &&
-          lats.slice(1).every((l, i) => Math.sign(l) === -Math.sign(lats[i])),
-        `${lats.length} shots, lats ${lats.slice(0, 4).map((l) => l.toFixed(2)).join(' ')}`,
-      );
-    }
-    // both barrels share ONE aim solution — the muzzle offset moves where the ball is BORN,
-    // not where it is pointed, so a twin is no less accurate than a single turret
-    check(
-      'chain twin turret: the barrel offset is a muzzle position, not an aim change',
-      CHAIN_TWIN_BARREL_OFFSET > 0 && CHAIN_TWIN_BARREL_OFFSET < 3,
-      `${CHAIN_TWIN_BARREL_OFFSET}"`,
-    );
-  }
-}
-
-// TURN-TO-AIM control: holding fire steers a turretless shooter to face the goal, then it fires
-  {
-    const s = chainSetup(0, 'blue');
-    s.spec = { ...DEFAULT_SPEC, scoreMode: 'drum' };
-    const gw = createChainWorld('match', 805, [s]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = false;
-    rob.autoFire = false; // NOT auto — the manual fire button must do the aiming
-    rob.heading = Math.PI; // facing AWAY from the blue (+x) goal
-    rob.pos = { x: -20, y: 0 };
-    rob.hopper = Array(6).fill('green');
-    const before = gw.chain!.scored.blue;
-    runChain(gw, cmd({ fire: true }), 1.6); // hold fire → turns to the goal, then shoots
-    const aligned = Math.abs(Math.atan2(Math.sin(rob.heading), Math.cos(rob.heading))) < 0.2;
-    check(
-      'chain aim: holding fire turns a drum to face the goal, then it fires',
-      aligned && gw.chain!.scored.blue - before >= 1,
-      `heading=${rob.heading.toFixed(2)} scored+=${gw.chain!.scored.blue - before}`,
-    );
-  }
-
-  // AIM AT THE GOAL CENTER: an OFF-AXIS robot turns DIAGONALLY to face the opening center
-  // (maximizing balls in), NOT parallel to the field wall
-  {
-    const s = chainSetup(0, 'blue');
-    s.spec = { ...DEFAULT_SPEC, scoreMode: 'drum' };
-    const gw = createChainWorld('match', 809, [s]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = false;
-    rob.autoFire = false;
-    rob.heading = Math.PI;
-    rob.pos = { x: 10, y: 40 }; // well off the goal's y=0 axis
-    rob.hopper = Array(6).fill('green');
-    const expected = Math.atan2(0 - rob.pos.y, CHAIN_HALF_X - rob.pos.x); // ≈ −0.57 (diagonal)
-    const before = gw.chain!.scored.blue;
-    runChain(gw, cmd({ fire: true }), 1.8);
-    const err = Math.abs(Math.atan2(Math.sin(rob.heading - expected), Math.cos(rob.heading - expected)));
-    check(
-      'chain aim: off-axis robot faces the goal CENTER (diagonal), not parallel to the wall',
-      err < 0.25 && Math.abs(expected) > 0.3 && gw.chain!.scored.blue - before >= 1,
-      `heading=${rob.heading.toFixed(2)} expected=${expected.toFixed(2)} err=${err.toFixed(2)} scored+=${gw.chain!.scored.blue - before}`,
-    );
-  }
-
-  // SHOOTING ON THE MOVE (turretless LEAD): a moving drum's chassis-heading LEAD makes the shot
-  // (muzzle along heading + inherited chassis velocity) head straight at the goal.
-  {
-    const s = chainSetup(0, 'blue');
-    s.spec = { ...DEFAULT_SPEC, scoreMode: 'drum' };
-    const gw = createChainWorld('match', 830, [s]);
-    const rob = gw.robots[0];
-    rob.pos = { x: 0, y: 0 };
-    rob.vel = { x: 0, y: 40 }; // strafing across the goal line
-    const aim = chainGoalAimHeading(rob); // leads: not straight at the goal (+x = 0)
-    const netx = Math.cos(aim) * CHAIN_DRUM_SPEED + rob.vel.x;
-    const nety = Math.sin(aim) * CHAIN_DRUM_SPEED + rob.vel.y;
-    check(
-      'chain move-shot: turretless chassis-heading lead cancels the cross velocity (net heads at goal)',
-      Math.abs(aim) > 0.05 && Math.abs(nety) < 0.6 && netx > 0,
-      `aim=${aim.toFixed(3)} net=(${netx.toFixed(1)},${nety.toFixed(2)})`,
-    );
-  }
-
-  // SHOOTING ON THE MOVE (turret LEAD): a strafing turret still scores — the turret leads.
-  {
-    const gw = createChainWorld('match', 831, [chainSetup(0, 'blue')]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = false;
-    rob.autoFire = true;
-    rob.pos = { x: 30, y: 0 };
-    rob.turretHeading = Math.atan2(0 - rob.pos.y, 72 - rob.pos.x); // already tracking (test teleports it)
-    rob.hopper = Array(12).fill('green');
-    const before = gw.chain!.scored.blue;
-    // strafe sideways the whole time (driveY) while auto-firing the turret
-    runChain(gw, cmd({ driveY: 1 }), 1.5);
-    check(
-      'chain move-shot: a strafing turret still scores (turret leads to compensate)',
-      gw.chain!.scored.blue - before >= 3,
-      `scored+=${gw.chain!.scored.blue - before}`,
-    );
-  }
-
-  /* ONE MECHANISM, ONE COOLDOWN — pressing GRAB and THROW on the same tick.
-     The cooldown was sampled ONCE, before the grab branch, and the throw branch then reused
-     that stale `true`: the claw closed on a ring and the catapult threw the same ring in the
-     same update, for one press of each button, ignoring the re-cock the cooldown exists to
-     charge. The throw reads the CURRENT cooldown now, so the grab's own cycle covers it. */
-  {
-    const spec = coerceSpec({ ...DEFAULT_SPEC, catalystType: 'launcher' }, DEFAULT_SPEC, 'chain');
-    const gw = createChainWorld('match', 5, [{ id: 0, alliance: 'blue', spec, assists: { ...DEFAULT_ASSISTS }, startIndex: 0 }]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.pos = { x: 0, y: 0 };
-    rob.heading = 0;
-    rob.vel = { x: 0, y: 0 };
-    const rings = gw.chain!.catalysts;
-    // one ring in the claw's face, the rest parked in a corner so the grab is unambiguous
-    rings.forEach((c, i) => {
-      c.hook = null;
-      c.carriedBy = null;
-      c.vel = { x: 0, y: 0 };
-      c.z = 0;
-      c.vz = 0;
-      c.pos = i === 0 ? { x: 6, y: 0 } : { x: -60, y: -60 + i };
-    });
-    updateChain(gw, SIM_DT, new Map([[rob.id, cmd({ catalyst: true, fling: true })]]), true);
-    check(
-      'chain: grab + throw on ONE tick does not throw the ring the claw just closed on',
-      rings[0].carriedBy === rob.id && rings[0].z === 0,
-      `carriedBy=${rings[0].carriedBy} z=${rings[0].z}`,
-    );
-  }
-
-  // PHYSICAL aim: a turret that gets a SUDDEN velocity change (a shove) can't re-aim in time, so
-  // the shot flies along its STALE heading + the new velocity and MISSES — the trajectory depends
-  // on the robot's physical state, not a per-shot re-solved guarantee.
-  {
-    const aimErr = (settledV: number, shockV: number): number => {
-      const gw = createChainWorld('match', 3, [chainSetup(0, 'blue')]);
-      gw.match.phase = 'teleop'; gw.match.phaseTimeLeft = 120; gw.balls = [];
-      const rob = gw.robots[0]; rob.pos = { x: 0, y: 0 };
-      const idle = new Map([[rob.id, cmd({})]]);
-      // settle the turret aim while moving at `settledV` (no fire), holding the velocity
-      for (let i = 0; i < 170; i++) { rob.vel = { x: 0, y: settledV }; updateChain(gw, SIM_DT, idle, true); }
-      // INSTANT velocity shock (like a collision), then fire ONE shot this tick
-      rob.vel = { x: 0, y: shockV }; rob.hopper = ['green'];
-      updateChain(gw, SIM_DT, new Map([[rob.id, cmd({ fire: true })]]), true);
-      const ball = gw.balls.find((b) => b.state.kind === 'flight');
-      if (!ball) return -1;
-      const toGoal = Math.atan2(-rob.pos.y, 72 - rob.pos.x);
-      return Math.abs(Math.atan2(ball.vel.y, ball.vel.x) - toGoal) * 180 / Math.PI;
-    };
-    check('chain aim: a settled/steady turret shoots accurately (net heads at the goal)',
-      aimErr(0, 0) < 2 && aimErr(50, 50) < 3, `still=${aimErr(0, 0).toFixed(1)}° steady=${aimErr(50, 50).toFixed(1)}°`);
-    check('chain aim: a SUDDEN shove throws the shot off (turret can\'t react in time)',
-      aimErr(0, 60) > 10, `shockErr=${aimErr(0, 60).toFixed(1)}°`);
-  }
-
-  // DRUM stream: SAME launch speed every shot, but a NON-UNIFORM lateral PATTERN (random
-  // position across the width) — never a rigid line.
-  {
-    const s = chainSetup(0, 'blue');
-    s.spec = { ...DEFAULT_SPEC, scoreMode: 'drum' };
-    const gw = createChainWorld('match', 806, [s]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = false;
-    rob.autoFire = true;
-    rob.heading = 0;
-    rob.pos = { x: -30, y: 0 }; // far, so shots stay airborne while we collect them
-    rob.hopper = Array(24).fill('green');
-    runChain(gw, cmd({}), 0.35);
-    const flight = gw.balls.filter((b) => b.state.kind === 'flight' && !(b.state as { scored?: boolean }).scored);
-    const speeds = flight.map((b) => Math.hypot(b.vel.x, b.vel.y));
-    const ys = flight.map((b) => b.pos.y);
-    const sameSpeed = flight.length >= 3 && Math.max(...speeds) - Math.min(...speeds) < 1e-6;
-    const nonUniform = flight.length >= 3 && Math.max(...ys) - Math.min(...ys) > 4;
-    check('chain drum: uniform SPEED but a non-uniform (varied) launch pattern', sameSpeed && nonUniform, `n=${flight.length} spdSpread=${(Math.max(...speeds) - Math.min(...speeds)).toFixed(3)} ySpread=${(Math.max(...ys) - Math.min(...ys)).toFixed(1)}`);
-  }
-
-  // DUMPER: the whole-hopper catapult has side-to-side velocity VARIANCE (scatter)
-  {
-    const s = chainSetup(0, 'blue');
-    s.spec = { ...DEFAULT_SPEC, scoreMode: 'dumper' };
-    const gw = createChainWorld('match', 816, [s]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = false;
-    rob.autoFire = true;
-    rob.heading = 0;
-    rob.pos = { x: 30, y: 0 }; // within dump range (distMouth 42 < 56)
-    rob.hopper = Array(6).fill('green');
-    runChain(gw, cmd({}), SIM_DT);
-    const pv = gw.balls.filter((b) => b.state.kind === 'flight').map((b) => Math.hypot(b.vel.x, b.vel.y));
-    check('chain dumper: side-to-side launch-velocity variance', pv.length >= 3 && Math.max(...pv) - Math.min(...pv) > 10, `n=${pv.length} spread=${(Math.max(...pv) - Math.min(...pv)).toFixed(1)}`);
-  }
-
-  // GOAL FUNNEL: a scored particle DWELLS inside the goal (funnels down) before the
-  // wall-side launcher flings it back out — it is not ejected instantly
-  {
-    const gw = createChainWorld('match', 807, [chainSetup(0, 'blue')]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    // a flight ball just short of the blue opening, heading in on the centerline
-    gw.balls[0].state = { kind: 'flight', target: 'blue' };
-    gw.balls[0].pos = { x: CHAIN_HALF_X - 3, y: 0 };
-    gw.balls[0].vel = { x: 300, y: 0 };
-    gw.balls[0].z = 10;
-    gw.balls[0].vz = 0;
-    const id = gw.balls[0].id;
-    runChain(gw, cmd({}), SIM_DT); // one tick → crosses the opening + scores
-    const b1 = gw.balls.find((b) => b.id === id)!;
-    const dwelling = b1.state.kind === 'flight' && b1.state.scored === true && (b1.state.funnelT ?? 0) > 0;
-    runChain(gw, cmd({}), 0.7); // past the funnel dwell → launched back onto the field
-    const b2 = gw.balls.find((b) => b.id === id)!;
-    const relaunched = b2.state.kind !== 'flight' || b2.vel.x < 0; // moving back into the field (−x)
-    check('chain goal: a scored particle funnels down before re-launch', dwelling && relaunched);
-  }
-
-  // GOAL BOUNCE: scored particles keep momentum and BOUNCE to VARIED positions inside the box —
-  // they do NOT all snap to one x and eject instantly.
-  {
-    const gw = createChainWorld('match', 818, [chainSetup(0, 'blue')]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const ids: number[] = [];
-    for (let i = 0; i < 5; i++) {
-      const b = gw.balls[i];
-      b.state = { kind: 'flight', target: 'blue' };
-      b.pos = { x: CHAIN_HALF_X - 3, y: (i - 2) * 6 };
-      b.vel = { x: 120 + i * 40, y: 0 }; // different depths of entry
-      b.z = 10;
-      b.vz = 0;
-      ids.push(b.id);
-    }
-    runChain(gw, cmd({}), 0.12); // a few ticks in — scattered around the box
-    const inBox = gw.balls.filter(
-      (b) => ids.includes(b.id) && b.state.kind === 'flight' && (b.state as { scored?: boolean }).scored,
-    );
-    const xs = inBox.map((b) => b.pos.x);
-    check(
-      'chain goal: scored particles bounce to VARIED x inside the box (not one x, not instant eject)',
-      inBox.length >= 3 && Math.max(...xs) - Math.min(...xs) > 5,
-      `n=${inBox.length} xSpread=${inBox.length ? (Math.max(...xs) - Math.min(...xs)).toFixed(1) : 'na'}`,
-    );
-  }
-
-  // MISS → HUMAN THROW-BACK: a particle that misses the opening is thrown back INTO the field
-  {
-    const gw = createChainWorld('match', 808, [chainSetup(0, 'blue')]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const before = gw.chain!.scored.blue;
-    gw.balls[0].state = { kind: 'flight', target: 'blue' };
-    gw.balls[0].pos = { x: CHAIN_HALF_X - 3, y: 40 }; // y=40 is OUTSIDE the opening (±27.4)
-    gw.balls[0].vel = { x: 300, y: 0 };
-    gw.balls[0].z = 10;
-    gw.balls[0].vz = 0;
-    const id = gw.balls[0].id;
-    runChain(gw, cmd({}), SIM_DT);
-    const b = gw.balls.find((x) => x.id === id)!;
-    const thrownBack =
-      b.state.kind === 'ground' &&
-      Math.abs(b.pos.x) < CHAIN_HALF_X &&
-      b.vel.x < 0 && // tossed back inward (−x from the +x wall)
-      gw.chain!.scored.blue === before; // a miss never scores
-    check('chain miss: a missed particle is thrown back into the field (not scored)', thrownBack, `kind=${b.state.kind} x=${b.pos.x.toFixed(1)} vx=${b.vel.x.toFixed(1)}`);
-  }
-
-  // INTAKE reaches the COLLISION FRONT: a particle right at the intake tip is captured (not
-  // plowed forward) — this is what keeps intaking fast when driving into a cluster.
-  {
-    const gw = createChainWorld('match', 820, [chainSetup(0, 'blue')]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = true;
-    rob.autoFire = false;
-    rob.heading = 0;
-    rob.pos = { x: 0, y: 0 };
-    const mouth = chainIntakeMouths(rob.spec)[0];
-    // a particle right at the intake tip (the collision front) → captured this tick
-    gw.balls[0].state = { kind: 'ground' };
-    gw.balls[0].pos = { x: rob.pos.x + mouth.x1, y: 0 };
-    gw.balls[0].vel = { x: 0, y: 0 };
-    const id = gw.balls[0].id;
-    runChain(gw, cmd({}), SIM_DT);
-    check(
-      'chain intake: captures at the collision front (no plow-forward slowness)',
-      !gw.balls.some((b) => b.id === id),
-    );
-  }
-
-  // REAR SHOOTER: a drum mounted at the BACK turns its back to the goal (aim heading = toGoal+π)
-  // and still scores from range.
-  {
-    const s = chainSetup(0, 'blue');
-    s.spec = { ...DEFAULT_SPEC, scoreMode: 'drum', shooterMount: 'back' };
-    const gw = createChainWorld('match', 821, [s]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    const rob = gw.robots[0];
-    rob.autoIntake = false;
-    rob.autoFire = true;
-    rob.pos = { x: -30, y: 0 };
-    rob.heading = Math.PI; // BACK (+x) faces the blue (+x) goal
-    rob.hopper = Array(10).fill('green');
-    const aim = chainGoalAimHeading(rob);
-    const before = gw.chain!.scored.blue;
-    runChain(gw, cmd({}), 1.0);
-    check(
-      'chain rear-shooter: back faces the goal (aim = toGoal+π) and it scores',
-      Math.abs(Math.atan2(Math.sin(aim - Math.PI), Math.cos(aim - Math.PI))) < 1e-6 &&
-        gw.chain!.scored.blue - before >= 3,
-      `aim=${aim.toFixed(2)} scored+=${gw.chain!.scored.blue - before}`,
-    );
-  }
-
-  // INTAKE: the full-width sweeper — grabs anywhere across the chassis width, but its
-  // capture stays ~chassis-sized (no grab past the frame side / far ahead of the tip)
-  {
-    const mk = () => {
-      const setup = chainSetup(0, 'blue');
-      setup.spec = { ...DEFAULT_SPEC, chainIntake: 'sweeper' };
-      const gw = createChainWorld('match', 803, [setup]);
-      gw.match.phase = 'teleop';
-      gw.match.phaseTimeLeft = 120;
-      const rob = gw.robots[0];
-      rob.heading = 0;
-      rob.pos = { x: 0, y: 20 };
-      rob.autoIntake = true;
-      rob.autoFire = false;
-      return { gw, rob };
-    };
-    // capture is measured off the CHASSIS (length/2 × width/2), not the collision OBB
-    const spec0 = mk().rob.spec;
-    const hl = spec0.length / 2;
-    const hw = spec0.width / 2;
-    const place = (gw: World, rob: (typeof gw.robots)[number], dx: number, dy: number): number => {
-      const p = rot({ x: dx, y: dy }, rob.heading);
-      gw.balls[0].state = { kind: 'ground' };
-      gw.balls[0].pos = { x: rob.pos.x + p.x, y: rob.pos.y + p.y };
-      gw.balls[0].vel = { x: 0, y: 0 };
-      return gw.balls[0].id;
-    };
-    const gone = (gw: World, id: number): boolean => !gw.balls.some((b) => b.id === id);
-    // a wide particle at 0.85·half-width: the full-width sweeper swallows it
-    const r2 = mk();
-    const idRW = place(r2.gw, r2.rob, hl - 1, hw * 0.85);
-    runChain(r2.gw, cmd({}), SIM_DT);
-    check('chain intake: the full-width sweeper grabs a wide particle', gone(r2.gw, idRW));
-    // ACCURACY: capture stays ~chassis-sized — a particle 2" outside the chassis side,
-    // or well ahead of the small front bite, is NOT swallowed
-    const rSide = mk();
-    const idSide = place(rSide.gw, rSide.rob, hl - 1, hw + 2); // 2" past the frame side
-    runChain(rSide.gw, cmd({}), SIM_DT);
-    const rFar = mk();
-    const idFar = place(rFar.gw, rFar.rob, hl + 8, 0); // well beyond the intake tip
-    runChain(rFar.gw, cmd({}), SIM_DT);
-    check(
-      'chain intake: capture stays ~chassis-sized (no grab past the frame side / far ahead)',
-      !gone(rSide.gw, idSide) && !gone(rFar.gw, idFar),
-    );
-  }
-
-  // SIDE-mount sweeper: grabs from the LEFT/RIGHT edges (not the front), holds fewer, and its
-  // rollers are part of the collision hitbox (wider footprint) — like DECODE's front intake.
-  {
-    const mkSide = (side: boolean) => {
-      const setup = chainSetup(0, 'blue');
-      setup.spec = { ...DEFAULT_SPEC, scoreMode: 'drum', intakeMount: side ? 'side' : 'front' };
-      const gw = createChainWorld('match', 909, [setup]);
-      gw.match.phase = 'teleop'; gw.match.phaseTimeLeft = 120;
-      const rob = gw.robots[0]; rob.heading = 0; rob.pos = { x: 0, y: 20 }; rob.autoIntake = true; rob.autoFire = false;
-      return { gw, rob };
-    };
-    const hw = DEFAULT_SPEC.width / 2;
-    const place = (gw: World, rob: (typeof gw.robots)[number], dx: number, dy: number): number => {
-      const p = rot({ x: dx, y: dy }, rob.heading);
-      gw.balls[0].state = { kind: 'ground' }; gw.balls[0].pos = { x: rob.pos.x + p.x, y: rob.pos.y + p.y }; gw.balls[0].vel = { x: 0, y: 0 };
-      return gw.balls[0].id;
-    };
-    const gone = (gw: World, id: number): boolean => !gw.balls.some((b) => b.id === id);
-    // a particle beside the RIGHT edge is grabbed by a SIDE intake, ignored by a FRONT one
-    const sd = mkSide(true); const idS = place(sd.gw, sd.rob, 0, -(hw + 1));
-    runChain(sd.gw, cmd({}), SIM_DT);
-    const fr = mkSide(false); const idF = place(fr.gw, fr.rob, 0, -(hw + 1));
-    runChain(fr.gw, cmd({}), SIM_DT);
-    check('chain side-intake: grabs a particle alongside the edge (a front sweeper misses it)', gone(sd.gw, idS) && !gone(fr.gw, idF));
-    // lower storage cap
-    const sideMax = chainStorageMax({ ...DEFAULT_SPEC, scoreMode: 'drum', intakeMount: 'side' });
-    const frontMax = chainStorageMax({ ...DEFAULT_SPEC, scoreMode: 'drum', intakeMount: 'front' });
-    check('chain side-intake: holds fewer than a front sweeper', sideMax < frontMax, `side=${sideMax} front=${frontMax}`);
-    // the intake is part of the collision hitbox: side mount widens the footprint, no front reach
-    const eSide = robotExtents({ ...sd.rob, spec: { ...DEFAULT_SPEC, intakeMount: 'side' } } as typeof sd.rob);
-    const eFront = robotExtents({ ...fr.rob, spec: { ...DEFAULT_SPEC, intakeMount: 'front' } } as typeof fr.rob);
-    check('chain side-intake: rollers extend the collision hitbox sideways (front reach moves to the sides)',
-      eSide.half > DEFAULT_SPEC.width / 2 && Math.abs(eSide.front - DEFAULT_SPEC.length / 2) < 0.01 && eFront.front > DEFAULT_SPEC.length / 2,
-      `sideHalf=${eSide.half.toFixed(1)} sideFront=${eSide.front.toFixed(1)} frontFront=${eFront.front.toFixed(1)}`);
-  }
-
-  // ── MECHANISM MOUNTS ─────────────────────────────────────────────────────────────────────
-  // The sweeper mounts FRONT / BACK / SIDES / FRONT+BACK and the turretless launcher fires
-  // over ANY of the four edges. Each mount has to move three things together: the CAPTURE
-  // band, the COLLISION footprint, and (shooter) the aim heading + launch line.
-  {
-    const mkMount = (patch: Partial<RobotSpec>, seed: number) => {
-      const setup = chainSetup(0, 'blue');
-      setup.spec = { ...DEFAULT_SPEC, scoreMode: 'drum', ...patch };
-      const gw = createChainWorld('match', seed, [setup]);
-      gw.match.phase = 'teleop';
-      gw.match.phaseTimeLeft = 120;
-      const rob = gw.robots[0];
-      rob.heading = 0;
-      rob.pos = { x: 0, y: 20 };
-      rob.autoIntake = true;
-      rob.autoFire = false;
-      return { gw, rob };
-    };
-    const put = (gw: World, rob: (typeof gw.robots)[number], dx: number, dy: number): number => {
-      const p = rot({ x: dx, y: dy }, rob.heading);
-      gw.balls[0].state = { kind: 'ground' };
-      gw.balls[0].pos = { x: rob.pos.x + p.x, y: rob.pos.y + p.y };
-      gw.balls[0].vel = { x: 0, y: 0 };
-      return gw.balls[0].id;
-    };
-    const eaten = (gw: World, id: number): boolean => !gw.balls.some((b) => b.id === id);
-    const hl = DEFAULT_SPEC.length / 2;
-    const hw = DEFAULT_SPEC.width / 2;
-    /** does mount `m` swallow a particle placed at robot-local (dx,dy) in one tick? */
-    const grabs = (m: RobotSpec['intakeMount'], dx: number, dy: number, seed: number): boolean => {
-      const t = mkMount({ intakeMount: m }, seed);
-      const id = put(t.gw, t.rob, dx, dy);
-      runChain(t.gw, cmd({}), SIM_DT);
-      return eaten(t.gw, id);
-    };
-    // BACK mount: grabs behind the chassis, and NOT in front (the mirror of a front sweeper)
-    check(
-      'chain back-intake: grabs behind the chassis and no longer grabs in front',
-      grabs('back', -(hl + 1), 0, 940) && !grabs('back', hl + 1, 0, 941),
-      `behind=${grabs('back', -(hl + 1), 0, 940)} front=${grabs('back', hl + 1, 0, 941)}`,
-    );
-    // FRONT+BACK mount: BOTH ends grab (drive either way), flanks still don't
-    check(
-      'chain front+back intake: both ends grab, the flanks still do not',
-      grabs('frontback', hl + 1, 0, 942) &&
-        grabs('frontback', -(hl + 1), 0, 943) &&
-        !grabs('frontback', 0, hw + 1, 944),
-    );
-    // a FRONT mount must NOT grab behind (guards against a mouth list that leaks edges)
-    check('chain front-intake: does not grab behind the chassis', !grabs('front', -(hl + 1), 0, 945));
-
-    // COLLISION FOOTPRINT follows the mount — the rollers are physical on whichever edge
-    // they are bolted to (this is what keeps a rear intake from clipping through a wall).
-    const ext = (m: RobotSpec['intakeMount']) => footprintExtents({ ...DEFAULT_SPEC, intakeMount: m });
-    const eF = ext('front');
-    const eB = ext('back');
-    const eFB = ext('frontback');
-    const eS = ext('side');
-    const reach = INTAKE_PRESETS[DEFAULT_SPEC.intake].reach;
-    check(
-      'chain intake mounts: the collision hitbox grows on exactly the mounted edge(s)',
-      Math.abs(eB.rear - (hl + reach)) < 1e-9 &&
-        Math.abs(eB.front - hl) < 1e-9 && // back mount: rear only
-        Math.abs(eFB.front - (hl + reach)) < 1e-9 &&
-        Math.abs(eFB.rear - (hl + reach)) < 1e-9 && // frontback: both ends
-        Math.abs(eFB.half - hw) < 1e-9 &&
-        Math.abs(eS.half - (hw + reach)) < 1e-9 && // side: flanks only
-        Math.abs(eS.front - hl) < 1e-9 &&
-        Math.abs(eF.front - (hl + reach)) < 1e-9,
-      `back=${eB.front.toFixed(1)}/${eB.rear.toFixed(1)} fb=${eFB.front.toFixed(1)}/${eFB.rear.toFixed(1)} side=${eS.half.toFixed(1)}`,
-    );
-
-    // STORAGE cost ranks by how much of the perimeter is left open: front == back (mirror
-    // images, so a rear sweeper is free) > frontback (two ends) > side (two full flanks).
-    const cap = (m: RobotSpec['intakeMount']) =>
-      chainStorageMax({ ...DEFAULT_SPEC, scoreMode: 'drum', intakeMount: m });
-    check(
-      'chain intake mounts: storage front == back > front+back > side',
-      cap('front') === cap('back') && cap('front') > cap('frontback') && cap('frontback') > cap('side'),
-      `front=${cap('front')} back=${cap('back')} fb=${cap('frontback')} side=${cap('side')}`,
-    );
-
-    // SHOOTER on all four edges: the aim heading turns the MOUNTED EDGE to the goal, so the
-    // heading is offset by that edge's angle — and it still actually scores from range.
-    const EDGE_OFF: Record<string, number> = { front: 0, back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 };
-    let aimOk = true;
-    let scoreOk = true;
-    const detail: string[] = [];
-    for (const m of ['front', 'back', 'left', 'right'] as const) {
-      const s = chainSetup(0, 'blue');
-      s.spec = { ...DEFAULT_SPEC, scoreMode: 'drum', shooterMount: m };
-      const gw = createChainWorld('match', 950 + EDGE_OFF[m], [s]);
-      gw.match.phase = 'teleop';
-      gw.match.phaseTimeLeft = 120;
-      const rob = gw.robots[0];
-      rob.autoIntake = false;
-      rob.autoFire = true;
-      rob.pos = { x: -30, y: 0 };
-      rob.hopper = Array(10).fill('green');
-      // face the goal (+x) with the MOUNTED edge, then check the solver agrees
-      rob.heading = wrapAngle(0 - EDGE_OFF[m]);
-      const aim = chainGoalAimHeading(rob);
-      if (Math.abs(wrapAngle(aim - rob.heading)) > 1e-6) aimOk = false;
-      const before = gw.chain!.scored.blue;
-      runChain(gw, cmd({}), 1.0);
-      const got = gw.chain!.scored.blue - before;
-      if (got < 3) scoreOk = false;
-      detail.push(`${m}:${got}`);
-    }
-    check('chain shooter mounts: all four edges aim the mounted edge at the goal', aimOk);
-    check('chain shooter mounts: all four edges score from range', scoreOk, detail.join(' '));
-
-    // the LAUNCH LINE spans the MOUNTED edge: on a flank it spreads across the chassis
-    // LENGTH, not its width — so a long, narrow robot fires a wider broadside than nose-on.
-    {
-      const spread = (m: RobotSpec['shooterMount']): number => {
-        const s = chainSetup(0, 'blue');
-        // deliberately non-square so length-vs-width spread is distinguishable
-        // as non-square as the CR envelope now allows (15x17). It used to be 12x18, but the
-        // chassis floor is 15" — so the contrast is 17/15 rather than 18/12, and the check
-        // below compares the RATIO to the chassis' own aspect instead of a fixed margin that
-        // only ever worked for the old, wider spread.
-        s.spec = { ...DEFAULT_SPEC, scoreMode: 'dumper', shooterMount: m, length: CHAIN_MIN_LENGTH, width: CHAIN_MAX_WIDTH, ballStorage: 12 };
-        const gw = createChainWorld('match', 977, [s]);
-        gw.match.phase = 'teleop';
-        gw.match.phaseTimeLeft = 120;
-        const rob = gw.robots[0];
-        rob.autoIntake = false;
-        rob.autoFire = true;
-        rob.pos = { x: 30, y: 0 }; // inside CHAIN_DUMP_RANGE of the blue mouth (+x)
-        rob.heading = wrapAngle(0 - EDGE_OFF[m as string]);
-        rob.hopper = Array(8).fill('green');
-        const ids = new Set(gw.balls.map((b) => b.id));
-        runChain(gw, cmd({}), SIM_DT * 2);
-        // the fresh shots: spread of their launch points across the launch line
-        const fresh = gw.balls.filter((b) => !ids.has(b.id));
-        const along = fresh.map((b) => {
-          const p = rot({ x: b.pos.x - rob.pos.x, y: b.pos.y - rob.pos.y }, -rob.heading);
-          // measure across the edge: ends spread in local y, flanks in local x
-          return m === 'front' || m === 'back' ? p.y : p.x;
-        });
-        return along.length ? Math.max(...along) - Math.min(...along) : 0;
-      };
-      const front = spread('front'); // spans the WIDTH
-      const left = spread('left'); // spans the LENGTH
-      const want = CHAIN_MAX_WIDTH / CHAIN_MIN_LENGTH; // the chassis' own aspect ratio
-      check(
-        'chain shooter mounts: the launch line spans the mounted edge (flank = chassis length)',
-        left > 4 && front > left && Math.abs(front / left - want) < 0.08,
-        `front=${front.toFixed(1)} left=${left.toFixed(1)} ratio=${(front / left).toFixed(3)} want=${want.toFixed(3)}`,
-      );
-    }
-
-    // LEGACY MIGRATION: the old intakeSide/shooterRear booleans still resolve, coerceSpec
-    // normalizes them into the new mounts, and MIRRORS them back so a spec routed through an
-    // older peer (which drops unknown fields) round-trips instead of silently resetting.
-    {
-      const old = coerceSpec({ ...DEFAULT_SPEC, intakeMount: undefined, shooterMount: undefined, intakeSide: true, shooterRear: true });
-      const mirrored = coerceSpec({ ...DEFAULT_SPEC, intakeMount: 'side', shooterMount: 'back' });
-      // an older peer strips the new fields — what survives is the mirror
-      const stripped = coerceSpec({ ...mirrored, intakeMount: undefined, shooterMount: undefined });
-      check(
-        'chain mounts: legacy intakeSide/shooterRear migrate, and coerceSpec mirrors them back',
-        old.intakeMount === 'side' &&
-          old.shooterMount === 'back' &&
-          mirrored.intakeSide === true &&
-          mirrored.shooterRear === true &&
-          stripped.intakeMount === 'side' &&
-          stripped.shooterMount === 'back',
-        `old=${old.intakeMount}/${old.shooterMount} stripped=${stripped.intakeMount}/${stripped.shooterMount}`,
-      );
-      // an unknown/garbage mount falls back to the default rather than reaching the sim
-      const junk = coerceSpec({ ...DEFAULT_SPEC, intakeMount: 'diagonal', shooterMount: 7 });
-      check(
-        'chain mounts: a bogus mount coerces to the default (never reaches the sim)',
-        junk.intakeMount === 'front' && junk.shooterMount === 'front',
-        `${junk.intakeMount}/${junk.shooterMount}`,
-      );
-      // the resolvers agree with the coerced spec (single source of truth for read sites)
-      check(
-        'chain mounts: intakeMountOf/shooterMountOf agree with the coerced spec',
-        intakeMountOf(mirrored) === 'side' && shooterMountOf(mirrored) === 'back',
-      );
-    }
-
-    // MOUNTS ARE CHAIN-ONLY. The intake mount moves the COLLISION FOOTPRINT, so a CR build
-    // reaching DECODE would widen its flanks and delete its front intake reach. coerceSpec
-    // normalizes whenever the game is explicitly non-chain — and must NOT when it's unknown,
-    // since several call paths omit `game` and would otherwise wipe a real CR build.
-    {
-      const crBuild = { ...DEFAULT_SPEC, intakeMount: 'side' as const, shooterMount: 'left' as const };
-      const asChain = coerceSpec(crBuild, DEFAULT_SPEC, 'chain');
-      const asDecode = coerceSpec(crBuild, DEFAULT_SPEC, 'decode');
-      const noGame = coerceSpec(crBuild, DEFAULT_SPEC);
-      check(
-        'mounts are chain-only: a CR mount is stripped for DECODE, kept when the game is unknown',
-        asChain.intakeMount === 'side' &&
-          asChain.shooterMount === 'left' &&
-          asDecode.intakeMount === 'front' &&
-          asDecode.shooterMount === 'front' &&
-          asDecode.intakeSide === false &&
-          noGame.intakeMount === 'side',
-        `chain=${asChain.intakeMount} decode=${asDecode.intakeMount} noGame=${noGame.intakeMount}`,
-      );
-      // the point of the strip: DECODE's hitbox keeps its FRONT intake reach and normal width
-      const eD = footprintExtents(asDecode);
-      const eRef = footprintExtents(coerceSpec(DEFAULT_SPEC, DEFAULT_SPEC, 'decode'));
-      check(
-        'mounts are chain-only: a leaked CR spec cannot reshape the DECODE collision box',
-        Math.abs(eD.front - eRef.front) < 1e-9 &&
-          Math.abs(eD.half - eRef.half) < 1e-9 &&
-          Math.abs(eD.rear - eRef.rear) < 1e-9,
-        `leaked=${eD.front.toFixed(2)}/${eD.half.toFixed(2)} ref=${eRef.front.toFixed(2)}/${eRef.half.toFixed(2)}`,
-      );
-      // the UI path: switching games swaps in that game's OWN loadout and restores it on return
-      const sChain = coerceSettings({ game: 'chain', spec: crBuild });
-      const sDecode = switchGame(sChain, 'decode');
-      const sBack = switchGame(sDecode, 'chain');
-      check(
-        'switchGame: the robot build does NOT carry across a game switch (and is restored on return)',
-        intakeMountOf(sChain.spec) === 'side' &&
-          intakeMountOf(sDecode.spec) === 'front' &&
-          shooterMountOf(sDecode.spec) === 'front' &&
-          intakeMountOf(sBack.spec) === 'side' &&
-          shooterMountOf(sBack.spec) === 'left',
-        `chain=${intakeMountOf(sChain.spec)} decode=${intakeMountOf(sDecode.spec)} back=${intakeMountOf(sBack.spec)}`,
-      );
-    }
-
-    // ── DRIVER ASSISTS RIDE THE ROBOT (both games), all ON by default ──────────────────
-    {
-      // 1. the default robot has every assist enabled, in BOTH games
-      const dDecode = coerceSpec(DEFAULT_SPEC, DEFAULT_SPEC, 'decode').assists!;
-      const dChain = coerceSpec(DEFAULT_SPEC, DEFAULT_SPEC, 'chain').assists!;
-      const allOn = (a: typeof dDecode): boolean =>
-        a.fieldCentric && a.aimAssist && a.autoIntake && a.autoFire;
-      check(
-        'assists: every assist defaults ON, for DECODE and Chain Reaction alike',
-        allOn(dDecode) && allOn(dChain) && allOn(switchGame(defaultSettings(), 'decode').assists),
-        `decode=${JSON.stringify(dDecode)} chain=${JSON.stringify(dChain)}`,
-      );
-
-      // 2. they are STORED on the spec, so they survive the coercer field-by-field
-      const custom = coerceSpec(
-        { ...DEFAULT_SPEC, assists: { fieldCentric: false, aimAssist: true, autoIntake: false, autoFire: true } },
-        DEFAULT_SPEC,
-        'chain',
-      );
-      check(
-        'assists: a per-robot assist choice survives coerceSpec exactly',
-        custom.assists!.fieldCentric === false &&
-          custom.assists!.aimAssist === true &&
-          custom.assists!.autoIntake === false &&
-          custom.assists!.autoFire === true,
-        JSON.stringify(custom.assists),
-      );
-
-      // 3. they ride the ROBOT across a game switch — each game keeps its own, and the
-      //    flat active `assists` always mirrors the active spec (they can't drift)
-      const s0 = coerceSettings({ game: 'chain', spec: custom });
-      const s1 = switchGame(s0, 'decode');
-      const s2 = switchGame(s1, 'chain');
-      check(
-        'assists: saved with the robot — per game, and the active mirror never drifts',
-        s0.assists.autoIntake === false && // chain robot's own choice
-          s1.assists.autoIntake === true && // DECODE gets its own all-ON robot
-          s1.assists.fieldCentric === true &&
-          s2.assists.autoIntake === false && // restored on return
-          s2.assists.fieldCentric === false &&
-          JSON.stringify(s0.assists) === JSON.stringify(s0.spec.assists) &&
-          JSON.stringify(s1.assists) === JSON.stringify(s1.spec.assists) &&
-          JSON.stringify(s2.assists) === JSON.stringify(s2.spec.assists),
-        `chain=${JSON.stringify(s0.assists)} decode=${JSON.stringify(s1.assists)}`,
-      );
-
-      // 4. MIGRATION: a pre-assists-on-spec save kept the choice in the flat field with no
-      //    spec.assists — adopt it onto the robot rather than resetting the player to all-ON
-      const legacy = coerceSettings({
-        game: 'decode',
-        assists: { fieldCentric: false, aimAssist: false, autoIntake: false, autoFire: false },
-        spec: { ...DEFAULT_SPEC, assists: undefined },
-      });
-      check(
-        'assists: an old save without spec.assists migrates its flat choice onto the robot',
-        legacy.spec.assists!.autoFire === false &&
-          legacy.spec.assists!.fieldCentric === false &&
-          legacy.assists.autoFire === false,
-        JSON.stringify(legacy.spec.assists),
-      );
-
-      // 5. a saved-robot slot carries its own assists (that is the point of storing them
-      //    on the spec — loading a build restores how it drives)
-      const withSaved = coerceSettings({ game: 'chain', savedRobots: [custom] });
-      check(
-        'assists: a saved robot slot keeps its own assists',
-        withSaved.savedRobots[0].assists!.autoIntake === false &&
-          withSaved.savedRobots[0].assists!.fieldCentric === false,
-        JSON.stringify(withSaved.savedRobots[0].assists),
-      );
-    }
-
-    // CR AIM ASSIST: with it OFF the fire button no longer steers a turretless launcher
-    // (the driver aims by hand); ON, it turns the robot onto the goal. The toggle is gone
-    // from the menu and `coerceAssists` forces the flag on, so the OFF case is set on the
-    // spawned ROBOT rather than built from a config — the BEHAVIOUR is what is guarded
-    // here, kept ready for the option to come back.
-    {
-      const mkAim = (aimAssist: boolean) => {
-        const s = chainSetup(0, 'blue');
-        s.spec = { ...DEFAULT_SPEC, scoreMode: 'drum' };
-        s.assists = { ...DEFAULT_ASSISTS, autoFire: false };
-        const gw = createChainWorld('match', 991, [s]);
-        gw.match.phase = 'teleop';
-        gw.match.phaseTimeLeft = 120;
-        const rob = gw.robots[0];
-        rob.aimAssist = aimAssist;
-        rob.pos = { x: -30, y: 0 };
-        rob.heading = Math.PI / 2; // 90° off the goal (+x): assist must turn it back
-        rob.hopper = Array(10).fill('green');
-        runChain(gw, cmd({ fire: true }), 0.6);
-        return Math.abs(wrapAngle(gw.robots[0].heading - 0)); // heading error to the goal
-      };
-      const errOn = mkAim(true);
-      const errOff = mkAim(false);
-      check(
-        'chain aim assist: ON steers a turretless launcher onto the goal, OFF leaves the heading alone',
-        errOn < 0.1 && errOff > 1.4,
-        `errOn=${errOn.toFixed(2)} errOff=${errOff.toFixed(2)}`,
-      );
-    }
-  }
-
-  // CR presets are legal + STABLE through coerceSpec (so a card applies as a no-op and
-  // highlights as selected) — every archetype/intake/storage/clearance survives intact
-  {
-    let ok = true;
-    const bad: string[] = [];
-    for (const p of CHAIN_PRESETS) {
-      const c = coerceSpec({ ...p }, undefined, 'chain');
-      if (
-        c.massLb !== p.massLb ||
-        c.driveRpm !== p.driveRpm ||
-        c.width !== p.width ||
-        c.length !== p.length ||
-        c.scoreMode !== p.scoreMode ||
-        c.chainIntake !== p.chainIntake ||
-        c.ballStorage !== p.ballStorage ||
-        c.groundClearance !== p.groundClearance ||
-        // the MOUNTS must survive too — and `ballStorage` surviving is the sharp assertion
-        // now that mounts exist: a mount's storage multiplier LOWERS chainStorageMax, so a
-        // preset whose hopper exceeds its mount-adjusted cap gets silently clamped and the
-        // card stops matching what it just applied.
-        intakeMountOf(c) !== intakeMountOf(p) ||
-        shooterMountOf(c) !== shooterMountOf(p)
-      ) {
-        ok = false;
-        bad.push(p.name);
-      }
-    }
-    check('chain presets: every CR archetype survives coerceSpec unchanged', ok, bad.join(' '));
-
-    /**
-     * WHAT THE CARDS PROMISE. Two properties are DERIVED in `CHAIN_PRESETS` rather than
-     * written out, and both would fail silently: a preset whose mass drifts above its floor
-     * is just "a bit heavy", and one whose hopper drifts below its cap is just "a bit small".
-     * Neither looks like a bug in the UI, so they are asserted here.
-     */
-    {
-      let heavy = '';
-      let small = '';
-      CHAIN_PRESETS.forEach((p, i) => {
-        const c = coerceSpec({ ...p }, undefined, 'chain');
-        // EVERY preset carries the most its build can hold
-        if (c.ballStorage !== chainStorageMax(c)) small = `${p.name} ${c.ballStorage}/${chainStorageMax(c)}`;
-        // the five REAL ROBOTS are as light as their build is allowed to be
-        if (i < CHAIN_REAL_PRESETS) {
-          const floor = massLimits(c.drivetrain, c.flywheelInertia, chainMassFloorBump(c)).min;
-          if (Math.abs(c.massLb - floor) > 1e-9) heavy = `${p.name} ${c.massLb}lb vs floor ${floor}lb`;
-        }
-      });
-      check('chain presets: every preset carries its MAXIMUM ball storage', !small, small);
-      check('chain presets: the five real robots sit exactly at their mass floor', !heavy, heavy);
-    }
-
-    // the SWING is a mechanism with a position now, so the cards have to show that off too:
-    // a centre pivot AND one bolted to a flank, which is the pairing the old mount-shaped
-    // swing could not express at all
-    check(
-      'chain presets: a centre swing and a FLANK swing are both shown off',
-      CHAIN_PRESETS.some((p) => catalystSwingOf(p) && catalystMountOf(p) === 'center') &&
-        CHAIN_PRESETS.some((p) => catalystSwingOf(p) && (catalystMountOf(p) === 'right' || catalystMountOf(p) === 'left')),
-      CHAIN_PRESETS.filter((p) => catalystSwingOf(p)).map((p) => `${p.name}:${catalystMountOf(p)}`).join(' ') || 'none',
-    );
-    check(
-      'chain presets: every catalyst mechanism is represented',
-      (['arm', 'launcher', 'turret', 'rail'] as const).every((t) =>
-        CHAIN_PRESETS.some((p) => (p.catalystType ?? 'turret') === t)),
-      CHAIN_PRESETS.map((p) => p.catalystType ?? 'turret').join(' '),
-    );
-
-    // showcasing the mount space is now these cards' job — keep them from drifting back
-    // to all-default mounts the next time someone retunes the presets.
-    check(
-      'chain presets: between them they showcase the mount options',
-      CHAIN_PRESETS.some((p) => intakeMountOf(p) === 'side') &&
-        CHAIN_PRESETS.some((p) => intakeMountOf(p) === 'frontback') &&
-        CHAIN_PRESETS.some((p) => shooterMountOf(p) === 'back') &&
-        CHAIN_PRESETS.some((p) => shooterMountOf(p) === 'left' || shooterMountOf(p) === 'right'),
-      CHAIN_PRESETS.map((p) => `${p.name}:${intakeMountOf(p)}/${shooterMountOf(p)}`).join(' '),
-    );
-  }
-
-  // HOPPER MAX = archetype × size: turret smallest, drum == dumper (large), bigger chassis holds more
-  {
-    const base = coerceSpec({ ...DEFAULT_SPEC, scoreMode: 'turret' }); // valid dims
-    const turretMax = chainStorageMax(base);
-    const drumMax = chainStorageMax({ ...base, scoreMode: 'drum' });
-    const dumperMax = chainStorageMax({ ...base, scoreMode: 'dumper' });
-    const small = chainStorageMax({ ...base, length: 11, width: 11 }); // smaller footprint
-    check(
-      'chain storage: turret max < drum = dumper, and a bigger chassis holds more',
-      turretMax < drumMax && drumMax === dumperMax && small < drumMax,
-      `turret=${turretMax} drum=${drumMax} dumper=${dumperMax} small=${small}`,
-    );
-    // coerceSpec clamps ballStorage down to the archetype+size max
-    const over = coerceSpec({ ...base, ballStorage: 99 });
-    check('chain storage: coerceSpec clamps ballStorage to the archetype max', over.ballStorage === turretMax, `${over.ballStorage} vs ${turretMax}`);
-    // a big open-hopper launcher reaches the ceiling (raised to 90 — a hopper stacks
-    // Particles rather than laying out one flat layer)
-    const bigDrum = chainStorageMax({ ...base, scoreMode: 'drum', length: 18, width: 18 });
-    check(
-      'chain storage: a large launcher tops out at the CHAIN_STORAGE_MAX ceiling',
-      bigDrum >= CHAIN_STORAGE_MAX - 5 && bigDrum <= CHAIN_STORAGE_MAX,
-      `bigDrum=${bigDrum} ceiling=${CHAIN_STORAGE_MAX}`,
-    );
-    // BOTH games now bound the chassis by the 18" START CUBE minus the intake that lives in
-    // it — CR just applies it on the axis the sweeper is MOUNTED on rather than always the
-    // front. Neither game lets a chassis be the full 18" while also carrying an intake.
-    const crLong = coerceSpec({ ...DEFAULT_SPEC, length: 18 }, undefined, 'chain');
-    const decLong = coerceSpec({ ...DEFAULT_SPEC, length: 18 });
-    check(
-      'chain size: the start cube bounds the chassis in BOTH games (intake counts as structure)',
-      crLong.length < 18 && decLong.length < 18,
-      `cr=${crLong.length} decode=${decLong.length}`,
-    );
-  }
-
-  // catalyst multiplier: a catalyst seated on a blue hook ⇒ +1 pt per particle
-  {
-    const gw = createChainWorld('match', 99, [chainSetup(0, 'blue')]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 120;
-    // seat one catalyst on blue hook 0 (multiplier 2), score one particle
-    gw.chain!.catalysts[0].hook = { alliance: 'blue', index: 0 };
-    const rob = gw.robots[0];
-    rob.autoFire = true;
-    rob.hopper.push('green'); // one particle to fire (net +1 handled: we only check points)
-    const before = gw.chain!.particlePoints.blue;
-    runChain(gw, cmd({}), 1);
-    check(
-      'chain: a seated catalyst doubles a scored particle (2 pts)',
-      gw.chain!.particlePoints.blue - before === 2,
-      `+${gw.chain!.particlePoints.blue - before}`,
-    );
-  }
-
-  // endgame: park in a Lab Area (5 pt) / ascend a Ring Stand (100 pt)
-  {
-    const gw = createChainWorld('match', 7, [chainSetup(0, 'blue')]);
-    gw.match.phase = 'teleop';
-    gw.match.phaseTimeLeft = 8; // inside the last-20s end game
-    const rob = gw.robots[0];
-    // park at a real START ANCHOR rather than the lab's geometric centre — the corner
-    // assembly is solid and occupies the lab's outer corner, so the centre is inside it now
-    rob.pos = { ...CHAIN_START_POSES[0].pos };
-    rob.vel = { x: 0, y: 0 };
-    runChain(gw, cmd({}), 0.1);
-    check('chain endgame: parked in a lab area = 5 pts', gw.chain!.endgame[0] === 'parked' && gw.match.scores.blue.total >= 5);
-    /**
-     * Park at the STAND anchor, not on the post itself. `ringStands()[3]` is where the POST
-     * is, and the post has been a solid collider since the corner assemblies went in — a
-     * robot centred there starts inside it and is ejected, which is exactly what
-     * CHAIN_START_POSES' own comment says the ring-stand anchors exist to avoid. The check
-     * only ever passed because the contact was soft enough that 0.1s of ejection stayed under
-     * `endgameOf`'s 12 in/s gate; stiffening the robot world exposed it. The anchor is a pose
-     * a robot can actually hold, and `onRingStand` accepts it by design.
-     */
-    rob.pos = { ...CHAIN_START_POSES[3].pos };
-    rob.vel = { x: 0, y: 0 };
-    runChain(gw, cmd({}), 0.1);
-    check('chain endgame: ascended a ring stand = 100 pts', gw.chain!.endgame[0] === 'ascended' && gw.match.scores.blue.total >= 100);
-  }
-
-  // AUTO DESCENT: a robot STAGED on a ring stand (start anchor 2) earns 100 pt when it
-  // comes down off the stand during auto — awarded ONCE, and the points persist after.
-  {
-    const gw = createChainWorld('match', 7, [
-      { id: 0, alliance: 'blue', spec: { ...DEFAULT_SPEC }, assists: { ...DEFAULT_ASSISTS }, startIndex: 2 },
-    ]);
-    check('chain descent: staged on a ring stand arms the descent', gw.chain!.descentArmed[0] === true);
-    gw.match.phase = 'auto';
-    gw.match.phaseTimeLeft = 30;
-    runChain(gw, cmd({}), 0.1); // still on the stand → not yet awarded
-    check('chain descent: not awarded while still on the stand', !gw.chain!.descended[0] && gw.match.scores.blue.total < 100);
-    gw.robots[0].pos = { x: 0, y: 0 }; // drive it down off the stand to field centre
-    runChain(gw, cmd({}), 0.1);
-    check('chain descent: coming down off the stand in auto = 100 pts', gw.chain!.descended[0] === true && gw.match.scores.blue.total >= 100);
-    // a robot that did NOT start on a stand is never armed (no free descent)
-    const gw2 = createChainWorld('match', 7, [chainSetup(0, 'blue')]); // start anchor 0 = lab floor
-    check('chain descent: a floor start is NOT armed', !gw2.chain!.descentArmed[0]);
-    gw2.match.phase = 'auto';
-    gw2.match.phaseTimeLeft = 30;
-    gw2.robots[0].pos = { x: 0, y: 0 };
-    runChain(gw2, cmd({}), 0.1);
-    check('chain descent: floor start earns no descent', !gw2.chain!.descended[0]);
-  }
-
-  // particles never overlap (spatial-hash separation)
-  {
-    const w = createChainWorld('match', 3, [chainSetup(0, 'blue')]);
-    w.match.phase = 'teleop';
-    w.match.phaseTimeLeft = 120;
-    runChain(w, cmd({}), 2); // let the separation pass settle the scatter
-    const g = w.balls.filter((b) => b.state.kind === 'ground');
-    let minD = Infinity;
-    for (let i = 0; i < g.length; i++)
-      for (let j = i + 1; j < g.length; j++) {
-        const d = Math.hypot(g[i].pos.x - g[j].pos.x, g[i].pos.y - g[j].pos.y);
-        if (d < minD) minD = d;
-      }
-    check('chain: particles never overlap on top of each other', minD >= 2 * CHAIN_PARTICLE_R - 0.25, `minD=${minD.toFixed(2)}`);
-  }
-
-  // FOUR hooks per goal ⇒ all four catalysts seated gives ×5 points/particle
-  {
-    const gw = createChainWorld('match', 42, [chainSetup(0, 'blue')]);
-    for (let i = 0; i < 4; i++) gw.chain!.catalysts[i].hook = { alliance: 'blue', index: i };
-    check('chain: four catalysts on the four hooks ⇒ ×5', accelMultiplier(gw.chain!, 'blue') === 5);
-  }
-
-  // a FAR shot still reaches + scores inside the goal (never lands short)
-  {
-    const w = createChainWorld('match', 15, [chainSetup(0, 'blue')]);
-    w.match.phase = 'teleop';
-    w.match.phaseTimeLeft = 120;
-    const rob = w.robots[0];
-    rob.pos = { x: -60, y: 0 }; // far side of the field from the blue accelerator (x=+72)
-    rob.vel = { x: 0, y: 0 };
-    rob.turretHeading = Math.atan2(0 - rob.pos.y, 72 - rob.pos.x); // aimed (test teleports it)
-    rob.autoFire = true;
-    rob.hopper.push('green');
-    const before = w.chain!.scored.blue;
-    runChain(w, cmd({}), 2);
-    check('chain shot: a far shot still reaches + scores in the goal', w.chain!.scored.blue > before);
-  }
-
-  // BEAMS — clearance + drivetrain gate crossing; raised CoG is sluggish
-  {
-    const mk = (dt: 'tank' | 'mecanum' | 'swerve' | 'xdrive', clr: number) => ({
-      ...DEFAULT_SPEC,
-      drivetrain: dt,
-      groundClearance: clr,
-    });
-    // clearance is the ONLY hard gate — every drivetrain crosses if the frame clears it
-    check('chain beams: x-drive WITH clearance can cross', canCrossBeams(mk('xdrive', 1)) === true);
-    check('chain beams: tank with clearance crosses', canCrossBeams(mk('tank', 1)) === true);
-    check('chain beams: too little clearance is blocked (frame hits)', canCrossBeams(mk('mecanum', 0.5)) === false);
-    // MOMENTUM eases crossing only a LITTLE — a running start keeps SOME more speed than a
-    // standstill, but no longer lets you power over untouched.
-    check(
-      'chain beams: momentum eases crossing a little (fast keeps a bit more than standstill)',
-      beamDragFactor(mk('xdrive', 1), 50) > beamDragFactor(mk('xdrive', 1), 0) &&
-        beamDragFactor(mk('xdrive', 1), 50) - beamDragFactor(mk('xdrive', 1), 0) < 0.18,
-    );
-    // a BEAM ALWAYS SLOWS YOU — even at very high across-speed the per-tick retain stays
-    // below 1 (capped by CHAIN_BEAM_MAX_RETAIN), so you can't power over untouched.
-    check(
-      'chain beams: per-tick retain is capped below 1 even at high speed',
-      beamDragFactor(mk('mecanum', 1), 300) < 0.99 && beamDragFactor(mk('tank', 1), 300) < 0.99,
-      `mecanum=${beamDragFactor(mk('mecanum', 1), 300).toFixed(2)} tank=${beamDragFactor(mk('tank', 1), 300).toFixed(2)}`,
-    );
-    // FULL-SIM crossing: drive a robot at speed across a beam and confirm it loses a real
-    // chunk of speed (the user's ask — beams slow you down even when you're moving fast).
-    {
-      const beamW = createChainWorld('free', 5, [chainSetup(0, 'blue')]);
-      const rb = beamW.robots[0];
-      rb.pos = { x: 44, y: -60 }; rb.heading = Math.PI / 2; rb.fieldCentric = false;
-      let vBefore = 0, vAfter = 0, it = 0;
-      while (rb.pos.y < 14 && it < 800) {
-        chainStep(beamW, SIM_DT, new Map([[rb.id, cmd({ driveY: 1 })]]));
-        it++;
-        if (rb.pos.y < -9) vBefore = Math.abs(rb.vel.y); // approaching, before the beam
-        if (rb.pos.y > 9 && vAfter === 0) vAfter = Math.abs(rb.vel.y); // just cleared the beam
-      }
-      check(
-        'chain beams: driving across a beam at speed loses a real chunk of speed',
-        rb.pos.y >= 14 && vBefore > 40 && vAfter < vBefore * 0.75,
-        `before=${vBefore.toFixed(0)} after=${vAfter.toFixed(0)} keep=${(vAfter / (vBefore || 1)).toFixed(2)}`,
-      );
-    }
-    // MECANUM is the BEST beam-crosser (suspension + low CG) — it keeps more than tank at speed
-    check(
-      'chain beams: mecanum crosses better than swerve (and edges tank)',
-      beamDragFactor(mk('mecanum', 1), 50) > beamDragFactor(mk('swerve', 1), 50) &&
-        beamDragFactor(mk('mecanum', 1), 50) >= beamDragFactor(mk('tank', 1), 50),
-    );
-    // PER-WHEEL climbing drag: only wheels actually on the 1" ridge count. STRADDLING a beam
-    // (tube under the belly, wheels either side) has NO wheel up ⇒ DRAG-FREE (old OBB model
-    // wrongly slowed it). A FORWARD drive with a wheel pair on the ridge IS dragged.
-    {
-      const w = createChainWorld('free', 7, [chainSetup(0, 'blue')]);
-      const r = w.robots[0];
-      r.spec = { ...DEFAULT_SPEC, drivetrain: 'mecanum', width: 18, length: 18, groundClearance: 1 };
-      const beam = CHAIN_BEAMS[0]; // +x-axis beam (thin in y, at y≈0)
-      r.pos = { x: 44, y: 0 }; r.heading = 0; // beam runs under the belly; wheels at y≈±6.4
-      check('chain beams: a straddling robot has NO wheel on the ridge', wheelsOnBeam(r, beam.rect) === 0, `up=${wheelsOnBeam(r, beam.rect)}`);
-      r.vel = { x: 0, y: 50 };
-      beamDrag(w, SIM_DT);
-      check('chain beams: straddling a beam is drag-free (no wheel up)', Math.abs(r.vel.y - 50) < 1e-6, `vy=${r.vel.y.toFixed(2)}`);
-      // FORWARD across (heading +y ⇒ moving in y is a forward drive, not a strafe): a wheel pair
-      // on the ridge IS counted and dragged (the climbing path, not the curb block).
-      r.heading = Math.PI / 2; r.pos = { x: 44, y: 6.4 }; // facing +y (across the beam)
-      const up = wheelsOnBeam(r, beam.rect);
-      r.vel = { x: 0, y: 50 };
-      beamDrag(w, SIM_DT);
-      check('chain beams: a forward wheel pair on the ridge is counted and dragged', up >= 1 && r.vel.y < 50, `up=${up} vy=${r.vel.y.toFixed(1)}`);
-    }
-    // BEAM YAW: the drag acts at the WHEELS on the ridge, so an off-centre load is a TORQUE.
-    // A SQUARE crossing loads both sides evenly and cannot turn the robot (the reward for
-    // lining it up); a CROOKED one loads one corner first and slews the chassis. Terrain used
-    // to scale the across-speed and nothing else, so a robot came off a beam pointing exactly
-    // where it went on.
-    {
-      const cross = (headingDeg: number): number => {
-        const w = createChainWorld('free', 13, [chainSetup(0, 'blue')]);
-        const r = w.robots[0];
-        r.spec = { ...DEFAULT_SPEC, drivetrain: 'mecanum', width: 18, length: 18, groundClearance: 1 };
-        r.heading = (headingDeg * Math.PI) / 180;
-        r.pos = { x: 44, y: 6.4 };
-        const h0 = r.heading;
-        let peak = 0;
-        for (let i = 0; i < 12; i++) {
-          r.vel = { x: 0, y: 50 }; // held across the beam, so the only yaw source is the ridge
-          beamDrag(w, SIM_DT);
-          r.pos.y -= r.vel.y * SIM_DT;
-          peak = Math.max(peak, Math.abs(r.heading - h0));
-        }
-        return (peak * 180) / Math.PI;
-      };
-      const square = cross(90);
-      const crooked = cross(60);
-      check('chain beams: a SQUARE crossing applies no yaw (both sides load evenly)', square < 0.01, `${square.toFixed(3)}deg`);
-      check('chain beams: a CROOKED crossing slews the chassis (terrain torque)', crooked > 1, `${crooked.toFixed(2)}deg`);
-    }
-    // TERRAIN RIDE (render/audio read-only): off any beam ⇒ flat (lift 0, onCount 0); a wheel pair
-    // ON a beam ⇒ raised (lift > 0, onCount 2). Drives the beam-height bob + crossing SFX.
-    {
-      const w = createChainWorld('free', 11, [chainSetup(0, 'blue')]);
-      const r = w.robots[0];
-      r.spec = { ...DEFAULT_SPEC, drivetrain: 'mecanum', width: 18, length: 18, groundClearance: 1 };
-      r.pos = { x: 30, y: 40 }; r.heading = 0; // clear of every beam
-      const flat = beamRide(r);
-      r.pos = { x: 44, y: 6.4 }; // one wheel pair sitting on the +x beam line
-      const onBeam = beamRide(r);
-      check(
-        'chain beams: terrain ride is flat off a beam, raised with wheels on it',
-        flat.lift === 0 && flat.onCount === 0 && onBeam.lift > 0 && onBeam.onCount === 2,
-        `flat=${flat.lift.toFixed(2)}/${flat.onCount} onBeam=${onBeam.lift.toFixed(2)}/${onBeam.onCount}`,
-      );
-    }
-    // more wheels LIFTED ⇒ less forward traction (a high-centered 4-up robot climbs worse than a
-    // single wheel on the ridge). Monotonic in wheelsUp (the 3rd `beamDragFactor` arg).
-    check(
-      'chain beams: more wheels lifted onto the ridge ⇒ less forward retain',
-      beamDragFactor(mk('mecanum', 1), 50, 1) > beamDragFactor(mk('mecanum', 1), 50, 2) &&
-        beamDragFactor(mk('mecanum', 1), 50, 2) > beamDragFactor(mk('mecanum', 1), 50, 4),
-      `up1=${beamDragFactor(mk('mecanum', 1), 50, 1).toFixed(2)} up2=${beamDragFactor(mk('mecanum', 1), 50, 2).toFixed(2)} up4=${beamDragFactor(mk('mecanum', 1), 50, 4).toFixed(2)}`,
-    );
-    // MECANUM STRAFE = CURB (beamStrafeBlock), NOT a drag. A mecanum pointing ALONG a beam is
-    // strafe-dominant vs it (forwardness ≈ 0 < the block threshold); pointing ACROSS is not.
-    check(
-      'chain beams: forwardness is ≈0 pointing along a beam, ≈1 pointing across',
-      beamForwardness({ heading: 0 } as never, 'y') < 0.5 &&
-        beamForwardness({ heading: Math.PI / 2 } as never, 'y') > 0.5,
-    );
-    // POSITIONAL BLOCK: a mecanum whose LEADING wheel pair has reached the ridge while strafing
-    // (its body center is ~6.4" back — wheels are at the chassis corners) is pushed back so the
-    // leading wheel rests at the near face (never on top), and its into-the-beam velocity dies.
-    {
-      const w = createChainWorld('free', 8, [chainSetup(0, 'blue')]);
-      const r = w.robots[0];
-      r.spec = { ...DEFAULT_SPEC, drivetrain: 'mecanum', width: 18, length: 18, groundClearance: 1 };
-      const beam = CHAIN_BEAMS[0]; // +x beam at y≈0; near face from below at y=−0.5
-      r.pos = { x: 44, y: -6.0 }; r.heading = 0; // leading (+y) wheel pair at y≈0.4 — on the ridge
-      r.vel = { x: 0, y: 40 }; // strafing up INTO the beam
-      const upBefore = wheelsOnBeam(r, beam.rect);
-      /**
-       * ...A NUDGE AT A TIME. The clamp is capped at CHAIN_BEAM_CURB_SLOP per tick, because an
-       * uncapped position write IS a teleport: mid-crossing it moved a robot 3.44in in one
-       * tick against 0.45in of travel ("when driving over terrain, it sometimes teleports
-       * me"). The pre-solve velocity wall is what actually stops the wheel; this only takes
-       * out the slop, so it is asked here over a few ticks rather than in one.
-       */
-      let biggest = 0;
-      for (let i = 0; i < 5; i++) {
-        const y0 = r.pos.y;
-        beamStrafeBlock(w);
-        biggest = Math.max(biggest, Math.abs(r.pos.y - y0));
-      }
-      const leadY = Math.max(...wheelContacts(r).map((c) => c.y)); // leading wheel after the block
-      check(
-        'chain beams: a strafing mecanum is curb-blocked (leading wheel back to the near face, vel killed)',
-        upBefore >= 1 && leadY <= -0.5 + 1e-6 && r.vel.y === 0 && r.pos.y < -6.0,
-        `up=${upBefore} leadY=${leadY.toFixed(2)} vy=${r.vel.y.toFixed(1)} y=${r.pos.y.toFixed(2)}`,
-      );
-      check(
-        '...and it never moves the robot more than slop in one tick — a clamp, not a teleport',
-        biggest <= CHAIN_BEAM_CURB_SLOP + 1e-9,
-        `worst single-tick correction ${biggest.toFixed(2)}in vs the ${CHAIN_BEAM_CURB_SLOP}in cap`,
-      );
-    }
-    // the curb block is MECANUM-ONLY and STRAFE-ONLY: from the SAME pose, a swerve (pods steer
-    // into travel) and a mecanum DRIVING ACROSS (forwardness high) are NOT pushed back.
-    {
-      const w = createChainWorld('free', 9, [chainSetup(0, 'blue')]);
-      const sv = w.robots[0];
-      sv.spec = { ...DEFAULT_SPEC, drivetrain: 'swerve', width: 18, length: 18, groundClearance: 1 };
-      sv.pos = { x: 44, y: -6.0 }; sv.heading = 0; sv.vel = { x: 0, y: 40 };
-      beamStrafeBlock(w);
-      check('chain beams: a swerve is NOT curb-blocked (pods steer into travel)', Math.abs(sv.pos.y - -6.0) < 1e-6 && sv.vel.y === 40, `y=${sv.pos.y.toFixed(2)} vy=${sv.vel.y}`);
-      const mc = w.robots[0];
-      mc.spec = { ...DEFAULT_SPEC, drivetrain: 'mecanum', width: 18, length: 18, groundClearance: 1 };
-      mc.pos = { x: 44, y: -6.0 }; mc.heading = Math.PI / 2; mc.vel = { x: 0, y: 40 }; // facing +y = driving across
-      beamStrafeBlock(w);
-      check('chain beams: a mecanum driving ACROSS is NOT curb-blocked (it climbs over)', Math.abs(mc.pos.y - -6.0) < 1e-6 && mc.vel.y === 40, `y=${mc.pos.y.toFixed(2)} vy=${mc.vel.y}`);
-    }
-    // FULL-SIM: a mecanum pointed ALONG a beam and trying to STRAFE across it hits the curb and
-    // stops on the near side — it never climbs onto the ridge (y stays below the beam's near face).
-    {
-      const sw = createChainWorld('free', 6, [chainSetup(0, 'blue')]);
-      const rs = sw.robots[0];
-      rs.spec = mk('mecanum', 1);
-      rs.pos = { x: 44, y: -8 }; rs.heading = 0; rs.fieldCentric = false; // facing +x ALONG the +x-axis beam
-      // robot-centric strafe = −driveX, so driveX:−1 strafes toward +y (into the beam)
-      for (let i = 0; i < 240; i++) chainStep(sw, SIM_DT, new Map([[rs.id, cmd({ driveX: -1 })]]));
-      check(
-        'chain beams: a mecanum strafing into a beam stops at the near face (never on top)',
-        rs.pos.y < -4,
-        `y=${rs.pos.y.toFixed(2)} (started -8; leading wheel hits the curb ~-6.9, never crosses)`,
-      );
-    }
-    // clearance floor 0.3" ⇒ best handling (no CoG penalty); more clearance = more sluggish
-    check(
-      'chain beams: raised CoG reduces drive authority',
-      cogFactor(mk('tank', 1.5)) < cogFactor(mk('tank', 0.3)) && cogFactor(mk('tank', 0.3)) === 1,
-    );
-    // SWERVE is hit WAY harder by a raised CoG than any other drivetrain (tippy tall modules)
-    check(
-      'chain beams: high-CoG swerve is far more sluggish than tank/mecanum',
-      cogFactor(mk('swerve', 3)) < cogFactor(mk('tank', 3)) - 0.3 &&
-        cogFactor(mk('swerve', 3)) < cogFactor(mk('mecanum', 3)) - 0.3,
-      `swerve=${cogFactor(mk('swerve', 3)).toFixed(2)} tank=${cogFactor(mk('tank', 3)).toFixed(2)} mecanum=${cogFactor(mk('mecanum', 3)).toFixed(2)}`,
-    );
-    // integration: a robot that can't clear a beam is pushed off it (hard block)
-    const w = createChainWorld('free', 1, [chainSetup(0, 'blue')]);
-    const rob = w.robots[0];
-    rob.spec = mk('xdrive', 0.5); // clearance < beam height → blocked
-    const beam = CHAIN_BEAMS[0];
-    rob.pos = { x: (beam.rect.x0 + beam.rect.x1) / 2, y: (beam.rect.y0 + beam.rect.y1) / 2 };
-    rob.vel = { x: 0, y: 0 };
-    beamBlock(w);
-    check('chain beams: a robot that cannot clear a beam is pushed off it', !robotIntersectsRect(rob, beam.rect));
-  }
-
-  // ---- CATALYST MECHANISMS: three archetypes, configurable type AND mount ----------
-  {
-    /** a CR world with one robot carrying the given mechanism, parked facing +x at origin */
-    const mk = (catalystType: RobotSpec['catalystType'], catalystMount: RobotSpec['catalystMount'] = 'front') => {
-      const setup = chainSetup(0, 'blue');
-      setup.spec = { ...DEFAULT_SPEC, catalystType, catalystMount, massLb: 34 };
-      const w = createChainWorld('match', 77, [setup]);
-      w.match.phase = 'teleop';
-      w.match.phaseTimeLeft = 120;
-      const rob = w.robots[0];
-      rob.pos = { x: 0, y: 0 };
-      rob.heading = 0;
-      // park every ring far away so a test can place exactly the one it cares about
-      for (const c of w.chain!.catalysts) {
-        c.carriedBy = null;
-        c.hook = null;
-        c.pos = { x: 500, y: 500 };
-      }
-      return { w, rob, ring: w.chain!.catalysts[0] };
-    };
-    const press = (w: World, rob: { id: number }) =>
-      chainStep(w, SIM_DT, new Map([[rob.id, cmd({ catalyst: true })]]));
-    const release = (w: World, rob: { id: number }) =>
-      chainStep(w, SIM_DT, new Map([[rob.id, cmd({})]]));
-    /** can this build grab a ring placed `d` inches straight off its FRONT? */
-    const grabsAt = (t: RobotSpec['catalystType'], d: number, mount: RobotSpec['catalystMount'] = 'front') => {
-      const { w, rob, ring } = mk(t, mount);
-      ring.pos = { x: d, y: 0 };
-      press(w, rob);
-      return ring.carriedBy === rob.id;
-    };
-
-    // REACH: each mechanism grabs just INSIDE its own claw reach and refuses just outside
-    // it — derived from the geometry (mouth sits length/2 ahead of centre) rather than
-    // hand-picked distances, so retuning a reach doesn't silently invalidate the test.
-    const mouthAt = DEFAULT_SPEC.length / 2;
-    let reachOk = true;
-    const detail: string[] = [];
-    for (const t of CHAIN_CATALYST_TYPES) {
-      const R = CHAIN_CATALYSTS[t].reach;
-      const inside = grabsAt(t, mouthAt + R - 1);
-      const outside = grabsAt(t, mouthAt + R + 1);
-      if (!inside || outside) reachOk = false;
-      detail.push(`${t} in=${inside} out=${outside}`);
-    }
-    check('catalyst: each claw grabs inside its reach and refuses outside it', reachOk, detail.join(' '));
-    // ...and the reaches are ordered arm > turret > launcher (the arm is the reach pick,
-    // the launcher's ground-intake claw is the shortest)
-    // THE ARM MUST OUT-REACH THE INTAKE. It is the long-reach mechanism; if a robot could
-    // grab a ring by simply driving at it with the intake, the arm would be pointless.
-    // and NO mechanism may out-reach the legal expansion plus the ring's own radius —
-    // a robot that grabs from further than that could not physically exist
-    // NO MECHANISM MAY OUT-REACH THE CONTROL PRISM. The bound is per-chassis, not a flat
-    // number: G02/G03 give a 24" prism, so what's legally left is 24 − whatever the robot
-    // already spends along that axis, plus the ring's own radius (the claw tip sits at the
-    // limit and still closes on a ring centred 3" further out). Swept over the whole legal
-    // build space rather than spot-checked, because the ARM's reach now VARIES with the
-    // build and a bad formula would only break at one end of it.
-    {
-      let illegal = '';
-      let minArm = Infinity;
-      let maxArm = 0;
-      for (const intake of Object.keys(INTAKE_PRESETS) as RobotSpec['intake'][]) {
-        for (const im of CHAIN_INTAKE_MOUNTS) {
-          for (const cm of CHAIN_CATALYST_MOUNTS) {
-            const base = coerceSpec(
-              { ...DEFAULT_SPEC, intake, intakeMount: im, catalystMount: cm, catalystType: 'arm' },
-              DEFAULT_SPEC,
-              'chain',
-            );
-            const lim = chainSizeLimits(base);
-            for (const length of [lim.minLength, lim.maxLength]) {
-              for (const width of [lim.minWidth, lim.maxWidth]) {
-                const s = coerceSpec({ ...base, length, width }, DEFAULT_SPEC, 'chain');
-                const reach = chainArmReach(s);
-                // read the axis off the COERCED build, not the requested mount: a centre cell
-                // without a swing is relocated, and a SWING spends the fore-aft axis wherever
-                // its pivot sits (it extends past an END, not past its own flank)
-                const cmEff = catalystSwingOf(s) ? 'front' : catalystMountOf(s);
-                const axis = cmEff === 'front' || cmEff === 'back' ? s.length : s.width;
-                const ends =
-                  cmEff === 'front' || cmEff === 'back'
-                    ? intakeMountOf(s) === 'frontback'
-                      ? 2
-                      : intakeMountOf(s) === 'side'
-                        ? 0
-                        : 1
-                    : intakeMountOf(s) === 'side'
-                      ? 2
-                      : 0;
-                const spent = axis + ends * INTAKE_PRESETS[s.intake].reach;
-                const cap = CHAIN_PRISM - spent + CHAIN_CATALYST_OD / 2;
-                if (reach > cap + 1e-9) illegal = `${intake}/${im}/${cm}->${cmEff} reach ${reach} > ${cap}`;
-                minArm = Math.min(minArm, reach);
-                maxArm = Math.max(maxArm, reach);
-              }
-            }
-          }
-        }
-      }
-      check(
-        'catalyst: no arm reach exceeds what the control prism leaves for that chassis',
-        !illegal,
-        illegal || `arm reach spans ${minArm.toFixed(1)}"-${maxArm.toFixed(1)}" across the legal build space`,
-      );
-      // a MAXED-OUT chassis gets exactly the old flat allowance; a compact one gets much more.
-      // That spread is the point — the arm is the mechanism you build small to exploit.
-      check(
-        'catalyst: a compact chassis genuinely out-reaches a maxed one',
-        maxArm >= minArm + 6,
-        `${minArm.toFixed(1)}" (maxed) -> ${maxArm.toFixed(1)}" (compact)`,
-      );
-      // The WORST case is now a chassis whose DEPLOYED sweepers already fill the prism (a 17"
-      // frame with a 3.5" vector sweeper at both ends is exactly 24"), leaving the arm no
-      // extension at all — just the ring it holds. That is a real trade-off rather than a
-      // bug: that robot spent its whole expansion allowance on collecting. It used to be
-      // pinned to `CHAIN_EXPANSION` (24 − 18), which assumed the worst build was a maxed
-      // chassis with NO sweeper cost — true only while the chassis could reach 18".
-      check(
-        'catalyst: the worst-case arm is the ring alone (its prism is already spent), never negative',
-        minArm >= CHAIN_CATALYST_OD / 2 - 1e-9 && Math.abs(minArm - CHAIN_CATALYST_OD / 2) < 1e-9,
-        `${minArm} vs ring radius ${CHAIN_CATALYST_OD / 2}`,
-      );
-    }
-    // THE ARM MUST OUT-REACH THE INTAKE, at ANY legal size. It is the long-reach mechanism;
-    // if a robot could grab a ring by simply driving at it with the intake, the arm would be
-    // pointless. Checked against the worst-case arm, not the default one.
-    check(
-      'catalyst: the claw arm reaches further than ANY intake preset',
-      CHAIN_EXPANSION + CHAIN_CATALYST_OD / 2 >
-        Math.max(...Object.values(INTAKE_PRESETS).map((p) => p.reach)) + 3,
-      `worst-case arm ${CHAIN_EXPANSION + CHAIN_CATALYST_OD / 2}" vs intakes ${Object.values(INTAKE_PRESETS).map((p) => p.reach).join('/')}"`,
-    );
-    check(
-      'catalyst: reach order arm > turret > launcher',
-      CHAIN_CATALYSTS.arm.reach > CHAIN_CATALYSTS.turret.reach &&
-        CHAIN_CATALYSTS.turret.reach > CHAIN_CATALYSTS.launcher.reach,
-      `${CHAIN_CATALYSTS.arm.reach} / ${CHAIN_CATALYSTS.turret.reach} / ${CHAIN_CATALYSTS.launcher.reach}`,
-    );
-
-    // THE CATAPULT: with no hook in claw reach, a launcher THROWS the ring downfield
-    // instead of dropping it. It is transport, not placement — and deliberately imprecise.
-    const fling = (t: RobotSpec['catalystType'], seed: number) => {
-      const setup = chainSetup(0, 'blue');
-      setup.spec = { ...DEFAULT_SPEC, catalystType: t, catalystMount: 'front', massLb: 34 };
-      const w = createChainWorld('match', seed, [setup]);
-      w.match.phase = 'teleop';
-      w.match.phaseTimeLeft = 120;
-      const rob = w.robots[0];
-      rob.pos = { x: -40, y: 0 };
-      rob.heading = 0; // catapult points at +x, far from any hook
-      for (const c of w.chain!.catalysts) {
-        c.carriedBy = null;
-        c.hook = null;
-        c.pos = { x: 500, y: 500 };
-        c.vel = { x: 0, y: 0 };
-        c.z = 0;
-        c.vz = 0;
-      }
-      const ring = w.chain!.catalysts[0];
-      ring.carriedBy = rob.id;
-      chainStep(w, SIM_DT, new Map([[rob.id, cmd({ fling: true })]])); // the CATAPULT button
-      const airborne = ring.z > 0; // it LEFT the ground — a real throw, not a teleport
-      let ticks = 0;
-      while ((ring.z > 0 || hyp(ring.vel.x, ring.vel.y) > 0.01) && ticks < 600) {
-        chainStep(w, SIM_DT, new Map([[rob.id, cmd({})]]));
-        ticks++;
-      }
-      return {
-        airborne,
-        ticks,
-        carried: ring.carriedBy === rob.id,
-        dist: hyp(ring.pos.x - rob.pos.x, ring.pos.y - rob.pos.y),
-        pos: { ...ring.pos },
-      };
-    };
-    const f1 = fling('launcher', 101);
-    check(
-      'catalyst: the catapult throws a carried ring FAR downfield (a real arc, not a teleport)',
-      f1.airborne && f1.ticks > 20 && f1.dist > 45,
-      `airborne=${f1.airborne} flightTicks=${f1.ticks} landed ${f1.dist.toFixed(0)}" away`,
-    );
-    // a plain CLAW has no catapult at all: the throw button does nothing, so it keeps the ring
-    // (dist stays ~7" for these because a CARRIED ring rides at the claw mouth — the point
-    // is that it is still carried, not that it is at the chassis centre)
-    check(
-      'catalyst: the throw button does nothing without a catapult (arm / rail turret keep the ring)',
-      fling('arm', 101).carried && !fling('arm', 101).airborne && fling('turret', 101).carried,
-      `arm carried=${fling('arm', 101).carried} turret carried=${fling('turret', 101).carried}`,
-    );
-    // ACCURACY DOES NOT MATTER: the same throw from the same pose lands somewhere different
-    // every time (speed variance + a lateral kick), so it can never be used as a placer
-    {
-      const spots = [201, 202, 203, 204, 205].map((sd) => fling('launcher', sd).pos);
-      const spread = Math.max(...spots.map((a) => Math.max(...spots.map((b) => hyp(a.x - b.x, a.y - b.y)))));
-      check(
-        'catalyst: the catapult is INACCURATE — repeated throws scatter their landing spot',
-        spread > 12,
-        `landing spread ${spread.toFixed(0)}" across 5 throws`,
-      );
-    }
-    // RANGE is a BUILD OPTION: a longer-range catapult really does throw further, and the
-    // slider is a DISTANCE (catapultSpeedFor solves for the speed), not a raw velocity.
-    const rangeOf = (range: number, seed = 555) => {
-      const setup = chainSetup(0, 'blue');
-      setup.spec = { ...DEFAULT_SPEC, catalystType: 'launcher', catapultRange: range, catapultYaw: 0, massLb: 36 };
-      const w = createChainWorld('match', seed, [setup]);
-      w.match.phase = 'teleop';
-      w.match.phaseTimeLeft = 120;
-      const rob = w.robots[0];
-      rob.pos = { x: -60, y: 0 };
-      rob.heading = 0;
-      for (const c of w.chain!.catalysts) {
-        c.carriedBy = null; c.hook = null; c.pos = { x: 500, y: 500 };
-        c.vel = { x: 0, y: 0 }; c.z = 0; c.vz = 0; c.flungBy = null; c.outOfPlay = false;
-      }
-      const ring = w.chain!.catalysts[0];
-      ring.carriedBy = rob.id;
-      chainStep(w, SIM_DT, new Map([[rob.id, cmd({ fling: true })]]));
-      let n = 0;
-      while ((ring.z > 0 || hyp(ring.vel.x, ring.vel.y) > 0.01) && n < 900) {
-        chainStep(w, SIM_DT, new Map([[rob.id, cmd({})]]));
-        n++;
-      }
-      return hyp(ring.pos.x - rob.pos.x, ring.pos.y - rob.pos.y);
-    };
-    // AVERAGE several throws — a single sample carries the deliberate ±40% speed roll, which
-    // is exactly the thing that must not be read as a calibration error
-    const meanRange = (range: number) => {
-      const seeds = [555, 556, 557, 558, 559, 560, 561, 562, 563];
-      return seeds.reduce((a, sd) => a + rangeOf(range, sd), 0) / seeds.length;
-    };
-    const shortR = meanRange(CHAIN_CATAPULT_RANGE_MIN);
-    const longR = meanRange(CHAIN_CATAPULT_RANGE_MAX);
-    // calibration is checked at ranges the FIELD can actually contain — a max-range throw
-    // is stopped by the perimeter net long before it would land, so it under-reads by design
-    const midRange = 110;
-    const midR = meanRange(midRange);
-    check(
-      'catapult: the RANGE slider really changes how far it throws',
-      longR > shortR * 1.6,
-      `${CHAIN_CATAPULT_RANGE_MIN}" build → ${shortR.toFixed(0)}"  ·  ${CHAIN_CATAPULT_RANGE_MAX}" build → ${longR.toFixed(0)}"`,
-    );
-    // the slider is calibrated: `catapultSpeedFor` inverts the throw, so the nominal build
-    // range should land near the actual distance (before the deliberate ±scatter)
-    // distances are measured from the robot CENTRE, so subtract the claw mouth the ring
-    // leaves from; what remains should sit near the nominal build range
-    const mouthOff = DEFAULT_SPEC.length / 2;
-    check(
-      'catapult: the range slider is a real distance, not a raw speed',
-      Math.abs(shortR - mouthOff - CHAIN_CATAPULT_RANGE_MIN) < CHAIN_CATAPULT_RANGE_MIN * 0.3 &&
-        Math.abs(midR - mouthOff - midRange) < midRange * 0.3,
-      `${CHAIN_CATAPULT_RANGE_MIN}"→${(shortR - mouthOff).toFixed(0)}"  ${midRange}"→${(midR - mouthOff).toFixed(0)}" (mean of 9)`,
-    );
-    // a maxed catapult genuinely crosses most of the field — that is the point of it
-    check(
-      'catapult: a max-range build throws most of the way across the field',
-      longR > 100,
-      `${(longR).toFixed(0)}" on a ${CHAIN_HALF_X * 2}" field`,
-    );
-    // buying range COSTS: heavier, and slower to re-cock
-    check(
-      'catapult: a longer-range build is heavier and re-cocks slower',
-      catapultMassFor(CHAIN_CATAPULT_RANGE_MAX) > catapultMassFor(CHAIN_CATAPULT_RANGE_MIN) &&
-        catapultCycleFor(CHAIN_CATAPULT_RANGE_MAX) > catapultCycleFor(CHAIN_CATAPULT_RANGE_MIN) &&
-        catapultMassFor(CHAIN_CATAPULT_RANGE_MAX) <= 1.25,
-      `+${catapultMassFor(CHAIN_CATAPULT_RANGE_MAX).toFixed(2)} lb, ${catapultCycleFor(CHAIN_CATAPULT_RANGE_MIN).toFixed(2)}→${catapultCycleFor(CHAIN_CATAPULT_RANGE_MAX).toFixed(2)} s`,
-    );
-
-    // YAW is a BUILD OPTION and the catapult is NOT turreted: it throws along chassis
-    // heading + the built yaw, so a 90° mount throws off the side of the robot.
-    {
-      const throwDir = (yawDeg: number) => {
-        const setup = chainSetup(0, 'blue');
-        setup.spec = { ...DEFAULT_SPEC, catalystType: 'launcher', catapultRange: 70, catapultYaw: yawDeg, massLb: 36 };
-        const w = createChainWorld('match', 556, [setup]);
-        w.match.phase = 'teleop';
-        w.match.phaseTimeLeft = 120;
-        const rob = w.robots[0];
-        rob.pos = { x: 0, y: 0 };
-        rob.heading = 0;
-        for (const c of w.chain!.catalysts) {
-          c.carriedBy = null; c.hook = null; c.pos = { x: 500, y: 500 };
-          c.vel = { x: 0, y: 0 }; c.z = 0; c.vz = 0; c.flungBy = null; c.outOfPlay = false;
-        }
-        const ring = w.chain!.catalysts[0];
-        ring.carriedBy = rob.id;
-        chainStep(w, SIM_DT, new Map([[rob.id, cmd({ fling: true })]]));
-        return datan2(ring.vel.y, ring.vel.x); // the launch direction
-      };
-      const fwd = throwDir(0);
-      const left = throwDir(90);
-      const back = throwDir(180);
-      const near = (a: number, b: number) => Math.abs(wrapAngle(a - b)) < 0.35; // scatter kick
-      check(
-        'catapult: the YAW slider aims it (fixed mount — 0° forward, 90° left, 180° back)',
-        near(fwd, 0) && near(left, Math.PI / 2) && near(back, Math.PI),
-        `0°→${fwd.toFixed(2)} 90°→${left.toFixed(2)} 180°→${back.toFixed(2)} rad`,
-      );
-      // and it is NOT turreted: turning the chassis turns the throw with it
-      const setup = chainSetup(0, 'blue');
-      setup.spec = { ...DEFAULT_SPEC, catalystType: 'launcher', catapultRange: 70, catapultYaw: 0, massLb: 36 };
-      const w = createChainWorld('match', 557, [setup]);
-      w.match.phase = 'teleop';
-      w.match.phaseTimeLeft = 120;
-      const rob = w.robots[0];
-      rob.pos = { x: 0, y: 0 };
-      rob.heading = Math.PI / 2; // chassis turned 90°
-      for (const c of w.chain!.catalysts) {
-        c.carriedBy = null; c.hook = null; c.pos = { x: 500, y: 500 };
-        c.vel = { x: 0, y: 0 }; c.z = 0; c.vz = 0; c.flungBy = null; c.outOfPlay = false;
-      }
-      const ring = w.chain!.catalysts[0];
-      ring.carriedBy = rob.id;
-      chainStep(w, SIM_DT, new Map([[rob.id, cmd({ fling: true })]]));
-      check(
-        'catapult: it is NOT turreted — the throw follows the chassis heading',
-        Math.abs(wrapAngle(datan2(ring.vel.y, ring.vel.x) - Math.PI / 2)) < 0.35,
-      );
-    }
-
-    // A throw that stays BELOW the wall top bounces back in and is contained.
-    check(
-      'catalyst: a contained throw stays inside the field walls',
-      [301, 302, 303].every((sd) => {
-        const p = fling('launcher', sd).pos;
-        return Math.abs(p.x) <= CHAIN_HALF_X && Math.abs(p.y) <= CHAIN_HALF_Y;
-      }),
-    );
-
-    // NETTING: the field is walled low and NETTED above, so nothing ever leaves play. Throw
-    // a long-range catapult straight at a wall from close range — on a high arc, at a flat
-    // one, and hard into a corner — and the ring must always end up back inside.
-    {
-      const atWall = (yawDeg: number, standoff: number, seed: number) => {
-        const setup = chainSetup(0, 'blue');
-        setup.spec = { ...DEFAULT_SPEC, catalystType: 'launcher', catapultRange: 120, catapultYaw: yawDeg, massLb: 36 };
-        const w = createChainWorld('match', seed, [setup]);
-        w.match.phase = 'teleop';
-        w.match.phaseTimeLeft = 120;
-        const rob = w.robots[0];
-        rob.pos = { x: CHAIN_HALF_X - standoff, y: CHAIN_HALF_Y - standoff };
-        rob.heading = 0;
-        for (const c of w.chain!.catalysts) {
-          c.carriedBy = null; c.hook = null; c.pos = { x: 0, y: 0 };
-          c.vel = { x: 0, y: 0 }; c.z = 0; c.vz = 0;
-        }
-        const ring = w.chain!.catalysts[0];
-        ring.carriedBy = rob.id;
-        chainStep(w, SIM_DT, new Map([[rob.id, cmd({ fling: true })]]));
-        let n = 0;
-        while ((ring.z > 0 || hyp(ring.vel.x, ring.vel.y) > 0.01) && n < 900) {
-          chainStep(w, SIM_DT, new Map([[rob.id, cmd({})]]));
-          n++;
-        }
-        return ring.pos;
-      };
-      const cases: [number, number, number][] = [
-        [0, 10, 701], [0, 30, 702], [45, 8, 703], [90, 12, 704], [30, 20, 705],
-      ];
-      const inside = cases.map(([y, d, sd]) => atWall(y, d, sd))
-        .every((p) => Math.abs(p.x) <= CHAIN_HALF_X && Math.abs(p.y) <= CHAIN_HALF_Y);
-      check('catalyst: the netting keeps every throw in play — nothing can leave the field', inside);
-
-      // the NET is slacker than the wall: a ring that hits it high rebounds LESS than one
-      // that hits the rigid wall low, so a wild high throw dies against the perimeter
-      check(
-        'catalyst: netting rebounds less than the rigid wall (slack absorbs the energy)',
-        CHAIN_NET_RESTITUTION < CHAIN_WALL_RESTITUTION && CHAIN_NET_VZ_KEEP < 1,
-        `net ${CHAIN_NET_RESTITUTION} vs wall ${CHAIN_WALL_RESTITUTION}`,
-      );
-      // and a ring is never removed from play — all four are always grabbable somewhere
-      const setup = chainSetup(0, 'blue');
-      setup.spec = { ...DEFAULT_SPEC, catalystType: 'launcher', catapultRange: 120, massLb: 36 };
-      const w = createChainWorld('match', 706, [setup]);
-      check(
-        'catalyst: all four rings stay in play (no out-of-bounds removal)',
-        w.chain!.catalysts.length === 4,
-        `${w.chain!.catalysts.length} rings`,
-      );
-    }
-
-    // A ring that ends up ON a robot slides off instead of perching on the chassis.
-    {
-      const setup = chainSetup(0, 'blue');
-      setup.spec = { ...DEFAULT_SPEC, catalystType: 'arm', massLb: 34 };
-      const w = createChainWorld('match', 910, [setup]);
-      w.match.phase = 'teleop';
-      w.match.phaseTimeLeft = 120;
-      const rob = w.robots[0];
-      rob.pos = { x: 0, y: 0 };
-      rob.heading = 0;
-      for (const c of w.chain!.catalysts) {
-        c.carriedBy = null;
-        c.hook = null;
-        c.pos = { x: 500, y: 500 };
-        c.vel = { x: 0, y: 0 };
-        c.z = 0;
-        c.vz = 0;
-      }
-      const ring = w.chain!.catalysts[0];
-      ring.pos = { x: 0, y: 0 }; // dead centre of the chassis
-      let moved = false;
-      for (let i = 0; i < 90; i++) {
-        chainStep(w, SIM_DT, new Map([[rob.id, cmd({})]]));
-        if (hyp(ring.vel.x, ring.vel.y) > 0.01) moved = true;
-      }
-      const e = robotExtents(rob);
-      const rel = rot({ x: ring.pos.x - rob.pos.x, y: ring.pos.y - rob.pos.y }, -rob.heading);
-      const clear = Math.abs(rel.x) > e.front || Math.abs(rel.y) > e.half;
-      const e0 = robotExtents(rob);
-      const outBy = Math.max(Math.abs(rel.x) - e0.front, Math.abs(rel.y) - e0.half);
-      check(
-        'catalyst: a ring under a robot SLIDES off the chassis instead of riding on it',
-        moved && clear && hyp(ring.vel.x, ring.vel.y) < 0.02,
-        `slid=${moved} clear=${clear} restPos=(${ring.pos.x.toFixed(1)},${ring.pos.y.toFixed(1)})`,
-      );
-      // ...and it is a NUDGE, not a launch: it settles just clear of the frame, not metres away
-      check(
-        'catalyst: the eviction is a gentle nudge, not a bounce across the field',
-        outBy < 10,
-        `settled ${outBy.toFixed(1)}" past the frame`,
-      );
-    }
-
-    // FACING: arm/launcher work through a CONE, the rail turret is omnidirectional. Same
-    // ring, same distance, placed off the robot's SIDE instead of its front.
-    const grabsBeside = (t: RobotSpec['catalystType']) => {
-      const { w, rob, ring } = mk(t);
-      // beside the MOUTH (which sits at the front edge), inside the turret's reach but 90°
-      // off the front normal — so distance passes and only the CONE decides
-      ring.pos = { x: DEFAULT_SPEC.length / 2, y: 6 };
-      press(w, rob);
-      return ring.carriedBy === rob.id;
-    };
-    check(
-      'catalyst: the rail turret reaches sideways; the arm and catapult must face it',
-      grabsBeside('turret') && !grabsBeside('arm') && !grabsBeside('launcher'),
-      `turret ${grabsBeside('turret')} arm ${grabsBeside('arm')} launcher ${grabsBeside('launcher')}`,
-    );
-
-    // MOUNT: bolting the SAME mechanism to the back flips which side it can work from.
-    check(
-      'catalyst: the MOUNT moves the reach — a back-mounted arm grabs behind, not ahead',
-      (() => {
-        const behind = mk('arm', 'back');
-        behind.ring.pos = { x: -12, y: 0 };
-        press(behind.w, behind.rob);
-        const gotBehind = behind.ring.carriedBy === behind.rob.id;
-        const ahead = mk('arm', 'back');
-        ahead.ring.pos = { x: 12, y: 0 };
-        press(ahead.w, ahead.rob);
-        return gotBehind && ahead.ring.carriedBy === null;
-      })(),
-    );
-
-    // CYCLE TIME: the reach/range specialists pay for it in rate. Count how many actions
-    // land in a fixed window of alternating press/release.
-    const actionsIn = (t: RobotSpec['catalystType'], seconds: number) => {
-      const { w, rob, ring } = mk(t);
-      ring.pos = { x: 11, y: 0 }; // just past the front mouth — in reach of all three
-      let n = 0;
-      const ticks = Math.round(seconds / SIM_DT);
-      for (let i = 0; i < ticks; i++) {
-        const carriedBefore = ring.carriedBy;
-        if (i % 2 === 0) press(w, rob);
-        else release(w, rob);
-        if (ring.carriedBy !== carriedBefore) n++;
-        // keep it grabbable: drop it back at the robot so the next press can re-grab
-        if (ring.carriedBy === null) ring.pos = { x: rob.pos.x + 11, y: rob.pos.y };
-      }
-      return n;
-    };
-    // 12 s, not 4: the cycles are close enough now (0.41 / 0.68 / 0.75) that a short window
-    // rounds two of them to the same action count and the check stops measuring anything.
-    const nTurret = actionsIn('turret', 12);
-    const nArm = actionsIn('arm', 12);
-    const nLauncher = actionsIn('launcher', 12);
-    check(
-      'catalyst: cycle rate turret > arm > catapult (reach and range cost tempo)',
-      nTurret > nArm && nArm > nLauncher,
-      `turret ${nTurret} arm ${nArm} launcher ${nLauncher} actions / 12s`,
-    );
-
-    // WEIGHT: ordered arm < launcher < turret, and ALL modest in absolute terms — these
-    // are claws and linkages, not drivetrains (the user's explicit guidance).
-    check(
-      'catalyst: weight order arm < catapult < turret, and every delta stays small',
-      CHAIN_CATALYSTS.arm.massLb < CHAIN_CATALYSTS.launcher.massLb &&
-        CHAIN_CATALYSTS.launcher.massLb < CHAIN_CATALYSTS.turret.massLb &&
-        CHAIN_CATALYSTS.turret.massLb <= 3,
-      `${CHAIN_CATALYSTS.arm.massLb} / ${CHAIN_CATALYSTS.launcher.massLb} / ${CHAIN_CATALYSTS.turret.massLb} lb`,
-    );
-    // and it reaches the actual mass floor, differentially (arm is the baseline)
-    // Compared at the catapult's MINIMUM range, so this measures the MECHANISMS themselves;
-    // the catapult's range build then stacks on top (checked separately below).
-    const floorFor = (t: RobotSpec['catalystType']) =>
-      coerceSpec(
-        { ...DEFAULT_SPEC, catalystType: t, catapultRange: CHAIN_CATAPULT_RANGE_MIN, massLb: 1 },
-        undefined,
-        'chain',
-      ).massLb;
-    check(
-      'catalyst: the heavier mechanisms really raise the chassis mass floor',
-      floorFor('turret') > floorFor('launcher') && floorFor('launcher') > floorFor('arm'),
-      `arm ${floorFor('arm')} launcher ${floorFor('launcher')} turret ${floorFor('turret')} lb`,
-    );
-    // a long-range catapult build is a big machine — heavy enough to pass the rail turret,
-    // which is the right relationship (you are buying a bigger throwing mechanism)
-    const heavyCata = coerceSpec(
-      { ...DEFAULT_SPEC, catalystType: 'launcher', catapultRange: CHAIN_CATAPULT_RANGE_MAX, massLb: 1 },
-      undefined,
-      'chain',
-    ).massLb;
-    check(
-      'catalyst: a max-range catapult outweighs even the rail turret',
-      heavyCata > floorFor('turret'),
-      `max-range launcher ${heavyCata} lb vs turret ${floorFor('turret')} lb`,
-    );
-
-    // the HUD prompt must agree with the action — a prompt that offers something the
-    // button then refuses is worse than no prompt
-    check(
-      'catalyst: the HUD prompt uses the same reach as the action (no phantom offers)',
-      (() => {
-        for (const t of CHAIN_CATALYST_TYPES) {
-          for (const d of [5, 9, 13, 17, 24]) {
-            const { w, rob, ring } = mk(t);
-            ring.pos = { x: d, y: 0 };
-            const offered = chainCatalystPrompt(w.chain!, rob)?.action === 'pickup';
-            press(w, rob);
-            if (offered !== (ring.carriedBy === rob.id)) return false;
-          }
-        }
-        return true;
-      })(),
-    );
-
-    // coerceSpec owns both fields (enum-checked, defaulted)
-    const junk = coerceSpec({ ...DEFAULT_SPEC, catalystType: 'grabber', catalystMount: 'up' }, undefined, 'chain');
-    check(
-      'catalyst: a bogus type/mount coerces to the default',
-      junk.catalystType === CHAIN_DEFAULT_CATALYST && junk.catalystMount === 'front',
-      `${junk.catalystType}/${junk.catalystMount}`,
-    );
-
-    // ---- CORNER mounts: the claw reaches along its own DIAGONAL, not down a side ----
-    // A back-right claw must work behind-and-right and refuse ahead-and-left. Both probes
-    // sit the SAME distance from the robot centre, so this can only pass on direction.
-    {
-      const dx = DEFAULT_SPEC.length / 2 + 2;
-      const dy = DEFAULT_SPEC.width / 2 + 2;
-      const cornerGrab = (x: number, y: number) => {
-        const { w, rob, ring } = mk('arm', 'backright');
-        ring.pos = { x, y };
-        press(w, rob);
-        return ring.carriedBy === rob.id;
-      };
-      const behindRight = cornerGrab(-dx, -dy);
-      const aheadLeft = cornerGrab(dx, dy);
-      check(
-        'catalyst: a CORNER mount reaches off its own diagonal and not the opposite one',
-        behindRight && !aheadLeft,
-        `back-right=${behindRight} front-left=${aheadLeft}`,
-      );
-    }
-
-    // ---- FRONTBACK swing: one arm on a pivot, so BOTH ends work ---------------------
-    // The whole point of the swing is a second cone. A plain FRONT mount is the control:
-    // same robot, same ring positions, and it must refuse the one behind it.
-    {
-      const behind = { x: -DEFAULT_SPEC.length / 2 - 3, y: 0 };
-      const ahead = { x: DEFAULT_SPEC.length / 2 + 3, y: 0 };
-      const grab = (mount: RobotSpec['catalystMount'], at: { x: number; y: number }) => {
-        const { w, rob, ring } = mk('arm', mount);
-        ring.pos = { ...at };
-        press(w, rob);
-        return ring.carriedBy === rob.id;
-      };
-      const swingAhead = grab('frontback', ahead);
-      const swingBehind = grab('frontback', behind);
-      const frontAhead = grab('front', ahead);
-      const frontBehind = grab('front', behind);
-      check(
-        'catalyst: the FRONTBACK swing works BOTH ends where a fixed front mount works one',
-        swingAhead && swingBehind && frontAhead && !frontBehind,
-        `swing f=${swingAhead} b=${swingBehind} | fixed-front f=${frontAhead} b=${frontBehind}`,
-      );
-    }
-  }
-
-  // ---- RAIL-TURRET CLAW tracks what it would ACTUALLY act on ------------------------
-  // Two rewrites' worth of history here, both from the same mistake — the tracker not
-  // matching `catalystAction`. It first tracked hooks only, so a claw stared across the
-  // field while a ring sat at its feet. It then tracked the nearest of EVERYTHING at any
-  // distance, which is what made a rail carriage look broken in a match: it offered empty
-  // hooks to an empty claw, ignored seated rings, and pinned itself to an end stop chasing
-  // a hook thirty inches away. The target is now the job it is about to do.
-  {
-    const w = createChainWorld('match', 9, [chainSetup(0, 'blue')]);
-    w.match.phase = 'teleop';
-    w.match.phaseTimeLeft = 120;
-    const rob = w.robots[0];
-    rob.pos = { x: 0, y: 0 };
-    rob.heading = 0;
-    for (const c of w.chain!.catalysts) {
-      c.carriedBy = null;
-      c.hook = null;
-      c.pos = { x: 500, y: 500 }; // park them all far away
-    }
-    const near = (t: { x: number; y: number } | null, p: { x: number; y: number }) =>
-      !!t && Math.abs(t.x - p.x) < 0.01 && Math.abs(t.y - p.y) < 0.01;
-
-    // NOTHING nearby -> nothing tracked. A hook across the field is not work, and treating
-    // it as work is what parked the carriage against an end stop for the whole match.
-    check(
-      'catalyst track: a far-away hook is not a target for an idle claw',
-      catalystTrackTarget(rob, w) === null,
-      JSON.stringify(catalystTrackTarget(rob, w)),
-    );
-
-    // a ring at its feet is
-    const ring = w.chain!.catalysts[0];
-    ring.pos = { x: 12, y: 3 };
-    check(
-      'catalyst track: a LOOSE ring within working range is the target',
-      near(catalystTrackTarget(rob, w), ring.pos),
-      JSON.stringify(catalystTrackTarget(rob, w)),
-    );
-
-    // ...but a CARRIED ring is not: it is already in the claw (distance ~0), so tracking it
-    // would lock the mechanism pointing at itself
-    ring.carriedBy = rob.id;
-    check(
-      'catalyst track: a CARRIED ring is never the target',
-      !near(catalystTrackTarget(rob, w), ring.pos),
-      JSON.stringify(catalystTrackTarget(rob, w)),
-    );
-
-    // a ring SEATED on a hook is a legal grab (de-score), so an empty claw within range
-    // tracks it — at the HOOK, which is where the claw has to reach
-    ring.carriedBy = null;
-    const seat = hookPos('blue', 0);
-    ring.hook = { alliance: 'blue', index: 0 };
-    rob.pos = { x: seat.x - 6, y: seat.y - 8 };
-    check(
-      'catalyst track: a SEATED ring in range is tracked at its hook',
-      near(catalystTrackTarget(rob, w), seat),
-      JSON.stringify(catalystTrackTarget(rob, w)),
-    );
-  }
-
-  // ---- TURRET POSITION: shooterMount is where it is BOLTED, so it moves the shot -----
-  // A turret aims itself, so its mount is not a facing — it is the point the Particle is
-  // born at. Fire the same robot from the same pose with the turret at three positions and
-  // the birth point must follow the mount.
-  {
-    const born = (pos: RobotSpec['shooterMount']) => {
-      const setup = chainSetup(0, 'blue');
-      setup.spec = { ...DEFAULT_SPEC, scoreMode: 'turret', shooterMount: pos, massLb: 34 };
-      const w = createChainWorld('match', 3, [setup]);
-      w.match.phase = 'teleop';
-      w.match.phaseTimeLeft = 120;
-      const rob = w.robots[0];
-      rob.pos = { x: 0, y: 0 };
-      rob.heading = 0; // +x forward, so a BACK mount sits at negative local x
-      rob.hopper = ['green'];
-      rob.fireReadyAt = 0;
-      const before = new Set(w.balls.map((b) => b.id));
-      chainStep(w, SIM_DT, new Map([[rob.id, cmd({ fire: true })]]));
-      const shot = w.balls.find((b) => !before.has(b.id));
-      return shot ? { x: shot.pos.x, y: shot.pos.y } : null;
-    };
-    const mid = born('center');
-    const back = born('back');
-    const bl = born('backleft');
-    // The birth point must move by EXACTLY the mount's own offset, so this asserts against
-    // `turretLocal` — the shared helper the sprite also draws at — rather than a hand-picked
-    // fraction. The residual tolerance is the barrel-tip term, which points at the goal and so
-    // differs slightly between origins.
-    const at = (pos: RobotSpec['shooterMount']) => turretLocal({ ...DEFAULT_SPEC, shooterMount: pos });
-    const near = (a: number, b: number) => Math.abs(a - b) < 2;
-    const dBack = at('back');
-    const dBL = at('backleft');
-    check(
-      'chain turret: a BACK mount launches from behind the chassis centre, by its mount offset',
-      !!mid && !!back && near(back.x - mid.x, dBack.x) && back.x < mid.x - 2,
-      `delta ${(back!.x - mid!.x).toFixed(2)} vs turretLocal ${dBack.x.toFixed(2)}`,
-    );
-    check(
-      'chain turret: a CORNER mount launches from that corner (offset on BOTH axes)',
-      !!mid && !!bl && near(bl.x - mid.x, dBL.x) && near(bl.y - mid.y, dBL.y) && bl.y > mid.y + 2,
-      `delta ${(bl!.x - mid!.x).toFixed(2)},${(bl!.y - mid!.y).toFixed(2)} vs turretLocal ${dBL.x.toFixed(2)},${dBL.y.toFixed(2)}`,
-    );
-
-    // A TURRETLESS launcher fires along a LINE spanning a side, so a corner/centre is not a
-    // build it can have — coerceSpec folds it to the nearest edge at the one chokepoint.
-    const fold = (pos: string, mode: RobotSpec['scoreMode']) =>
-      coerceSpec({ ...DEFAULT_SPEC, scoreMode: mode, shooterMount: pos }, undefined, 'chain').shooterMount;
-    check(
-      'chain shooter: a turretless launcher folds a corner/centre mount to an edge',
-      fold('backleft', 'drum') === 'back' &&
-        fold('frontright', 'dumper') === 'front' &&
-        fold('center', 'drum') === 'front',
-      `drum backleft=${fold('backleft', 'drum')} dumper frontright=${fold('frontright', 'dumper')} drum center=${fold('center', 'drum')}`,
-    );
-    // NOTHING MAY HANG OFF THE CHASSIS. A mounted turret's ring has to sit fully on the frame
-    // — swept over every position AND both size bounds, because the failure was position- and
-    // size-dependent: pulling inboard by r along a CORNER's diagonal clears each rail by only
-    // r/sqrt2, so the ring overhung both by ~0.29r (caught on a real preset, KITSUNE).
-    {
-      let worst = 0;
-      let worstAt = '';
-      for (const pos of CHAIN_TURRET_POSITIONS) {
-        for (const [length, width] of [[CHAIN_MIN_LENGTH, 10], [CHAIN_MAX_LENGTH, 18], [12, 17], [15, 11]]) {
-          const spec = { ...DEFAULT_SPEC, length, width, shooterMount: pos } as RobotSpec;
-          const t = turretLocal(spec);
-          const r = turretRadius(spec);
-          const over = Math.max(
-            Math.abs(t.x) + r - length / 2,
-            Math.abs(t.y) + r - width / 2,
-          );
-          if (over > worst) { worst = over; worstAt = `${pos} @${length}x${width}`; }
-        }
-      }
-      check(
-        'chain turret: the ring sits fully ON the chassis at every position and size',
-        worst <= 0.01,
-        worst > 0.01 ? `overhangs ${worst.toFixed(2)}" at ${worstAt}` : 'no overhang',
-      );
-    }
-    check(
-      'chain shooter: a TURRET keeps any of the nine positions',
-      fold('backleft', 'turret') === 'backleft' &&
-        fold('center', 'twinturret') === 'center' &&
-        fold('frontright', 'turret') === 'frontright',
-      `${fold('backleft', 'turret')} / ${fold('center', 'twinturret')} / ${fold('frontright', 'turret')}`,
-    );
-  }
-
-  // catalyst BUTTON: pick up a nearby ring, then seat it on a hook (edge-triggered)
-  {
-    const w = createChainWorld('match', 5, [chainSetup(0, 'blue')]);
-    w.match.phase = 'teleop';
-    w.match.phaseTimeLeft = 120;
-    const rob = w.robots[0];
-    const free = w.chain!.catalysts.find((c) => c.hook === null)!;
-    // the mechanism reaches out its MOUNTED EDGE now, so put the ring in front of the claw
-    // rather than an arbitrary +x offset from the chassis centre
-    rob.heading = 0;
-    free.pos = { x: rob.pos.x + 10, y: rob.pos.y };
-    free.carriedBy = null;
-    const one = (c: RobotCommand): void => chainStep(w, SIM_DT, new Map([[rob.id, c]]));
-    one(cmd({ catalyst: true })); // press → pick up
-    check('chain: catalyst button picks up a nearby ring', w.chain!.catalysts.some((c) => c.carriedBy === rob.id));
-    one(cmd({})); // release
-    // the mechanism now has a CYCLE time (an arm has to extend and retract), so a second
-    // action a few ticks later is correctly refused — wait it out before seating.
-    for (let i = 0; i < 60; i++) one(cmd({}));
-    const hk = hookPos('blue', 0);
-    rob.pos = { x: hk.x - 12, y: hk.y };
-    rob.vel = { x: 0, y: 0 };
-    // the default mechanism is the CLAW ARM, which reaches through a cone out its mounted
-    // edge — so it has to be POINTED at the hook. (A rail turret would not care; that is
-    // exactly what you buy with it.) Facing was irrelevant under the old centre-radius model.
-    rob.heading = 0; // front mount, hook is straight ahead at +x
-    one(cmd({ catalyst: true })); // press again → seat on the hook
-    check('chain: catalyst button seats a carried ring on a hook', w.chain!.catalysts.some((c) => c.hook?.alliance === 'blue'));
-  }
-
-  // PLACE ON THE OPPONENT'S GOAL: a blue robot carrying a ring, next to a RED hook, can seat it there
-  {
-    const w = createChainWorld('match', 7, [chainSetup(0, 'blue')]);
-    w.match.phase = 'teleop';
-    w.match.phaseTimeLeft = 120;
-    const rob = w.robots[0];
-    const ring = w.chain!.catalysts[0];
-    ring.hook = null;
-    ring.carriedBy = rob.id; // carrying
-    const redHook = hookPos('red', 0);
-    rob.pos = { x: redHook.x + 6, y: redHook.y }; // next to the RED (opponent) hook
-    rob.vel = { x: 0, y: 0 };
-    chainStep(w, SIM_DT, new Map([[rob.id, cmd({ catalyst: true })]]));
-    check('chain: a ring can be placed on the OPPONENT goal', w.chain!.catalysts[0].hook?.alliance === 'red');
-  }
-
-  // RING ACTION PROMPT: chainCatalystPrompt reports pickup/place availability for the HUD hint
-  {
-    const w = createChainWorld('match', 6, [chainSetup(0, 'blue')]);
-    w.match.phase = 'teleop';
-    w.match.phaseTimeLeft = 120;
-    const rob = w.robots[0];
-    const free = w.chain!.catalysts.find((c) => c.hook === null)!;
-    free.pos = { x: 0, y: 0 };
-    free.carriedBy = null;
-    // far from any ring → no prompt
-    rob.pos = { x: 60, y: 60 };
-    const farNull = chainCatalystPrompt(w.chain!, rob) === null;
-    // next to the free ring, claw pointed at it → pickup
-    rob.pos = { x: -10, y: 0 };
-    rob.heading = 0;
-    const canPick = chainCatalystPrompt(w.chain!, rob)?.action === 'pickup';
-    // carrying, facing an empty own hook → place
-    free.carriedBy = rob.id;
-    const hk = hookPos('blue', 0);
-    rob.pos = { x: hk.x - 12, y: hk.y };
-    rob.heading = 0;
-    const canPlace = chainCatalystPrompt(w.chain!, rob)?.action === 'place';
-    check('chain ring prompt: reports pickup/place availability (and null when out of range)', farNull && canPick && canPlace, `far=${farNull} pick=${canPick} place=${canPlace}`);
-  }
-
-  // take rings OUT of a goal — your OWN and the OPPONENT's (de-score)
-  {
-    const w = createChainWorld('match', 8, [chainSetup(0, 'blue')]);
-    w.match.phase = 'teleop';
-    w.match.phaseTimeLeft = 120;
-    const rob = w.robots[0]; // blue
-    const cat = w.chain!.catalysts[0];
-    cat.carriedBy = null;
-    // own goal: seat on a blue hook, drive to it, press → removed + carried
-    cat.hook = { alliance: 'blue', index: 0 };
-    const bh = hookPos('blue', 0);
-    rob.pos = { x: bh.x - 12, y: bh.y };
-    rob.heading = 0; // claw pointed at the hook (see the mechanism reach model)
-    rob.vel = { x: 0, y: 0 };
-    chainStep(w, SIM_DT, new Map([[rob.id, cmd({ catalyst: true })]]));
-    check('chain: take a ring OUT of your own goal', cat.hook === null && cat.carriedBy === rob.id);
-  }
-  {
-    const w = createChainWorld('match', 9, [chainSetup(0, 'blue')]);
-    w.match.phase = 'teleop';
-    w.match.phaseTimeLeft = 120;
-    const rob = w.robots[0]; // blue robot at the RED (opponent) goal
-    const cat = w.chain!.catalysts[0];
-    cat.carriedBy = null;
-    cat.hook = { alliance: 'red', index: 0 };
-    const rh = hookPos('red', 0);
-    rob.pos = { x: rh.x + 6, y: rh.y };
-    rob.vel = { x: 0, y: 0 };
-    chainStep(w, SIM_DT, new Map([[rob.id, cmd({ catalyst: true })]]));
-    check(
-      'chain: take a ring OUT of the opponent goal (de-score)',
-      cat.hook === null && cat.carriedBy === rob.id && accelMultiplier(w.chain!, 'red') === 1,
-    );
-  }
-
-  // ── PENALTIES (G05 endgame ascend / G06 auto section) ──
-  // G06: in AUTO, contacting an opponent that is COMPLETELY in its own section → MAJOR
-  // on the aggressor. Blue sits fully in its half (x>0, outside the particle diamond);
-  // red touches it → foul RED.
-  {
-    const w = createChainWorld('match', 20, [chainSetup(0, 'blue'), chainSetup(1, 'red')]);
-    w.match.phase = 'auto';
-    w.match.phaseTimeLeft = 20;
-    const blue = w.robots[0];
-    const red = w.robots[1];
-    blue.heading = 0; blue.pos = { x: 45, y: 0 }; blue.vel = { x: 0, y: 0 };
-    red.heading = 0; red.pos = { x: 30, y: 0 }; red.vel = { x: 0, y: 0 };
-    chainStep(w, SIM_DT, new Map());
-    check('chain penalty G06: contacting a section-protected opponent in auto → MAJOR on aggressor',
-      w.match.fouls.red.major === 1 && w.match.fouls.blue.major === 0,
-      `red=${w.match.fouls.red.major} blue=${w.match.fouls.blue.major}`);
-    check('chain penalty G06: victim (blue) gets the foul points', w.match.scores.blue.foulPoints === PTS_FOUL_MAJOR);
-    // edge-triggered: held contact does NOT re-award on the next tick
-    chainStep(w, SIM_DT, new Map());
-    check('chain penalty: EDGE-triggered (held contact fires once)', w.match.fouls.red.major === 1);
-  }
-  // G06 does NOT fire outside auto/teleop (e.g. pre) — same geometry, no foul
-  {
-    const w = createChainWorld('match', 21, [chainSetup(0, 'blue'), chainSetup(1, 'red')]);
-    w.match.phase = 'pre';
-    const blue = w.robots[0]; const red = w.robots[1];
-    blue.heading = 0; blue.pos = { x: 45, y: 0 }; blue.vel = { x: 0, y: 0 };
-    red.heading = 0; red.pos = { x: 30, y: 0 }; red.vel = { x: 0, y: 0 };
-    chainStep(w, SIM_DT, new Map());
-    check('chain penalty: no fouls during pre-match', w.match.fouls.red.major === 0);
-  }
-  // G05: in END GAME, contacting an ASCENDING opponent → MAJOR on the aggressor.
-  {
-    const w = createChainWorld('match', 22, [chainSetup(0, 'blue'), chainSetup(1, 'red')]);
-    w.match.phase = 'teleop';
-    w.match.phaseTimeLeft = 10; // within the 20 s end game
-    const blue = w.robots[0]; const red = w.robots[1];
-    blue.heading = 0; blue.pos = { x: 0, y: 0 }; blue.vel = { x: 0, y: 0 };
-    red.heading = 0; red.pos = { x: 15, y: 0 }; red.vel = { x: 0, y: 0 };
-    w.chain!.endgame[blue.id] = 'ascended'; // read last-tick by the penalty pass
-    chainStep(w, SIM_DT, new Map());
-    check('chain penalty G05: contacting an ascending opponent in endgame → MAJOR on aggressor',
-      w.match.fouls.red.major === 1, `red=${w.match.fouls.red.major}`);
-  }
-  // foul points fold into the CR alliance TOTAL (particles + endgame + fouls)
-  {
-    const w = createChainWorld('match', 24, [chainSetup(0, 'blue'), chainSetup(1, 'red')]);
-    w.match.phase = 'auto';
-    w.match.phaseTimeLeft = 20;
-    const blue = w.robots[0]; const red = w.robots[1];
-    blue.heading = 0; blue.pos = { x: 45, y: 0 }; blue.vel = { x: 0, y: 0 };
-    red.heading = 0; red.pos = { x: 30, y: 0 }; red.vel = { x: 0, y: 0 };
-    chainStep(w, SIM_DT, new Map());
-    check('chain penalty: foul points fold into the alliance total', w.match.scores.blue.total === PTS_FOUL_MAJOR);
-  }
-
-// ---- chain room: a server Room configured for Chain Reaction runs its step + advances to
-// 'post' without throwing, and its matchStart/outcome advertise game:'chain' -------------
-{
-  const msgs: ServerMsg[] = [];
-  let crOutcomeGame: string | undefined = 'unset';
-  const crRoom = new Room('smoke-chain', () => {}, { kind: 'versus', game: 'chain' }, (o) => {
-    crOutcomeGame = o.game;
-  });
-  const crClient: Client = {
-    id: 'cc1',
-    send: (m: ServerMsg) => msgs.push(m),
-    player: {
-      clientId: 'cc1',
-      name: 'CR',
-      teamName: 'T',
-      teamNumber: 1,
-      alliance: 'blue',
-      startIndex: 0,
-      ready: true,
-      spec: { ...DEFAULT_SPEC },
-      assists: { ...DEFAULT_ASSISTS },
-    },
-    connected: true,
-    disconnectAt: 0,
-  };
-  crRoom.add(crClient);
-  let threw = false;
-  try {
-    crRoom.onMessage('cc1', { t: 'start' });
-    crRoom.advanceForTest(maxMatchTicks() + 5);
-  } catch {
-    threw = true;
-  }
-  const crStart = msgs.find((m) => m.t === 'matchStart') as Extract<ServerMsg, { t: 'matchStart' }> | undefined;
-  check('chain room: starts + advances to post without throwing', !threw);
-  check('chain room: matchStart advertises game:"chain"', crStart?.game === 'chain');
-  // the outcome carries game:'chain' so persistMatch writes to the CR boards (its own
-  // per-game ranked/record period — see server/persist.ts + repo.ts game keying)
-  check('chain room: MatchOutcome.game is "chain" (per-game board keying)', crOutcomeGame === 'chain');
-  check('chain: is scored, so its matches DO persist (to CR boards)', moduleFor('chain').scored === true);
-}
 
 // ---- name moderation: fail-open / disabled invariants (network-free) -----------
 // The hosted moderation service is env-gated (MODERATION_API_KEY). These checks pin
@@ -24964,7 +21273,7 @@ const dumperSetup = (): RobotSetup => {
     check(
       '⚠️ pageviews: a replay id and a username become placeholders, so neither is ever sent',
       normalizePath('/decode/replay/3f2b9c10-1111-4222-8333-444455556666') === '/decode/replay/:id' &&
-        normalizePath('/chain/profile/dohun') === '/chain/profile/:name',
+        normalizePath('/biobuzz/profile/dohun') === '/biobuzz/profile/:name',
     );
     check(
       'pageviews: a static route survives intact, or every page would be `:id`',
@@ -25058,7 +21367,7 @@ const dumperSetup = (): RobotSetup => {
   check(
     'combos: padBinds is the single-button list when no combo is bound',
     J(padBinds(DEFAULT_BINDINGS.pad, 'fire')) === J([[7], [0]]) &&
-      J(padBinds(DEFAULT_BINDINGS.pad, 'catalyst')) === J([[4]]),
+      J(padBinds(DEFAULT_BINDINGS.pad, 'bbPlace')) === J([[4]]),
   );
 
   // A CHORD IS CANONICAL: ascending, unique, two to PAD_CHORD_MAX buttons. A one-button
@@ -25082,11 +21391,11 @@ const dumperSetup = (): RobotSetup => {
     PAD_ACTIONS.every((a) => Array.isArray(stale.pad.combos[a]) && stale.pad.combos[a].length === 0),
   );
   const merged = mergeBindings({
-    pad: { combos: { fling: [[12, 7], [7], 'x', [1, 2, 3, 4], [7, 12]], catalyst: 'nope' } },
+    pad: { combos: { bbPass: [[12, 7], [7], 'x', [1, 2, 3, 4], [7, 12]], bbPlace: 'nope' } },
   });
   check(
     'combos: mergeBindings normalizes, drops invalid entries and dedupes',
-    J(merged.pad.combos.fling) === J([[7, 12]]) && J(merged.pad.combos.catalyst) === J([]),
+    J(merged.pad.combos.bbPass) === J([[7, 12]]) && J(merged.pad.combos.bbPlace) === J([]),
     J(merged.pad.combos),
   );
   check(
@@ -25094,56 +21403,56 @@ const dumperSetup = (): RobotSetup => {
     J(mergeBindings(JSON.parse(J(DEFAULT_BINDINGS)))) === J(DEFAULT_BINDINGS),
   );
   const cloned = cloneBindings(merged);
-  cloned.pad.combos.fling[0].push(99);
-  check('combos: cloneBindings copies the chords, not their arrays', J(merged.pad.combos.fling) === J([[7, 12]]));
+  cloned.pad.combos.bbPass[0].push(99);
+  check('combos: cloneBindings copies the chords, not their arrays', J(merged.pad.combos.bbPass) === J([[7, 12]]));
 
   // STEALING IS EXACT. A single steals that single from every action and touches no combo; a
   // combo steals the identical combo and touches no single — so RT can be Shoot AND half of a
   // lift combo at once, which is the whole reason combos exist.
-  let b = assignPadBind(DEFAULT_BINDINGS, 'fling', 1, [12, 7]); // slot 1 on a one-single action = add
+  let b = assignPadBind(DEFAULT_BINDINGS, 'bbPass', 1, [12, 7]); // slot 1 on a one-single action = add
   check(
     'combos: assignPadBind appends a combo and leaves the singles alone',
-    /* `bbPlaceNectar`, not `bbPlace`: the point of naming a single here is that it SHARES a
+    /* `bbPlaceNectar`, not `bbPlaceNectar`: the point of naming a single here is that it SHARES a
        button with the combo just added ([12, 7] contains D-UP), and D-UP moved to
-       `bbPlaceNectar` when `bbPlace` went to LB alongside `catalyst`. Re-pointed rather than
+       `bbPlaceNectar` when `bbPlaceNectar` went to LB alongside `bbPlace`. Re-pointed rather than
        re-baselined — an expected value edited to whatever the code now returns tests nothing. */
-    J(b.pad.combos.fling) === J([[7, 12]]) && J(b.pad.buttons.fling) === J([10]) &&
+    J(b.pad.combos.bbPass) === J([[7, 12]]) && J(b.pad.buttons.bbPass) === J([10]) &&
       J(b.pad.buttons.fire) === J([7, 0]) && J(b.pad.buttons.bbPlaceNectar) === J([12]),
-    J({ fling: b.pad.combos.fling, fire: b.pad.buttons.fire }),
+    J({ bbPass: b.pad.combos.bbPass, fire: b.pad.buttons.fire }),
   );
   check(
     'combos: padBinds lists singles then combos',
-    J(padBinds(b.pad, 'fling')) === J([[10], [7, 12]]),
+    J(padBinds(b.pad, 'bbPass')) === J([[10], [7, 12]]),
   );
-  b = assignPadBind(b, 'catalyst', 1, [7, 12]);
+  b = assignPadBind(b, 'bbPlace', 1, [7, 12]);
   check(
     'combos: an identical combo is stolen from its old action',
-    J(b.pad.combos.fling) === J([]) && J(b.pad.combos.catalyst) === J([[7, 12]]) && J(b.pad.buttons.catalyst) === J([4]),
+    J(b.pad.combos.bbPass) === J([]) && J(b.pad.combos.bbPlace) === J([[7, 12]]) && J(b.pad.buttons.bbPlace) === J([4]),
   );
   b = assignPadBind(b, 'park', 0, [7]); // replace park's X with RT: fire loses its RT single
   check(
     'combos: a single is stolen from every action and no combo loses it',
-    J(b.pad.buttons.park) === J([7]) && J(b.pad.buttons.fire) === J([0]) && J(b.pad.combos.catalyst) === J([[7, 12]]),
+    J(b.pad.buttons.park) === J([7]) && J(b.pad.buttons.fire) === J([0]) && J(b.pad.combos.bbPlace) === J([[7, 12]]),
     J({ park: b.pad.buttons.park, fire: b.pad.buttons.fire }),
   );
-  b = assignPadBind(b, 'catalyst', 1, [5]); // slot 1 is the combo; replacing it with a single
+  b = assignPadBind(b, 'bbPlace', 1, [5]); // slot 1 is the combo; replacing it with a single
   check(
     'combos: replacing a combo slot with a single moves it to the singles',
-    J(b.pad.combos.catalyst) === J([]) && J(b.pad.buttons.catalyst) === J([4, 5]) && J(b.pad.buttons.driveMode) === J([]),
-    J({ c: b.pad.combos.catalyst, s: b.pad.buttons.catalyst }),
+    J(b.pad.combos.bbPlace) === J([]) && J(b.pad.buttons.bbPlace) === J([4, 5]) && J(b.pad.buttons.driveMode) === J([]),
+    J({ c: b.pad.combos.bbPlace, s: b.pad.buttons.bbPlace }),
   );
-  b = assignPadBind(b, 'catalyst', 0, [4, 5]); // slot 0 is a single; replacing it with a combo
+  b = assignPadBind(b, 'bbPlace', 0, [4, 5]); // slot 0 is a single; replacing it with a combo
   check(
     'combos: replacing a single slot with a combo moves it to the combos',
-    J(b.pad.buttons.catalyst) === J([5]) && J(b.pad.combos.catalyst) === J([[4, 5]]),
-    J({ c: b.pad.combos.catalyst, s: b.pad.buttons.catalyst }),
+    J(b.pad.buttons.bbPlace) === J([5]) && J(b.pad.combos.bbPlace) === J([[4, 5]]),
+    J({ c: b.pad.combos.bbPlace, s: b.pad.buttons.bbPlace }),
   );
-  b = removePadBind(b, 'catalyst', 1);
-  check('combos: removePadBind drops a combo slot', J(b.pad.combos.catalyst) === J([]) && J(b.pad.buttons.catalyst) === J([5]));
-  b = removePadBind(b, 'catalyst', 0);
-  check('combos: removePadBind drops a single slot', J(b.pad.buttons.catalyst) === J([]));
-  b = removePadBind(b, 'catalyst', 5);
-  check('combos: removing a slot that does not exist is a no-op', J(b.pad.buttons.catalyst) === J([]) && J(b.pad.combos.catalyst) === J([]));
+  b = removePadBind(b, 'bbPlace', 1);
+  check('combos: removePadBind drops a combo slot', J(b.pad.combos.bbPlace) === J([]) && J(b.pad.buttons.bbPlace) === J([5]));
+  b = removePadBind(b, 'bbPlace', 0);
+  check('combos: removePadBind drops a single slot', J(b.pad.buttons.bbPlace) === J([]));
+  b = removePadBind(b, 'bbPlace', 5);
+  check('combos: removing a slot that does not exist is a no-op', J(b.pad.buttons.bbPlace) === J([]) && J(b.pad.combos.bbPlace) === J([]));
 
   // KEYBOARD: the same add / remove, so every keyboard action can carry alternatives too.
   let k = assignKey(DEFAULT_BINDINGS, 'fire', 1, 'j');
@@ -25189,18 +21498,18 @@ const dumperSetup = (): RobotSetup => {
   const p0 = plain.resolve([7], DEFAULT_BINDINGS.pad, 0);
   check('resolver: no combos bound → a single fires on the frame it is pressed', p0.fire === true && p0.intake === false);
 
-  // RT + D-UP as a combo, with RT still Shoot and D-UP still Place POLLEN.
+  // RT + D-UP as a combo, with RT still Shoot and D-UP still Place NECTAR.
   const pad = cloneBindings(DEFAULT_BINDINGS).pad;
-  pad.combos.fling = [[7, 12]];
+  pad.combos.bbPass = [[7, 12]];
   const r = new PadChordResolver();
   const G = PAD_CHORD_GRACE_MS;
   // (1) a button that is half of a combo WAITS the grace before firing alone…
   let s = r.resolve([7], pad, 0);
-  check('resolver: a combo prefix is held back inside the grace', s.fire === false && s.fling === false);
+  check('resolver: a combo prefix is held back inside the grace', s.fire === false && s.bbPass === false);
   s = r.resolve([7], pad, G / 2);
   check('resolver: still held back mid-grace', s.fire === false);
   s = r.resolve([7], pad, G);
-  check('resolver: the bare action fires once the grace has passed', s.fire === true && s.fling === false);
+  check('resolver: the bare action fires once the grace has passed', s.fire === true && s.bbPass === false);
   s = r.resolve([7], pad, G + 500);
   check('resolver: and keeps firing while held', s.fire === true);
   // (2) …while an unrelated single never waits.
@@ -25210,15 +21519,15 @@ const dumperSetup = (): RobotSetup => {
   // (3) the combo fires on the frame it completes, and MASKS both of its halves.
   r.resolve([], pad, 2000);
   s = r.resolve([7, 12], pad, 2000);
-  check('resolver: the completed combo fires and masks its halves', s.fling === true && s.fire === false && s.bbPlace === false, J(s));
+  check('resolver: the completed combo fires and masks its halves', s.bbPass === true && s.fire === false && s.bbPlaceNectar === false, J(s));
   // (4) pressed one at a time inside the grace: the first half never fires alone.
   r.resolve([], pad, 3000);
   const a1 = r.resolve([12], pad, 3000);
   const a2 = r.resolve([7, 12], pad, 3000 + G / 2);
-  check('resolver: a combo pressed one button at a time never fires the first half', a1.bbPlace === false && a2.fling === true && a2.bbPlace === false && a2.fire === false);
+  check('resolver: a combo pressed one button at a time never fires the first half', a1.bbPlaceNectar === false && a2.bbPass === true && a2.bbPlaceNectar === false && a2.fire === false);
   // (5) releasing one half does NOT fire the other half's bare action until it is re-pressed.
   s = r.resolve([7], pad, 3000 + G * 5);
-  check('resolver: a half left held after the combo is consumed, not Shoot', s.fire === false && s.fling === false);
+  check('resolver: a half left held after the combo is consumed, not Shoot', s.fire === false && s.bbPass === false);
   s = r.resolve([7], pad, 3000 + G * 20);
   check('resolver: …however long it stays held', s.fire === false);
   r.resolve([], pad, 4000);
@@ -25228,18 +21537,18 @@ const dumperSetup = (): RobotSetup => {
   // (6) longest chord wins: LB + RT + D-UP over RT + D-UP, and dropping one button of a
   //     three-chord does not fire the two-chord underneath it.
   const pad3 = cloneBindings(DEFAULT_BINDINGS).pad;
-  pad3.combos.fling = [[7, 12]];
-  pad3.combos.catalyst = [[4, 7, 12]];
+  pad3.combos.bbPass = [[7, 12]];
+  pad3.combos.bbPlace = [[4, 7, 12]];
   const r3 = new PadChordResolver();
   s = r3.resolve([4, 7, 12], pad3, 0);
-  check('resolver: the longest satisfied chord wins', s.catalyst === true && s.fling === false && s.fire === false && s.bbPlace === false, J(s));
+  check('resolver: the longest satisfied chord wins', s.bbPlace === true && s.bbPass === false && s.fire === false && s.bbPlaceNectar === false, J(s));
   s = r3.resolve([7, 12], pad3, 10);
-  check('resolver: dropping one button of a three-chord does not fire the two-chord under it', s.fling === false && s.catalyst === false);
+  check('resolver: dropping one button of a three-chord does not fire the two-chord under it', s.bbPass === false && s.bbPlace === false);
   r3.resolve([], pad3, 1000);
   s = r3.resolve([7, 12], pad3, 1000);
-  check('resolver: a two-chord that is a prefix of a three-chord waits the grace', s.fling === false);
+  check('resolver: a two-chord that is a prefix of a three-chord waits the grace', s.bbPass === false);
   s = r3.resolve([7, 12], pad3, 1000 + G);
-  check('resolver: …then fires', s.fling === true && s.fire === false);
+  check('resolver: …then fires', s.bbPass === true && s.fire === false);
   // THE COMBO WAIT IS THE PLAYER'S. Default 80, bounded on load (a stored 5 would bring the
   // lift-fires-a-shot problem back; a stored 5000 would stall Shoot for five seconds), a
   // stale blob keeps the default, and the resolver reads the stored value, not the constant.
@@ -25257,7 +21566,7 @@ const dumperSetup = (): RobotSetup => {
       mergeBindings({ pad: { buttons: { fire: [2] } } }).pad.chordGraceMs === PAD_CHORD_GRACE_MS,
   );
   const padW = cloneBindings(DEFAULT_BINDINGS).pad;
-  padW.combos.fling = [[7, 12]];
+  padW.combos.bbPass = [[7, 12]];
   padW.chordGraceMs = 150;
   const rw = new PadChordResolver();
   rw.resolve([7], padW, 0);
@@ -25281,11 +21590,11 @@ const dumperSetup = (): RobotSetup => {
   const t2b = rt.resolve([], pad, 50 + PAD_TAP_HOLD_MS);
   check(
     'resolver: a prefix tapped inside the wait fires on release, holds PAD_TAP_HOLD_MS, then stops',
-    t1.fire === true && t1.fling === false && t2.fire === true && t2b.fire === false,
+    t1.fire === true && t1.bbPass === false && t2.fire === true && t2b.fire === false,
     J([t1.fire, t2.fire, t2b.fire]),
   );
   const padE = cloneBindings(DEFAULT_BINDINGS).pad; // park on X, and X + LB bound as a combo
-  padE.combos.catalyst = [[2, 4]];
+  padE.combos.bbPlace = [[2, 4]];
   const re = new PadChordResolver();
   const e0 = re.resolve([2], padE, 0);
   const e1 = re.resolve([], padE, 40);
@@ -25310,7 +21619,7 @@ const dumperSetup = (): RobotSetup => {
   const FRAME_165 = 1000 / 165;
   const SIM_MS = 1000 / 60;
   const padT = cloneBindings(DEFAULT_BINDINGS).pad;
-  padT.combos.fling = [[7, 12]];
+  padT.combos.bbPass = [[7, 12]];
   const rTap = new PadChordResolver();
   // RT down for one 165 Hz frame, then released — a tap well inside the 80 ms wait.
   rTap.resolve([7], padT, 0);
@@ -25345,7 +21654,7 @@ const dumperSetup = (): RobotSetup => {
   // EXACTLY ONE RISING EDGE, the way `gamepad.ts`'s `prev*` detectors count them: a latch that
   // blinked would fire park twice off one press.
   const padP = cloneBindings(DEFAULT_BINDINGS).pad; // park on X (2), with X + LB a combo
-  padP.combos.catalyst = [[2, 4]];
+  padP.combos.bbPlace = [[2, 4]];
   const rEdge = new PadChordResolver();
   let prevPark = false;
   let edges = 0;
@@ -25377,24 +21686,24 @@ const dumperSetup = (): RobotSetup => {
   rt2.resolve([7], pad, 0);
   rt2.resolve([7, 12], pad, 30);
   const t3 = rt2.resolve([], pad, 60);
-  check('resolver: no tap for a prefix whose combo fired', t3.fire === false && t3.fling === false);
+  check('resolver: no tap for a prefix whose combo fired', t3.fire === false && t3.bbPass === false);
   // …and lifting one finger off a fired three-chord inside the wait is not a tap of the two-chord
   const r3t = new PadChordResolver();
   r3t.resolve([4, 7, 12], pad3, 0);
   const t4 = r3t.resolve([7, 12], pad3, 20);
   const t5 = r3t.resolve([], pad3, 30);
-  check('resolver: a finger off a fired three-chord is neither the two-chord nor a tap of it', t4.fling === false && t5.fling === false);
+  check('resolver: a finger off a fired three-chord is neither the two-chord nor a tap of it', t4.bbPass === false && t5.bbPass === false);
 
   // TWO COMBOS SHARING A BUTTON. `LB + RT` and `RT + D-UP` both bound: holding LB + RT fires
   // only the one it completes; holding all three completes both, neither contains the other,
   // and both fire — the `&&` a real gamepad would evaluate.
   const padS = cloneBindings(DEFAULT_BINDINGS).pad;
-  padS.combos.fling = [[7, 12]];
-  padS.combos.catalyst = [[4, 7]];
+  padS.combos.bbPass = [[7, 12]];
+  padS.combos.bbPlace = [[4, 7]];
   const rs = new PadChordResolver();
   const s1 = rs.resolve([4, 7], padS, 0);
   const s2 = rs.resolve([4, 7, 12], padS, 10);
-  check('resolver: two combos sharing a button fire independently', s1.catalyst === true && s1.fling === false && s1.fire === false && s2.catalyst === true && s2.fling === true && s2.fire === false, J([s1, s2]));
+  check('resolver: two combos sharing a button fire independently', s1.bbPlace === true && s1.bbPass === false && s1.fire === false && s2.bbPlace === true && s2.bbPass === true && s2.fire === false, J([s1, s2]));
 
   // RE-COMPLETING A COMBO after a partial release fires it again, while the half that never
   // left stays consumed for its own action.
@@ -25402,12 +21711,12 @@ const dumperSetup = (): RobotSetup => {
   rr.resolve([7, 12], pad, 0);
   const p1 = rr.resolve([7], pad, 200);
   const p2 = rr.resolve([7, 12], pad, 400);
-  check('resolver: a combo re-completed after a partial release fires again', p1.fling === false && p1.fire === false && p2.fling === true && p2.fire === false);
+  check('resolver: a combo re-completed after a partial release fires again', p1.bbPass === false && p1.fire === false && p2.bbPass === true && p2.fire === false);
 
   // (7) a disconnect resets: nothing is consumed or timed across it.
   r3.reset();
   s = r3.resolve([4, 7, 12], pad3, 5000);
-  check('resolver: reset clears consumption and timing', s.catalyst === true);
+  check('resolver: reset clears consumption and timing', s.bbPlace === true);
 }
 
 // ---- PAD CAPTURE: bind on release, HOLD one button to remove ------------------------
@@ -25464,8 +21773,8 @@ const dumperSetup = (): RobotSetup => {
 
 // ---- GAME-SPECIFIC KEYBINDS: the action table and the effective map ----------------
 // Every action belongs to a set of GAMES, and that table is the whole feature: two actions
-// conflict only if some game uses both, so the main map may put `catalyst` (Chain Reaction)
-// and `bbPlace` (BIOBUZZ) on one key while `fire`, which every game reads, still steals.
+// conflict only if some game uses both, so a BIOBUZZ-only action never collides with
+// anything DECODE-only, while `fire`, which every game reads, still steals.
 // The rows below were checked against which `RobotCommand` bit each game's SIM reads, not
 // against intent — an action that silently claimed the wrong games would let a bind fire, mask
 // or consume inside a game that has no such mechanism.
@@ -25477,9 +21786,8 @@ const dumperSetup = (): RobotSetup => {
     KEY_ACTIONS.every((a) => ACTION_GAMES[a].length > 0 && ACTION_GAMES[a].every((g) => (GAME_IDS as readonly string[]).includes(g))),
   );
   check(
-    'games: the season-specific actions are exactly the five that are',
-    J(ACTION_GAMES.catalyst) === J(['chain']) && J(ACTION_GAMES.fling) === J(['chain']) &&
-      J(ACTION_GAMES.bbPlace) === J(['biobuzz']) && J(ACTION_GAMES.bbPlaceNectar) === J(['biobuzz']) &&
+    'games: the season-specific actions are BIOBUZZ\'s',
+    J(ACTION_GAMES.bbPlace) === J(['biobuzz']) && J(ACTION_GAMES.bbPlaceNectar) === J(['biobuzz']) &&
       J(ACTION_GAMES.bbNectar) === J(['biobuzz']),
   );
   check(
@@ -25492,24 +21800,21 @@ const dumperSetup = (): RobotSetup => {
     'games: PAD_ACTIONS is a subset of KEY_ACTIONS, so one table answers for both devices',
     PAD_ACTIONS.every((a) => (KEY_ACTIONS as string[]).includes(a)),
   );
-  // THE CONFLICT RULE. `catalyst` and `bbPlace` share no game, `fire` shares one with everything.
+  // THE CONFLICT RULE. `fire` shares a game with everything.
   check(
-    'games: two actions conflict only when some game uses both',
-    actionsConflict('catalyst', 'bbPlace') === false && actionsConflict('fling', 'bbNectar') === false &&
-      actionsConflict('catalyst', 'fling') === true && actionsConflict('fire', 'bbPlace') === true &&
-      actionsConflict('fire', 'catalyst') === true && actionsConflict('bbPlace', 'bbNectar') === true,
+    'games: two actions conflict when some game uses both',
+    actionsConflict('fire', 'bbPlace') === true && actionsConflict('bbPlace', 'bbNectar') === true,
   );
   check('games: an action always conflicts with itself', KEY_ACTIONS.every((a) => actionsConflict(a, a)));
   check(
     'games: keyActionsFor/padActionsFor drop what the game does not use',
-    !keyActionsFor('biobuzz').includes('catalyst') && keyActionsFor('biobuzz').includes('bbPlace') &&
-      !padActionsFor('chain').includes('bbNectar') && padActionsFor('chain').includes('catalyst') &&
-      !keyActionsFor('decode').includes('fling') && !keyActionsFor('decode').includes('bbNectar'),
+    keyActionsFor('biobuzz').includes('bbPlace') && !padActionsFor('decode').includes('bbNectar') &&
+      !keyActionsFor('decode').includes('bbPlace'),
   );
 
   // THE EFFECTIVE MAP with no override is main, except that the actions the game does not use
-  // are EMPTY — which is what stops a Chain Reaction bind firing, masking or consuming inside
-  // BIOBUZZ's chord resolver, which reads a `PadBindings` and has no idea what a game is.
+  // are EMPTY — which is what stops a BIOBUZZ bind firing, masking or consuming inside
+  // DECODE's chord resolver, which reads a `PadBindings` and has no idea what a game is.
   const eff = effectiveBindings(DEFAULT_BINDINGS, 'biobuzz');
   check(
     'effective: with no override, every action the game USES is exactly main',
@@ -25518,12 +21823,13 @@ const dumperSetup = (): RobotSetup => {
         (a) => J(eff.pad.buttons[a]) === J(DEFAULT_BINDINGS.pad.buttons[a]) && J(eff.pad.combos[a]) === J(DEFAULT_BINDINGS.pad.combos[a]),
       ),
   );
+  const effD = effectiveBindings(DEFAULT_BINDINGS, 'decode');
   check(
     'effective: an action the game does not use is empty on BOTH devices',
-    J(eff.keys.catalyst) === J([]) && J(eff.keys.fling) === J([]) &&
-      J(eff.pad.buttons.catalyst) === J([]) && J(eff.pad.combos.catalyst) === J([]) &&
-      J(padBinds(eff.pad, 'fling')) === J([]),
-    J({ k: eff.keys.catalyst, b: eff.pad.buttons.catalyst }),
+    J(effD.keys.bbPlace) === J([]) && J(effD.keys.bbNectar) === J([]) &&
+      J(effD.pad.buttons.bbPlace) === J([]) && J(effD.pad.combos.bbPlace) === J([]) &&
+      J(padBinds(effD.pad, 'bbNectar')) === J([]),
+    J({ k: effD.keys.bbPlace, b: effD.pad.buttons.bbPlace }),
   );
   check(
     'effective: the stick role and the sliders are carried through unchanged (they are global)',
@@ -25532,14 +21838,9 @@ const dumperSetup = (): RobotSetup => {
       eff.pad.chordGraceMs === DEFAULT_BINDINGS.pad.chordGraceMs,
   );
   check('effective: the result carries no perGame of its own (it is already applied)', eff.perGame === undefined);
-  const effChain = effectiveBindings(DEFAULT_BINDINGS, 'chain');
-  check(
-    'effective: each game empties its OWN non-actions, not the same ones',
-    J(effChain.keys.catalyst) === J(DEFAULT_BINDINGS.keys.catalyst) && J(effChain.keys.bbPlace) === J([]),
-  );
   check(
     'effective: DECODE empties every season-specific action',
-    (['catalyst', 'fling', 'bbPlace', 'bbPlaceNectar', 'bbNectar'] as const).every(
+    (['bbPlace', 'bbPlaceNectar', 'bbNectar'] as const).every(
       (a) => effectiveBindings(DEFAULT_BINDINGS, 'decode').keys[a].length === 0,
     ),
   );
@@ -25564,10 +21865,9 @@ const dumperSetup = (): RobotSetup => {
   check(
     'override: the OTHER games are untouched',
     J(effectiveBindings(b, 'decode').keys.fire) === J(DEFAULT_BINDINGS.keys.fire) &&
-      J(effectiveBindings(b, 'chain').keys.fire) === J(DEFAULT_BINDINGS.keys.fire) &&
-      !keyDesynced(b, 'chain', 'fire') && !keyDesynced(b, 'decode', 'fire'),
+      !keyDesynced(b, 'decode', 'fire'),
   );
-  check('override: gameHasOverrides answers per game', gameHasOverrides(b, 'biobuzz') && !gameHasOverrides(b, 'chain'));
+  check('override: gameHasOverrides answers per game', gameHasOverrides(b, 'biobuzz') && !gameHasOverrides(b, 'decode'));
 
   // SYNC BACK is a deletion, and it restores inheritance rather than copying main in.
   const synced = syncKeyInGame(b, 'biobuzz', 'fire');
@@ -25609,7 +21909,7 @@ const dumperSetup = (): RobotSetup => {
   check(
     'override/pad: a combo added in a game stays in that game',
     J(padBinds(effectiveBindings(p, 'biobuzz').pad, 'fire')) === J([[13], [0], [1, 5]]) &&
-      J(effectiveBindings(p, 'chain').pad.combos.fire) === J([]),
+      J(effectiveBindings(p, 'decode').pad.combos.fire) === J([]),
     J(padBinds(effectiveBindings(p, 'biobuzz').pad, 'fire')),
   );
   const pSync = syncPadInGame(p, 'biobuzz', 'fire');
@@ -25620,21 +21920,21 @@ const dumperSetup = (): RobotSetup => {
   );
 
   // SYNC ALL drops the whole game's override and leaves every other game's alone.
-  const two = assignKeyInGame(assignKeyInGame(DEFAULT_BINDINGS, 'biobuzz', 'fire', 0, 'g'), 'chain', 'fire', 0, 'y');
+  const two = assignKeyInGame(assignKeyInGame(DEFAULT_BINDINGS, 'biobuzz', 'fire', 0, 'g'), 'decode', 'fire', 0, 'y');
   const allSynced = syncGame(two, 'biobuzz');
   check(
     'override: Sync all clears one game and leaves the others',
-    !gameHasOverrides(allSynced, 'biobuzz') && gameHasOverrides(allSynced, 'chain') &&
-      J(effectiveBindings(allSynced, 'chain').keys.fire) === J(['y']),
+    !gameHasOverrides(allSynced, 'biobuzz') && gameHasOverrides(allSynced, 'decode') &&
+      J(effectiveBindings(allSynced, 'decode').keys.fire) === J(['y']),
   );
 
   // AN ACTION A GAME DOES NOT USE CANNOT BE OVERRIDDEN IN IT — there is nothing to bind.
-  const refused = assignKeyInGame(DEFAULT_BINDINGS, 'biobuzz', 'catalyst', 0, 'g');
+  const refused = assignKeyInGame(DEFAULT_BINDINGS, 'decode', 'bbPlace', 0, 'g');
   check(
     'override: an action the game does not use is refused outright',
     refused.perGame === undefined && J(refused) === J(cloneBindings(DEFAULT_BINDINGS)),
   );
-  const removed = removeKeyInGame(DEFAULT_BINDINGS, 'decode', 'fling', 0);
+  const removed = removeKeyInGame(DEFAULT_BINDINGS, 'decode', 'bbNectar', 0);
   check('override: removing one is refused the same way', removed.perGame === undefined);
 }
 
@@ -25646,35 +21946,16 @@ const dumperSetup = (): RobotSetup => {
 {
   const J = (v: unknown): string => JSON.stringify(v);
 
-  // MAIN: a duplicate across seasons is legal and is NOT stolen.
-  const shared = assignKey(DEFAULT_BINDINGS, 'bbPlace', 0, 'c'); // 'c' is Catalyst's default
-  check(
-    'conflict/main: catalyst and bbPlace may share a key — neither is stolen',
-    J(shared.keys.bbPlace) === J(['c']) && J(shared.keys.catalyst) === J(['c']),
-    J({ bbPlace: shared.keys.bbPlace, catalyst: shared.keys.catalyst }),
-  );
-  check(
-    'conflict/main: and the shared key still reaches only its own game',
-    J(effectiveBindings(shared, 'chain').keys.catalyst) === J(['c']) &&
-      J(effectiveBindings(shared, 'chain').keys.bbPlace) === J([]) &&
-      J(effectiveBindings(shared, 'biobuzz').keys.bbPlace) === J(['c']) &&
-      J(effectiveBindings(shared, 'biobuzz').keys.catalyst) === J([]),
-  );
   const stolen = assignKey(DEFAULT_BINDINGS, 'bbPlace', 0, ' '); // SPACE is Shoot, in every game
   check(
     'conflict/main: an action every game uses is still stolen from',
     J(stolen.keys.bbPlace) === J([' ']) && J(stolen.keys.fire) === J([]),
     J({ bbPlace: stolen.keys.bbPlace, fire: stolen.keys.fire }),
   );
-  const padShared = assignPadBind(DEFAULT_BINDINGS, 'bbPlace', 0, [4]); // LB is Catalyst's
-  check(
-    'conflict/main: the pad rule is the same — LB can be Catalyst and Place POLLEN',
-    J(padShared.pad.buttons.bbPlace) === J([4]) && J(padShared.pad.buttons.catalyst) === J([4]),
-  );
-  const padStolen = assignPadBind(DEFAULT_BINDINGS, 'catalyst', 0, [7]); // RT is Shoot's
+  const padStolen = assignPadBind(DEFAULT_BINDINGS, 'bbPlace', 0, [7]); // RT is Shoot's
   check(
     'conflict/main: a pad button an every-game action holds is still stolen',
-    J(padStolen.pad.buttons.catalyst) === J([7]) && J(padStolen.pad.buttons.fire) === J([0]),
+    J(padStolen.pad.buttons.bbPlace) === J([7]) && J(padStolen.pad.buttons.fire) === J([0]),
   );
 
   // A GAME SCOPE steals inside that game only, by DESYNCING the victim there.
@@ -25693,18 +21974,16 @@ const dumperSetup = (): RobotSetup => {
   // BIOBUZZ alone (the season-only kind — see SHARED_ACTIONS in bindings.ts)
   check(
     'conflict/game: a season-only action edited in its scope lands in main, with no override',
-    J(g.keys.bbPlace) === J([' ']) && g.perGame?.biobuzz?.keys?.bbPlace === undefined &&
-      J(effectiveBindings(g, 'chain').keys.catalyst) === J(DEFAULT_BINDINGS.keys.catalyst),
+    J(g.keys.bbPlace) === J([' ']) && g.perGame?.biobuzz?.keys?.bbPlace === undefined,
     J({ main: g.keys.bbPlace, ov: g.perGame?.biobuzz?.keys }),
   );
   check(
-    'conflict/game: the other games keep Shoot on SPACE',
-    J(effectiveBindings(g, 'chain').keys.fire) === J([' ']) && J(effectiveBindings(g, 'decode').keys.fire) === J([' ']) &&
-      !keyDesynced(g, 'chain', 'fire') && !keyDesynced(g, 'decode', 'fire'),
+    'conflict/game: the other game keeps Shoot on SPACE',
+    J(effectiveBindings(g, 'decode').keys.fire) === J([' ']) && !keyDesynced(g, 'decode', 'fire'),
   );
   check(
-    'conflict/game: a steal never reaches an action the game does not use',
-    g.perGame?.biobuzz?.keys?.catalyst === undefined && g.perGame?.chain === undefined,
+    'conflict/game: a steal never reaches another game',
+    g.perGame?.decode === undefined,
   );
 
   // MAIN-EDIT vs OVERRIDE. Shoot is desynced in BIOBUZZ onto 'g'. Now main puts 'g' on Intake,
@@ -25734,13 +22013,6 @@ const dumperSetup = (): RobotSetup => {
       J(effectiveBindings(noClash, 'biobuzz').keys.intake) === J(['u', 'k']) &&
       J(noClash.keys.intake) === J(['g', 'k']),
     J({ eff: effectiveBindings(noClash, 'biobuzz').keys.intake, main: noClash.keys.intake }),
-  );
-  // …and not across a season boundary either: main putting 'g' on Catalyst cannot collide with
-  // a BIOBUZZ override, because BIOBUZZ has no Catalyst.
-  const acrossSeason = assignKey(pre, 'catalyst', 0, 'g');
-  check(
-    'conflict/collision: a main edit to a Chain-only action never touches a BIOBUZZ override',
-    J(effectiveBindings(acrossSeason, 'biobuzz').keys.fire) === J(['g']) && J(acrossSeason.keys.catalyst) === J(['g']),
   );
   // THE PAD COLLISION IS EXACT, like every other steal: a single scrubs the single, a combo
   // scrubs the identical combo, and neither touches the other kind.
@@ -25778,26 +22050,33 @@ const dumperSetup = (): RobotSetup => {
     mergeBindings({ keys: { fire: ['j'] } }).perGame === undefined &&
       J(mergeBindings(JSON.parse(J(DEFAULT_BINDINGS)))) === J(DEFAULT_BINDINGS),
   );
-  const real = assignPadBindInGame(assignKeyInGame(DEFAULT_BINDINGS, 'biobuzz', 'fire', 0, 'g'), 'chain', 'catalyst', 0, [11]);
+  const real = assignPadBindInGame(assignKeyInGame(DEFAULT_BINDINGS, 'biobuzz', 'fire', 0, 'g'), 'decode', 'fire', 0, [13]);
   check('perGame: a real override round-trips through mergeBindings', J(mergeBindings(JSON.parse(J(real)))) === J(real), J(real.perGame));
 
   const corrupt = mergeBindings({
     perGame: {
-      biobuzz: { keys: { fire: ['g'], catalyst: ['q'], nonsense: ['z'], intake: 'nope', park: ['escape'] } },
-      chain: {
-        padButtons: { catalyst: [4], bbPlace: [9], fling: 'x' },
-        padCombos: { catalyst: [[7, 12], [7], 'junk'], fire: [[5, 12], [5], 'junk'] },
+      biobuzz: {
+        keys: { fire: ['g'], nonsense: ['z'], intake: 'nope', park: ['escape'] },
+        padButtons: { bbPlace: [4], bbPass: 'x' },
+        padCombos: { bbPlace: [[7, 13], [7], 'junk'] },
       },
-      decode: 'not an object',
+      decode: {
+        keys: { bbPlace: ['q'] },
+        padButtons: { bbPlace: [9] },
+        padCombos: { fire: [[5, 12], [5], 'junk'] },
+      },
       atlantis: { keys: { fire: ['z'] } },
     },
   });
   check('perGame: an unknown game id is dropped', (corrupt.perGame as Record<string, unknown>)?.atlantis === undefined);
-  check('perGame: a game whose entry is not an object is dropped', corrupt.perGame?.decode === undefined);
+  check(
+    'perGame: a game whose entry is not an object is dropped',
+    mergeBindings({ perGame: { decode: 'not an object' } }).perGame === undefined,
+  );
   check('perGame: an unknown action is dropped', (corrupt.perGame?.biobuzz?.keys as Record<string, unknown>)?.nonsense === undefined);
   check(
     'perGame: an action the game does not use is dropped',
-    corrupt.perGame?.biobuzz?.keys?.catalyst === undefined && corrupt.perGame?.chain?.padButtons?.bbPlace === undefined,
+    corrupt.perGame?.decode?.keys?.bbPlace === undefined && corrupt.perGame?.decode?.padButtons?.bbPlace === undefined,
     J(corrupt.perGame),
   );
   check(
@@ -25807,31 +22086,31 @@ const dumperSetup = (): RobotSetup => {
   check('perGame: escape is refused in an override too', corrupt.perGame?.biobuzz?.keys?.park === undefined);
   check(
     'perGame: combos in an override go through normalizeChord, entry by entry',
-    J(corrupt.perGame?.chain?.padCombos?.fire) === J([[5, 12]]),
-    J(corrupt.perGame?.chain?.padCombos),
+    J(corrupt.perGame?.decode?.padCombos?.fire) === J([[5, 12]]),
+    J(corrupt.perGame?.decode?.padCombos),
   );
   check(
     'perGame: a half-written pad override is completed from main, so the unit is whole',
-    J(corrupt.perGame?.chain?.padButtons?.fire) === J(DEFAULT_BINDINGS.pad.buttons.fire) &&
-      corrupt.perGame?.chain?.padCombos?.fire !== undefined,
-    J({ bt: corrupt.perGame?.chain?.padButtons, cb: corrupt.perGame?.chain?.padCombos }),
+    J(corrupt.perGame?.decode?.padButtons?.fire) === J(DEFAULT_BINDINGS.pad.buttons.fire) &&
+      corrupt.perGame?.decode?.padCombos?.fire !== undefined,
+    J({ bt: corrupt.perGame?.decode?.padButtons, cb: corrupt.perGame?.decode?.padCombos }),
   );
   // a SEASON-ONLY override goes through the same validators and then FOLDS INTO MAIN, whole
   check(
     'perGame: a season-only pad override is validated, completed, and folded into main',
-    J(corrupt.pad.buttons.catalyst) === J([4]) && J(corrupt.pad.combos.catalyst) === J([[7, 12]]) &&
-      J(corrupt.pad.buttons.fling) === J(DEFAULT_BINDINGS.pad.buttons.fling) &&
-      corrupt.perGame?.chain?.padButtons?.catalyst === undefined &&
-      corrupt.perGame?.chain?.padButtons?.fling === undefined,
-    J({ main: { bt: corrupt.pad.buttons.catalyst, cb: corrupt.pad.combos.catalyst }, ov: corrupt.perGame?.chain }),
+    J(corrupt.pad.buttons.bbPlace) === J([4]) && J(corrupt.pad.combos.bbPlace) === J([[7, 13]]) &&
+      J(corrupt.pad.buttons.bbPass) === J(DEFAULT_BINDINGS.pad.buttons.bbPass) &&
+      corrupt.perGame?.biobuzz?.padButtons?.bbPlace === undefined &&
+      corrupt.perGame?.biobuzz?.padButtons?.bbPass === undefined,
+    J({ main: { bt: corrupt.pad.buttons.bbPlace, cb: corrupt.pad.combos.bbPlace }, ov: corrupt.perGame?.biobuzz }),
   );
   check(
     'perGame: an unused action is dropped without reaching main either',
-    J(corrupt.pad.buttons.bbPlace) === J(DEFAULT_BINDINGS.pad.buttons.bbPlace),
+    !corrupt.pad.buttons.bbPlace.includes(9) && !corrupt.keys.bbPlace.includes('q'),
   );
   check(
     'perGame: a perGame that validates to nothing leaves the field absent',
-    mergeBindings({ perGame: { decode: { keys: { catalyst: ['z'] } } } }).perGame === undefined,
+    mergeBindings({ perGame: { decode: { keys: { bbPlace: ['z'] } } } }).perGame === undefined,
   );
   check('perGame: a perGame that is not an object is ignored', mergeBindings({ perGame: 'yes' }).perGame === undefined);
   check(
@@ -25879,95 +22158,38 @@ const dumperSetup = (): RobotSetup => {
 // ---- GAME-SPECIFIC KEYBINDS: the chord resolver on an effective map ---------------
 // The resolver reads a `PadBindings` and has no idea what a game is, which is exactly why the
 // effective map EMPTIES the actions a game does not use rather than merely ignoring them later:
-// a Chain Reaction combo left in a BIOBUZZ map would mask a single (rule 1), consume its
-// buttons (rule 3), and make a tap wait for a combo that can never fire (rule 2).
+// a BIOBUZZ combo left in a DECODE map would mask a single (rule 1), consume its buttons
+// (rule 3), and make a tap wait for a combo that can never fire (rule 2).
 {
   const J = (v: unknown): string => JSON.stringify(v);
   const main = cloneBindings(DEFAULT_BINDINGS);
-  // Catalyst (Chain Reaction only) keeps LB, and gets RT + D-UP as a combo — which in the main
-  // map would mask Shoot's RT and Place NECTAR's D-UP.
-  main.pad.combos.catalyst = [[7, 12]];
-
-  const inChain = effectiveBindings(main, 'chain');
-  const rc = new PadChordResolver();
-  const cs = rc.resolve([7, 12], inChain.pad, 0);
-  check('resolver/effective: in Chain Reaction the combo fires and masks Shoot', cs.catalyst === true && cs.fire === false, J(cs));
+  // Place POLLEN (BIOBUZZ only) keeps LB, and gets RT + D-DOWN as a combo — which in the main
+  // map would mask Shoot's RT.
+  main.pad.combos.bbPlace = [[7, 13]];
 
   const inBB = effectiveBindings(main, 'biobuzz');
-  check('resolver/effective: the Chain-only action is gone from the BIOBUZZ map', J(padBinds(inBB.pad, 'catalyst')) === J([]));
   const rb = new PadChordResolver();
-  const bs = rb.resolve([7, 12], inBB.pad, 0);
-  check(
-    'resolver/effective: in BIOBUZZ the same buttons are Shoot and Place NECTAR, with nothing masked',
-    bs.catalyst === false && bs.fire === true && bs.bbPlaceNectar === true,
-    J(bs),
-  );
-  // …and no WAIT either: with the Chain combo gone there is no wider chord pending, so the
-  // fast path runs and RT fires on the frame it is pressed.
-  const rb2 = new PadChordResolver();
-  check('resolver/effective: and RT fires at once, with no combo wait to serve', rb2.resolve([7], inBB.pad, 0).fire === true);
-  /**
-   * ⚠️ **THE SHARED DEFAULT: ONE BUTTON, A DIFFERENT ACTION IN EACH GAME, AND NEVER BOTH.**
-   * (Owner, 2026-09-22 — the defaults must be allowed duplicates across games or they run out.)
-   * `catalyst` and `bbPlace` both default to LB, and `fling` and `bbPass` both to L3. The rules
-   * above say that is LEGAL; this says it is CORRECT — that the effective map for each game
-   * resolves the press to that game's own action and leaves the other one dark. If both ever
-   * fired it would be the silent double-fire the d-pad comment warns about, on the button the
-   * whole scheme rests on.
-   */
-  const plainMain = cloneBindings(DEFAULT_BINDINGS);
-  for (const [game, mine, theirs] of [
-    ['chain', 'catalyst', 'bbPlace'],
-    ['biobuzz', 'bbPlace', 'catalyst'],
-  ] as const) {
-    const eff = effectiveBindings(plainMain, game);
-    const st = new PadChordResolver().resolve([4], eff.pad, 0);
-    check(
-      `resolver/effective: LB in ${game} is ${mine} alone — the shared default is not a double-fire`,
-      st[mine] === true && st[theirs] === false,
-      J({ [mine]: st[mine], [theirs]: st[theirs] }),
-    );
-  }
-  for (const [game, mine, theirs] of [
-    ['chain', 'fling', 'bbPass'],
-    ['biobuzz', 'bbPass', 'fling'],
-  ] as const) {
-    const eff = effectiveBindings(plainMain, game);
-    const st = new PadChordResolver().resolve([10], eff.pad, 0);
-    check(
-      `resolver/effective: L3 in ${game} is ${mine} alone`,
-      st[mine] === true && st[theirs] === false,
-      J({ [mine]: st[mine], [theirs]: st[theirs] }),
-    );
-  }
-  /* AND THE KEYBOARD HALF, which has no resolver: the effective map is the whole answer, so a
-     shared key must appear on exactly one action in each game's map. */
-  for (const [game, mine, theirs] of [
-    ['chain', 'catalyst', 'bbPlace'],
-    ['biobuzz', 'bbPlace', 'catalyst'],
-  ] as const) {
-    const eff = effectiveBindings(plainMain, game);
-    check(
-      `bindings: 'c' in ${game} belongs to ${mine} and not ${theirs}`,
-      eff.keys[mine].includes('c') && !eff.keys[theirs].includes('c'),
-      J({ [mine]: eff.keys[mine], [theirs]: eff.keys[theirs] }),
-    );
-  }
+  const bs = rb.resolve([7, 13], inBB.pad, 0);
+  check('resolver/effective: in BIOBUZZ the combo fires and masks Shoot', bs.bbPlace === true && bs.fire === false, J(bs));
 
-  // The same in DECODE, which has neither of the season actions.
   const inDec = effectiveBindings(main, 'decode');
+  check('resolver/effective: the BIOBUZZ-only action is gone from the DECODE map', J(padBinds(inDec.pad, 'bbPlace')) === J([]));
   const rd = new PadChordResolver();
-  const ds = rd.resolve([7, 12], inDec.pad, 0);
+  const ds = rd.resolve([7, 13], inDec.pad, 0);
   check(
     'resolver/effective: DECODE fires only what DECODE has',
-    ds.fire === true && ds.catalyst === false && ds.bbPlace === false && ds.bbPlaceNectar === false,
+    ds.fire === true && ds.bbPlace === false && ds.bbPlaceNectar === false,
     J(ds),
   );
+  // …and no WAIT either: with the BIOBUZZ combo gone there is no wider chord pending, so the
+  // fast path runs and RT fires on the frame it is pressed.
+  const rd2 = new PadChordResolver();
+  check('resolver/effective: and RT fires at once, with no combo wait to serve', rd2.resolve([7], inDec.pad, 0).fire === true);
 }
 
 // ---- THE THREE KINDS OF ACTION, and the Controls screen that follows them ----------
 // SHARED (drive, the drive toggles, start/restart) is main only and listed under All games only.
-// SEASON-ONLY (Catalyst, Place POLLEN…) is main only too — main's bind already reaches one game —
+// SEASON-ONLY (Place POLLEN…) is main only too — main's bind already reaches one game —
 // and is listed in its season alone. OVERRIDABLE (Intake, Shoot) is main plus a per-season
 // override. Owner, 2026-09-22: "Shared settings like drivetrain controls SHOULD BE only shown on
 // global." These checks hold the model, the migration off the old one, the season-scope editors
@@ -26067,24 +22289,19 @@ const dumperSetup = (): RobotSetup => {
 
   // -- THE MIGRATION (mergePerGame). Step 1: a season-only override FOLDS into main, losslessly.
   const legacyFold = {
-    perGame: { chain: { keys: { catalyst: ['q'] }, padButtons: { catalyst: [11] }, padCombos: { catalyst: [[7, 12]] } } },
+    perGame: { biobuzz: { keys: { bbPlace: ['q'] }, padButtons: { bbPlace: [13] }, padCombos: { bbPlace: [[7, 13]] } } },
   };
   const folded = mergeBindings(legacyFold);
   check(
     'migration: a season-only override folds into main, keys and the pad unit whole',
-    J(folded.keys.catalyst) === J(['q']) && J(folded.pad.buttons.catalyst) === J([11]) &&
-      J(folded.pad.combos.catalyst) === J([[7, 12]]) && folded.perGame === undefined,
-    J({ keys: folded.keys.catalyst, bt: folded.pad.buttons.catalyst, pg: folded.perGame }),
+    J(folded.keys.bbPlace) === J(['q']) && J(folded.pad.buttons.bbPlace) === J([13]) &&
+      J(folded.pad.combos.bbPlace) === J([[7, 13]]) && folded.perGame === undefined,
+    J({ keys: folded.keys.bbPlace, bt: folded.pad.buttons.bbPlace, pg: folded.perGame }),
   );
   check(
-    'migration: …and Chain Reaction plays exactly what it played before',
-    J(effectiveBindings(folded, 'chain').keys.catalyst) === J(['q']) &&
-      J(padBinds(effectiveBindings(folded, 'chain').pad, 'catalyst')) === J([[11], [7, 12]]),
-  );
-  check(
-    'migration: …while the season sharing its default (BIOBUZZ, C for Place POLLEN) is untouched',
-    J(effectiveBindings(folded, 'biobuzz').keys.bbPlace) === J(['c']) &&
-      J(effectiveBindings(folded, 'biobuzz').pad.buttons.bbPlace) === J([4]),
+    'migration: …and BIOBUZZ plays exactly what it played before',
+    J(effectiveBindings(folded, 'biobuzz').keys.bbPlace) === J(['q']) &&
+      J(padBinds(effectiveBindings(folded, 'biobuzz').pad, 'bbPlace')) === J([[13], [7, 13]]),
   );
   // Step 2: a shared override is dropped — that season drives on the shared keys again.
   const dropped = mergeBindings({ perGame: { biobuzz: { keys: { driveUp: ['i'] }, padButtons: { park: [11] } } } });
@@ -26138,10 +22355,10 @@ const dumperSetup = (): RobotSetup => {
   check(
     'migration: a game with no shared override is not scrubbed at all',
     (() => {
-      // a (corrupt) main that already has W on Catalyst stays exactly as loaded: the scrub only
-      // runs to undo what dropping an override put back
-      const m = mergeBindings({ keys: { catalyst: ['w'] }, perGame: { chain: { keys: { fire: ['j'] } } } });
-      return J(m.keys.catalyst) === J(['w']) && J(m.perGame?.chain?.keys?.fire) === J(['j']);
+      // a (corrupt) main that already has W on Place POLLEN stays exactly as loaded: the scrub
+      // only runs to undo what dropping an override put back
+      const m = mergeBindings({ keys: { bbPlace: ['w'] }, perGame: { decode: { keys: { fire: ['j'] } } } });
+      return J(m.keys.bbPlace) === J(['w']) && J(m.perGame?.decode?.keys?.fire) === J(['j']);
     })(),
   );
   check(
@@ -26154,8 +22371,8 @@ const dumperSetup = (): RobotSetup => {
   check(
     'migration: an override of Intake or Shoot alone is kept byte for byte',
     (() => {
-      const b = assignKeyInGame(DEFAULT_BINDINGS, 'chain', 'intake', 0, 'j');
-      return J(mergeBindings(JSON.parse(J(b)))) === J(b) && keyDesynced(b, 'chain', 'intake');
+      const b = assignKeyInGame(DEFAULT_BINDINGS, 'decode', 'intake', 0, 'j');
+      return J(mergeBindings(JSON.parse(J(b)))) === J(b) && keyDesynced(b, 'decode', 'intake');
     })(),
   );
   check(
@@ -26171,7 +22388,7 @@ const dumperSetup = (): RobotSetup => {
   check(
     'season scope: a season-only rebind writes main and no override',
     J(place.keys.bbPlace) === J(['j']) && place.perGame === undefined &&
-      J(effectiveBindings(place, 'chain').keys.catalyst) === J(['c']),
+      J(effectiveBindings(place, 'decode').keys.bbPlace) === J([]),
     J({ main: place.keys.bbPlace, pg: place.perGame }),
   );
   check('season scope: sharedKeyHolder names the control that holds a key', sharedKeyHolder(DEFAULT_BINDINGS, 'w') === 'driveUp' && sharedKeyHolder(DEFAULT_BINDINGS, 'j') === null);
@@ -26195,8 +22412,7 @@ const dumperSetup = (): RobotSetup => {
   );
   check(
     'season scope: a main edit of a shared control still steals, as it always did',
-    J(assignKey(DEFAULT_BINDINGS, 'driveUp', 0, 'c').keys.catalyst) === J([]) &&
-      J(assignKey(DEFAULT_BINDINGS, 'driveUp', 0, 'c').keys.bbPlace) === J([]),
+    J(assignKey(DEFAULT_BINDINGS, 'driveUp', 0, 'c').keys.bbPlace) === J([]),
   );
 
   // -- SYNC: the binds an action comes back to WIN. Shoot desynced in BIOBUZZ onto J, then Place
@@ -26230,14 +22446,14 @@ const dumperSetup = (): RobotSetup => {
 
   // -- RESET ONE SEASON
   const messy = assignKeyInGame(assignKeyInGame(DEFAULT_BINDINGS, 'biobuzz', 'fire', 0, 'j'), 'biobuzz', 'bbRamp', 0, 'y');
-  const chainToo = assignKeyInGame(messy, 'chain', 'catalyst', 0, 'u');
-  const reset = resetGame(chainToo, 'biobuzz');
+  const decodeToo = assignKeyInGame(messy, 'decode', 'fire', 0, 'u');
+  const reset = resetGame(decodeToo, 'biobuzz');
   check(
     'reset season: its overrides go and its own actions are back on their defaults',
     !gameHasOverrides(reset, 'biobuzz') && J(reset.keys.bbRamp) === J(DEFAULT_BINDINGS.keys.bbRamp) &&
       J(effectiveBindings(reset, 'biobuzz').keys.fire) === J(DEFAULT_BINDINGS.keys.fire),
   );
-  check('reset season: another season is untouched', J(reset.keys.catalyst) === J(['u']));
+  check('reset season: another season is untouched', J(effectiveBindings(reset, 'decode').keys.fire) === J(['u']));
   const driveOnC = assignKey(DEFAULT_BINDINGS, 'driveUp', 0, 'c');
   const resetC = resetGame(driveOnC, 'biobuzz');
   check(
@@ -26250,10 +22466,9 @@ const dumperSetup = (): RobotSetup => {
   check('unbound: nothing is unbound on the defaults', GAME_IDS.every((g) => seasonUnbound(DEFAULT_BINDINGS, g).length === 0));
   const shootOnC = assignKey(DEFAULT_BINDINGS, 'fire', 0, 'c');
   check(
-    'unbound: Shoot on C (All games) leaves Catalyst and Place POLLEN without a key, and DECODE clean',
-    J(seasonUnbound(shootOnC, 'chain')) === J(['catalyst']) && J(seasonUnbound(shootOnC, 'biobuzz')) === J(['bbPlace']) &&
-      seasonUnbound(shootOnC, 'decode').length === 0,
-    J({ chain: seasonUnbound(shootOnC, 'chain'), biobuzz: seasonUnbound(shootOnC, 'biobuzz') }),
+    'unbound: Shoot on C (All games) leaves Place POLLEN without a key, and DECODE clean',
+    J(seasonUnbound(shootOnC, 'biobuzz')) === J(['bbPlace']) && seasonUnbound(shootOnC, 'decode').length === 0,
+    J({ biobuzz: seasonUnbound(shootOnC, 'biobuzz') }),
   );
 }
 
@@ -26899,11 +23114,6 @@ const dumperSetup = (): RobotSetup => {
     touchButtonsFor('decode').map((b) => b.action).join(','),
   );
   check(
-    'touch: Chain Reaction adds the catalyst and the catapult throw',
-    touchButtonsFor('chain').map((b) => b.action).join(',') === 'fire,intake,catalyst,fling,flipFront,driveMode,park',
-    touchButtonsFor('chain').map((b) => b.action).join(','),
-  );
-  check(
     '⚠️ touch: BIOBUZZ reaches both places, the pass, the ramp and the human player',
     touchButtonsFor('biobuzz').map((b) => b.action).join(',') ===
       'fire,intake,bbPlace,bbPlaceNectar,bbPass,bbRamp,bbNectar,flipFront,driveMode,park',
@@ -26930,12 +23140,8 @@ const dumperSetup = (): RobotSetup => {
   );
 
   // ── PRESENCE: a button for a mechanism this build does not have is never drawn ──
-  const claw = { ...DEFAULT_SPEC, catalystType: 'arm' } as RobotSpec;
-  const launcher = { ...DEFAULT_SPEC, catalystType: 'launcher' } as RobotSpec;
-  const has = (g: 'decode' | 'chain' | 'biobuzz', spec: RobotSpec, a: string): boolean =>
+  const has = (g: 'decode' | 'biobuzz', spec: RobotSpec, a: string): boolean =>
     visibleTouchButtons(g, ctx(spec)).some((b) => b.action === a);
-  check('touch: a claw-only Chain build gets no THROW button', !has('chain', claw, 'fling'));
-  check('touch: a catapult build does', has('chain', launcher, 'fling'));
   check(
     'touch: WHEELS is butterfly-only, in every game',
     !has('decode', DEFAULT_SPEC as RobotSpec, 'driveMode') &&
@@ -26989,30 +23195,6 @@ const dumperSetup = (): RobotSetup => {
       off.json === decode(true).json && off.scored >= 1,
       `scored=${off.scored}`,
     );
-    // CHAIN REACTION: the same for intake and a TURRET's fire — but NOT for a drum or dumper with
-    // aim assist on, whose held button turns the chassis onto the goal (`chainAimAssist`). That
-    // difference is the whole of `manualFireCounts`, so each side of it is pinned.
-    const chain = (mode: 'turret' | 'dumper', aimAssist: boolean, held: boolean): World => {
-      const setup = chainSetup(0, 'blue');
-      setup.spec = { ...DEFAULT_SPEC, scoreMode: mode };
-      setup.assists = { ...DEFAULT_ASSISTS, autoIntake: true, autoFire: true };
-      const w = createChainWorld('free', 7, [setup]);
-      // on the ROBOT: `coerceAssists` forces aim assist on for every setup (the toggle is gone)
-      w.robots[0].aimAssist = aimAssist;
-      runChain(w, cmd({ driveY: 0.4, intake: held, fire: held }), 3);
-      return w;
-    };
-    const same = (mode: 'turret' | 'dumper', aim: boolean): boolean =>
-      JSON.stringify(chain(mode, aim, false)) === JSON.stringify(chain(mode, aim, true));
-    check('touch: Chain turret — under both assists, holding INTAKE and SHOOT changes nothing', same('turret', true));
-    check('touch: Chain dumper with aim assist OFF — the same, nothing', same('dumper', false));
-    const d0 = chain('dumper', true, false).robots[0];
-    const d1 = chain('dumper', true, true).robots[0];
-    check(
-      '⚠️ touch: Chain dumper with aim assist — a held SHOOT still steers under auto fire, so it stays',
-      Math.abs(d0.heading - d1.heading) > 0.01,
-      `heading ${d0.heading.toFixed(3)} vs ${d1.heading.toFixed(3)}`,
-    );
   }
   {
     type Over = Partial<ReturnType<typeof ctx>>;
@@ -27020,7 +23202,6 @@ const dumperSetup = (): RobotSetup => {
       visibleTouchButtons(g, { ...ctx(spec), ...over }).map((b) => b.action);
     const on = (g: GameId, spec: RobotSpec, over: Over, a: string): boolean => acts(g, spec, over).includes(a);
     const decode = DEFAULT_SPEC as RobotSpec;
-    const turret = { ...DEFAULT_SPEC, scoreMode: 'turret' } as RobotSpec;
     for (const g of GAME_IDS) {
       const spec = g === 'biobuzz' ? bbSpec : decode;
       check(`touch: ${g} — auto intake removes INTAKE`, on(g, spec, {}, 'intake') && !on(g, spec, { autoIntake: true }, 'intake'));
@@ -27035,16 +23216,6 @@ const dumperSetup = (): RobotSetup => {
       '⚠️ touch: a default DECODE phone (field-centric, both assists) is the sticks and PARK, and nothing dead',
       phone.join(',') === 'park',
       phone.join(','),
-    );
-    check('touch: Chain turret — auto fire removes SHOOT', !on('chain', turret, { autoFire: true }, 'fire'));
-    check(
-      'touch: Chain drum and dumper keep SHOOT under auto fire while aim assist is on',
-      on('chain', { ...decode, scoreMode: 'drum' }, { autoFire: true }, 'fire') &&
-        on('chain', { ...decode, scoreMode: 'dumper' }, { autoFire: true }, 'fire'),
-    );
-    check(
-      'touch: and lose it with aim assist off',
-      !on('chain', { ...decode, scoreMode: 'dumper' }, { autoFire: true, aimAssist: false }, 'fire'),
     );
     check('touch: BIOBUZZ keeps SHOOT whatever the flag says (it has no auto fire)', on('biobuzz', bbSpec, { autoFire: true }, 'fire'));
   }
@@ -27068,14 +23239,6 @@ const dumperSetup = (): RobotSetup => {
     check('touch: SHOOT is idle with an empty hopper', !ready('fire', {}) && ready('fire', { held: ['green'] }));
     check("touch: SHOOT is idle outside DECODE's launch zone", !ready('fire', { held: ['green'], launchZoneOk: false }));
     check('touch: INTAKE is idle with the hopper full', !ready('intake', { held: ['green', 'green', 'purple'] }) && ready('intake', { held: ['green'] }));
-    type Ring = NonNullable<TouchLive['chain']>['ringAction'];
-    const ring = (carrying: boolean, ringAction: Ring): Partial<TouchLive> => ({ chain: { carrying, ringAction } });
-    check('touch: CATALYST is idle empty-handed with no ring in reach', !ready('catalyst', ring(false, null)) && ready('catalyst', ring(false, 'pickup')));
-    check(
-      '⚠️ touch: CATALYST is live whenever carrying — a press with no hook in reach DROPS the ring, though the prompt is null',
-      ready('catalyst', ring(true, null)),
-    );
-    check('touch: THROW is idle unless carrying', !ready('fling', ring(false, 'pickup')) && ready('fling', ring(true, null)));
     const bb = (flowerInReach: boolean, held: TouchLive['held'], nectarOk = false): Partial<TouchLive> => ({
       held,
       bb: { flowerInReach, nectarOk },
@@ -27093,16 +23256,14 @@ const dumperSetup = (): RobotSetup => {
     check('touch: RAMP and WHEELS are live whenever robots are', ready('bbRamp', {}) && ready('driveMode', {}));
     check(
       '⚠️ touch: a season-specific predicate FAILS OPEN when its half of the HUD is missing',
-      ready('catalyst', {}) && ready('fling', {}) && ready('bbPlace', {}) && ready('bbNectar', {}),
+      ready('bbPlace', {}) && ready('bbNectar', {}),
     );
 
     // `touchLiveOf` reads each season's capacity, and its own half, from the right place
     const hud = (over: Record<string, unknown>): HudSnapshot =>
       ({ game: 'decode', canPark: true, parked: false, hopper: [], inLaunchZone: false, alliance: 'blue', ...over }) as unknown as HudSnapshot;
     const d = touchLiveOf(hud({}));
-    check('touch: DECODE live — the fixed hopper, and the launch zone gates SHOOT', d.cap === HOPPER_CAPACITY && !d.launchZoneOk && !d.chain && !d.bb);
-    const c = touchLiveOf(hud({ game: 'chain', chain: { storage: 7, carrying: true, ringAction: null } }));
-    check("touch: Chain live — the builder's storage, and no DECODE launch zone", c.cap === 7 && c.launchZoneOk && c.chain?.carrying === true);
+    check('touch: DECODE live — the fixed hopper, and the launch zone gates SHOOT', d.cap === HOPPER_CAPACITY && !d.launchZoneOk && !d.bb);
     const b = touchLiveOf(
       hud({ game: 'biobuzz', gameHud: { field: { nectarWhy: { red: 'locked', blue: 'ok' } }, robot: { cap: 5, flowerInReach: true } } }),
     );
@@ -27129,7 +23290,7 @@ const dumperSetup = (): RobotSetup => {
     ];
     for (const vp of views) {
       for (const g of GAME_IDS) {
-        const spec = g === 'biobuzz' ? mech('twinturret', true, 'ramp') : ({ ...DEFAULT_SPEC, drivetrain: 'butterfly', catalystType: 'launcher' } as RobotSpec);
+        const spec = g === 'biobuzz' ? mech('twinturret', true, 'ramp') : ({ ...DEFAULT_SPEC, drivetrain: 'butterfly' } as RobotSpec);
         const packed = packTouchControls(visibleTouchButtons(g, ctx(spec)), DEFAULT_MOBILE_LAYOUT, vp);
         const all = [packed.drive, packed.turn, ...packed.buttons];
         check(
@@ -27211,7 +23372,7 @@ const dumperSetup = (): RobotSetup => {
     // ten buttons: butterfly is the only drivetrain with WHEELS, and the twin turret + lift +
     // ramp build is what adds the other three. The widest pad the app can assemble.
     const widest = { ...mech('twinturret', true, 'ramp'), drivetrain: 'butterfly' } as RobotSpec;
-    const decodeSpec = { ...DEFAULT_SPEC, drivetrain: 'butterfly', catalystType: 'launcher' } as RobotSpec;
+    const decodeSpec = { ...DEFAULT_SPEC, drivetrain: 'butterfly' } as RobotSpec;
     const specOf = (g: GameId): RobotSpec => (g === 'biobuzz' ? widest : decodeSpec);
     // 568x320 is the shortest landscape phone still shipping; 844x390 a current iPhone sideways
     const band: { w: number; h: number }[] = [];
@@ -27320,7 +23481,7 @@ const dumperSetup = (): RobotSetup => {
     J({ ramp: oldRamp.keys.bbRamp, cam: oldRamp.keys.cameraCycle }),
   );
   check(
-    'view keys: ...a key held only in ANOTHER game does not block the default',
+    'view keys: ...a key held by a REMOVED action (Chain Reaction\'s old throw) does not block the default',
     J(mergeBindings({ keys: { fling: ['l'] } }).keys.cameraCycle) === J(['l']),
   );
   check(
@@ -27391,7 +23552,7 @@ const dumperSetup = (): RobotSetup => {
       J({ ramp: ov.pad.buttons.bbRamp, fire: effectiveBindings(ov, 'biobuzz').pad.buttons.fire }),
     );
     check(
-      'ramp pad: ...while R3 on a Chain Reaction-only action does not block it',
+      'ramp pad: ...while R3 on a removed Chain Reaction action does not block it',
       J(mergeBindings({ pad: { buttons: { catalyst: [11] } } }).pad.buttons.bbRamp) === J([11]),
     );
   }
@@ -27410,13 +23571,9 @@ const dumperSetup = (): RobotSetup => {
     J(keyConflict(d, 'biobuzz', 'bbPlace', 'w')) === J({ action: 'driveUp', game: 'biobuzz' }),
   );
   check(
-    'conflict: All games — Shoot on C collides with the season actions C reaches',
-    keyConflict(d, null, 'fire', 'c') !== null && ['catalyst', 'bbPlace'].includes(keyConflict(d, null, 'fire', 'c')!.action),
+    'conflict: All games — Shoot on C collides with the season action C reaches',
+    keyConflict(d, null, 'fire', 'c')?.action === 'bbPlace',
     J(keyConflict(d, null, 'fire', 'c')),
-  );
-  check(
-    'conflict: ...but two actions no game uses together never conflict (Catalyst on N is fine)',
-    keyConflict(d, 'chain', 'catalyst', 'n') === null,
   );
   const ovr = assignKeyInGame(d, 'biobuzz', 'fire', 0, 'm');
   check(
@@ -27603,7 +23760,8 @@ const dumperSetup = (): RobotSetup => {
     .map((a) => a.replace(/\s+/g, ' '));
   check(
     'discord activity: the loading screen still has external links to check',
-    bootExternal.length >= 3,
+    // 1 since the DSIM GitHub/Discord links left the footer (2026-12-20): the sponsor link
+    bootExternal.length >= 1,
     `${bootExternal.length} found — if this dropped to 0 the check below cannot fail`,
   );
   check(
@@ -29427,7 +25585,7 @@ const dumperSetup = (): RobotSetup => {
     check(
       `⚠️ ${file.split('/').pop()}: switching game drops the selected period during render`,
       new RegExp(`if \\(periodGame !== ${esc}\\) \\{\\s*setPeriodGame\\(${esc}\\);\\s*setSeason\\(null\\);`).test(src),
-      'an archived DECODE period was sent as a Chain Reaction query',
+      'an archived DECODE period was sent as a BIOBUZZ query',
     );
   }
   check(
@@ -30311,7 +26469,7 @@ const scoreScreenCharged = (x: { dodges: DodgeReport[]; behaviour: ScoreScreenBe
   );
   check('lan otc: hosting on this computer from the desktop app is not gated on an account', !/disabled=\{hostBusy \|\| !signedIn\}/.test(panel));
 
-  for (const game of ['decode', 'chain', 'biobuzz'] as const) {
+  for (const game of ['decode', 'biobuzz'] as const) {
     if (serverPhysics(simModuleFor(game)) === '3d') await initPhysics3d();
     const ids = ['red', 'red2', 'blue', 'blue2'];
     const sent: Record<string, ServerMsg[]> = {};

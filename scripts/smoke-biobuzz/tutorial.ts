@@ -219,10 +219,6 @@ export function tutorialChecks(check: Check): void {
     check("…and it declares itself BIOBUZZ's", bb?.game === 'biobuzz', String(bb?.game));
     // Chain Reaction has none and is not expected to; DECODE's is asserted by name so that
     // ADDING one cannot silently go unchecked, and REMOVING one is visible here.
-    check(
-      'Chain Reaction offers no tutorial (nothing is registered for it)',
-      moduleFor('chain').tutorial === undefined,
-    );
     const dec = moduleFor('decode').tutorial;
     check(
       `DECODE: ${dec ? `a tutorial with ${dec.steps.length} steps` : 'none registered'}`,

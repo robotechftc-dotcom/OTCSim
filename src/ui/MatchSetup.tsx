@@ -16,7 +16,6 @@ import { StartPositionEditor } from './StartPositionEditor';
 import { savedStartCap } from './startPositions';
 import { useAds } from '../ads/AdsProvider';
 import { selectStart, switchCategory, saveStart, deleteSavedStart } from './startPositions';
-import { ChainStartEditor } from './ChainStartEditor';
 import { moduleFor } from '../games';
 import { OptRow, ToggleRow } from './OptRow';
 import { practiceSeatsFor } from '../settings';
@@ -170,27 +169,23 @@ export function MatchSetup({
   };
 
   const setAlliance = (alliance: Alliance) => set({ alliance });
-  // the start-position editor is built on DECODE's G304 legality + goal geometry —
-  // hidden for the Chain Reaction shell (its start rules arrive with its manual).
-  const isDecode = settings.game === 'decode';
   // a game that brings its own start editor supplies it through the module slot;
-  // absent ⇒ the two inline branches below (DECODE's and CR's), unchanged
+  // absent ⇒ DECODE's inline editor below
   const StartEd = moduleFor(settings.game).startEditor;
   // the saved-pose cap a game's own editor is handed (it cannot read the ads context itself)
   const maxSaved = savedStartCap(useAds().supporter);
   // an auto path only DOES something in a game whose step drives path traversal
   // (`autoPaths`, today DECODE alone). The section used to be shown for every game, so a
-  // CR/BIOBUZZ player could import a `.pp`, see "Auto path ON", and then watch their robot
+  // BIOBUZZ player could import a `.pp`, see "Auto path ON", and then watch their robot
   // do nothing for the whole autonomous period. `coerceSetup` drops the path at spawn.
   const runsAutoPaths = moduleFor(settings.game).autoPaths;
   // BIOBUZZ 3D SEAM (Day 1, `docs/biobuzz/plan-3d.md` §2.1/§6): only a game whose sim can
-  // actually step the second physics offers the picker — absent `physicsOptions` (DECODE,
-  // Chain Reaction) reads as `['2d']` only, so this never shows for them.
+  // actually step the second physics offers the picker — absent `physicsOptions` (DECODE)
+  // reads as `['2d']` only, so this never shows for them.
   const physicsOptions = moduleFor(settings.game).physicsOptions;
   // THE PRACTICE SEATS (`practiceSeatsFor`). The tier list is the GAME's
   // (`GameSimModule.bot.tiers`) — opaque strings, so a game can add or rename a difficulty
-  // without this file changing — and its absence is what takes AI off the menu for DECODE and
-  // Chain Reaction. Offering a driver nothing can play is worse than offering nothing.
+  // without this file changing — and its absence is what takes AI off the menu for DECODE. Offering a driver nothing can play is worse than offering nothing.
   const botDriver = moduleFor(settings.game).bot;
   const seats = practiceSeatsFor(settings, settings.game);
   const setSeat = (i: number, patch: Partial<PracticeSeat>): void => {
@@ -246,7 +241,7 @@ export function MatchSetup({
               onSave={(pose) => set(saveStart(settings, pose))}
               onDeleteSaved={(c, i) => set(deleteSavedStart(settings, c, i))}
             />
-          ) : isDecode ? (
+          ) : (
             <StartPositionEditor
               spec={settings.spec}
               alliance={settings.alliance}
@@ -255,20 +250,6 @@ export function MatchSetup({
               category={settings.startCat}
               saved={settings.savedStartPoses}
               onChange={(startPose) => startPose && set(selectStart(settings, { index: -1, pose: startPose }))}
-              onPickPreset={(i) => set(selectStart(settings, { index: i, pose: null }))}
-              onCategory={(c) => set(switchCategory(settings, c))}
-              onSave={(pose) => set(saveStart(settings, pose))}
-              onDeleteSaved={(c, i) => set(deleteSavedStart(settings, c, i))}
-            />
-          ) : (
-            <ChainStartEditor
-              spec={settings.spec}
-              alliance={settings.alliance}
-              value={settings.startPose}
-              startIndex={settings.startIndex ?? 0}
-              category={settings.startCat}
-              saved={settings.savedStartPoses}
-              onChange={(startPose) => set(selectStart(settings, { index: -1, pose: startPose }))}
               onPickPreset={(i) => set(selectStart(settings, { index: i, pose: null }))}
               onCategory={(c) => set(switchCategory(settings, c))}
               onSave={(pose) => set(saveStart(settings, pose))}

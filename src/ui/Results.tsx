@@ -803,26 +803,8 @@ export function Results({
     );
   }
 
-  const cr = hud.game === 'chain';
   const f = hud.fouls; // fouls COMMITTED by each alliance
   const val = (get: (s: ScoreBreakdown) => number): [number, number] => [get(red), get(blue)];
-
-  // Chain Reaction has its own scoring: Particle points (catalyst multiplier folded in) +
-  // End Game (park 5 / ascend 100) + penalty points awarded from the OPPONENT's fouls.
-  const crSections = (): VersusSection[] => {
-    const c = hud.chain;
-    if (!c) return [];
-    const isRed = hud.alliance === 'red';
-    const redP = isRed ? c.particlePts : c.oppParticlePts;
-    const blueP = isRed ? c.oppParticlePts : c.particlePts;
-    const redF = isRed ? c.foulPts : c.oppFoulPts;
-    const blueF = isRed ? c.oppFoulPts : c.foulPts;
-    return [
-      ['PONTUAÇÃO', [['Partículas ×mult', redP, blueP]]],
-      ['SUPORTE / ESTACIONAR', [['Descer / Subir / Estacionar', red.total - redP - redF, blue.total - blueP - blueF]]],
-      ['PENALIDADES', [['Faltas recebidas', redF, blueF]]],
-    ];
-  };
 
   // a game's OWN breakdown, through the module slot. Its rows are
   // alliance-RELATIVE ([label, mine, opp]) — this screen prints red | blue.
@@ -837,8 +819,6 @@ export function Results({
 
   const sections: VersusSection[] = own
     ? ownSections()
-    : cr
-    ? crSections()
     : [
         [
           'AUTÔNOMO',
@@ -1246,7 +1226,6 @@ function RecordResults({
   /** who ran it — one row solo, two for a duo-record — from the replay's own setups */
   roster: readonly RosterEntry[];
 }) {
-  const cr = hud.game === 'chain';
   const f = hud.fouls[hud.alliance]; // fouls the PLAYER committed
   const { phase, skip } = usePhase(revealed);
   const rowsActive = phase === 'rows' || phase === 'totals' || phase === 'done';
@@ -1262,11 +1241,6 @@ function RecordResults({
         title,
         rows.map(([label, v]) => [label, v] as [string, number]),
       ])
-    : cr && hud.chain
-      ? [
-          ['PONTUAÇÃO', [['Partículas ×mult', hud.chain.particlePts]]],
-          ['FINAL DA PARTIDA', [['Estacionar / Subir', mine.total - hud.chain.particlePts - hud.chain.foulPts]]],
-        ]
       : [
           ['AUTÔNOMO', [
             ['Saída', mine.leave],
@@ -1286,7 +1260,7 @@ function RecordResults({
         ];
   // PENALTIES belongs to whoever owns the breakdown: a game with its own `resultsRows`
   // puts its penalty row in `sections`, and printing this one too would show the
-  // heading twice. `!own` is `!cr` for both games that existed - neither filled the slot.
+  // heading twice. DECODE does not fill the slot.
   if (!own) {
     sections.push([
       'PENALIDADES',
@@ -1316,7 +1290,7 @@ function RecordResults({
         </div>
       )}
       <p className="ds-sr" aria-live="polite">
-        {doneVisible ? `${cr ? 'Total' : 'Placar líquido'} ${netScore}` : ''}
+        {doneVisible ? `Placar líquido ${netScore}` : ''}
       </p>
       {/* the header and the actions sit INSIDE the body grid here too — see the note at the
           other screen. One column, so they simply stack above and below the half. */}
@@ -1345,7 +1319,7 @@ function RecordResults({
               roster={roster}
               showElo={false}
               total={netCount}
-              totalLabel={cr ? 'Total' : 'Placar líquido'}
+              totalLabel="Placar líquido"
             />
             <SoloTable sections={sections} rowsActive={rowsActive} />
           </>

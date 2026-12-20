@@ -1,7 +1,7 @@
 import type { Alliance, RobotSpec, StartPose, Vec2 } from '../types';
 import * as C from '../config';
 import { rot, hyp, dsin, dcos } from '../math';
-import { intakeMountOf } from '../games/chain/mounts';
+import { intakeMountOf } from './mounts';
 
 export type { StartPose } from '../types';
 
@@ -349,7 +349,7 @@ export interface StartLegality {
 export function footprintExtents(spec: RobotSpec): { front: number; rear: number; half: number } {
   const reach = C.INTAKE_PRESETS[spec.intake].reach;
   // The intake is a PHYSICAL part of the robot, so it extends the collision hitbox on whichever
-  // edge(s) it is mounted on (Chain Reaction lets it move; DECODE intakes are always front, and
+  // edge(s) it is mounted on (BIOBUZZ lets it move; DECODE intakes are always front, and
   // `intakeMountOf` defaults there — so DECODE geometry is unchanged). A `frontback` sweeper is
   // deeper fore-and-aft on BOTH ends; a `side` sweeper is wider instead.
   const mount = intakeMountOf(spec);

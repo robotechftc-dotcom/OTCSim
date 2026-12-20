@@ -36,8 +36,6 @@ import type { Hint, HintKey, HintPart, TutorialHintCtx } from './types';
 const TOUCH_LABELS: Partial<Record<KeyAction, string>> = {
   intake: 'INTAKE',
   fire: 'LANÇAR',
-  catalyst: 'CATALISADOR',
-  fling: 'ARREMESSO',
   bbNectar: 'NECTAR',
 };
 

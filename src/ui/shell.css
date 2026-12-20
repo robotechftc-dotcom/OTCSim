@@ -4880,8 +4880,7 @@ tr.lb-detail td {
 .ds-opt:disabled:hover {
   background: var(--ds-panel);
 }
-/* a one-option "picker" that is a STATEMENT rather than a control — Chain Reaction
-   has exactly one intake. Keeps the `.ds-opt.on` card, drops every pointer
+/* a one-option "picker" that is a STATEMENT rather than a control. Keeps the `.ds-opt.on` card, drops every pointer
    affordance. NOT `:disabled`: the option is not unavailable, it is the only one. */
 .ds-opt.static {
   cursor: default;

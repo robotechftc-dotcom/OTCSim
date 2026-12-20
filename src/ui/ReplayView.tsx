@@ -783,7 +783,7 @@ export function ReplayView({
   const filename = (ext: string): string => {
     const r = replay.current;
     const id = replayId ?? r?.seed ?? 0;
-    return `dsim-${r?.game ?? 'decode'}-s${r?.balanceVersion ?? 0}-v${r?.sim ?? 0}-${id}.${ext}`;
+    return `otcsim-${r?.game ?? 'decode'}-s${r?.balanceVersion ?? 0}-v${r?.sim ?? 0}-${id}.${ext}`;
   };
 
   const downloadData = (): void => {

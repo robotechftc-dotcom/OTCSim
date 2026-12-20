@@ -1,15 +1,5 @@
 import type { RobotSpec } from '../types';
-import {
-  CHAIN_CLEARANCE_DEFAULT,
-  CHAIN_DEFAULT_INTAKE,
-  CHAIN_DEFAULT_CATALYST,
-  CHAIN_DEFAULT_CATALYST_MOUNT,
-  CHAIN_CATAPULT_RANGE_DEFAULT,
-  CHAIN_CATAPULT_YAW_DEFAULT,
-  CHAIN_DEFAULT_SCORE_MODE,
-  CHAIN_STORAGE_DEFAULT,
-} from '../games/chain/config';
-import { CHAIN_DEFAULT_INTAKE_MOUNT, CHAIN_DEFAULT_TURRET_POS } from '../games/chain/mounts';
+import { DEFAULT_INTAKE_MOUNT, DEFAULT_TURRET_POS } from './mounts';
 
 /**
  * THE DEFAULT ROBOT SPEC, IN A LEAF MODULE — imported by `src/sim/spawn.ts`, which
@@ -34,7 +24,7 @@ import { CHAIN_DEFAULT_INTAKE_MOUNT, CHAIN_DEFAULT_TURRET_POS } from '../games/c
  *
  * A LEAF cannot be mid-evaluation when somebody reads it: it has no path back to `spawn.ts`,
  * so it is fully evaluated before anything in the cycle starts. Its only imports are
- * `../types` and Chain Reaction's two constant modules, both of which are leaves themselves.
+ * `../types` and `./mounts`, which is a leaf itself.
  * Keep it that way — an import here that reaches `spawn.ts`, `physicsEngine.ts` or a game
  * module puts the cycle back.
  */
@@ -53,16 +43,10 @@ export const DEFAULT_SPEC: RobotSpec = {
   driveRpm: 500,
   flywheelInertia: 0.4,
   canSort: false,
-  ballStorage: CHAIN_STORAGE_DEFAULT,
-  groundClearance: CHAIN_CLEARANCE_DEFAULT,
-  scoreMode: CHAIN_DEFAULT_SCORE_MODE,
-  chainIntake: CHAIN_DEFAULT_INTAKE,
-  intakeMount: CHAIN_DEFAULT_INTAKE_MOUNT,
-  shooterMount: CHAIN_DEFAULT_TURRET_POS, // DEFAULT_SPEC is a TURRET, so this is a position
-  catalystType: CHAIN_DEFAULT_CATALYST,
-  catalystMount: CHAIN_DEFAULT_CATALYST_MOUNT,
-  catapultRange: CHAIN_CATAPULT_RANGE_DEFAULT,
-  catapultYaw: CHAIN_CATAPULT_YAW_DEFAULT,
+  ballStorage: 16,
+  scoreMode: 'turret',
+  intakeMount: DEFAULT_INTAKE_MOUNT,
+  shooterMount: DEFAULT_TURRET_POS, // DEFAULT_SPEC is a TURRET, so this is a position
   // deprecated mirrors of the two mounts above (kept in sync by coerceSpec)
   intakeSide: false,
   shooterRear: false,

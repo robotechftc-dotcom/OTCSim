@@ -90,8 +90,6 @@ export const CHUNK_RELOAD_KEY = 'decodesim.chunkReload';
 export const ANALYTICS_KEY = 'decodesim.analytics';
 /** which games’ tutorials this device has finished, exited or turned down (comma-separated ids; legacy `1` = all) */
 export const TUTORIAL_SEEN_KEY = 'decodesim.tutorial.v1';
-/** the Chain Reaction "unofficial game" disclaimer has been dismissed */
-export const CHAIN_DISCLAIMER_KEY = 'decodesim.chainDisclaimer.v2';
 /** which in-app announcements have been read (the last 200 ids) */
 export const SEEN_ANNOUNCEMENTS_KEY = 'decodesim.seenAnnouncements.v1';
 /** the friends rail was left expanded */
@@ -214,13 +212,6 @@ export const STORAGE_KEYS: readonly StorageKeyEntry[] = [
     storage: 'local',
     category: 'preference',
     purpose: 'De qual câmera 3D você assistiu a uma partida por último.',
-    retention: 'Até você limpar os dados do navegador.',
-  },
-  {
-    key: CHAIN_DISCLAIMER_KEY,
-    storage: 'local',
-    category: 'preference',
-    purpose: 'Que você leu o aviso explicando que Chain Reaction é um jogo não oficial.',
     retention: 'Até você limpar os dados do navegador.',
   },
   {

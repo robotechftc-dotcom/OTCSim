@@ -14,8 +14,6 @@ export interface VirtualInput {
   rightDrive: number;
   intake: boolean;
   fire: boolean;
-  catalyst: boolean;
-  fling: boolean;
   bbPlaceNectar: boolean;
   bbPlace: boolean;
   bbNectar: boolean;
@@ -33,8 +31,6 @@ const NEUTRAL: Readonly<VirtualInput> = {
   rightDrive: 0,
   intake: false,
   fire: false,
-  catalyst: false,
-  fling: false,
   bbPlaceNectar: false,
   bbPlace: false,
   bbNectar: false,
@@ -66,8 +62,6 @@ export class InputManager {
     rightDrive: 0,
     intake: false,
     fire: false,
-    catalyst: false,
-    fling: false,
     bbPlaceNectar: false,
     bbPlace: false,
     bbNectar: false,
@@ -282,15 +276,11 @@ export class InputManager {
       rightDrive: clamp(kRight + g.rightY + v.rightDrive, -1, 1),
       intake: heldAny(keys.intake) || g.intake || v.intake,
       fire: heldAny(keys.fire) || g.fire || v.fire,
-      // Chain Reaction ring pick-up/place — held; the sim edge-triggers it
-      catalyst: heldAny(keys.catalyst) || g.catalyst || v.catalyst,
-      // CATAPULT throw — held; the sim edge-triggers it (same contract as `catalyst`)
-      fling: heldAny(keys.fling) || g.fling || v.fling,
       // BIOBUZZ vertical slide — genuinely held: the carriage rises while the button is down
       // and drives back to stowed when it is released.
       bbPlaceNectar: heldAny(keys.bbPlaceNectar) || g.bbPlaceNectar || v.bbPlaceNectar,
-      // BIOBUZZ place-into-a-FLOWER — held here even though the sim acts once per press, the
-      // same contract as `catalyst` and `fling` (see `driveMode` below for why).
+      // BIOBUZZ place-into-a-FLOWER — held here even though the sim acts once per press;
+      // the sim edge-triggers it (see `driveMode` below for why).
       bbPlace: heldAny(keys.bbPlace) || g.bbPlace || v.bbPlace,
       // BIOBUZZ HUMAN PLAYER — held here, edge-detected in the sim, same contract as the three
       // above. Sim-side is the only place the edge can live: this is an ALLIANCE action that

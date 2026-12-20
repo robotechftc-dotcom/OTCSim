@@ -350,7 +350,7 @@ const namesOf = (m: PendingMatch | undefined): string =>
 }
 
 // ---- a challenge must be queued under the CHALLENGE'S game -------------------
-// The matchmaker buckets by game so a Chain Reaction queuer can never be paired
+// The matchmaker buckets by game so a BIOBUZZ queuer can never be paired
 // into a DECODE room. That rule is correct, and it is also what made a cross-game
 // challenge silently impossible: a challenge is accepted from wherever the
 // recipient already is, and the client queued under the game it was CURRENTLY in
@@ -361,17 +361,17 @@ const namesOf = (m: PendingMatch | undefined): string =>
 {
   const { staged } = await pair([
     entry('a', '1v1', { party: 'tok', partySize: 2, partyOnly: true, game: 'decode' }),
-    entry('b', '1v1', { party: 'tok', partySize: 2, partyOnly: true, game: 'chain' }),
+    entry('b', '1v1', { party: 'tok', partySize: 2, partyOnly: true, game: 'biobuzz' }),
   ]);
   check('challenge: a pair split across GAMES never stages (bucket rule holds)', staged.length === 0);
 }
 {
   const { staged } = await pair([
-    entry('a', '1v1', { party: 'tok', partySize: 2, partyOnly: true, game: 'chain' }),
-    entry('b', '1v1', { party: 'tok', partySize: 2, partyOnly: true, game: 'chain' }),
+    entry('a', '1v1', { party: 'tok', partySize: 2, partyOnly: true, game: 'biobuzz' }),
+    entry('b', '1v1', { party: 'tok', partySize: 2, partyOnly: true, game: 'biobuzz' }),
   ]);
   check('challenge: both sides on the challenge’s game DO pair', staged.length === 1);
-  check('challenge: ...and the room is staged for that game', staged[0]?.game === 'chain', String(staged[0]?.game));
+  check('challenge: ...and the room is staged for that game', staged[0]?.game === 'biobuzz', String(staged[0]?.game));
 }
 
 // ---- the one-live-game guard must not forfeit a staged ranked match ----------
@@ -397,17 +397,17 @@ const namesOf = (m: PendingMatch | undefined): string =>
 
 // ---- queue depth is PER GAME ------------------------------------------------
 // Pairing buckets by game, so a combined count advertised a pool the reader could
-// never match from: one Chain Reaction queuer made every DECODE menu read "1V1 1".
+// never match from: one BIOBUZZ queuer made every DECODE menu read "1V1 1".
 {
   const { mm } = await pair([
     entry('d1', '1v1', { game: 'decode' }),
-    entry('c1', '1v1', { game: 'chain' }),
-    entry('c2', '2v2', { game: 'chain' }),
+    entry('c1', '1v1', { game: 'biobuzz' }),
+    entry('c2', '2v2', { game: 'biobuzz' }),
   ]);
   const byGame = mm.queueSizesByGame();
   check('per-game depth: DECODE counts only its own queuer', byGame.decode?.['1v1'] === 1, JSON.stringify(byGame));
-  check('per-game depth: Chain Reaction counts only its own', byGame.chain?.['1v1'] === 1);
-  check('per-game depth: ...in each bucket separately', byGame.chain?.['2v2'] === 1 && byGame.decode?.['2v2'] === 0);
+  check('per-game depth: BIOBUZZ counts only its own', byGame.biobuzz?.['1v1'] === 1);
+  check('per-game depth: ...in each bucket separately', byGame.biobuzz?.['2v2'] === 1 && byGame.decode?.['2v2'] === 0);
   check('per-game depth: a game with nobody waiting has no entry at all', !byGame.nope);
   // the combined shape stays correct too — older clients still read it
   check('per-game depth: the combined total is unchanged for old clients', mm.queueSizes()['1v1'] === 2);
@@ -1114,8 +1114,6 @@ const namesOf = (m: PendingMatch | undefined): string =>
     Matchmaker.stagedPhysics('biobuzz'));
   check('physics: DECODE stages 2D — it has no 3D solve to offer',
     Matchmaker.stagedPhysics('decode') === '2d', Matchmaker.stagedPhysics('decode'));
-  check('physics: Chain Reaction stages 2D, same reason',
-    Matchmaker.stagedPhysics('chain') === '2d', Matchmaker.stagedPhysics('chain'));
   check('physics: an ABSENT game stages 2D (an old client that advertises none is a DECODE queuer)',
     Matchmaker.stagedPhysics(undefined) === '2d', Matchmaker.stagedPhysics(undefined));
 }
@@ -1136,18 +1134,15 @@ const namesOf = (m: PendingMatch | undefined): string =>
   check('physics: the staged match still names its game', m?.game === 'biobuzz', `game=${m?.game}`);
 }
 {
-  // DECODE and Chain Reaction are UNTOUCHED, and that is the half worth checking: this
-  // change reaches every staged room on the server, and the two games that have played every
-  // ranked match to date must come out of it exactly as they went in.
+  // DECODE is UNTOUCHED, and that is the half worth checking: this change reaches every
+  // staged room on the server, and the game that has played most ranked matches to date must
+  // come out of it exactly as it went in.
   const dec = await pair([entry('d1', '1v1'), entry('d2', '1v1')]);
   check('physics: a DECODE pairing stages 2D', dec.staged[0]?.physics === '2d',
     `physics=${dec.staged[0]?.physics}`);
   check('physics: ...and its roster entries do too',
     (dec.staged[0]?.roster ?? []).every((r) => r.physics === '2d'),
     (dec.staged[0]?.roster ?? []).map((r) => String(r.physics)).join(','));
-  const cr = await pair([entry('c1', '1v1', { game: 'chain' }), entry('c2', '1v1', { game: 'chain' })]);
-  check('physics: a Chain Reaction pairing stages 2D', cr.staged[0]?.physics === '2d',
-    `physics=${cr.staged[0]?.physics}`);
 }
 {
   // THE BUCKET IS UNCHANGED BY ANY OF THIS. A BIOBUZZ queuer and a DECODE queuer were never

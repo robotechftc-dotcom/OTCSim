@@ -13,7 +13,7 @@ import { VerifyCodeForm } from './VerifyCodeForm';
  * dismissal: it comes back tomorrow, and it stops nagging for the ten minutes
  * somebody is trying to do something else.
  *
- * Its own key, like `theme.ts` and `chainDisclaimer.ts`, and deliberately NOT in
+ * Its own key, like `theme.ts`, and deliberately NOT in
  * `GameSettings` — that blob syncs to Postgres per account, and "I closed a banner"
  * is not account state.
  */

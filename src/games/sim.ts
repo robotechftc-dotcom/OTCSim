@@ -1,6 +1,5 @@
 import type { GameId, GameSimModule } from './types';
 import { DECODE_SIM } from './decode/sim';
-import { CHAIN_SIM } from './chain/sim';
 import { BIOBUZZ_SIM } from './biobuzz/sim';
 
 /**
@@ -31,9 +30,6 @@ export const SIM_GAMES: Partial<Record<GameId, GameSimModule>> = {
   // finished. Keep it this way, and keep any new game the same.
   get decode() {
     return DECODE_SIM;
-  },
-  get chain() {
-    return CHAIN_SIM;
   },
   get biobuzz() {
     return BIOBUZZ_SIM;

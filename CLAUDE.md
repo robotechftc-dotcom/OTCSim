@@ -6,7 +6,6 @@ An FTC driver-practice sim hosting **more than one game**:
 | id | game | status |
 |----|------|--------|
 | `decode` | **DECODE presented by RTX** (FTC 2025–26) | full match, scored, ranked |
-| `chain` | **Chain Reaction** (2026 Unofficial-FTC CAD competition) | full match, scored, ranked |
 | `biobuzz` | **BIOBUZZ presented by RTX** (FTC 2026–27) | full match, scored, ranked; 2D or 3D physics + view |
 
 Vite + React + TypeScript, Canvas 2D. The CLIENT bundle is React + **Rapier 2D**
@@ -17,7 +16,10 @@ only when a 3D world is stepped or drawn locally; `npm run bundleaudit` ratchets
 Fly; Electron wrapper for the desktop build.
 
 **The app brand is DSIM; a game is a "season" (`src/seasons.ts`).** Keep them separate in
-UI copy — DECODE/Chain Reaction are what is currently loaded, not the product name.
+UI copy — DECODE/BIOBUZZ are what is currently loaded, not the product name.
+**Chain Reaction (`chain`) was REMOVED (2026-12-20).** Old DB rows, replays and account blobs
+may still say `chain`: `coerceGameId` folds it to DECODE, and the settings/bindings coercers drop
+its fields. Do not edit the migrations that mention it.
 
 > Read this file top-to-bottom once, then the guide for whatever you are about to touch —
 > see the routing table below. When you touch a game, check whether the thing you're editing
@@ -43,7 +45,6 @@ mostly of the form "the obvious thing is wrong, and here is the measurement that
 | `server/db/**` · ranked · matchmaking · standing · admin | [docs/area/accounts.md](docs/area/accounts.md) | 7.0k |
 | `src/ui/**` · `src/input/**` · `src/render/**` · `src/tutorial/**` · **strings** | [docs/area/ui.md](docs/area/ui.md) | 3.1k |
 | DECODE rules — `src/sim/goal.ts`, `penalties.ts`, `field.ts`, `src/games/decode/**` | [docs/area/decode.md](docs/area/decode.md) | 10.6k |
-| `src/games/chain/**` | [docs/area/chain.md](docs/area/chain.md) | 4.5k |
 | `src/games/biobuzz/**` · `scripts/smoke-biobuzz/**` | [docs/area/biobuzz.md](docs/area/biobuzz.md) | 2.1k |
 | adding a game — `src/games/types.ts`, `index.ts`, `sim.ts`, `src/seasons.ts` | [docs/area/adding-a-game.md](docs/area/adding-a-game.md) | 1.0k |
 | `src/ads/**` · `server/kofi.ts` · `src/legalText.ts` · `src/storageKeys.ts` | [docs/area/monetization.md](docs/area/monetization.md) | 2.2k |
@@ -181,7 +182,7 @@ here because getting them wrong is expensive and none of them is obvious from th
   `VITE_GAME_SERVER_URL`), so protocol changes MUST stay backward-compatible. New clients
   advertise `caps` on `join`/`queue` and the server feature-gates on them.
 - **A migration, a replay change, or a foul STRING is a SERVER change** — it needs a deploy.
-  Foul lines live in `src/sim/` and `src/games/chain/`; migrations apply at game-server boot.
+  Foul lines live in `src/sim/` and `src/games/biobuzz/`; migrations apply at game-server boot.
 
 ## Repo map
 
@@ -200,7 +201,6 @@ src/
     index.ts       CLIENT registry (moduleFor/gameOf) — falls back to DECODE
     sim.ts         SERVER-SAFE registry (simModuleFor/simGameOf) — no DOM imports
     decode/        thin: points at src/sim + src/render (DECODE is NOT relocated)
-    chain/         Chain Reaction: config/spawn/step/play/state/beams/penalties/mounts/draw*
     biobuzz/       BIOBUZZ: 2D + sim3d/ (Rapier3D backend) + scene/ (Three.js renderer), lazy chunks
   render/          DECODE canvas renderers + the shared camera/robot/wheel drawing
   ui/              React menus, HUD, leaderboard, lobby (read-only over world state)
@@ -253,11 +253,11 @@ if it names a game element (artifact, gate, particle, catalyst, beam) it belongs
   PRNG stored in `world.rngState`. The same rule binds `src/games/*/` sim code.
 - Fixed timestep 60 Hz (`SIM_DT` = 1/60, `MAX_STEPS_PER_FRAME` 5); rAF render loop in
   `src/game.ts` (`GameController`). HUD is React, polled at 10 Hz from `getHud()`.
-- All game state must be **plain JSON** (`world.chain`, `world.penalties`, …) so snapshots,
+- All game state must be **plain JSON** (`world.biobuzz`, `world.penalties`, …) so snapshots,
   reconcile, and replays hold.
 - `dsin`/`dcos`/`datan2` (`math.ts`) exist from the old cross-machine-lockstep era. Under
   server authority they are no longer a *correctness* requirement, but **they stay in
-  `src/sim`** — CR's 300-particle solve is still bespoke, and `npm test` greps the sim for a
+  `src/sim`**, and `npm test` greps the sim for a
   bare `Math.sin/cos/random`, so new sim code (the artifact engine's own probes included) uses
   them. Dropping the discipline is the last item of the Rapier port, not a side job.
 
@@ -346,18 +346,11 @@ with the physical `mouth` capture model, power draw, the drivetrain retune (`BAL
 Robot-on-robot pushing was rebuilt (`SIM_VERSION` 3): push is a stated FORCE, a shoved chassis
 spins, and the contact response is closing-velocity-scaled — see `docs/area/physics.md`.
 
-**Chain Reaction** — complete and scored: 300-particle bespoke physics with pre-match
-randomization + the accelerator score/recycle loop, three archetypes (turret/drum/dumper) with
-lead-compensated shooting on the move, four-edge shooter mounts + four intake mounts, catalysts
-and hooks (multiplier, de-score allowed), ring-stand ascend/descend + Lab park, per-wheel beam
-terrain with the mecanum strafe-curb, ground-clearance↔CoG tradeoff, Lab-Area start anchors
-with TOP/BOTTOM roles, and the G05/G06 penalty pair.
-
 **Netcode** — Phase 0 (server authority + prediction), Phase 1 (30 Hz delta snapshots,
 interpolation, reconnection, connection-quality HUD, Fly deploy), and Phase 3 (accounts,
 Glicko-2 ranked, leaderboards, records, admin, version gate) are LIVE.
 **Phase 2 (Rapier)** — ROBOTS done (rotation unlocked, drive as a wrench); DECODE GROUND
 ARTIFACTS done (the two-solve round loop with pinned artifacts, Sept 2026 — see
 `docs/area/physics.md`);
-DECODE flight/basin/rail/gate scripted BY DESIGN; **CR PARTICLES still bespoke**.
+DECODE flight/basin/rail/gate scripted BY DESIGN.
 

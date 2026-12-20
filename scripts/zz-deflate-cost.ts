@@ -2,7 +2,7 @@
  * zz-deflate-cost — what `permessage-deflate` actually costs and saves ON THE WIRE.
  *
  *   npx tsx scripts/zz-deflate-cost.ts
- *   npx tsx scripts/zz-deflate-cost.ts --secs 20 --shapes decode-solo,chain-solo
+ *   npx tsx scripts/zz-deflate-cost.ts --secs 20 --shapes decode-solo
  *   npx tsx scripts/zz-deflate-cost.ts --url ws://127.0.0.1:8787   (attach, do not spawn)
  *
  * WHY THIS EXISTS AND WHY THE LOAD HARNESS COULD NOT ANSWER IT. `scripts/loadtest.ts`
@@ -98,12 +98,6 @@ const SHAPES: Shape[] = [
       { alliance: 'blue', startIndex: 1 },
     ],
   },
-  {
-    id: 'chain-solo',
-    game: 'chain',
-    config: (game) => ({ kind: 'record', record: 'solo', game }),
-    seats: [{ alliance: 'red', startIndex: 0 }],
-  },
 ];
 const WANT = flag('shapes', SHAPES.map((s) => s.id).join(',')).split(',');
 const SHAPE_LIST = SHAPES.filter((s) => WANT.includes(s.id));
@@ -125,8 +119,6 @@ function driverCommand(seed: number, t: number): RobotCommand {
     rightDrive: Math.cos(t * 0.9 + a) * 0.8,
     intake: Math.sin(t * 0.5 + a) > 0,
     fire: Math.sin(t * 0.23 + a * 5) > 0.7,
-    catalyst: Math.sin(t * 0.17 + a * 7) > 0.85,
-    fling: false,
     driveMode: false,
   };
 }
@@ -500,13 +492,6 @@ async function main(): Promise<void> {
           `${gbPerHour.toFixed(0)} GB | **$${(gbPerHour * 3 * USD_PER_GB).toFixed(2)}** | $${(gbPerHour * 24 * USD_PER_GB).toFixed(0)} |`,
       );
     }
-  }
-  const chainOff = pick('chain-solo', false);
-  if (Number.isFinite(chainOff)) {
-    log(
-      `\nWorst single room measured: chain-solo at ${kb(chainOff)} KB/s uncompressed, ` +
-        `${kb(pick('chain-solo', true))} KB/s compressed.`,
-    );
   }
 
   await sleep(300);

@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameSettings, RobotSpec } from '../types';
 import { START_POSES } from '../config';
-import { CHAIN_START_POSES } from '../games/chain/config';
 import { StartPositionEditor } from './StartPositionEditor';
 import { savedStartCap } from './startPositions';
 import { useAds } from '../ads/AdsProvider';
-import { ChainStartEditor } from './ChainStartEditor';
 import { selectStart, switchCategory, saveStart, deleteSavedStart, indexCategory, startSelectionLegal } from './startPositions';
 import { useRoleSwap, useDismissable } from './useRoleSwap';
 import { RoleSwapBar } from './RoleSwapBar';
@@ -15,7 +13,6 @@ import { BadgeMarks } from './BadgeMark';
 import type { LobbyClient } from '../net/lobbyClient';
 import type { LobbyPlayer, PlayerIntro, QueueMode } from '../net/protocol';
 import { RobotPreview } from './RobotPreview';
-import { ChainRobotPreview } from '../games/chain/RobotPreview';
 import { moduleFor } from '../games';
 import { buildSummary, teamLine } from './robotLabels';
 import { RobotCard } from './RobotCard';
@@ -185,8 +182,7 @@ export function MatchStrategy({
   // itself). Up here, before the `building` early return, so the hook runs on every render.
   const maxSaved = savedStartCap(useAds().supporter);
   // my start pose must be legal for my (possibly just-swapped) chassis to ready up —
-  // DECODE gates on G304, CR on G04 Lab-Area containment (both games now offer free
-  // placement, so neither is legal-by-construction any more).
+  // each game gates on its own start rule (DECODE: G304), through `startSelectionLegal`.
   const startLegal = startSelectionLegal(
     settings.game,
     mySpec,
@@ -211,7 +207,7 @@ export function MatchStrategy({
     );
   }
 
-  // module UI slots — absent ⇒ the inline DECODE/CR branches below, unchanged
+  // module UI slots — absent ⇒ the inline DECODE branches below, unchanged
   const Preview = moduleFor(settings.game).Preview;
   const StartEd = moduleFor(settings.game).startEditor;
   const buildRow = (spec: RobotSpec): JSX.Element => (
@@ -288,8 +284,6 @@ export function MatchStrategy({
                   <div className="ds-strat-prev">
                     {Preview ? (
                       <Preview spec={spec} size={132} />
-                    ) : settings.game === 'chain' ? (
-                      <ChainRobotPreview spec={spec} size={132} />
                     ) : (
                       <RobotPreview spec={spec} size={132} />
                     )}
@@ -312,9 +306,7 @@ export function MatchStrategy({
                       <span className="ds-chip">
                         {pl.startPose
                           ? 'PERSONALIZADO'
-                          : settings.game === 'chain'
-                            ? (CHAIN_START_POSES[pl.startIndex]?.name ?? '-')
-                            : (moduleFor(settings.game).startAnchorName?.(pl.startIndex, pl.alliance) ??
+                          : (moduleFor(settings.game).startAnchorName?.(pl.startIndex, pl.alliance) ??
                               START_POSES[pl.startIndex]?.label ??
                               '-')}
                       </span>
@@ -358,21 +350,6 @@ export function MatchStrategy({
                 saved={settings.savedStartPoses}
                 lockedCategory={startRole}
                 onChange={(startPose) => startPose && applyStart(selectStart(sCat, { index: -1, pose: startPose }))}
-                onPickPreset={(i) => applyStart(selectStart(sCat, { index: i, pose: null }))}
-                onCategory={(c) => applyStart(switchCategory(settings, c))}
-                onSave={(pose) => applyStart(saveStart(sCat, pose))}
-                onDeleteSaved={(c, i) => applyStart(deleteSavedStart(sCat, c, i))}
-              />
-            ) : settings.game === 'chain' ? (
-              <ChainStartEditor
-                spec={me.spec}
-                alliance={me.alliance}
-                value={me.startPose}
-                startIndex={me.startIndex ?? 0}
-                category={startRole ?? settings.startCat}
-                saved={settings.savedStartPoses}
-                lockedCategory={startRole}
-                onChange={(startPose) => applyStart(selectStart(sCat, { index: -1, pose: startPose }))}
                 onPickPreset={(i) => applyStart(selectStart(sCat, { index: i, pose: null }))}
                 onCategory={(c) => applyStart(switchCategory(settings, c))}
                 onSave={(pose) => applyStart(saveStart(sCat, pose))}

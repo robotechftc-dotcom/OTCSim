@@ -1,7 +1,6 @@
 import type { ControlBindings } from './input/bindings';
 import type { LocalPlayers } from './input/localPlayers';
 import type { GameId, Physics } from './games/types';
-import type { ChainState } from './games/chain/state';
 import type { BiobuzzState } from './games/biobuzz/state';
 import type { BbMechSpec } from './games/biobuzz/mechs';
 export type { GameId, Physics } from './games/types';
@@ -30,9 +29,6 @@ export interface RobotCommand {
   rightDrive: number; // -1..1, for tank drive (right side)
   intake: boolean;
   fire: boolean;
-  /** Chain Reaction: pick up a nearby ring / place a carried ring on a hook. Edge-
-   * triggered in the sim (acts once per press). Optional (DECODE omits it). */
-  catalyst?: boolean;
   /** BIOBUZZ, Box Tube: PLACE one held NECTAR into the FLOWER the robot's placement point is
    * near (`bbPlacePointLocal`). EDGE-triggered — a held button places once. Protocol bit 32,
    * which used to be the removed hold-to-raise `bbLift`; BIOBUZZ is alpha-only and version-gated,
@@ -45,7 +41,7 @@ export interface RobotCommand {
    * transition. */
   bbPlace?: boolean;
   /** BIOBUZZ, the HUMAN PLAYER button: put ONE NECTAR from the alliance's own stock into the
-   * alliance's own LOADING ZONE (G426). Edge-triggered in the sim, like `catalyst`.
+   * alliance's own LOADING ZONE (G426). Edge-triggered in the sim.
    *
    * It is a DRIVER ACTION and not a drip, because the human player is a person standing at
    * the wall waiting for a cue, not a timer: the sim used to enter nectar on its own clock,
@@ -53,14 +49,10 @@ export interface RobotCommand {
    * spend it — was decided for them. Either robot of the alliance may press it; the rule is
    * per ALLIANCE, so the two share one entitlement counter.
    *
-   * Optional: every DECODE and CR command, and every replay recorded before this, omits it. */
+   * Optional: every DECODE command, and every replay recorded before this, omits it. */
   bbNectar?: boolean;
-  /** Chain Reaction, LAUNCHER catalyst: THROW the carried ring downfield from the catapult.
-   * Its own button so it is never ambiguous with the claw's grab/place. Edge-triggered in
-   * the sim. Optional (old clients/replays omit it). */
-  fling?: boolean;
   /** BUTTERFLY drivetrain: drop the other wheel set (tank ⇄ mecanum). Edge-triggered
-   * in the sim like `catalyst`, so a held button flips once. Ignored by every other
+   * in the sim, so a held button flips once. Ignored by every other
    * drivetrain. Optional (old clients/replays omit it). */
   driveMode?: boolean;
   /** BIOBUZZ, the `ramp` intake archetype: drop / fold the deployable ramp. EDGE-triggered like
@@ -147,65 +139,20 @@ export interface RobotSpec {
    * the placard's own fill stays alliance. Closed set, `src/cosmetics.ts`;
    * optional so every existing spec, save, and replay stays valid. */
   plate?: string;
-  /** Chain Reaction: how many Particles the robot's hopper holds (1–30 slider).
-   * Optional so DECODE specs/old saves omit it (defaulted in coerceSpec). */
+  /** BIOBUZZ: how many elements the robot's hopper holds (clamped by `coerceBiobuzzSpec`).
+   * Optional so DECODE specs/old saves omit it. */
   ballStorage?: number;
-  /** Chain Reaction: ground clearance in inches (slider). Must be ≥ a beam's height
-   * to drive over it, but more clearance RAISES the center of gravity → sluggish
-   * handling. Optional (defaulted in coerceSpec). */
-  groundClearance?: number;
-  /** Chain Reaction: the SCORING archetype (the robot's expansion mechanism).
-   *  • 'turret' — a dye-rotor + turreted single-shooter: indexes Particles ONE at a
-   *    time and launches them into the Accelerator from ANYWHERE (auto-aimed arc).
-   *  • 'dumper' — no shooter: drive up to the Accelerator mouth and DUMP the whole
-   *    hopper at once (huge burst, but zero range — you must cycle to the wall).
+  /** the launcher archetype (BIOBUZZ mirrors its loadout's launcher here; see `ScoreMode`).
    * Optional (defaulted in coerceSpec). */
-  scoreMode?: ChainScoreMode;
-  /** Chain Reaction: the intake DESIGN. For now the only option is the full-width sweeper
-   *  ('sweeper') — a roller spanning the whole chassis width that gulps Particles on contact.
-   * Optional (defaulted in coerceSpec). */
-  chainIntake?: ChainIntakeStyle;
-  /** Chain Reaction: which chassis edge(s) the sweeper rollers ride on. Same roller, different
-   * position — it moves the CAPTURE band AND the collision footprint together. Open edges cost
-   * hopper volume ⇒ lower storage cap (see `chainStorageMax`). Optional (defaulted in
+  scoreMode?: ScoreMode;
+  /** which chassis edge(s) the sweeper rollers ride on (BIOBUZZ). Same roller, different
+   * position — it moves the CAPTURE band AND the collision footprint together. Optional (defaulted in
    * coerceSpec, which also migrates the legacy `intakeSide` flag). */
-  intakeMount?: ChainIntakeMount;
-  /** Chain Reaction: which chassis edge the drum/dumper launcher fires over. The robot turns
+  intakeMount?: IntakeMount;
+  /** which chassis edge the drum/dumper launcher fires over (BIOBUZZ). The robot turns
    * THAT edge to the goal to shoot. No effect on a turret (top-mounted). Optional (defaulted in
    * coerceSpec, which also migrates the legacy `shooterRear` flag). */
-  shooterMount?: ChainShooterMount;
-  /** Chain Reaction: the CATALYST mechanism archetype (arm / launcher / turret). Optional
-   * (defaulted in coerceSpec). */
-  catalystType?: ChainCatalystType;
-  /** Chain Reaction: where on the chassis the catalyst mechanism is BOLTED. Optional
-   * (defaulted in coerceSpec). */
-  catalystMount?: ChainCatalystMount;
-  /**
-   * Chain Reaction: the mechanism is on a SWING — one arm on a pivot that rotates between
-   * two working ends, so it serves both without turning the chassis — and WHICH WAY it
-   * swings. Absent ⇒ it does not swing.
-   *
-   *   'fb' — front↔back: the classic swing, reaching over both ends
-   *   'lr' — left↔right: the same arm turned 90°, reaching over both flanks
-   *
-   * SEPARATE from the mount on purpose. The swing used to BE a mount (`'frontback'`, welded
-   * to the centre cell), which made "a swing" and "on the right" mutually exclusive choices
-   * in one picker — so a fore-aft swing arm bolted to the right rail, a real build, could not
-   * be expressed at all. The mount now says where the pivot IS and this says how it MOVES,
-   * which is also what makes the two axes possible: which positions a pivot can use follows
-   * from the direction it swings (see `SWING_MOUNTS`). Legacy `true` reads as 'fb'. */
-  catalystSwing?: ChainSwingAxis;
-  /** Chain Reaction, LAUNCHER archetype only: the fixed YAW the catapult is bolted at,
-   * in DEGREES relative to chassis forward (−180..180, 15° steps). The catapult is NOT on
-   * a turret — it throws wherever the chassis is pointed plus this offset — so which way
-   * you mount it is a real build decision, and it is INDEPENDENT of the claw's mount edge.
-   * Optional (defaulted in coerceSpec). */
-  catapultYaw?: number;
-  /** Chain Reaction, LAUNCHER archetype only: how far the catapult is built to throw, in
-   * INCHES (the nominal range; the actual landing scatters around it). A longer throw
-   * needs more stored energy, so it costs weight and takes longer to re-cock. Optional
-   * (defaulted in coerceSpec). */
-  catapultRange?: number;
+  shooterMount?: ShooterMount;
   /** @deprecated superseded by `intakeMount`. Kept so older saves migrate and older peers/
    * servers (which only know this flag) still see the closest equivalent — `coerceSpec`
    * MIRRORS it from `intakeMount`. Never read it directly; use `intakeMountOf`. */
@@ -276,7 +223,7 @@ export interface RobotSpec {
   stowHeightIn?: number;
 }
 
-/** Chain Reaction scoring archetype (see `RobotSpec.scoreMode`).
+/** Launcher archetype (see `RobotSpec.scoreMode`).
  *  • turret — turreted single-shooter, indexes one at a time, aims itself, any range.
  *  • twinturret — TWO shooters on one turret, fired alternately from two barrels: far more
  *    throughput than a single turret but well short of double (they share one indexer and
@@ -285,12 +232,9 @@ export interface RobotSpec {
  *    then fires up to 6 at once in a parallel line from ANY range (uniform velocity).
  *  • dumper — a chassis-wide catapult (no turret): turns to face the goal, then flings the
  *    WHOLE hopper at once from LIMITED range (side-to-side velocity variance ⇒ scatter). */
-export type ChainScoreMode = 'turret' | 'twinturret' | 'drum' | 'dumper';
-/** Chain Reaction intake design (see `RobotSpec.chainIntake`). Only the full-width sweeper
- * exists for now; the type is kept open for future designs. */
-export type ChainIntakeStyle = 'sweeper';
+export type ScoreMode = 'turret' | 'twinturret' | 'drum' | 'dumper';
 
-/** Chain Reaction intake MOUNT (see `RobotSpec.intakeMount`) — which chassis edge(s) carry the
+/** Intake MOUNT (see `RobotSpec.intakeMount`) — which chassis edge(s) carry the
  * sweeper rollers. The mount moves the capture band AND the collision footprint together.
  *  • front     — one bar across the chassis front (the default).
  *  • back      — the same bar across the REAR: a mirror of front, so it costs nothing.
@@ -298,76 +242,36 @@ export type ChainIntakeStyle = 'sweeper';
  *    flanks eat into the hopper ⇒ the smallest storage cap.
  *  • frontback — rollers on BOTH ends: collect driving either way (no turning around), at a
  *    milder storage cost than `side`. */
-export type ChainIntakeMount = 'front' | 'back' | 'side' | 'frontback';
+export type IntakeMount = 'front' | 'back' | 'side' | 'frontback';
 
-/** Where a Chain Reaction mechanism sits on the chassis, in the robot frame (+x forward,
+/** Where a mechanism sits on the chassis, in the robot frame (+x forward,
  * +y the robot's LEFT). The four EDGE positions are the mid-points of each side; the four
  * CORNERS are the actual corner points; `center` is the chassis middle — a turret only,
  * since anything that has to reach outward cannot live there. */
-export type ChainMountPos =
+export type MountPos =
   | 'front' | 'back' | 'left' | 'right'
   | 'frontleft' | 'frontright' | 'backleft' | 'backright'
   | 'center';
 
-/** Chain Reaction shooter MOUNT (see `RobotSpec.shooterMount`). It means two related but
+/** Shooter MOUNT (see `RobotSpec.shooterMount`). It means two related but
  * distinct things, resolved by `isTurreted`:
  *  • TURRETLESS (drum / dumper) — the chassis EDGE the launcher fires over, i.e. the edge the
  *    robot turns to the goal. Only the four edges are legal; `coerceSpec` folds a corner or
  *    centre to the nearest edge, because a launch LINE has to span a side.
  *  • TURRETED (turret / twin turret) — where the turret is BOLTED. A turret aims itself, so
  *    this is not a facing; it is the point the Particle is actually born at, which is why a
- *    back-mounted turret visibly shoots from the back of the robot. Any `ChainMountPos`. */
-export type ChainShooterMount = ChainMountPos;
+ *    back-mounted turret visibly shoots from the back of the robot. Any `MountPos`. */
+export type ShooterMount = MountPos;
 
-/** Chain Reaction CATALYST mechanism (see `RobotSpec.catalystType`) — how the robot handles
- * the 6" rings. Three real archetypes, each with a genuinely different reach envelope:
- *  • arm      — a claw on a LONG arm out the mounted edge. The longest reach of the three,
- *    but it must roughly FACE what it is grabbing and the arm is slow to cycle.
- *  • launcher — a short ground-intake CLAW plus a CATAPULT. The claw grabs and places as
- *    normal (shortest reach of the three); the catapult is a separate trick that FLINGS a
- *    carried ring far downfield to reposition it, deliberately inaccurately. Transport,
- *    not scoring.
- *  • turret   — a claw on a rail + turret that auto-tracks the nearest hook. Reaches in
- *    ANY direction (no need to point the chassis) and cycles fastest, but is the heaviest
- *    and its reach is middling. */
-/**
- * How the catalyst mechanism is built.
- *  - `arm`      — a fixed arm + claw at one mount
- *  - `launcher` — a low scoop that flings a ring onto a hook
- *  - `turret`   — a claw on a rotating turret: aims anywhere, stays put
- *  - `rail`     — a turret claw on a linear TRACK that also traverses the chassis side,
- *                 so the claw can be positioned as well as aimed. The track spans a whole
- *                 side, which is why `CHAIN_RAIL_MOUNTS` allows only the four edges.
- */
-export type ChainCatalystType = 'arm' | 'launcher' | 'turret' | 'rail';
-
-/**
- * Where the catalyst mechanism is BOLTED. Sets where it reaches from and which way its reach
- * cone points (the `turret` type is omnidirectional, so the mount only moves the pivot).
- *
- * Any `ChainMountPos`, including `center` — which is only meaningful together with
- * `RobotSpec.catalystSwing`, since a claw cannot reach anything from the middle of a chassis
- * unless it is on an arm that swings out to an end.
- *
- * `'frontback'` is the LEGACY value for what is now `{ mount: 'center', swing: true }`. It is
- * still accepted on the wire and from old saves; `coerceSpec` migrates it. */
-export type ChainCatalystMount = ChainMountPos | 'frontback';
-
-/** which way a swing arm rotates: front↔back, or left↔right */
-export type ChainSwingAxis = 'fb' | 'lr';
 
 export type BallState =
   | { kind: 'ground' }
-  /** in the air. `target` = the accelerator it was launched at. Chain Reaction:
-   * once it enters that accelerator it is `scored`, then FUNNELS down inside the goal
-   * for `funnelT` seconds before the wall-side launcher flings it back onto the field
-   * (same ball, still 'flight' until it lands). `staged` = pre-match: HELD inside the goal
-   * (inert) until the launcher ejects it during field randomization (see prematchRandomize).
+  /** in the air. `target` = the goal it was launched at.
    *
    * `by` is the alliance that LAUNCHED it, which is not the same fact as `target` and cannot be
    * derived from it: BIOBUZZ's up-CELL takes only its own alliance's element (owner ruling
    * 2026-09-12), so a red shot arriving over blue's open cell is a MISS that lands as ground
-   * rather than a TIP for blue. Optional because DECODE and Chain Reaction never ask — an older
+   * rather than a TIP for blue. Optional because DECODE never asks — an older
    * snapshot, and every non-BIOBUZZ flight, carries nothing here and is accepted by whatever it
    * reaches, which is the pre-ruling behaviour. Plain JSON, so it survives `slimWorld`. */
   | { kind: 'flight'; target: Alliance; by?: Alliance; scored?: boolean; funnelT?: number; staged?: boolean }
@@ -422,8 +326,7 @@ export interface RobotState {
   /**
    * 3D PHYSICS ONLY (Day 1 seam, `docs/biobuzz/plan-3d.md` §2.4/§3.3): height above the tile
    * plane and its rate of change, in inches / inches per second. Written by `sim3d/step3d.ts`'s
-   * readback every tick a `'3d'`-physics world steps; the 2D pipeline (`step2d`, DECODE, Chain
-   * Reaction) never writes either field. Absent reads 0 (on the floor, no vertical motion) —
+   * readback every tick a `'3d'`-physics world steps; the 2D pipeline (`step2d`, DECODE) never writes either field. Absent reads 0 (on the floor, no vertical motion) —
    * which is exactly right for every robot that has never run the 3D solve.
    */
   z?: number;
@@ -450,8 +353,7 @@ export interface RobotState {
    * Eased toward the arc solution at a finite rate, exactly as the yaw is: an actuator, not a
    * promise. For a DOUBLE turret this is the POLLEN turret (turret 0).
    *
-   * Optional, and an absent value reads as 0 (level) everywhere — the same convention
-   * `catalystRail` uses, so a DECODE or Chain Reaction robot never writes it and never pays for
+   * Optional, and an absent value reads as 0 (level) everywhere, so a DECODE robot never writes it and never pays for
    * it on the wire.
    */
   bbTurretPitch?: number;
@@ -481,7 +383,7 @@ export interface RobotState {
    * turret, written only for a `twinturret` build exactly as its angles are.
    *
    * Optional plain numbers; **absent reads as 0 (at rest)** everywhere, so an old snapshot, an old
-   * replay and a DECODE or Chain Reaction robot all load unchanged and carry nothing. QUANTIZED to
+   * replay and a DECODE robot all load unchanged and carry nothing. QUANTIZED to
    * 1e-4 rad/s by the slew (the same rounding the 3D readback uses) — 0.0014% of the yaw rate, and
    * it is what keeps a 30 Hz snapshot from shipping four 17-digit floats per robot.
    */
@@ -502,20 +404,6 @@ export interface RobotState {
    * even after a brief tap, instead of freezing partway. `moduleAngles` chases these
    * (plus the wobble). */
   moduleTargets: number[];
-  /** CHAIN REACTION, `rail` catalyst only: where the claw's CARRIAGE sits along its track,
-   * −1 .. +1 across the mounted side (0 = centred). Runtime state, not a build choice — the
-   * carriage traverses toward whatever the claw is working at, at a finite rate
-   * (`CHAIN_RAIL_RATE`), which is the point of buying a rail instead of a fixed turret.
-   * Every other catalyst type leaves it at 0.
-   *
-   * OPTIONAL, and ABSENT means 0 — every reader spells that `?? 0`. It is a Chain Reaction
-   * mechanism, and requiring it made every other game write `catalystRail: 0` with an
-   * INERT-BUT-PRESENT comment to satisfy the type, which is a field describing hardware the
-   * robot does not have. Nothing shared reads it: `worldHash` mixes pose + turret only, and
-   * the snapshot codec spreads the robot and back-fills a different list, so a missing value
-   * cannot poison a hash or NaN a sim. CR's own `spawn.ts` still writes it at 0 — for that
-   * game it is real state and the absent case is only an old snapshot. */
-  catalystRail?: number;
   /** BUTTERFLY drivetrain: is the TRACTION (tank) set the one on the ground right now?
    * false ⇒ the mecanum set is down (the spawn default). RUNTIME state, not a build
    * choice — the driver drops the other set mid-match with the `driveMode` command, and
@@ -578,7 +466,7 @@ export interface RobotState {
 
   /** an INERT obstacle (a free-drive practice dummy): still collides + drive-brakes
    * like any robot, but skips ALL per-tick action compute — aim/shot-solve, flywheel
-   * spin, fire, intake, and the CR turret slew — since it never acts. Keeps idle bots
+   * spin, fire, intake — since it never acts. Keeps idle bots
    * from burning CPU on work they'll never use. Optional (real robots omit it). */
   passive?: boolean;
 
@@ -833,10 +721,9 @@ export interface StartSel {
   pose: StartPose | null;
 }
 
-/** the PER-GAME loadout: robot build + saved-robot library + start position state. DECODE and
- * Chain Reaction each keep their own — switching games swaps the active fields to that game's
- * copy so nothing bleeds across (a CR 18"-long build never clamps under DECODE, and each game's
- * saved robots / start positions stay separate). Archived in `GameSettings.loadouts`. */
+/** the PER-GAME loadout: robot build + saved-robot library + start position state. Each game keeps
+ * its own — switching games swaps the active fields to that game's copy so nothing bleeds
+ * across (each game's saved robots / start positions stay separate). Archived in `GameSettings.loadouts`. */
 export interface GameLoadout {
   spec: RobotSpec;
   savedRobots: RobotSpec[];
@@ -858,7 +745,7 @@ export interface PracticeSeat {
 export type PracticeSeats = [PracticeSeat, PracticeSeat, PracticeSeat];
 
 export interface GameSettings {
-  /** which game the player has selected (DECODE / Chain Reaction). Drives spawn,
+  /** which game the player has selected (BIOBUZZ; DECODE is the hidden fallback). Drives spawn,
    * step, render, HUD, the builder, and the room/queue game key. Persists + syncs. */
   game: GameId;
   mode: GameMode;
@@ -1016,11 +903,6 @@ export interface MobileLayout {
   turn: MobilePos;
   shoot: MobilePos;
   intake: MobilePos;
-  catalyst: MobilePos;
-  /** Chain Reaction, LAUNCHER catalyst only: the CATAPULT throw. Its own button for the
-   * same reason it has its own keybind — a throw is not the claw's grab/place, and a
-   * driver must never have to guess which one a press means. */
-  fling: MobilePos;
   /** BIOBUZZ, the HUMAN PLAYER button: enter one NECTAR into the own LOADING ZONE. Its own
    * position because it is the one touch control that acts on the ALLIANCE rather than on the
    * robot, and a driver reaches for it at a moment (a TIP completing, the 1:00 cue) rather
@@ -1034,9 +916,6 @@ export interface World {
   /** which game this world simulates. Optional for back-compat: an absent value
    * (old snapshots/replays) resolves to `'decode'` via `gameOf`/`moduleFor`. */
   game?: GameId;
-  /** Chain Reaction runtime state (catalysts / scoring / endgame). Present only
-   * when `game === 'chain'`; DECODE worlds omit it. */
-  chain?: ChainState;
   /** BIOBUZZ runtime state. Present only when `game === 'biobuzz'`; the other
    * games omit it. (Empty for now — the season's rules land at kickoff.) */
   biobuzz?: BiobuzzState;

@@ -162,7 +162,7 @@ async function main(): Promise<void> {
   // covers, so the dashboard and the sponsor report have days to draw.
   await db.query(
     `insert into matches (mode, balance_version, game, ranked, physics, created_at)
-     select m.mode, m.balance_version, (array['decode','chain','biobuzz'])[1 + (g % 3)], g % 5 < 3, m.physics,
+     select m.mode, m.balance_version, (array['decode','biobuzz'])[1 + (g % 2)], g % 5 < 3, m.physics,
             now() - (g * interval '7 hours')
        from (select * from matches limit 1) m, generate_series(1, 160) g`,
   );
@@ -176,7 +176,7 @@ async function main(): Promise<void> {
   // has none yet.
   await db.query(
     `insert into seasons (game, balance_version, name, act, active)
-     select g, 1, 'Harness season', 1, true from unnest(array['decode', 'chain', 'biobuzz']) g
+     select g, 1, 'Harness season', 1, true from unnest(array['decode', 'biobuzz']) g
       where not exists (select 1 from seasons s where s.game = g and s.active)`,
   );
   await db.query(
@@ -347,7 +347,7 @@ async function seed(repo: any, db: PGlite): Promise<void> {
       'lhr-machine', 'lhr', 4,
       JSON.stringify([
         { userId: 'u-ada', act: 'match', room: 'lhr-7b21', game: 'decode', sessions: 1 },
-        { userId: 'u-grace', act: 'menu', queue: '1v1', queuedS: 47, queueGame: 'chain', sessions: 2 },
+        { userId: 'u-grace', act: 'menu', queue: '1v1', queuedS: 47, queueGame: 'biobuzz', sessions: 2 },
         // ⚠️ THE CASE THE BUG WAS ABOUT: a signed-in session whose account has no profile row.
         { userId: 'brand-new-signup-0a91', act: 'menu', sessions: 1 },
       ]),
@@ -375,7 +375,7 @@ async function seed(repo: any, db: PGlite): Promise<void> {
  * beacon only ever writes `now`, so history has to be inserted.
  */
 async function seedAnalytics(db: PGlite): Promise<void> {
-  const PATHS = ['/', '/decode', '/decode/records', '/chain', '/support', '/download', '/account'];
+  const PATHS = ['/', '/decode', '/decode/records', '/biobuzz', '/support', '/download', '/account'];
   const REFS = ['', 'google.com', 'reddit.com', 'youtube.com', 'discord.com'];
   const COUNTRIES = ['US', 'GB', 'DE', 'CA', '', 'IN'];
   const DEVICES = ['desktop', 'mobile', 'tablet'];
@@ -383,7 +383,7 @@ async function seedAnalytics(db: PGlite): Promise<void> {
   const BROWSERS = ['Chrome', 'Safari', 'Firefox', 'Edge'];
   const SCREENS = ['sm', 'md', 'lg', 'xl'];
   const LANGS = ['en', 'de', 'es', ''];
-  const GAMES = ['decode', 'chain', 'biobuzz', ''];
+  const GAMES = ['decode', 'biobuzz', ''];
   const UTM_S = ['', 'twitter', 'newsletter', 'reddit'];
   const EVENTS = ['support_view', 'sponsor_shown', 'sponsor_shown', 'sponsor_dwell', 'sponsor_click', 'desktop_download', 'support_claim_fail', 'player_joined'];
   const PLACEMENTS = ['home', 'footer', 'game', 'download'];

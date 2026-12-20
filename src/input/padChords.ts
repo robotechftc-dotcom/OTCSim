@@ -49,7 +49,7 @@ export { PAD_CHORD_GRACE_MS };
  * HOW LONG A RULE-4 TAP STAYS ASSERTED. 34 ms, and the number is a bound, not a feel.
  *
  * `resolve()` runs once per `InputManager.poll()`, which runs once per FRAME; the HELD-level
- * bits it produces (`fire`, `intake`, `catalyst`, `fling`, `bbPlace*`, `bbNectar`, `driveMode`)
+ * bits it produces (`fire`, `intake`, `bbPlace*`, `bbNectar`, `driveMode`)
  * are read by the SIM, which advances on a fixed 60 Hz accumulator. Above 60 fps most frames
  * step ZERO ticks (`GameController.stepCounts` says so in as many words), and in multiplayer
  * the sim is driven by a jittery `setInterval` at the same period — so a tap asserted for

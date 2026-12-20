@@ -152,7 +152,7 @@ export function rewardWhy(g: Pick<RewardGrant, 'reason'>): string[] {
       (p) => `#${p.rank} no ${boardWords(p)}, ${period}.${p.score != null ? ` Melhor corrida ${Math.round(p.score)}.` : ''}`,
     );
   }
-  if (r.kind === 'stargazer') return ['Você deu uma estrela no DSIM no GitHub. Fica enquanto a estrela ficar.'];
+  if (r.kind === 'stargazer') return ['Você deu uma estrela no projeto no GitHub. Fica enquanto a estrela ficar.'];
   return r.note ? [r.note] : [];
 }
 

@@ -551,15 +551,6 @@ button {
   font-weight: 700;
 }
 
-/* an ACTION prompt (Chain Reaction ring pick-up / place is available NOW) — a filled,
-   attention-grabbing call-to-action so it's unmistakable the player can act. */
-.chip.prompt {
-  color: var(--ds-gold-ink);
-  background: var(--ds-gold);
-  border-color: var(--ds-gold);
-  font-weight: 700;
-}
-
 .motif-dot {
   display: inline-block;
   width: 10px;
@@ -991,7 +982,7 @@ button {
    `justify-content: space-between` can push FLOWER/CONTROL down to match the taller NECTAR
    column's height. `.robot-status` stays the shared flex row; this is its one child for
    BIOBUZZ, so the negative horizontal margin here bleeds against ITS padding (8px 14px)
-   without touching that shared rule, which DECODE's and CR's chip rows also use. */
+   without touching that shared rule, which DECODE's chip row also uses. */
 .bb-hud {
   display: flex;
   align-items: stretch;
@@ -1088,14 +1079,13 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-/* shared vertical fill gauge (DECODE's power draw, CR's storage) — the horizontal
+/* vertical fill gauge (DECODE's power draw) — the horizontal
    `.power-gauge .pg-bar`/`.pg-fill` mechanic (chunky bar, rounded caps, recessed track,
    DESIGN.md "Progress Bars"), rotated: clipped from the TOP so the fill rises from the
    bottom instead of growing from the left. Empty track vs card is ~1.03:1, so the ring
    carries it, as on `.hopper-pip`. This base height is DECODE's — sets `.dec-hud-left`'s
    stretched height too (`align-items: stretch` on `.dec-hud`), so shrinking it is what
-   shrinks the storage/gate column; CR overrides it shorter still in `.cr-hud-right
-   .v-gauge` to leave room for the fraction readout below its own bar. */
+   shrinks the storage/gate column. */
 .v-gauge {
   width: 14px;
   height: 92px;
@@ -1127,13 +1117,6 @@ button {
 
 .v-gauge-fill.hot {
   background: var(--ds-red);
-}
-
-/* CR's storage fill only — full reads as neutral ink ("white" in both themes' sense, see
-   .flower-icon.reach), draining toward red as the hopper empties. Continuous off the same
-   --vg level rather than a threshold jump, the same way the fill itself already animates. */
-.v-gauge-fill.storage {
-  background: color-mix(in srgb, var(--ds-red) calc((1 - var(--vg, 0)) * 100%), var(--ds-ink));
 }
 
 /* DECODE's two-column HUD block: storage dots atop the gate lever on the left, the
@@ -1218,149 +1201,6 @@ button {
 /* open, but the OPPONENT is the one holding it (`HudSnapshot.gateForced`) */
 .gate-icon.open.forced::before {
   background: var(--ds-red);
-}
-
-/* Chain Reaction's two-column HUD block: multiplier badge + 4 catalyst pips + a holding
-   indicator on the left, the vertical storage-fill gauge on the right — same `.bb-hud`
-   stretch trick as DECODE's block above. */
-.cr-hud {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-}
-
-.cr-hud-left {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.cr-hud-right {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-/* CR's bar shrinks from the shared 132px so the bar + fraction below it still total
-   .cr-hud-left's max height (mult badge + vertical 4-pip column + holding indicator).
-   DECODE's .v-gauge (in .dec-hud-right) is untouched. */
-.cr-hud-right .v-gauge {
-  height: 96px;
-}
-
-/* the storage fraction under the bar — numerator, a divider line, denominator. aria-hidden:
-   .v-gauge's own title already says "Storage X of Y." aloud; this is the sighted echo of it,
-   same relationship as .power-gauge .pg-num has to .power-gauge's title. */
-.v-frac {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-family: var(--ds-font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ds-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.v-frac-num,
-.v-frac-den {
-  line-height: var(--ds-lh-tight);
-}
-
-.v-frac-bar {
-  width: 14px;
-  height: 1px;
-  margin: 3px 0;
-  background: var(--ds-mut);
-}
-
-/* the ×N multiplier badge. Only the ring recolours when it's active (`mult > 1`) — the
-   text stays `--ds-ink` in both states so raising the multiplier never touches contrast. */
-.mult-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 2px solid var(--ds-mut);
-  background: var(--ds-tile);
-  font-family: var(--ds-font-mono);
-  font-size: var(--ds-t-xs);
-  font-weight: 700;
-  color: var(--ds-ink);
-  flex: none;
-}
-
-.mult-badge.on {
-  border-color: var(--ds-purple);
-}
-
-/* a catalyst — a 6" purple ring — drawn as an annulus with the same hole-punch technique
-   as `.flower-icon`: the base disc is the ring's colour, `::after` punches the hole in
-   the card's own background. Grey base = empty seat; `.filled` (seated on a hook) turns
-   purple; the standalone holding indicator reuses this shape in gold (in range to
-   pick up/place, `.chip.prompt`'s existing "actionable now" colour) or green (carrying,
-   out of range). */
-.catalyst-pip {
-  position: relative;
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--ds-mut);
-  border: 1px solid var(--ds-mut);
-  flex: none;
-}
-
-.catalyst-pip::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  background: var(--ds-hud);
-}
-
-.catalyst-pip.filled {
-  background: var(--ds-purple);
-}
-
-.catalyst-pip.prompt {
-  background: var(--ds-gold);
-}
-
-.catalyst-pip.carrying {
-  background: var(--ds-green);
-}
-
-/* CR's endgame ring-stand/lab-area status — only rendered once it's true (see GameView.tsx),
-   so there's no default/neutral state to colour here. Border matches the existing on-canvas
-   badge over the robot (`drawChain.ts`: ascended gold, parked white) — `--ds-warn` (gold-
-   adjacent, not the raw --ds-gold fill, which lands under 3:1 on the light card as a plain
-   border with no ring shape to carry the boundary the way `.catalyst-pip`/`.gate-icon` do)
-   and `--ds-ink` (the dual-theme read of "white": near-white ink on the dark card, same as
-   the canvas badge's literal white on the always-dark field). Both already have AA pairs
-   against the HUD card in contrast.mjs (`.chip.warn`, `.chip ink`) — no new ones needed. */
-.park-status {
-  background: var(--ds-hud);
-  border: 2px solid var(--ds-mut);
-  border-radius: var(--ds-round-md);
-  padding: 8px 12px;
-  font-family: var(--ds-font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  color: var(--ds-ink);
-}
-
-.park-status.ascended {
-  border-color: var(--ds-warn);
-}
-
-.park-status.parked {
-  border-color: var(--ds-ink);
 }
 
 /* THE TOUCH LAYER'S 2D ⇄ 3D TOGGLE (`MobileControls`). It borrows `.game-btn` whole (fill,
@@ -2404,7 +2244,7 @@ button {
      alignment finally means something: the values go hard out to the two alliance panels,
      which is the anatomy of the real FTC audience display.
      `align-self: center` STAYS — the leftover vertical is ~65px across 15 rows, and buying
-     4px a row with a stretched table box would make Chain Reaction's three rows look broken. */
+     4px a row with a stretched table box would make a three-row breakdown look broken. */
   align-self: center;
   width: 100%;
   border-collapse: collapse;
@@ -3013,7 +2853,7 @@ button {
   opacity: 1;
 }
 
-/* thumb action buttons (fire / intake / catalyst). left/top = CENTRE (transform). */
+/* thumb action buttons (fire / intake / a game's own). left/top = CENTRE (transform). */
 .mobile-btn {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -3058,10 +2898,8 @@ button {
   border-color: var(--ds-on-field-accent);
   cursor: grab;
 }
-/* THE SECOND RANK — the CATAPULT throw (a different action from the claw) and the three
-   utilities every season carries. Dimmer than the scoring buttons beside them, because a
+/* THE SECOND RANK — the three utilities every season carries. Dimmer than the scoring buttons beside them, because a
    thumb that is hunting mid-match is hunting for SHOOT, not for PARK. */
-.mobile-btn.fling,
 .mobile-btn.flip,
 .mobile-btn.drivemode,
 .mobile-btn.park {
@@ -3180,9 +3018,8 @@ button {
   /* THE PHONE'S STATUS CARD (design review 05-05): the same card as the desktop's, smaller.
      The 92px power/storage bar and the 14-18px dots set every game's card height, and a phone
      has ~100px above the field in portrait and a 146px-wide gutter in landscape to put it in.
-     Measured card heights at these sizes: DECODE ~94px, Chain Reaction ~120, BIOBUZZ ~126. */
-  .v-gauge,
-  .cr-hud-right .v-gauge {
+     Measured card heights at these sizes: DECODE ~94px, BIOBUZZ ~126. */
+  .v-gauge {
     height: 56px;
   }
   .hopper-pip {
@@ -3193,11 +3030,6 @@ button {
     width: 14px;
     height: 14px;
   }
-  .catalyst-pip {
-    width: 12px;
-    height: 12px;
-  }
-  .cr-hud-left,
   .bb-hud-left {
     gap: var(--ds-s-1);
   }
@@ -3355,10 +3187,9 @@ button {
     max-width: max(120px, calc((100vw - 100vh) / 2 - 6px - 44px - var(--ds-s-2)));
   }
   /* the card again, one step smaller, so card + gap + read-out clears that 147px:
-     DECODE 6 + 84 + 8 + 30 = 128px, Chain Reaction 150 and BIOBUZZ 150 against their own
-     chip rows, which start lower (three chips, ~158px). */
-  .v-gauge,
-  .cr-hud-right .v-gauge {
+     DECODE 6 + 84 + 8 + 30 = 128px and BIOBUZZ 150 against its own
+     chip row, which starts lower (three chips, ~158px). */
+  .v-gauge {
     height: 40px;
   }
   .hopper-pip {
@@ -3368,10 +3199,6 @@ button {
   .dec-hud-left .hopper-pip {
     width: 12px;
     height: 12px;
-  }
-  .catalyst-pip {
-    width: 10px;
-    height: 10px;
   }
   /* the words go; the glyph and its `aria-label` stay. "REVERSED" beside the card is wider
      than the gutter, and a second line of it is height this gutter does not have. */

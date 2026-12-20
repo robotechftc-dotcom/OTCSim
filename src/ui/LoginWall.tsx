@@ -4,7 +4,6 @@ import { gameServerConfigured, lanServerUrl } from '../net/env';
 import { inDiscordActivity } from '../net/discordActivity';
 import { APP_NAME } from '../seasons';
 import { AuthPanel } from './AuthPanel';
-import { Logo } from './Logo';
 
 /**
  * OTC: THE LOGIN WALL — opening the site signed out shows this instead of the app (owner,
@@ -48,7 +47,6 @@ export function LoginWall({ checking, onPrivacy, onTerms }: { checking: boolean;
     <main className="otc-login" aria-labelledby="otc-login-title">
       <div className="otc-login-card">
         <div className="otc-login-brand">
-          <Logo size={40} radius={10} />
           <span className="otc-login-word">{APP_NAME}</span>
         </div>
         <h1 id="otc-login-title" className="otc-login-title">

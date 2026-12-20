@@ -5,7 +5,7 @@
  * only way to hold the one property this module exists for —
  *
  * ⚠️ **THE BUTTON SET IS DERIVED FROM `ACTION_GAMES`, NEVER LISTED BY HAND.** The touch layer
- * used to carry a fixed four (intake, shoot, catalyst, throw) plus one slot a game could fill,
+ * used to carry a fixed four (intake, shoot and two since-removed ones) plus one slot a game could fill,
  * so every season that added a control added it for the keyboard and the pad and then silently
  * not for touch: BIOBUZZ shipped `bbPlace`, `bbPlaceNectar`, `bbRamp` and `bbPass` with no way
  * to press any of them on a phone, and its own HANDOFF recorded that as debt three times over.
@@ -29,8 +29,7 @@
  * in reach, anything during the countdown. It still sends its press, exactly as a keyboard
  * would; the sim ignores it.
  * ⚠️ `ready` reads only what changes on a HUMAN timescale. The sub-second cooldowns
- * (`fireReadyAt`, `catalystReadyAt`), BIOBUZZ's per-tick "shot lands" gate and a Chain dumper's
- * alignment are deliberately absent: at a 10 Hz poll they flicker the button while the driver
+ * (`fireReadyAt`) and BIOBUZZ's per-tick "shot lands" gate are deliberately absent: at a 10 Hz poll they flicker the button while the driver
  * is lining the shot up, which is exactly when they would be looking at it.
  *
  * ── WHY POSITIONS ARE COMPUTED RATHER THAN STORED ─────────────────────────────
@@ -61,14 +60,11 @@ import { HOPPER_CAPACITY } from '../config';
 import { DEFAULT_MOBILE_LAYOUT } from '../settings';
 import { BB_TOUCH } from '../games/biobuzz/mobile';
 import type { BiobuzzHud } from '../games/biobuzz/hudRobot';
-import { CHAIN_TOUCH } from '../games/chain/mobile';
 
 /** an action the pad HOLDS DOWN — one `VirtualInput` boolean, released on touch end. */
 export type TouchHoldField =
   | 'intake'
   | 'fire'
-  | 'catalyst'
-  | 'fling'
   | 'bbPlaceNectar'
   | 'bbPlace'
   | 'bbNectar'
@@ -90,7 +86,7 @@ export interface TouchBuild {
   /** FLIP only reverses ROBOT-centric drive (`GameController.frameLogic`); field-centric
    *  translation is in the driver's frame already, so there it does nothing at all. */
   fieldCentric: boolean;
-  /** Chain Reaction's drum and dumper only steer a held SHOOT onto the goal with aim assist on */
+  /** the local robot's aim assist (read by a game's `manualFireCounts`) */
   aimAssist: boolean;
 }
 
@@ -115,7 +111,6 @@ export interface TouchLive {
   cap: number;
   /** DECODE only fires from a launch zone; true for every other season */
   launchZoneOk: boolean;
-  chain?: { carrying: boolean; ringAction: 'pickup' | 'place' | 'fling' | null };
   bb?: { flowerInReach: boolean; nectarOk: boolean };
 }
 
@@ -155,9 +150,7 @@ export interface GameTouch {
   buttons: readonly TouchButton[];
   /**
    * Does holding SHOOT do something AUTO FIRE does not, on this build? Where it does, auto fire
-   * does not make the button redundant and it stays. Chain Reaction's drum and dumper, with aim
-   * assist on, turn the chassis onto the goal only while the BUTTON is held (`chainAimAssist`);
-   * auto fire only fires once the driver has lined it up. Absent means never.
+   * does not make the button redundant and it stays. Absent means never.
    */
   manualFireCounts?(ctx: TouchCtx): boolean;
 }
@@ -235,7 +228,6 @@ const GAME_TOUCH: Record<GameId, GameTouch> = {
   // gate, basin and rail are field mechanisms the driver pushes with the chassis. Its turret
   // tracks on its own, so a held SHOOT never steers.
   decode: { buttons: [] },
-  chain: CHAIN_TOUCH,
   biobuzz: BB_TOUCH,
 };
 
@@ -309,10 +301,9 @@ export function touchLiveOf(hud: HudSnapshot): TouchLive {
     enabled: hud.canPark,
     parked: hud.parked,
     held: hud.hopper,
-    cap: hud.chain?.storage ?? bb?.robot?.cap ?? HOPPER_CAPACITY,
+    cap: bb?.robot?.cap ?? HOPPER_CAPACITY,
     // `inLaunchZone` is DECODE geometry; another season's robot is never "in" one
     launchZoneOk: hud.game === 'decode' ? hud.inLaunchZone : true,
-    chain: hud.chain && { carrying: hud.chain.carrying, ringAction: hud.chain.ringAction },
     bb: bb && {
       flowerInReach: bb.robot?.flowerInReach ?? false,
       nectarOk: bb.field.nectarWhy[hud.alliance] === 'ok',

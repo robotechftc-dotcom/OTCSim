@@ -265,7 +265,7 @@ export function TimeSeries({
             <line className="an-mark" x1={markX} x2={markX} y1={PAD.top} y2={H - PAD.bottom} />
             {/* each label only where it has room, clear of the axis numbers on the left */}
             {markX - PAD.left > 56 && <text className="an-axis" x={markX - 4} y={PAD.top + 10} textAnchor="end">Vercel</text>}
-            {W - PAD.right - markX > 40 && <text className="an-axis" x={markX + 4} y={PAD.top + 10} textAnchor="start">DSIM</text>}
+            {W - PAD.right - markX > 40 && <text className="an-axis" x={markX + 4} y={PAD.top + 10} textAnchor="start">OTC</text>}
           </g>
         )}
         <path d={area} fill={`url(#${id}-fill)`} />

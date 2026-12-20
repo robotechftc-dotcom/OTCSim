@@ -2,11 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameSettings } from '../game';
 import type { Alliance, GameSettings as GS, RobotSpec } from '../types';
 import { START_POSES } from '../config';
-import { CHAIN_START_POSES } from '../games/chain/config';
 import { StartPositionEditor } from './StartPositionEditor';
 import { savedStartCap } from './startPositions';
 import { useAds } from '../ads/AdsProvider';
-import { ChainStartEditor } from './ChainStartEditor';
 import { moduleFor } from '../games';
 import { serverPhysics } from '../games/types';
 import { selectStart, switchCategory, saveStart, deleteSavedStart, indexCategory, startSelectionLegal } from './startPositions';
@@ -344,7 +342,7 @@ export function Lobby({
    * Every server room of a 3D season holds its start until each seat's chunks have landed
    * (`READY3D_CAP`), so the only thing that keeps that wait at zero is asking for them before
    * the room exists — a code entry screen is one of the few places in this app where a player
-   * spends seconds doing nothing else. A no-op for DECODE and Chain Reaction.
+   * spends seconds doing nothing else. A no-op for DECODE.
    */
   useEffect(() => {
     void preloadRoomPhysics(roomGame);
@@ -538,7 +536,7 @@ export function Lobby({
        * put its runs on the board. One Fly app serves every client version, so saying `'3d'`
        * out loud is what makes both servers build the same room.
        *
-       * OMITTED for a game with no 3D solve, which keeps a DECODE or Chain Reaction join
+       * OMITTED for a game with no 3D solve, which keeps a DECODE join
        * byte-identical to what it was before Day 2 — `physics: '2d'` and nothing mean the same
        * thing, and nothing is what the wire has always carried.
        */
@@ -1305,9 +1303,7 @@ export function Lobby({
                   <span className="ds-chip">
                     {p.startPose
                       ? 'PERSONALIZADO'
-                      : settings.game === 'chain'
-                        ? (CHAIN_START_POSES[p.startIndex]?.name ?? '—')
-                        : (moduleFor(settings.game).startAnchorName?.(p.startIndex, p.alliance) ??
+                      : (moduleFor(settings.game).startAnchorName?.(p.startIndex, p.alliance) ??
                           START_POSES[p.startIndex]?.label ??
                           '—')}
                   </span>
@@ -1402,7 +1398,7 @@ export function Lobby({
             )}
             {moduleFor(settings.game).startEditor ? (
               // a game's OWN editor, through the module slot. The two inline
-              // branches below are DECODE's and CR's, unchanged.
+              // branch below is DECODE's, unchanged.
               (() => {
                 const StartEd = moduleFor(settings.game).startEditor!;
                 return (
@@ -1423,21 +1419,6 @@ export function Lobby({
                   />
                 );
               })()
-            ) : settings.game === 'chain' ? (
-              <ChainStartEditor
-                spec={me.spec}
-                alliance={me.alliance}
-                value={me.startPose}
-                startIndex={me.startIndex ?? 0}
-                category={startRole ?? settings.startCat}
-                saved={settings.savedStartPoses}
-                lockedCategory={startRole}
-                onChange={(startPose) => applyStart(selectStart(sCat, { index: -1, pose: startPose }))}
-                onPickPreset={(i) => applyStart(selectStart(sCat, { index: i, pose: null }))}
-                onCategory={(c) => applyStart(switchCategory(settings, c))}
-                onSave={(pose) => applyStart(saveStart(sCat, pose))}
-                onDeleteSaved={(c, i) => applyStart(deleteSavedStart(sCat, c, i))}
-              />
             ) : (
               <StartPositionEditor
                 spec={me.spec}

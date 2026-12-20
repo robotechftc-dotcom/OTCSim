@@ -4,7 +4,6 @@ import { appChannel } from '../net/env';
 import { ACCESS_GROUP_LABEL, type AccessGroup, ACCESS_GROUPS } from '../net/protocol';
 import { BUILD_CLOSED, loadSiteStatus, recheckAccess, useSiteState } from '../net/siteStatus';
 import { AuthPanel } from './AuthPanel';
-import { Logo } from './Logo';
 
 /** where a closed alpha sends people when the lockdown names nowhere itself */
 export const PROD_URL = 'https://playdsim.com';
@@ -43,7 +42,6 @@ export function ClosedScreen() {
     <main className="ds-closed" aria-labelledby="ds-closed-title">
       <div className="ds-closed-card">
         <div className="ds-closed-brand">
-          <Logo size={40} radius={10} />
           <span className="ds-closed-word">OTC Simulator</span>
           {alpha && <span className="ds-badge">Alfa</span>}
         </div>

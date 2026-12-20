@@ -1,9 +1,6 @@
 import type { RobotSpec } from '../types';
 import type { GameId } from '../games/types';
 import { moduleFor } from '../games';
-import { CHAIN_CATALYST_LABELS, CHAIN_CATALYST_MOUNT_LABELS, CHAIN_MODE_LABELS, CHAIN_SHOOTER_MOUNT_LABELS } from '../games/chain/labels';
-import { CHAIN_DEFAULT_CATALYST, CHAIN_DEFAULT_SCORE_MODE } from '../games/chain/config';
-import { catalystMountOf, catalystSwingOf, isTurreted, shooterMountOf } from '../games/chain/mounts';
 import { DRIVETRAIN_LABELS, INTAKE_SHORT } from './labelData';
 
 /**
@@ -17,32 +14,23 @@ export { DRIVETRAIN_LABELS, INTAKE_SHORT };
 
 /**
  * ONE LINE describing a build, in the terms that game actually has: DECODE names
- * the intake and the sorter, Chain Reaction names the archetype (it has no intake
- * styles and no sorter). Lives here rather than in a screen because THREE screens
+ * the intake and the sorter; BIOBUZZ fills `labels.configSummary`. Lives here rather than in a screen because THREE screens
  * print it now — the ranked strategy window, the custom-room lobby, and anywhere
  * else a roster card wants to say what somebody is bringing — and two hand-written
  * copies of one sentence drift the way any two drawings of one object do.
  */
 export function buildSummary(spec: RobotSpec, game: GameId): string {
   // a game may own this sentence outright (the module's `labels.configSummary`
-  // slot); the two branches below are DECODE's and CR's, unchanged
+  // slot); the fallback below is DECODE's
   const own = moduleFor(game).labels?.configSummary;
   if (own) return own(spec);
-  const parts =
-    game === 'chain'
-      ? [
-          DRIVETRAIN_LABELS[spec.drivetrain],
-          CHAIN_MODE_LABELS[spec.scoreMode ?? CHAIN_DEFAULT_SCORE_MODE],
-          `${spec.driveRpm} rpm`,
-          `${spec.massLb} lb`,
-        ]
-      : [
-          DRIVETRAIN_LABELS[spec.drivetrain],
-          INTAKE_SHORT[spec.intake],
-          `${spec.driveRpm} rpm`,
-          `${spec.massLb} lb`,
-          ...(spec.canSort ? ['sorter'] : []),
-        ];
+  const parts = [
+    DRIVETRAIN_LABELS[spec.drivetrain],
+    INTAKE_SHORT[spec.intake],
+    `${spec.driveRpm} rpm`,
+    `${spec.massLb} lb`,
+    ...(spec.canSort ? ['sorter'] : []),
+  ];
   return parts.join(' · ');
 }
 
@@ -58,28 +46,14 @@ export function buildSummary(spec: RobotSpec, game: GameId): string {
  *
  * A game that fills `statTiles` gets ITS mechanisms, read through its own resolvers — the same
  * slot rule `buildSummary` follows for `labels.configSummary`, and for the same reason: an `else`
- * arm here is not a default, it is somebody else's game. DECODE and Chain Reaction fill nothing
- * and take the two inline arms.
+ * arm here is not a default, it is somebody else's game. DECODE fills nothing
+ * and takes the inline arm.
  */
 export function buildWords(spec: RobotSpec, game: GameId): string[] {
   const words = [DRIVETRAIN_LABELS[spec.drivetrain]];
   const tiles = moduleFor(game).statTiles?.(spec);
   if (tiles) {
     for (const t of tiles) if (!t.absent) words.push(t.sub ? `${t.value}, ${t.sub}` : t.value);
-  } else if (game === 'chain') {
-    const mode = spec.scoreMode ?? CHAIN_DEFAULT_SCORE_MODE;
-    // a turret aims itself from wherever it is bolted, so its mount says nothing
-    words.push(
-      isTurreted(mode)
-        ? CHAIN_MODE_LABELS[mode]
-        : `${CHAIN_MODE_LABELS[mode]}, ${CHAIN_SHOOTER_MOUNT_LABELS[shooterMountOf(spec)]}`,
-    );
-    const swing = catalystSwingOf(spec);
-    words.push(
-      `${CHAIN_CATALYST_LABELS[spec.catalystType ?? CHAIN_DEFAULT_CATALYST]}${
-        swing ? ` giro ${swing === 'fb' ? '↕' : '↔'}` : ''
-      }, ${CHAIN_CATALYST_MOUNT_LABELS[catalystMountOf(spec)]}`,
-    );
   } else {
     words.push(`${INTAKE_SHORT[spec.intake]} intake`);
     if (spec.canSort) words.push('sorter');

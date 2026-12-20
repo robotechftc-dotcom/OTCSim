@@ -72,8 +72,6 @@ export interface GamepadSample {
   rightY: number; // raw right stick Y (inverted)
   fire: boolean;
   intake: boolean;
-  catalyst: boolean;
-  fling: boolean;
   bbPlaceNectar: boolean;
   bbPlace: boolean;
   bbNectar: boolean;
@@ -95,8 +93,6 @@ const EMPTY: GamepadSample = {
   rightY: 0,
   fire: false,
   intake: false,
-  catalyst: false,
-  fling: false,
   bbPlaceNectar: false,
   bbPlace: false,
   bbNectar: false,
@@ -201,8 +197,6 @@ export class GamepadInput {
       rightY: -ax(3),
       fire: on.fire,
       intake: on.intake,
-      catalyst: on.catalyst,
-      fling: on.fling,
       bbPlaceNectar: on.bbPlaceNectar,
       bbPlace: on.bbPlace,
       bbNectar: on.bbNectar,

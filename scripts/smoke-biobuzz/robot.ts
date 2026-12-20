@@ -222,7 +222,7 @@ function specKey(s: RobotSpec): string {
     .join('|');
 }
 
-/** the CR-only mechanism fields BIOBUZZ must not carry. Named once, used twice. */
+/** the LEGACY Chain Reaction mechanism fields (season removed) BIOBUZZ must not carry. Named once, used twice. */
 const CR_FIELDS = [
   'catalystType',
   'catalystMount',
@@ -340,8 +340,8 @@ export function robotChecks(check: Check): void {
     ['a Box Tube on centre', { ...BB_DEFAULT_SPEC, ...mech({ launcher: { kind: 'turret', mount: 'back', hoodDeg: 75 }, lift: { kind: 'vslide', mount: 'center' } }) }],
     ['a stale lift height', { ...BB_DEFAULT_SPEC, ...mech({ launcher: { kind: 'turret', mount: 'center', hoodDeg: 75 }, lift: { kind: 'vslide', mount: 'left', maxZ: 999 } }) }],
     [
-      'a Chain Reaction build',
-      { ...DEFAULT_SPEC, catalystType: 'hook', catalystMount: 'front', catalystSwing: 30, groundClearance: 2 },
+      'a legacy Chain Reaction build',
+      { ...DEFAULT_SPEC, catalystType: 'hook', catalystMount: 'front', catalystSwing: 30, groundClearance: 2 } as RobotSpec,
     ],
     ['a DECODE build', { ...DEFAULT_SPEC }],
   ];
@@ -3381,15 +3381,15 @@ export function robotChecks(check: Check): void {
       everyBuild().every((s) => s.intakeSide === (s.intakeMount === 'side') && s.shooterRear === (s.shooterMount === 'back')),
     );
     const fromCr = bbCoerce({
-      ...DEFAULT_SPEC,
+      ...(DEFAULT_SPEC as unknown as Record<string, unknown>),
       catalystType: 'hook',
       catalystMount: 'front',
       catalystSwing: 30,
       catapultRange: 40,
       catapultYaw: 10,
       groundClearance: 2,
-    }) as unknown as Record<string, unknown>;
-    check('coerce: Chain Reaction mechanism fields are stripped, not carried', CR_FIELDS.every((k) => fromCr[k] === undefined), CR_FIELDS.filter((k) => fromCr[k] !== undefined).join(','));
+    } as never) as unknown as Record<string, unknown>;
+    check('coerce: legacy Chain Reaction mechanism fields are stripped, not carried', CR_FIELDS.every((k) => fromCr[k] === undefined), CR_FIELDS.filter((k) => fromCr[k] !== undefined).join(','));
     check('coerce: every build has a usable hopper', everyBuild().every((s) => bbHopperCap(s) >= 1));
   }
 
@@ -3399,11 +3399,11 @@ export function robotChecks(check: Check): void {
     check('settings: switchGame("biobuzz") makes it the active game', s0.game === 'biobuzz');
     const mine = bbCoerce({ ...BB_DEFAULT_SPEC, scoreMode: 'dumper', intakeMount: 'back', ballStorage: 2 });
     const parked = { ...s0, spec: mine, savedRobots: [mine] };
-    const inChain = switchGame(parked, 'chain');
-    check('settings: leaving BIOBUZZ archives its loadout', !!inChain.loadouts?.biobuzz);
-    check('settings: the CHAIN build is not the BIOBUZZ one', specKey(inChain.spec) !== specKey(mine), `chain scoreMode=${inChain.spec.scoreMode}`);
-    check('settings: no BIOBUZZ saved robot leaks into CHAIN', inChain.savedRobots.length === 0);
-    const back = switchGame(inChain, 'biobuzz');
+    const inDecode = switchGame(parked, 'decode');
+    check('settings: leaving BIOBUZZ archives its loadout', !!inDecode.loadouts?.biobuzz);
+    check('settings: the DECODE build is not the BIOBUZZ one', specKey(inDecode.spec) !== specKey(mine), `decode scoreMode=${inDecode.spec.scoreMode}`);
+    check('settings: no BIOBUZZ saved robot leaks into DECODE', inDecode.savedRobots.length === 0);
+    const back = switchGame(inDecode, 'biobuzz');
     check('settings: returning to BIOBUZZ restores the parked build', specKey(back.spec) === specKey(mine));
     check('settings: ...and its saved robots', back.savedRobots.length === 1 && specKey(back.savedRobots[0]) === specKey(mine));
     check('settings: the active BIOBUZZ loadout is not ALSO left in the archive', back.loadouts?.biobuzz === undefined, `archived=${Object.keys(back.loadouts ?? {}).join(',')}`);
@@ -3608,7 +3608,7 @@ export function robotChecks(check: Check): void {
     const shared = robotSolids(r, [], BB_POLLEN_R);
     check('seam: the module slot returns BIOBUZZ geometry', JSON.stringify(mine) === JSON.stringify(bbRobotSolids(r, [], BB_POLLEN_R)));
     check("seam: a BACK sweeper's solids are NOT DECODE's front funnel", JSON.stringify(mine?.structure) !== JSON.stringify(shared.structure), `bb=${mine?.structure.length} shapes, shared=${shared.structure.length}`);
-    check('seam: DECODE and Chain Reaction leave the slot empty (the shared geometry is untouched)', simModuleFor('decode').artifactSolids === undefined && simModuleFor('chain').artifactSolids === undefined);
+    check('seam: DECODE leaves the slot empty (the shared geometry is untouched)', simModuleFor('decode').artifactSolids === undefined);
   }
 
   // ── THE INTAKE COLLECTS WHAT IT DRIVES OVER ───────────────────────────────

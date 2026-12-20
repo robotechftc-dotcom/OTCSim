@@ -1,8 +1,8 @@
 /**
  * "This device has been through the tutorial" — the per-device, PER-GAME seen flag.
  *
- * Local-only, and deliberately NOT a `GameSettings` field, for the reason `chainDisclaimer.ts`
- * spells out for its own flag and `theme.ts` for the theme: it is an acknowledgement made by
+ * Local-only, and deliberately NOT a `GameSettings` field, for the reason `theme.ts`
+ * spells out for the theme: it is an acknowledgement made by
  * whoever is sitting at this machine. It should not require signing in, it should not follow
  * the account to a friend's laptop, and it must never ride the account blob to Postgres.
  *

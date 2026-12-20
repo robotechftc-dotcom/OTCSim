@@ -297,7 +297,7 @@ function ExportRow() {
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       // `saveBlob` owns the object URL's lifetime: revoking it here, right after the click,
       // could cut the download off before the browser had taken the blob
-      saveBlob(blob, `dsim-export-${today()}.json`);
+      saveBlob(blob, `otcsim-export-${today()}.json`);
       setMsg({ text: 'Baixado.', err: false });
     } catch (e) {
       // Only the rate limit's own sentence is written for a person; anything else is logged

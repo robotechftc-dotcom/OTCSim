@@ -16,7 +16,7 @@ import type { IntakeStyle } from '../types';
 /**
  * The GAME-ABSTRACTION seam (DOM-free core types).
  *
- * The simulator hosts more than one FTC-style game (DECODE, Chain Reaction, …).
+ * The simulator hosts more than one FTC-style game (DECODE, BIOBUZZ, …).
  * Everything GENERIC — the drivetrain/motor model, the Rapier robot solver,
  * contact-torque square-up, the match phase machine, robot rendering — is shared.
  * Everything GAME-SPECIFIC lives behind a game module.
@@ -37,7 +37,7 @@ import type { IntakeStyle } from '../types';
  *   `bounds`/`colliders`, so a game with a different field size just works.
  */
 
-export type GameId = 'decode' | 'chain' | 'biobuzz';
+export type GameId = 'decode' | 'biobuzz';
 
 /**
  * EVERY game id, in display order (DECODE first — it is also the fallback).
@@ -49,7 +49,7 @@ export type GameId = 'decode' | 'chain' | 'biobuzz';
  * id silently degraded to DECODE — a player queued for it, got a DECODE room,
  * and nothing anywhere said so.
  */
-export const GAME_IDS: readonly GameId[] = ['decode', 'chain', 'biobuzz'] as const;
+export const GAME_IDS: readonly GameId[] = ['decode', 'biobuzz'] as const;
 
 /** is `x` a known game id? (the allowlist form — use it where an absent/unknown
  * value must stay absent rather than become DECODE) */

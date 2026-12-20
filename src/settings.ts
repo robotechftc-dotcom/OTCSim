@@ -45,8 +45,6 @@ export const DEFAULT_MOBILE_LAYOUT: GameSettings['mobileLayout'] = {
   turn: { x: 0.87, y: 0.74 },
   shoot: { x: 0.9, y: 0.44 },
   intake: { x: 0.74, y: 0.44 },
-  catalyst: { x: 0.82, y: 0.29 },
-  fling: { x: 0.66, y: 0.29 },
   // The HUMAN PLAYER button. Only drawn in BIOBUZZ (`src/games/biobuzz/mobile.ts`), where it
   // sits on the drive thumb's side: it is an alliance action pressed at a cue, and putting it
   // in the scoring thumb's sweep is how a driver spends an entitlement they were saving.
@@ -233,8 +231,6 @@ function cloneMobileLayout(l: GameSettings['mobileLayout']): GameSettings['mobil
     turn: { ...l.turn },
     shoot: { ...l.shoot },
     intake: { ...l.intake },
-    catalyst: { ...l.catalyst },
-    fling: { ...l.fling },
     bbNectar: { ...l.bbNectar },
     scale: l.scale,
   };
@@ -671,11 +667,8 @@ export function coerceSettings(raw: unknown): GameSettings {
         turn: pos(ml.turn, DEFAULT_MOBILE_LAYOUT.turn),
         shoot: pos(ml.shoot, DEFAULT_MOBILE_LAYOUT.shoot),
         intake: pos(ml.intake, DEFAULT_MOBILE_LAYOUT.intake),
-        catalyst: pos(ml.catalyst, DEFAULT_MOBILE_LAYOUT.catalyst),
-        // absent in layouts saved before the throw had its own button — defaulted, not dropped
-        fling: pos(ml.fling, DEFAULT_MOBILE_LAYOUT.fling),
         // absent in every layout saved before BIOBUZZ had a human-player button — defaulted,
-        // not dropped, the same treatment `fling` got for the same reason
+        // not dropped
         bbNectar: pos(ml.bbNectar, DEFAULT_MOBILE_LAYOUT.bbNectar),
         scale: typeof ml.scale === 'number' ? clamp(ml.scale, 0.7, 1.5) : 1,
       };

@@ -39,7 +39,7 @@ export interface QCommand {
   dx: number; // int8, -127..127  (driveX * 127)
   dy: number; // int8
   rot: number; // int8
-  buttons: number; // uint16 bitfield: bit0 intake, bit1 fire, bit2 catalyst … bit8 bbRamp
+  buttons: number; // uint16 bitfield: bit0 intake, bit1 fire, bit2 reserved … bit8 bbRamp
   // TANK drive steers via leftDrive/rightDrive (NOT dx/dy) — these MUST be on the
   // wire or a networked tank robot gets zero drive and sits frozen at spawn. Optional
   // so a packet from an older client still decodes (missing ⇒ 0, the old behavior).
@@ -49,12 +49,11 @@ export interface QCommand {
 
 const BTN_INTAKE = 1;
 const BTN_FIRE = 2;
-const BTN_CATALYST = 4;
+// Bits 4 and 8 were Chain Reaction's claw and catapult (season removed); they stay RESERVED.
 // Adding a bit is backward-compatible: an older peer masks only the bits it knows and
 // ignores the rest. EVERY new held button MUST be added here — the quantizer is the wire
 // format, so a field that is not in the mask does not exist as far as the server (or a
 // predicted/replayed step) is concerned.
-const BTN_FLING = 8;
 const BTN_DRIVEMODE = 16;
 // BIOBUZZ Box Tube placement, both EDGE-triggered in the sim: `bbPlaceNectar` places a NECTAR
 // and `bbPlace` a POLLEN into the FLOWER in reach. Bit 32 used to be the removed hold-to-raise
@@ -62,7 +61,7 @@ const BTN_DRIVEMODE = 16;
 // replay bit, stays free. Neither is an analog axis, so no `REPLAY_FORMAT` bump is needed.
 const BTN_BBPLACE_NECTAR = 32;
 const BTN_BBPLACE = 64;
-// The HUMAN PLAYER button (G426) — an EDGE like `catalyst`, held on the wire and edge-detected
+// The HUMAN PLAYER button (G426) — an EDGE, held on the wire and edge-detected
 // in the sim, so a reconciled or replayed tick cannot enter two NECTAR off one press. It was
 // the last bit of a uint8; see `BTN_BBRAMP` for the widening.
 const BTN_BBNECTAR = 128;
@@ -90,8 +89,6 @@ export function quantizeCommand(c: RobotCommand): QCommand {
     buttons:
       (c.intake ? BTN_INTAKE : 0) |
       (c.fire ? BTN_FIRE : 0) |
-      (c.catalyst ? BTN_CATALYST : 0) |
-      (c.fling ? BTN_FLING : 0) |
       (c.driveMode ? BTN_DRIVEMODE : 0) |
       (c.bbPlaceNectar ? BTN_BBPLACE_NECTAR : 0) |
       (c.bbPlace ? BTN_BBPLACE : 0) |
@@ -154,8 +151,6 @@ export function dequantizeCommand(q: QCommand): RobotCommand {
     rightDrive: (q.rd ?? 0) / 127,
     intake: (q.buttons & BTN_INTAKE) !== 0,
     fire: (q.buttons & BTN_FIRE) !== 0,
-    catalyst: (q.buttons & BTN_CATALYST) !== 0,
-    fling: (q.buttons & BTN_FLING) !== 0,
     driveMode: (q.buttons & BTN_DRIVEMODE) !== 0,
     bbPlaceNectar: (q.buttons & BTN_BBPLACE_NECTAR) !== 0,
     bbPlace: (q.buttons & BTN_BBPLACE) !== 0,

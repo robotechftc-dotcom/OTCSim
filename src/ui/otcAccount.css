@@ -164,3 +164,43 @@
 .otc-video-progress progress {
   flex: 1 1 auto;
 }
+
+/* Home: the menu (`.ds-home`) on the left, the video on the right. The side column is
+   `:empty` when HomeVideo renders nothing, and then it takes no room, so the menu centres. */
+.otc-home-split {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-s-7);
+}
+.otc-home-split > .ds-home {
+  flex: 0 1 460px;
+}
+.otc-home-side {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.otc-home-side:empty {
+  display: none;
+}
+.otc-home-side > .otc-video,
+.otc-home-side > .otc-video-empty {
+  margin-top: 0;
+}
+@media (max-width: 900px) {
+  .otc-home-split {
+    flex-direction: column;
+    gap: 0;
+  }
+  .otc-home-side {
+    width: 100%;
+    max-width: 460px;
+  }
+  .otc-home-side > .otc-video,
+  .otc-home-side > .otc-video-empty {
+    margin-top: var(--ds-s-5);
+  }
+}

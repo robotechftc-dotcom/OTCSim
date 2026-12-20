@@ -188,7 +188,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-home` | src/ui/shell.css:1255 | 9 |
+| `.ds-home` | src/ui/otcAccount.css:179 | 9 |
 | `.ds-home-games` | src/ui/shell.css:1282 | 1 |
 | `.ds-home-link` | src/ui/shell.css:1411 | 4 |
 | `.ds-home-links` | src/ui/shell.css:1297 | 1 |

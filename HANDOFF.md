@@ -1,4 +1,11 @@
-# HANDOFF — 2026-12-20 (OTC: login obrigatório + estado travado + vídeo na home; regionais por estado)
+# HANDOFF — 2026-12-20b (home: menu à esquerda, vídeo à direita)
+
+**State:** branch `claude/amazing-mayer-zh5mbs`. Só cliente, sem deploy. `build` e `uiaudit` passam (`uiindex` regenerado).
+
+- `HomeMenu.tsx` agora envolve `.ds-home` e um `<aside class="otc-home-side">` com o `HomeVideo` num `.otc-home-split` (CSS em `otcAccount.css`). Sem vídeo (e não-admin) o aside fica `:empty` e some, então o menu volta ao centro como antes. Abaixo de 900px empilha (vídeo embaixo do menu).
+- Conferido com Playwright em 1400 e 700 px injetando um `<video>` (sem servidor local). Não testado com o vídeo real nem no tema escuro.
+
+# (anterior) HANDOFF — 2026-12-20 (OTC: login obrigatório + estado travado + vídeo na home; regionais por estado)
 
 **State:** branch `claude/elegant-sagan-a1dngt`, com push. Feito por dois agentes em paralelo sobre a base `0906_profile_state.sql` (`profiles.state`, UF do jogador) e juntado aqui. Depois do merge: `build`, `server:check`, `uiaudit`, `docaudit`, `dbtest` (ALL PASS + otcdbtest 144/144 + statedbtest 44/44) e `test:otc` (581 + 144 + 16) passam. **Precisa deploy do servidor** (migrações 0906, 0907, 0908 + rotas novas). Detalhes em `docs/otc.md` (duas seções novas) e `docs/deploy.md` ("Home-page video on the VPS").
 

@@ -80,7 +80,7 @@ export function Download() {
                 by its own platform labels. */}
             {embedded ? (
               <p className="ds-hint">
-                Para rodar em tela cheia, abra <b>playdsim.com</b> no navegador do celular.
+                Para rodar em tela cheia, abra <b>onlinetechchallenge.com.br</b> no navegador do celular.
               </p>
             ) : (
               <p className="ds-hint">

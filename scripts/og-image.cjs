@@ -1,3 +1,6 @@
+/* ⚠️ OTC (2026-12-20): public/og.png is now the OTC card the owner supplied, NOT this script's
+ * output (this one still draws the DSIM card). Running `npm run og` OVERWRITES it with DSIM art.
+ * Do not run it until this template is redone for OTC. */
 /* Renders public/og.png — the 1200x630 card that Discord / iMessage / Slack / X
  * show when someone pastes a playdsim.com link.
  *

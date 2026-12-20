@@ -1,4 +1,4 @@
-# DSIM — https://www.playdsim.com
+# OTC — https://www.onlinetechchallenge.com.br
 #
 # NOTE: this file has to EXIST for /robots.txt to work at all. vercel.json
 # rewrites every unmatched path to /index.html, and Vercel only skips that
@@ -24,4 +24,4 @@ Disallow: /biobuzz/admin
 Disallow: /biobuzz/gallery
 Disallow: /admin
 
-Sitemap: https://www.playdsim.com/sitemap.xml
+Sitemap: https://www.onlinetechchallenge.com.br/sitemap.xml

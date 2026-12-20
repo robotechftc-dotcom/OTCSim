@@ -6,7 +6,7 @@ import { BUILD_CLOSED, loadSiteStatus, recheckAccess, useSiteState } from '../ne
 import { AuthPanel } from './AuthPanel';
 
 /** where a closed alpha sends people when the lockdown names nowhere itself */
-export const PROD_URL = 'https://playdsim.com';
+export const PROD_URL = 'https://www.onlinetechchallenge.com.br';
 
 /**
  * THE CLOSED SCREEN — what every page shows while the site is closed to this viewer: a site

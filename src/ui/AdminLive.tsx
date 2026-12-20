@@ -529,7 +529,7 @@ function MaintenancePanel() {
         <div className="adm-pair">
           <label className="admin-field col">
             <span>Link do botão (https)</span>
-            <input type="url" className="ds-input" placeholder="https://playdsim.com" value={redirect} aria-invalid={!redirectOk} onChange={(e) => setRedirect(e.target.value)} />
+            <input type="url" className="ds-input" placeholder="https://www.onlinetechchallenge.com.br" value={redirect} aria-invalid={!redirectOk} onChange={(e) => setRedirect(e.target.value)} />
           </label>
           <label className="admin-field col">
             <span>Texto do botão</span>

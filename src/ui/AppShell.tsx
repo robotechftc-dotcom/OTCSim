@@ -49,7 +49,6 @@ export function AppShell({
   children,
   showAdmin,
   showRail = true,
-  onDownload,
   onContributors,
   onPrivacy,
   onTerms,
@@ -71,7 +70,6 @@ export function AppShell({
   /** false on home, where the menu itself is the navigation */
   showRail?: boolean;
   /** Download is a footer destination, not one of the four `ShellNav` tabs */
-  onDownload: () => void;
   /** Contributors, likewise a footer destination (but public, unlike Download) */
   onContributors: () => void;
   /** Privacy policy — public, and a hard prerequisite for the AdSense application */
@@ -220,9 +218,6 @@ export function AppShell({
               here: the home page carries it. Each group is its own element, so a phone can
               give each one its own row instead of breaking wherever the width runs out. */}
           <span className="ds-foot-group">
-            <FootLink href={`/${game}/download`} go={onDownload}>
-              Baixar
-            </FootLink>
             <FootLink href={`/${game}/contributors`} go={onContributors}>
               Colaboradores
             </FootLink>

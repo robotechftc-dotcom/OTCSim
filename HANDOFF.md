@@ -1,8 +1,18 @@
-# HANDOFF — 2026-12-20 (marca "OTC")
+# HANDOFF — 2026-12-20g (OTC: card de compartilhamento, domínio da OTC, sem download do DSIM)
+
+**State:** branch `claude/sweet-gauss-nnsith`. `build`, `server:check`, `uiaudit`, `docaudit` passam; `npm test` só com as duas falhas antigas (cor do tema, `fieldDims.gen.ts`).
+
+- `public/og.png` = card da OTC enviado pelo dono (1200x630). ⚠️ **Não rode `npm run og`**: `scripts/og-image.cjs` ainda desenha o card do DSIM e sobrescreve o arquivo (aviso no topo do script). O card não tem a marca da Offset; os textos alt do `index.html` ainda citam a Offset (o smoke de sponsor exige).
+- Domínio: `SITE_URL` (`src/seo.ts`), canonical/og:url/og:image/JSON-LD no `index.html`, `robots.txt`, `sitemap.xml`, `PROD_URL` (`ClosedScreen.tsx`), placeholder do admin e o `SITE` do Electron agora são `https://www.onlinetechchallenge.com.br`. Dois checks do smoke que fixavam `playdsim.com` foram atualizados.
+- Download: sem link "Baixar" (rodapé do `AppShell` e tela de carregamento do `index.html`); `/download` cai na home; `api/download.ts` responde 404 para tudo (`ALLOWED` vazio). `Download.tsx`/`src/download.ts` ficam no código para quando a OTC tiver app próprio.
+- Electron: `LATEST_API = null`, então não oferece mais o instalador do DSIM como "atualização".
+- Continua DSIM: o link do Ko-fi (`LINKS.kofi`, `ko-fi.com/playdsim`, só aparece com `SUPPORT_ENABLED`) e o crédito de código-fonte em Colaboradores (exigido pela licença).
+
+# (anterior) HANDOFF — 2026-12-20 (marca "OTC")
 
 - **Marca agora é "OTC"**, não "OTC Simulator": `APP_NAME = 'OTC'`, e todo texto visível (`index.html`, manifest, `seo.ts`, `legalText.ts`, telas) trocado. **Exceção:** o título grande da home é `HOME_TITLE = 'Online Tech Challenge'` (`src/seasons.ts`, usado em `HomeMenu.tsx`), e o `<h1>` da tela de carregamento em `index.html` igual (o eyebrow "Online Tech Challenge" saiu por ficar repetido). Nomes técnicos (`otcsim`, repo `OTCSim`) não mudaram. `build` e `uiaudit` passam.
 
-# HANDOFF — 2026-12-20f (favicon da OTC)
+# (anterior) HANDOFF — 2026-12-20f (favicon da OTC)
 
 **State:** branch `claude/compassionate-carson-4qkvd9`. `build` passa. Só cliente (arquivos estáticos), sem deploy do servidor.
 

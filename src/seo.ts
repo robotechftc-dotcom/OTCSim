@@ -30,7 +30,7 @@ const INDEXABLE = visibleSeasonsOn('stable');
 const indexable = (game: GameId): boolean => INDEXABLE.some((s) => s.key === game);
 
 /** the deployed origin — canonical/og:url must be absolute for scrapers */
-export const SITE_URL = 'https://www.playdsim.com';
+export const SITE_URL = 'https://www.onlinetechchallenge.com.br';
 
 const HOME_TITLE = 'OTC: simulador de pilotagem FTC on-line';
 /** the browser tab reads this on EVERY route — the per-route titles below only

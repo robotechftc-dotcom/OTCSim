@@ -13,12 +13,12 @@
 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://www.playdsim.com/</loc>
+    <loc>https://www.onlinetechchallenge.com.br/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://www.playdsim.com/biobuzz</loc>
+    <loc>https://www.onlinetechchallenge.com.br/biobuzz</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

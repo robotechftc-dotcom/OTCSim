@@ -4,8 +4,10 @@ const https = require('https');
 const fs = require('fs');
 const lanHost = require('./lanHost.cjs');
 
-const SITE = 'https://www.playdsim.com';
-const LATEST_API = 'https://api.github.com/repos/genius0412/dsim/releases/latest';
+const SITE = 'https://www.onlinetechchallenge.com.br';
+// OTC has no desktop release feed yet, so no update check. This pointed at DSIM's releases,
+// which would have offered DSIM's installer as an "update". Set it when OTC ships its own app.
+const LATEST_API = null;
 
 /**
  * THE SPLASH. See electron/splash.html for what it says and why.
@@ -266,6 +268,7 @@ function fetchLatestTag() {
 /** { current, latest, updateAvailable } — or throws on network failure. */
 async function checkLatest() {
   const current = app.getVersion();
+  if (!LATEST_API) return { current, latest: null, updateAvailable: false };
   const latest = (await fetchLatestTag()).replace(/^v/, '');
   return { current, latest: latest || null, updateAvailable: !!latest && cmpSemver(latest, current) > 0 };
 }
@@ -280,7 +283,7 @@ async function promptUpdate(interactive) {
       dialog.showMessageBox({
         type: 'warning',
         message: 'Could not check for updates',
-        detail: 'Please try again later, or visit playdsim.com.',
+        detail: 'Please try again later, or visit onlinetechchallenge.com.br.',
         buttons: ['OK'],
       });
     }

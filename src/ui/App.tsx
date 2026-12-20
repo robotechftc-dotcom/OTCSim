@@ -315,7 +315,8 @@ function parseScreen(rest: string): { screen: Screen } & RouteArgs {
   // rendering an empty screen under a "LAN play" title (`src/seo.ts` still carries that
   // entry, correctly — it comes back the moment the flag does).
   if (lanEnabled() && rest.startsWith('/lan')) return at('lan');
-  if (rest.startsWith('/download')) return at('download');
+  // OTC: no desktop build of its own yet, and the download page handed out DSIM's installers,
+  // so `/download` falls through to home. The screen stays in the code for when OTC ships one.
   if (rest.startsWith('/contributors')) return at('contributors');
   if (rest.startsWith('/privacy')) return at('privacy');
   if (rest.startsWith('/terms')) return at('terms');
@@ -2187,7 +2188,6 @@ export function App() {
         right={right}
         showAdmin={isAdmin}
         showRail={screen !== 'home'}
-        onDownload={() => navigate('download')}
         onContributors={() => navigate('contributors')}
         onChangelog={() => navigate('changelogs')}
         onPrivacy={() => navigate('privacy')}

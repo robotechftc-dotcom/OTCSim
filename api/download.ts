@@ -14,12 +14,9 @@
 // climbs. Range + HEAD are forwarded so browsers can resume and probe size.
 export const config = { runtime: 'edge' };
 
-const ALLOWED = new Set([
-  'DSIM-Setup.exe',
-  'DSIM-Portable.exe',
-  'DSIM-mac.dmg',
-  'DSIM-linux.AppImage',
-]);
+// OTC: EMPTY on purpose. The release feed below is DSIM's, and OTC must not hand out DSIM's
+// installers; every asset answers 404 until OTC publishes its own desktop build.
+const ALLOWED = new Set<string>([]);
 
 const RELEASE_BASE = 'https://github.com/genius0412/dsim/releases/latest/download/';
 

@@ -24246,7 +24246,7 @@ const mkMM = () => {
   );
   check(
     'download: it is given the one thing it CAN act on instead — the site it is embedded from',
-    yes.includes('playdsim.com'),
+    yes.includes('onlinetechchallenge.com.br'),
     yes.replace(/\s+/g, ' ').trim(),
   );
   check(
@@ -25038,7 +25038,7 @@ const mkMM = () => {
   );
   check(
     'discord activity: the address in that copy is derived from SITE_URL, not typed out',
-    SITE_HOST === 'playdsim.com' && !/https?:|www\./.test(SITE_HOST),
+    SITE_HOST === 'onlinetechchallenge.com.br' && !/https?:|www\./.test(SITE_HOST),
     SITE_HOST,
   );
 }

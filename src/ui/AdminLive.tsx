@@ -533,7 +533,7 @@ function MaintenancePanel() {
           </label>
           <label className="admin-field col">
             <span>Texto do botão</span>
-            <input type="text" className="ds-input" maxLength={40} placeholder="Ir para o OTC Simulator" value={redirectLabel} onChange={(e) => setRedirectLabel(e.target.value)} />
+            <input type="text" className="ds-input" maxLength={40} placeholder="Ir para o OTC" value={redirectLabel} onChange={(e) => setRedirectLabel(e.target.value)} />
           </label>
         </div>
       )}

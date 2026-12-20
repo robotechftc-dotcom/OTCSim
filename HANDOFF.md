@@ -1,3 +1,7 @@
+# HANDOFF — 2026-12-20 (marca "OTC")
+
+- **Marca agora é "OTC"**, não "OTC Simulator": `APP_NAME = 'OTC'`, e todo texto visível (`index.html`, manifest, `seo.ts`, `legalText.ts`, telas) trocado. **Exceção:** o título grande da home é `HOME_TITLE = 'Online Tech Challenge'` (`src/seasons.ts`, usado em `HomeMenu.tsx`), e o `<h1>` da tela de carregamento em `index.html` igual (o eyebrow "Online Tech Challenge" saiu por ficar repetido). Nomes técnicos (`otcsim`, repo `OTCSim`) não mudaram. `build` e `uiaudit` passam.
+
 # HANDOFF — 2026-12-20f (favicon da OTC)
 
 **State:** branch `claude/compassionate-carson-4qkvd9`. `build` passa. Só cliente (arquivos estáticos), sem deploy do servidor.

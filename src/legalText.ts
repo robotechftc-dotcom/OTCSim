@@ -155,7 +155,7 @@ export const LEGAL_IDENTIFIED =
   !LEGAL_OPERATOR.startsWith('[') && !LEGAL_JURISDICTION.startsWith('[');
 
 export const PRIVACY_MD = `
-O OTC Simulator é um simulador gratuito de treino de pilotagem para FTC, baseado no DSIM. Esta
+O OTC é um simulador gratuito de treino de pilotagem para FTC, baseado no DSIM. Esta
 política explica o que o app coleta, por quê, e o que você pode fazer a respeito. Ela foi
 escrita para ser lida, não para ser pulada — é curta porque o app de fato coleta muito pouco.
 
@@ -435,12 +435,12 @@ Dúvidas, correções e pedidos de exclusão: [${LEGAL_CONTACT}](mailto:${LEGAL_
 `;
 
 export const TERMS_MD = `
-Estes termos cobrem o uso do OTC Simulator — o site, o serviço multijogador e o app para
+Estes termos cobrem o uso do OTC — o site, o serviço multijogador e o app para
 computador. Usar qualquer um deles significa aceitar o que vem a seguir.
 
 ## Com quem você está concordando
 
-O OTC Simulator é operado por **${LEGAL_OPERATOR}**, e você pode falar com uma pessoa em
+O OTC é operado por **${LEGAL_OPERATOR}**, e você pode falar com uma pessoa em
 [${LEGAL_CONTACT}](mailto:${LEGAL_CONTACT}). É um projeto independente, baseado no DSIM, de
 Dohun Kim.
 
@@ -505,7 +505,7 @@ consequentes decorrentes do seu uso.
 
 ## Sem ligação com a FIRST
 
-O OTC Simulator é um projeto independente e não oficial. Ele **não** é afiliado, endossado
+O OTC é um projeto independente e não oficial. Ele **não** é afiliado, endossado
 nem patrocinado pela *FIRST*, pela FTC, pela RTX ou por qualquer parceiro deles. Nomes e
 regras dos jogos são citados com o objetivo de simular a competição.
 

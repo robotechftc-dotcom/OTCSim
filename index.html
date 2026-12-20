@@ -14,7 +14,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="OTC Simulator" />
+    <meta name="apple-mobile-web-app-title" content="OTC" />
     <!-- keep in sync with --ds-bg (shell.css) and THEME_BG (src/theme.ts) -->
     <meta name="theme-color" content="#f4f5f8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#181a22" media="(prefers-color-scheme: dark)" />
@@ -29,7 +29,7 @@
       once React is up (for Googlebot, which does render). Keep the two in sync:
       the values here ARE the home-route values in that module.
     -->
-    <title>OTC Simulator</title>
+    <title>OTC</title>
     <meta
       name="description"
       content="Simulador de pilotagem on-line da Online Tech Challenge (FIRST Tech Challenge). Monte um robô, pilote no BIOBUZZ e jogue torneios, treinos e partidas on-line."
@@ -37,8 +37,8 @@
     <link rel="canonical" href="https://www.playdsim.com/" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="OTC Simulator" />
-    <meta property="og:title" content="OTC Simulator: simulador de pilotagem FTC on-line" />
+    <meta property="og:site_name" content="OTC" />
+    <meta property="og:title" content="OTC: simulador de pilotagem FTC on-line" />
     <meta
       property="og:description"
       content="Simulador de pilotagem on-line da Online Tech Challenge (FIRST Tech Challenge). Monte um robô, pilote no BIOBUZZ e jogue torneios, treinos e partidas on-line."
@@ -59,12 +59,12 @@
     <meta property="og:image:type" content="image/png" />
     <meta
       property="og:image:alt"
-      content="OTC Simulator: simulador de pilotagem FTC on-line. Apresentado por Offset Robotics."
+      content="OTC: simulador de pilotagem FTC on-line. Apresentado por Offset Robotics."
     />
     <meta property="og:locale" content="pt_BR" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="OTC Simulator: simulador de pilotagem FTC on-line" />
+    <meta name="twitter:title" content="OTC: simulador de pilotagem FTC on-line" />
     <meta
       name="twitter:description"
       content="Simulador de pilotagem on-line da Online Tech Challenge (FIRST Tech Challenge). Monte um robô, pilote no BIOBUZZ e jogue torneios, treinos e partidas on-line."
@@ -72,7 +72,7 @@
     <meta name="twitter:image" content="https://www.playdsim.com/og.png" />
     <meta
       name="twitter:image:alt"
-      content="OTC Simulator: simulador de pilotagem FTC on-line. Apresentado por Offset Robotics."
+      content="OTC: simulador de pilotagem FTC on-line. Apresentado por Offset Robotics."
     />
     <!--
       Google AdSense site verification. This has to sit in the served HTML of EVERY
@@ -115,12 +115,12 @@
       {
         "@context": "https://schema.org",
         "@type": "WebSite",
-        "name": "OTC Simulator",
-        "alternateName": "OTC Simulator: simulador de pilotagem FTC on-line",
+        "name": "OTC",
+        "alternateName": "OTC: simulador de pilotagem FTC on-line",
         "url": "https://www.playdsim.com/",
         "description": "Simulador de pilotagem on-line da Online Tech Challenge (FIRST Tech Challenge). Monte um robô, pilote no BIOBUZZ e jogue torneios, treinos e partidas on-line.",
         "inLanguage": "pt-BR",
-        "publisher": { "@type": "Organization", "name": "OTC Simulator", "url": "https://www.playdsim.com/" }
+        "publisher": { "@type": "Organization", "name": "OTC", "url": "https://www.playdsim.com/" }
       }
     </script>
 
@@ -173,15 +173,6 @@
         --sh-accent: #8db0ff;
         --sh-accent-ink: #0f1214;
         --sh-accent-edge: #3d74ff;
-      }
-      #seo-home .sh-eyebrow {
-        margin: 0;
-        font-family: 'Space Grotesk Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--sh-accent);
       }
       #seo-home h1 {
         margin: 2px 0 14px;
@@ -279,8 +270,7 @@
   <body>
     <div id="root">
       <div id="seo-home">
-        <p class="sh-eyebrow">Online Tech Challenge</p>
-        <h1>OTC Simulator</h1>
+        <h1>Online Tech Challenge</h1>
         <!-- THIS IS THE LOADING SCREEN. React clears #root on mount, so everything
              here is what a visitor looks at while the bundle parses and the Rapier
              WASM decodes (main.tsx blocks the first render on both) — and what a

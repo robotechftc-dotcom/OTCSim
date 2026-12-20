@@ -2375,7 +2375,7 @@ export function App() {
           <p className="ds-sub overlay-sub">
             {lockedOut
               ? maintenanceLine(maintenance) ??
-                'O OTC Simulator está em manutenção. Novas partidas estão pausadas.'
+                'O OTC está em manutenção. Novas partidas estão pausadas.'
               : 'O servidor vai reiniciar em instantes. Novas partidas estão pausadas por um momento.'}
           </p>
           <div className="overlay-buttons ds-dialog-actions">

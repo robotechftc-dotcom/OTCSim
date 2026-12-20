@@ -116,7 +116,7 @@ export function Contributors({ onOpenProfile }: { onOpenProfile: (username: stri
           <div className="ds-field credit-row">
             <span className="cap">Código-fonte</span>
             <p className="ds-hint">
-              O OTC Simulator é um fork do DSIM, que tem código aberto. O código está no{' '}
+              O OTC é um fork do DSIM, que tem código aberto. O código está no{' '}
               <a href={LINKS.repo} target="_blank" rel="noreferrer">
                 GitHub
               </a>

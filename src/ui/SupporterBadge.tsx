@@ -128,7 +128,7 @@ function BadgeIcon({ kind, size = 'sm' }: { kind: BadgeKind; size?: 'sm' | 'md' 
 const BADGES = {
   owner: {
     label: 'Dono',
-    title: 'Dono · cria e mantém o OTC Simulator',
+    title: 'Dono · cria e mantém o OTC',
     glyph: 'M64 35 71.2 57.1 94.4 57.1 75.6 70.8 82.8 92.9 64 79.2 45.2 92.9 52.4 70.8 33.6 57.1 56.8 57.1Z',
   },
   admin: {

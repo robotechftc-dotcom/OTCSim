@@ -32,10 +32,10 @@ const indexable = (game: GameId): boolean => INDEXABLE.some((s) => s.key === gam
 /** the deployed origin — canonical/og:url must be absolute for scrapers */
 export const SITE_URL = 'https://www.playdsim.com';
 
-const HOME_TITLE = 'OTC Simulator: simulador de pilotagem FTC on-line';
+const HOME_TITLE = 'OTC: simulador de pilotagem FTC on-line';
 /** the browser tab reads this on EVERY route — the per-route titles below only
  *  feed og:title / twitter:title (link previews). Keep in sync with `index.html`. */
-export const TAB_TITLE = 'OTC Simulator';
+export const TAB_TITLE = 'OTC';
 // the on-page sentence plus what you can do here. Descriptions are what shows
 // under the link in a search result — say what the page IS, don't sell it.
 // "DECODE or Chain Reaction" — named from the registry, so a hidden season cannot
@@ -52,7 +52,7 @@ export const HOME_DESC = `${APP_BLURB} Monte um robô, pilote no ${gameList(INDE
 
 /** title + description for a route, keyed by the App's `Screen` union. */
 interface RouteMeta {
-  /** full <title>; the home route is the bare brand title (no ` · OTC Simulator` suffix) */
+  /** full <title>; the home route is the bare brand title (no ` · OTC` suffix) */
   title: string;
   description: string;
 }
@@ -85,7 +85,7 @@ const ROUTE_META: Record<string, RouteMeta> = {
   },
   contributors: {
     title: 'Colaboradores',
-    description: 'As pessoas e os projetos de código aberto por trás do OTC Simulator e do DSIM.',
+    description: 'As pessoas e os projetos de código aberto por trás do OTC e do DSIM.',
   },
   changelogs: {
     title: 'Novidades',
@@ -161,16 +161,16 @@ export function applyRouteMeta(
   // game before this module existed) without burying the brand on the one page
   // search engines actually rank.
   const title = !meta
-    ? `${season} · OTC Simulator`
+    ? `${season} · OTC`
     : screen === 'home'
       ? gameHome
-        ? `${fullNameOf(s)} · OTC Simulator`
+        ? `${fullNameOf(s)} · OTC`
         : meta.title
-      : `${meta.title} · ${season} · OTC Simulator`;
+      : `${meta.title} · ${season} · OTC`;
   document.title = TAB_TITLE;
   if (meta) {
     const description = gameHome
-      ? `${s.blurb} Pilote no OTC Simulator, ${APP_BLURB[0].toLowerCase()}${APP_BLURB.slice(1, -1)}.`
+      ? `${s.blurb} Pilote no OTC, ${APP_BLURB[0].toLowerCase()}${APP_BLURB.slice(1, -1)}.`
       : meta.description;
     setMeta('name', 'description', description);
     setMeta('property', 'og:description', description);

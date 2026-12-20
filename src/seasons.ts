@@ -13,7 +13,9 @@
  * whichever game is currently loaded.
  */
 
-export const APP_NAME = 'OTC Simulator';
+export const APP_NAME = 'OTC';
+/** The big title on the home screen (and its loading-screen twin in index.html). */
+export const HOME_TITLE = 'Online Tech Challenge';
 /** crédito obrigatório (licença PolyForm Noncommercial): este simulador é um fork do DSIM. */
 export const APP_CREDIT = 'Baseado no DSIM, de Dohun Kim';
 /** One plain sentence saying what this is. Reused as the first sentence of the

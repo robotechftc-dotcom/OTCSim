@@ -76,7 +76,7 @@ const cap = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 export function sponsorReportPdf(input: SponsorReportInput): Uint8Array<ArrayBuffer> {
   const { period, prev, cur, prevReport, product } = input;
-  const doc = new PdfDoc(W, H, { title: `OTC Simulator sponsorship report, ${period.label}`, created: input.generatedAt });
+  const doc = new PdfDoc(W, H, { title: `OTC sponsorship report, ${period.label}`, created: input.generatedAt });
   if (input.logo) doc.setImage(input.logo.bytes, input.logo.w, input.logo.h);
 
   // -- the numbers every page draws from --
@@ -141,7 +141,7 @@ export function sponsorReportPdf(input: SponsorReportInput): Uint8Array<ArrayBuf
   }`;
   p1.text(M, y, range, { size: 10, color: DIM });
   y += 14;
-  p1.text(M, y, `${input.sponsor.name}, presenting sponsor of OTC Simulator`, { size: 10, color: DIM });
+  p1.text(M, y, `${input.sponsor.name}, presenting sponsor of OTC`, { size: 10, color: DIM });
   y += 22;
 
   const tw = (CW - 3 * 10) / 4;
@@ -306,10 +306,10 @@ export function sponsorReportPdf(input: SponsorReportInput): Uint8Array<ArrayBuf
     'Visitors are counted without cookies or identifiers, as a salted hash that changes every day, so the same person on two days counts twice. Sessions end after 30 idle minutes.',
     'Replay videos are files exported with the mark burned in. Views of those files after they are shared are not visible to us, so the count is a floor.',
     'The desktop app’s splash screen cannot report a view, so desktop downloads stand in for it. The loading screen shows the mark as a text link before any analytics loads; its clicks are visible only in your UTM numbers.',
-    'New accounts and matches are counted from OTC Simulator’s own database. "New players (sign-up step)" also counts older accounts finishing the newer username step once, so it reads higher than new accounts.',
+    'New accounts and matches are counted from OTC’s own database. "New players (sign-up step)" also counts older accounts finishing the newer username step once, so it reads higher than new accounts.',
     ...(comparable ? ['Month-over-month changes compare daily averages, because the periods differ in length.'] : []),
     ...(importedUntil
-      ? [`Days before ${dayLabel(importedUntil)} were counted by Vercel Web Analytics, before OTC Simulator counted its own traffic. Those days have page views, visitors and events but no sessions, so the sessions figure covers ${dayLabel(importedUntil)} onward. The two counters filter bots differently.`]
+      ? [`Days before ${dayLabel(importedUntil)} were counted by Vercel Web Analytics, before OTC counted its own traffic. Those days have page views, visitors and events but no sessions, so the sessions figure covers ${dayLabel(importedUntil)} onward. The two counters filter bots differently.`]
       : []),
     'All dates and times are UTC.',
   ];
@@ -357,7 +357,7 @@ export function sponsorReportPdf(input: SponsorReportInput): Uint8Array<ArrayBuf
   // footers, now that the page count is known
   doc.pages.forEach((p, i) => {
     p.line(M, H - 40, W - M, H - 40, { color: LINE, width: 0.5 });
-    p.text(M, H - 26, `OTC Simulator sponsorship report · ${period.label}`, { size: 8, color: MUT });
+    p.text(M, H - 26, `OTC sponsorship report · ${period.label}`, { size: 8, color: MUT });
     p.text(W - M, H - 26, `Generated ${instantLabel(input.generatedAt.getTime())} · page ${i + 1} of ${doc.pages.length}`, { size: 8, color: MUT, align: 'right' });
   });
   return doc.toBytes();
@@ -367,8 +367,8 @@ export function sponsorReportPdf(input: SponsorReportInput): Uint8Array<ArrayBuf
 
 /** the band at the top of every page; returns the y under it */
 function header(p: PdfPage, input: SponsorReportInput): number {
-  p.text(M, M + 14, 'OTC Simulator', { size: 18, bold: true, color: ACCENT });
-  p.text(M + textWidth('OTC Simulator', 18, true) + 8, M + 14, 'Sponsorship report', { size: 11, color: DIM });
+  p.text(M, M + 14, 'OTC', { size: 18, bold: true, color: ACCENT });
+  p.text(M + textWidth('OTC', 18, true) + 8, M + 14, 'Sponsorship report', { size: 11, color: DIM });
   if (input.logo) {
     const h = 22;
     const w = (input.logo.w / input.logo.h) * h;

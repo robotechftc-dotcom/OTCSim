@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { GameSettings } from '../game';
 import type { GameId } from '../types';
-import { APP_CREDIT, APP_NAME, seasonFor } from '../seasons';
+import { APP_CREDIT, HOME_TITLE, seasonFor } from '../seasons';
 import { visibleGames } from '../seasonVisibility';
 import { fetchGlobalStats, type GlobalStats } from '../net/api';
 import { railItems } from './NavRail';
@@ -100,7 +100,7 @@ export function HomeMenu({
             )}
           </button>
         )}
-        <h1 className="ds-home-title">{APP_NAME}</h1>
+        <h1 className="ds-home-title">{HOME_TITLE}</h1>
 
         {/* The APP's presenting sponsor, directly under the app's name. The SEASON
             also has its own presenter (RTX presents BIOBUZZ; that is FIRST's, not

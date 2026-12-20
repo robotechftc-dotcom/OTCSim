@@ -1,6 +1,6 @@
 {
-  "name": "OTC Simulator",
-  "short_name": "OTC Sim",
+  "name": "OTC",
+  "short_name": "OTC",
   "description": "Simulador de pilotagem on-line da Online Tech Challenge (FIRST Tech Challenge).",
   "lang": "pt-BR",
   "start_url": "/",

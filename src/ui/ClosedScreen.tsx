@@ -22,12 +22,12 @@ export function ClosedScreen() {
   const alpha = appChannel() === 'alpha';
   const lock = site.lockdown?.scope === 'site' && site.lockdown.biting ? site.lockdown : null;
 
-  const title = alpha ? 'O alfa está fechado' : 'O OTC Simulator está fechado';
+  const title = alpha ? 'O alfa está fechado' : 'O OTC está fechado';
   const message =
     lock?.message?.trim() ||
-    (alpha ? 'O alfa está aberto só para testadores. O simulador em si está aberto normalmente.' : 'O OTC Simulator está fechado por enquanto. Volte em breve.');
+    (alpha ? 'O alfa está aberto só para testadores. O simulador em si está aberto normalmente.' : 'O OTC está fechado por enquanto. Volte em breve.');
   const redirect = lock?.redirectUrl || (alpha || BUILD_CLOSED ? PROD_URL : null);
-  const redirectLabel = lock?.redirectLabel || 'Ir para o OTC Simulator';
+  const redirectLabel = lock?.redirectLabel || 'Ir para o OTC';
   const back = lock?.endsAt
     ? `Volta por volta das ${new Date(lock.endsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
     : null;
@@ -42,7 +42,7 @@ export function ClosedScreen() {
     <main className="ds-closed" aria-labelledby="ds-closed-title">
       <div className="ds-closed-card">
         <div className="ds-closed-brand">
-          <span className="ds-closed-word">OTC Simulator</span>
+          <span className="ds-closed-word">OTC</span>
           {alpha && <span className="ds-badge">Alfa</span>}
         </div>
         <h1 id="ds-closed-title" className="ds-closed-title">

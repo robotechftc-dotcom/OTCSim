@@ -297,12 +297,12 @@ function MaxFpsRow({ value, onPick }: { value: MaxFps; onPick: (v: MaxFps) => vo
         <>
           <p className="ds-hint warn">
             {perf?.unlimitedFps
-              ? 'O OTC Simulator ainda está rodando com o limite de quadros da tela ligado. A mudança vale na próxima vez que abrir.'
-              : 'O OTC Simulator ainda está rodando com o limite de quadros desligado. Reiniciar volta ao normal.'}
+              ? 'O OTC ainda está rodando com o limite de quadros da tela ligado. A mudança vale na próxima vez que abrir.'
+              : 'O OTC ainda está rodando com o limite de quadros desligado. Reiniciar volta ao normal.'}
           </p>
           <div className="ds-field-row">
             <button className="ds-btn small" onClick={() => void bridge?.perf?.relaunch()}>
-              Reiniciar o OTC Simulator
+              Reiniciar o OTC
             </button>
             <button className="ds-btn small ghost" onClick={() => setDismissed(true)}>
               Agora não

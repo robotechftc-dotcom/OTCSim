@@ -1,4 +1,11 @@
-# HANDOFF — 2026-12-20e (limpeza: Chain Reaction removido; DSIM fora da tela)
+# HANDOFF — 2026-12-20f (favicon da OTC)
+
+**State:** branch `claude/compassionate-carson-4qkvd9`. `build` passa. Só cliente (arquivos estáticos), sem deploy do servidor.
+
+- Favicon/ícones agora são a arte da OTC (PNG 180×180 enviado pelo dono): `favicon.png` (48), `favicon-32.png`, `apple-touch-icon.png` (180, original), `icon-192.png`, `icon-512.png` e `icon-maskable-512.png` (cantos preenchidos de escuro). `favicon.svg` (DSIM) apagado; `index.html` e `manifest.webmanifest` atualizados.
+- ⚠️ 192/512 são AMPLIADOS de 180 px — ficam um pouco suaves. Se houver arte vetorial/maior da OTC, regerar a partir dela. `og.png` (gerado por `scripts/og-image.cjs` a partir de `icon-512.png`) NÃO foi regerado.
+
+# (anterior) HANDOFF — 2026-12-20e (limpeza: Chain Reaction removido; DSIM fora da tela)
 
 **State:** branch `claude/sweet-gauss-nnsith`. `build`, `server:check`, `uiaudit` (uiindex regenerado), `docaudit`, `contrast`, `test:mm` (232), `dbtest` (ALL PASS + statedbtest 54/54), `test:otc` (581 + 144 + 16), `bundleaudit` passam. `npm test`: 2 falhas, ambas **pré-existentes** e fora do que foi tocado — `theme: COLORS.backdrop/backdropDark match --ds-bg` (paleta da OTC mudou o CSS e não o `config.ts`) e `fieldDims.gen.ts is exactly what emit-dims.mjs renders` (rodar `npm run field-cad`). **Precisa deploy do servidor** (o protocolo perdeu os bits de botão de CR; compatível: bits 4 e 8 ficam reservados).
 

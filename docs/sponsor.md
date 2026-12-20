@@ -78,7 +78,7 @@ Two more surfaces carry the mark as TEXT rather than artwork, deliberately:
 Asked directly ("put it on every embed and image"), and answered no, so the question is not
 re-opened every season:
 
-- **The app icons** — `public/favicon.svg`, `public/apple-touch-icon.png`,
+- **The app icons** — `public/favicon.png`, `public/favicon-32.png`, `public/apple-touch-icon.png`,
   `public/icon-192.png`, `public/icon-512.png`, `build/icon.png`. An icon is IDENTITY: it is
   what a tab, a home screen and a taskbar use to mean "DSIM", it renders at 16–192px, and the
   512 is also the **maskable** source, which a launcher crops to a circle. A 3.96:1 wordmark

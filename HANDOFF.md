@@ -1,4 +1,13 @@
-# HANDOFF — 2026-12-20b (home: menu à esquerda, vídeo à direita)
+# HANDOFF — 2026-12-20c (home: regulamento da OTC para baixar, embaixo do vídeo)
+
+**State:** branch `claude/amazing-mayer-zh5mbs`. `build`, `server:check`, `uiaudit`, `docaudit`, `dbtest` (ALL PASS + otcdbtest 144/144 + statedbtest 54/54) passam. **Precisa deploy do servidor** (migração `0909_home_rules.sql` + rotas `/api/home-rules*`).
+
+- Embaixo do vídeo: "Acesse o regulamento da OTC!!!" + botão "Baixar regulamento" (`HomeRules` em `HomeVideo.tsx`). Admin envia o PDF na aba OTC do console, logo abaixo do vídeo (`MediaAdmin`, um componente para os dois).
+- Servidor: `server/homeVideo.ts` virou `makeSlot(cfg)` com dois slots (vídeo e regulamento); o do vídeo se comporta igual. Repo: `getHomeMedia/setHomeMedia/clearHomeMedia(table)`, os nomes antigos seguem como atalhos. PDF só, `HOME_RULES_MAX_MB` (50), servido como `attachment` com o nome original.
+- ⚠️ O commit anterior (2026-12-20b) tinha passado o `prettier` com padrão (aspas duplas) no `HomeMenu.tsx` inteiro; desfeito aqui. **Não rode `npx prettier`**: o repo não tem config dele.
+- Conferido com Playwright injetando o HTML (sem servidor local). Não testado com upload real.
+
+# (anterior) HANDOFF — 2026-12-20b (home: menu à esquerda, vídeo à direita)
 
 **State:** branch `claude/amazing-mayer-zh5mbs`. Só cliente, sem deploy. `build` e `uiaudit` passam (`uiindex` regenerado).
 

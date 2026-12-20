@@ -150,7 +150,7 @@ async function main(): Promise<void> {
     };
     const server: Server = createServer((req, res) => {
       const url = new URL(req.url ?? '/', 'http://x');
-      void video.handleHomeVideoApi(req, res, url, json(res)).then((hit) => {
+      void (async () => (await video.handleHomeVideoApi(req, res, url, json(res))) || video.handleHomeRulesApi(req, res, url, json(res)))().then((hit) => {
         if (!hit) {
           res.writeHead(404);
           res.end();
@@ -188,6 +188,27 @@ async function main(): Promise<void> {
       check('video route: a row whose file is gone reads as no video (and says which file)', gone.video === null && gone.missingFile === 'home-test-1.mp4', gone);
       const f404 = await fetch(`${base}/api/home-video/file`);
       check('video route: and the file route is 404', f404.status === 404);
+
+      // ---- the rules PDF (0909): the same machinery, a separate slot, served as a download ----
+      check('rules: sniff takes a PDF head and refuses others', video.sniffPdf(Buffer.from('%PDF-1.7\n')) && !video.sniffPdf(mp4Head) && !video.sniffPdf(Buffer.from('%PD')));
+      check('rules: only .pdf names', video.rulesExt('Regulamento.PDF') === 'pdf' && video.rulesExt('a.docx') === null && video.rulesExt(null) === null);
+      check('rules: none at first, and separate from the video row', (await repo.getHomeMedia('home_rules')) === null);
+      const pdf = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(300, 1)]);
+      await writeFile(join(media, 'rules-test-1.pdf'), pdf);
+      await repo.setHomeMedia('home_rules', { file: 'rules-test-1.pdf', origName: 'Regulamento OTC 2026.pdf', mime: 'application/pdf', sizeBytes: pdf.length, uploadedBy: 'admin' });
+      check('rules: stored in its own table, the video slot untouched', (await repo.getHomeMedia('home_rules'))?.file === 'rules-test-1.pdf' && ((await db.query('select count(*)::int as n from home_video')).rows as { n: number }[])[0].n === 1);
+      const rmeta = (await (await fetch(`${base}/api/home-rules`)).json()) as { video: { url: string; sizeBytes: number } | null };
+      check('rules route: the meta names a versioned file url', rmeta.video?.url === '/api/home-rules/file?v=rules-test-1.pdf' && rmeta.video.sizeBytes === pdf.length, rmeta);
+      const rf = await fetch(base + rmeta.video!.url);
+      const rb = Buffer.from(await rf.arrayBuffer());
+      const cd = rf.headers.get('content-disposition') ?? '';
+      check('rules route: 200, application/pdf, the bytes, and an attachment under the uploaded name', rf.status === 200 && rb.equals(pdf) && rf.headers.get('content-type') === 'application/pdf' && cd.startsWith('attachment;') && cd.includes('filename="Regulamento OTC 2026.pdf"') && cd.includes("filename*=UTF-8''Regulamento%20OTC%202026.pdf"), [rf.status, cd]);
+      const rup = await fetch(`${base}/api/home-rules/upload?name=a.pdf`, { method: 'POST', body: pdf, headers: { 'content-type': 'application/pdf' } });
+      check('rules route: an upload without an admin token is refused', rup.status === 401, rup.status);
+      const vf = await fetch(`${base}/api/home-video/file`);
+      check('rules route: the video file route does not serve the rules', vf.status === 404);
+      check('rules: clear returns the file', (await repo.clearHomeMedia('home_rules')) === 'rules-test-1.pdf' && (await repo.getHomeMedia('home_rules')) === null);
+      check('rules: a non-ASCII name gets an ASCII fallback', video.asciiName('Regulamento_ção.pdf') === 'Regulamento_cao.pdf' && video.asciiName('"x"\n.pdf') === '_x__.pdf');
     } finally {
       server.close();
       await rm(media, { recursive: true, force: true });

@@ -102,17 +102,34 @@ export const HOME_VIDEO_ACCEPT = 'video/mp4,video/webm,.mp4,.webm';
  * Upload a new home video: the RAW file as the body, with progress. XHR rather than fetch
  * because fetch cannot report upload progress, and a few hundred MB with no bar reads as hung.
  */
-export async function adminUploadHomeVideo(
-  file: File,
-  onProgress: (fraction: number) => void,
-): Promise<{ sizeBytes: number }> {
+export const adminUploadHomeVideo = (file: File, onProgress: (fraction: number) => void): Promise<{ sizeBytes: number }> =>
+  uploadRaw('/api/home-video/upload', 'o vídeo', file, onProgress);
+
+// ---- the rules document (regulamento, 0909) -------------------------------------------------
+
+/** the current rules PDF, or null; same shape as the video (`url` downloads it) */
+export async function fetchHomeRules(): Promise<{ rules: HomeVideo | null; missingFile?: string }> {
+  const r = await call<{ video: HomeVideo | null; missingFile?: string }>('/api/home-rules');
+  const base = gameServerHttpUrl() ?? '';
+  return { rules: r.video ? { ...r.video, url: base + r.video.url } : null, missingFile: r.missingFile };
+}
+
+export const adminRemoveHomeRules = (): Promise<{ removed: boolean }> => call('/api/home-rules/remove', { method: 'POST' });
+
+export const HOME_RULES_ACCEPT = 'application/pdf,.pdf';
+
+export const adminUploadHomeRules = (file: File, onProgress: (fraction: number) => void): Promise<{ sizeBytes: number }> =>
+  uploadRaw('/api/home-rules/upload', 'o regulamento', file, onProgress);
+
+/** POST a file as the raw body to an admin upload route, with progress */
+async function uploadRaw(path: string, what: string, file: File, onProgress: (fraction: number) => void): Promise<{ sizeBytes: number }> {
   const base = gameServerHttpUrl();
   if (!base) throw new AccountStateError('Este site não tem servidor do jogo configurado.', 0);
   const token = await getAuthToken().catch(() => null);
   if (!token) throw new AccountStateError('Entre com a conta de administrador.', 401);
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `${base}/api/home-video/upload?name=${encodeURIComponent(file.name)}`);
+    xhr.open('POST', `${base}${path}?name=${encodeURIComponent(file.name)}`);
     xhr.setRequestHeader('authorization', `Bearer ${token}`);
     xhr.setRequestHeader('content-type', file.type || 'application/octet-stream');
     xhr.upload.onprogress = (e) => {
@@ -126,10 +143,10 @@ export async function adminUploadHomeVideo(
         /* not JSON */
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve({ sizeBytes: body.sizeBytes ?? file.size });
-      else reject(new AccountStateError(body.error || `Não foi possível enviar o vídeo (o servidor respondeu ${xhr.status}).`, xhr.status));
+      else reject(new AccountStateError(body.error || `Não foi possível enviar ${what} (o servidor respondeu ${xhr.status}).`, xhr.status));
     };
     xhr.onerror = () =>
-      reject(new AccountStateError('Não foi possível enviar o vídeo. Confira a conexão (e o limite de tamanho do proxy, se houver) e tente de novo.', 0));
+      reject(new AccountStateError(`Não foi possível enviar ${what}. Confira a conexão (e o limite de tamanho do proxy, se houver) e tente de novo.`, 0));
     xhr.send(file);
   });
 }

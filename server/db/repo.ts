@@ -8250,20 +8250,23 @@ export interface HomeVideoRow {
   updatedAt: string;
 }
 
-export async function getHomeVideo(): Promise<HomeVideoRow | null> {
+/** the two single-file home-page slots (0907 video, 0909 rules); the name is never user input */
+export type HomeMediaTable = 'home_video' | 'home_rules';
+
+export async function getHomeMedia(table: HomeMediaTable): Promise<HomeVideoRow | null> {
   const rows = await q<HomeVideoRow & { sizeBytes: string | number }>(
     `select file, orig_name as "origName", mime, size_bytes as "sizeBytes", uploaded_by as "uploadedBy", updated_at as "updatedAt"
-       from home_video where id = 1`,
+       from ${table} where id = 1`,
   );
   return rows[0] ? { ...rows[0], sizeBytes: Number(rows[0].sizeBytes) } : null;
 }
 
-/** store the new video's metadata; returns the PREVIOUS file name (to delete from disk) */
-export async function setHomeVideo(v: Omit<HomeVideoRow, 'updatedAt'>): Promise<string | null> {
+/** store a new file's metadata; returns the PREVIOUS file name (to delete from disk) */
+export async function setHomeMedia(table: HomeMediaTable, v: Omit<HomeVideoRow, 'updatedAt'>): Promise<string | null> {
   return tx(async (query) => {
-    const prev = await query<{ file: string }>('select file from home_video where id = 1 for update');
+    const prev = await query<{ file: string }>(`select file from ${table} where id = 1 for update`);
     await query(
-      `insert into home_video (id, file, orig_name, mime, size_bytes, uploaded_by, updated_at)
+      `insert into ${table} (id, file, orig_name, mime, size_bytes, uploaded_by, updated_at)
        values (1, $1, $2, $3, $4, $5, now())
        on conflict (id) do update set file = excluded.file, orig_name = excluded.orig_name, mime = excluded.mime,
          size_bytes = excluded.size_bytes, uploaded_by = excluded.uploaded_by, updated_at = now()`,
@@ -8273,8 +8276,12 @@ export async function setHomeVideo(v: Omit<HomeVideoRow, 'updatedAt'>): Promise<
   });
 }
 
-/** remove the video; returns the file name that was stored (to delete from disk), or null */
-export async function clearHomeVideo(): Promise<string | null> {
-  const rows = await q<{ file: string }>('delete from home_video where id = 1 returning file');
+/** remove the file; returns the file name that was stored (to delete from disk), or null */
+export async function clearHomeMedia(table: HomeMediaTable): Promise<string | null> {
+  const rows = await q<{ file: string }>(`delete from ${table} where id = 1 returning file`);
   return rows[0]?.file ?? null;
 }
+
+export const getHomeVideo = (): Promise<HomeVideoRow | null> => getHomeMedia('home_video');
+export const setHomeVideo = (v: Omit<HomeVideoRow, 'updatedAt'>): Promise<string | null> => setHomeMedia('home_video', v);
+export const clearHomeVideo = (): Promise<string | null> => clearHomeMedia('home_video');

@@ -1,11 +1,16 @@
 import { useRef, useState } from 'react';
 import {
+  HOME_RULES_ACCEPT,
   HOME_VIDEO_ACCEPT,
   adminDecideStateRequest,
   adminFetchStateRequests,
+  adminRemoveHomeRules,
   adminRemoveHomeVideo,
+  adminUploadHomeRules,
   adminUploadHomeVideo,
+  fetchHomeRules,
   fetchHomeVideo,
+  type HomeVideo,
   type StateRequest,
 } from '../net/accountState';
 import { formatTeamNumber } from '../net/api';
@@ -15,14 +20,15 @@ import { fmtDay } from './fmtDate';
 
 /**
  * OTC (console tab "OTC"): the STATE CHANGE REQUESTS players file from their account page, and
- * the HOME-PAGE VIDEO. Fork-only. Both talk to routes that check `ADMIN_USER_IDS` themselves
+ * the HOME-PAGE VIDEO and the RULES PDF offered under it. Fork-only. Both talk to routes that check `ADMIN_USER_IDS` themselves
  * (`server/accountState.ts`, `server/homeVideo.ts`) and write `admin_audit`.
  */
 export function AdminOtc({ onOpenUser }: { onOpenUser?: (userId: string) => void }) {
   return (
     <>
       <StateRequests onOpenUser={onOpenUser} />
-      <VideoAdmin />
+      <MediaAdmin slot={VIDEO_SLOT} />
+      <MediaAdmin slot={RULES_SLOT} />
     </>
   );
 }
@@ -161,8 +167,56 @@ function StateRequests({ onOpenUser }: { onOpenUser?: (userId: string) => void }
 
 const mb = (bytes: number): string => `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
 
-function VideoAdmin() {
-  const current = usePolled(() => fetchHomeVideo().catch(() => null), 300_000);
+/** what differs between the two single-file slots of the home page */
+interface MediaSlot {
+  kind: 'video' | 'rules';
+  fetch: () => Promise<{ file: HomeVideo | null; missingFile?: string }>;
+  upload: (file: File, onProgress: (f: number) => void) => Promise<{ sizeBytes: number }>;
+  remove: () => Promise<{ removed: boolean }>;
+  accept: string;
+  title: string;
+  /** "o vídeo" / "o regulamento" */
+  the: string;
+  /** for buttons: "Enviar vídeo" */
+  noun: string;
+  removed: string;
+  none: string;
+  fileLabel: string;
+  sent: string;
+}
+
+const VIDEO_SLOT: MediaSlot = {
+  kind: 'video',
+  fetch: () => fetchHomeVideo().then((r) => ({ file: r.video, missingFile: r.missingFile })),
+  upload: adminUploadHomeVideo,
+  remove: adminRemoveHomeVideo,
+  accept: HOME_VIDEO_ACCEPT,
+  title: 'Vídeo da página inicial',
+  the: 'o vídeo',
+  noun: 'vídeo',
+  removed: 'Vídeo removido.',
+  none: 'Nenhum vídeo. A página inicial não mostra a janela de vídeo enquanto não houver um.',
+  fileLabel: 'Arquivo de vídeo (.mp4 ou .webm)',
+  sent: 'Vídeo enviado',
+};
+
+const RULES_SLOT: MediaSlot = {
+  kind: 'rules',
+  fetch: () => fetchHomeRules().then((r) => ({ file: r.rules, missingFile: r.missingFile })),
+  upload: adminUploadHomeRules,
+  remove: adminRemoveHomeRules,
+  accept: HOME_RULES_ACCEPT,
+  title: 'Regulamento (download na página inicial)',
+  the: 'o regulamento',
+  noun: 'regulamento',
+  removed: 'Regulamento removido.',
+  none: 'Nenhum regulamento. A página inicial não mostra o botão de download enquanto não houver um.',
+  fileLabel: 'Arquivo do regulamento (.pdf)',
+  sent: 'Regulamento enviado',
+};
+
+function MediaAdmin({ slot }: { slot: MediaSlot }) {
+  const current = usePolled(() => slot.fetch().catch(() => null), 300_000);
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -170,16 +224,16 @@ function VideoAdmin() {
 
   const upload = async (): Promise<void> => {
     if (!file) return;
-    if (current.data?.video && !confirmed('Substituir', 'o vídeo atual da página inicial', 'O vídeo antigo é apagado do servidor.')) return;
+    if (current.data?.file && !confirmed('Substituir', `${slot.the} atual da página inicial`, 'O arquivo antigo é apagado do servidor.')) return;
     setStatus(null);
     setProgress(0);
     try {
-      const r = await adminUploadHomeVideo(file, setProgress);
-      setStatus({ text: `Vídeo enviado (${mb(r.sizeBytes)}). Já aparece na página inicial.`, err: false });
+      const r = await slot.upload(file, setProgress);
+      setStatus({ text: `${slot.sent} (${mb(r.sizeBytes)}). Já aparece na página inicial.`, err: false });
       setFile(null);
       if (input.current) input.current.value = '';
     } catch (e) {
-      setStatus({ text: e instanceof Error ? e.message : 'Não foi possível enviar o vídeo.', err: true });
+      setStatus({ text: e instanceof Error ? e.message : `Não foi possível enviar ${slot.the}.`, err: true });
     } finally {
       setProgress(null);
       current.reload();
@@ -187,49 +241,50 @@ function VideoAdmin() {
   };
 
   const remove = async (): Promise<void> => {
-    if (!confirmed('Remover', 'o vídeo da página inicial', 'Ele some para todos e o arquivo é apagado do servidor.')) return;
+    if (!confirmed('Remover', `${slot.the} da página inicial`, 'Ele some para todos e o arquivo é apagado do servidor.')) return;
     setStatus(null);
     try {
-      await adminRemoveHomeVideo();
-      setStatus({ text: 'Vídeo removido.', err: false });
+      await slot.remove();
+      setStatus({ text: slot.removed, err: false });
     } catch (e) {
-      setStatus({ text: e instanceof Error ? e.message : 'Não foi possível remover o vídeo.', err: true });
+      setStatus({ text: e instanceof Error ? e.message : `Não foi possível remover ${slot.the}.`, err: true });
     } finally {
       current.reload();
     }
   };
 
-  const v = current.data?.video ?? null;
+  const v = current.data?.file ?? null;
   const uploading = progress !== null;
   return (
     <>
-      <h2 className="ds-h2 adm-sec">Vídeo da página inicial</h2>
+      <h2 className="ds-h2 adm-sec">{slot.title}</h2>
       <div className="admin-card">
         {current.data === null && !current.err ? (
           <p className="ds-loading">Carregando…</p>
         ) : v ? (
           <div className="otc-video-admin">
-            <video className="otc-video-player" controls preload="metadata" playsInline src={v.url} />
+            {slot.kind === 'video' && <video className="otc-video-player" controls preload="metadata" playsInline src={v.url} />}
             <p className="ds-hint">
-              {v.origName ?? 'Vídeo'} · {mb(v.sizeBytes)} · enviado em {fmtDay(v.updatedAt)}
+              {slot.kind === 'rules' ? <a href={v.url}>{v.origName ?? 'Regulamento'}</a> : (v.origName ?? 'Vídeo')} · {mb(v.sizeBytes)} · enviado em{' '}
+              {fmtDay(v.updatedAt)}
             </p>
           </div>
         ) : (
-          <p className="ds-hint">Nenhum vídeo. A página inicial não mostra a janela de vídeo enquanto não houver um.</p>
+          <p className="ds-hint">{slot.none}</p>
         )}
         {current.data?.missingFile && (
           <p className="ds-hint warn" role="alert">
-            O banco aponta para um vídeo ({current.data.missingFile}) que não está mais no disco do servidor. Confira se a pasta de mídia é um volume persistente (docs/deploy.md) e envie o vídeo de novo.
+            O banco aponta para um arquivo ({current.data.missingFile}) que não está mais no disco do servidor. Confira se a pasta de mídia é um volume persistente (docs/deploy.md) e envie {slot.the} de novo.
           </p>
         )}
-        {current.err && !current.data && <p className="ds-hint warn">Não foi possível ler o vídeo atual.</p>}
+        {current.err && !current.data && <p className="ds-hint warn">Não foi possível ler {slot.the} atual.</p>}
         <label className="admin-field col">
-          <span>Arquivo de vídeo (.mp4 ou .webm)</span>
+          <span>{slot.fileLabel}</span>
           <input
             ref={input}
             type="file"
             className="ds-input"
-            accept={HOME_VIDEO_ACCEPT}
+            accept={slot.accept}
             disabled={uploading}
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
@@ -242,11 +297,11 @@ function VideoAdmin() {
         )}
         <div className="admin-buttons">
           <button className="ds-btn primary" disabled={!file || uploading} onClick={() => void upload()}>
-            {uploading ? 'Enviando…' : v ? 'Substituir vídeo' : 'Enviar vídeo'}
+            {uploading ? 'Enviando…' : v ? `Substituir ${slot.noun}` : `Enviar ${slot.noun}`}
           </button>
           {v && (
             <button className="ds-btn danger" disabled={uploading} onClick={() => void remove()}>
-              Remover vídeo
+              Remover {slot.noun}
             </button>
           )}
         </div>

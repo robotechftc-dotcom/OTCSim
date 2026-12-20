@@ -208,3 +208,12 @@ Neon Auth>`. O `vercel.json` do DSIM só publica as branches `main` e `alpha`.
 
 - Uma sala de torneio só funciona com `SIM_WORKERS=0` (já configurado no `fly.otc.toml`).
 - Não testado ainda com 4 pessoas reais conectadas: testar antes do primeiro evento.
+
+## Regulamento para baixar na página inicial (2026-12-20)
+
+Embaixo do vídeo da home: "Acesse o regulamento da OTC!!!" e o botão **Baixar regulamento**
+(`HomeRules`, `src/ui/HomeVideo.tsx`). O admin envia o PDF na mesma aba do vídeo (Painel de
+controle › OTC, `MediaAdmin` em `AdminOtc.tsx`). Servidor: segundo "slot" de `server/homeVideo.ts`
+(`makeSlot`), tabela `home_rules` (migração 0909), rotas `/api/home-rules*`, só `.pdf` (extensão,
+tipo e `%PDF-`), até `HOME_RULES_MAX_MB` (50). Sem arquivo, o bloco não aparece (o admin vê um aviso).
+A home põe vídeo + regulamento numa coluna à direita do menu (`.otc-home-split`).

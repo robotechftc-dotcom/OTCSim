@@ -186,8 +186,7 @@
 .otc-home-side:empty {
   display: none;
 }
-.otc-home-side > .otc-video,
-.otc-home-side > .otc-video-empty {
+.otc-home-side > :first-child {
   margin-top: 0;
 }
 @media (max-width: 900px) {
@@ -199,8 +198,27 @@
     width: 100%;
     max-width: 460px;
   }
-  .otc-home-side > .otc-video,
-  .otc-home-side > .otc-video-empty {
+  .otc-home-side > :first-child {
     margin-top: var(--ds-s-5);
   }
+}
+
+/* the rules download under the video (HomeRules) */
+.otc-rules {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ds-s-3);
+  margin-top: var(--ds-s-5);
+  text-align: center;
+}
+.otc-rules-title {
+  margin: 0;
+  font-family: var(--ds-font-ui);
+  font-size: var(--ds-t-lg);
+  font-weight: 700;
+  color: var(--ds-ink);
+}
+.otc-home-side > .otc-video-empty + .otc-video-empty {
+  margin-top: var(--ds-s-3);
 }

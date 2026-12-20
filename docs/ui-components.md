@@ -429,7 +429,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-hint` | src/ui/shell.css:2202 | 252 |
+| `.ds-hint` | src/ui/shell.css:2202 | 253 |
 | `.ds-hint-caption` | src/ui/shell.css:4327 | 1 |
 
 ## `ds-homestats` — 2
@@ -583,7 +583,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-btn` | src/ui/shell.css:718 | 310 |
+| `.ds-btn` | src/ui/shell.css:718 | 312 |
 
 ## `ds-checkline` — 1
 

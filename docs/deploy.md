@@ -50,6 +50,9 @@ server streams it to **disk**, never to Postgres (`server/homeVideo.ts`), so the
   of caching for the versioned URL the client uses, so the browser streams and seeks instead of
   pulling the whole file. One server only: a second machine would not have the file.
 - **Disk:** one video at a time; a replacement deletes the old file after the new one is in.
+- **The rules PDF (regulamento, migration 0909)** uses the same directory and the same rules:
+  `/api/home-rules[/file|/upload|/remove]`, PDF only, cap `HOME_RULES_MAX_MB` (default `50`),
+  served with `content-disposition: attachment` so the home page's button downloads it.
 
 ---
 

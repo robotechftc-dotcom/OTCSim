@@ -2546,60 +2546,29 @@ export const BB_TURRET_SOLVE_PASSES = 4;
 export const BB_FIRE_INTERVAL = 1 / 13;
 
 /**
- * ⚠️ **SHOOT WHILE MOVE (SWM) MEDIDO — ERRA QUANDO ACELERA** (dono, 2026-12-21, `SIM_PATCH` 11):
- * "o shoot while move calcula a velocidade do robô e deduz a angulação necessária para acertar a
- * bola, então o robô vai errar quando estiver acelerando". Segundos.
+ * ⚠️ **IMPRECISÃO EM MOVIMENTO** (dono, 2026-12-18): arremessar com o chassi andando rápido erra.
+ * Cada elemento que sai do lançador (turret, dumper, passe) sorteia, na cadeia SEMEADA do mundo,
+ * se este lançamento vai errar. A chance depende da velocidade do chassi |r.vel| (in/s):
  *
- * A torreta não lê a velocidade real do chassi: ela MEDE, e a medida atrasa `τ` = `BB_SWM_VEL_LAG`.
- * Modelado como `medida = v − a·τ`, com `a` a aceleração do chassi suavizada por
- * `BB_SWM_ACC_SMOOTH` (`RobotState.bbSwmAcc`, atualizada no estágio 5b por `bbSwmMeasure`,
- * `robot.ts`). É o erro que um filtro de atraso `τ` tem sob aceleração constante, mas sem a cauda:
- * some assim que a velocidade para de mudar. A correção de shoot while move (`bbTurretSolution`)
- * usa a velocidade medida para deduzir guinada, elevação e velocidade de lançamento; a bola herda
- * a velocidade REAL do chassi ao sair. Então:
- *   · parado, ou andando a velocidade CONSTANTE → medida = real, o tiro entra;
- *   · ACELERANDO (ou freando, ou mudando de direção) → a medida erra por `a·τ` e o tiro erra
- *     pelo que faltou de correção.
- * Por isso o L1 (`bbCruise`, `BB_CRUISE_*` abaixo) segura a velocidade: é como o piloto evita o erro.
+ *   |v| ≥ `BB_MISS_FAST_SPEED` (70)               → `BB_MISS_FAST_CHANCE` (65 %)
+ *   `BB_MISS_SLOW_SPEED` (30) < |v| < 70          → `BB_MISS_SLOW_CHANCE` (35 %)
+ *   |v| ≤ 30                                       → nunca erra por isso
  *
- * E O TIRO NÃO ESPERA A MIRA: com fogo apertado a torreta dispara na cadência para onde está
- * apontando, desde que exista um arco que alcance (`reachable`). A trava antiga
- * (`bbTurretShotEnters` decidindo se o tiro entraria) segurava o disparo até ele acertar e só
- * continua valendo para replays anteriores ao 11.
- *
- * Substitui a IMPRECISÃO EM MOVIMENTO aleatória do `SIM_PATCH` 9 (35 % / 65 % de erro sorteado
- * acima de 30 / 70 in/s), que só sobrevive para replays gravados com 9 ou 10 (`bbLegacyMotionMiss`).
- * APPROX: valor para testar, ajuste aqui.
+ * Um lançamento sorteado como erro sai GIRADO no plano por `BB_MISS_YAW_MIN_DEG`..`MAX` (lado
+ * sorteado) e com a componente horizontal multiplicada por `BB_MISS_SPEED_MIN`..`MAX`: cai curto e
+ * de lado, que é o que um tiro em movimento faz. A célula aceita ~20 in de largura; 18° de desvio
+ * já tira ≥ 10 in de lado a 32 in de distância, e o arco curto encurta o alcance em 20–44 %, então
+ * fora de queima-roupa o elemento não entra. Gated em `SIM_PATCH` 9, para replays antigos
+ * continuarem rodando sem isso. APPROX.
  */
-export const BB_SWM_VEL_LAG = 0.3;
-/** how fast the turret's ACCELERATION estimate follows the real one (s, first-order). Short, so the
- * error is there while the robot accelerates and gone a moment after it stops; long enough that
- * one tick of contact does not read as a huge acceleration. APPROX. */
-export const BB_SWM_ACC_SMOOTH = 0.1;
-
-/**
- * VELOCIDADE CONSTANTE (L1, `RobotCommand.bbCruise`, dono 2026-12-21). Segurando o botão, o robô
- * guarda a velocidade de CAMPO que tinha no instante do aperto e a mantém, ignorando o stick de
- * translação; soltou, volta ao stick. Implementado como um comando sintetizado antes do drivetrain
- * (`bbCruiseCommand`, `play.ts`): avanço + correção proporcional `BB_CRUISE_GAIN` sobre o erro de
- * velocidade, para vencer atrito e queda de tensão sem andar acelerando.
- * Holonômico: o giro do piloto continua passando (a velocidade de campo é mantida enquanto gira).
- * Tank: segue reto (lados iguais), porque um tank girando não mantém velocidade de campo.
- * Abaixo de `BB_CRUISE_MIN_SPEED` (in/s) o aperto trava em ZERO, ou seja, segura o robô parado.
- */
-export const BB_CRUISE_GAIN = 3;
-export const BB_CRUISE_MIN_SPEED = 2;
-
-/** ⚠️ SÓ PARA REPLAYS gravados com `SIM_PATCH` 9 ou 10 — o erro sorteado que o atraso acima
- * substituiu. Uma partida ao vivo nunca lê estes valores. */
-export const BB_LEGACY_MISS_FAST_SPEED = 70;
-export const BB_LEGACY_MISS_SLOW_SPEED = 30;
-export const BB_LEGACY_MISS_FAST_CHANCE = 0.65;
-export const BB_LEGACY_MISS_SLOW_CHANCE = 0.35;
-export const BB_LEGACY_MISS_YAW_MIN_DEG = 18;
-export const BB_LEGACY_MISS_YAW_MAX_DEG = 30;
-export const BB_LEGACY_MISS_SPEED_MIN = 0.75;
-export const BB_LEGACY_MISS_SPEED_MAX = 0.9;
+export const BB_MISS_FAST_SPEED = 70;
+export const BB_MISS_SLOW_SPEED = 30;
+export const BB_MISS_FAST_CHANCE = 0.65;
+export const BB_MISS_SLOW_CHANCE = 0.35;
+export const BB_MISS_YAW_MIN_DEG = 18;
+export const BB_MISS_YAW_MAX_DEG = 30;
+export const BB_MISS_SPEED_MIN = 0.75;
+export const BB_MISS_SPEED_MAX = 0.9;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ROBOT — chassis envelope

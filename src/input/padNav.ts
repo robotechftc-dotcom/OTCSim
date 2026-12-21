@@ -202,8 +202,8 @@ export function padBackButton(f: PadFamily): number {
 /**
  * The default IN-MATCH MENU button: D-RIGHT.
  *
- * It is next to controls a thumb already knows. The default binds are fire 7/0, intake 6,
- * place POLLEN 1 (B), velocidade constante 4 (LB), pass 10, place NECTAR 12, nectar 14, ramp 11 (R3),
+ * It is next to controls a thumb already knows. The default binds are fire 7/0, intake 6/1,
+ * place POLLEN 4, pass 10, place NECTAR 12, nectar 14, ramp 11 (R3),
  * driveMode 5, flip 3, park 2, start 9, restart 8. D-DOWN (13) is unbound by default; it was the
  * ramp's until 2026-09-26.
  */

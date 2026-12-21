@@ -1074,17 +1074,6 @@ newest-first — it is never ranked, which is what keeps the two eras from meeti
     **nothing**. The motor's rate window is centred on the CHASSIS yaw rate, so `turretHeading`
     being a WORLD angle costs the ring its own rate to hold, and a chassis spinning faster than the
     ring DRAGS the bearing.
-  - ⚠️ **SINCE `SIM_PATCH` 11 (2026-12-21) THE HIVE SHOT HAS NO LANDING GATE, AND SWM IS MEASURED.**
-    Owner: the shoot-while-move correction works from the robot's velocity, so a robot that is
-    ACCELERATING misses, and L1 (`bbCruise`, Velocidade constante) holds the speed so it does not.
-    The turret leads from `v − a·τ` (`bbSwmVelOf`: `a` the smoothed chassis acceleration on
-    `RobotState.bbSwmAcc`, `τ` = `BB_SWM_VEL_LAG` 0.3 s); the element inherits the real `v`. A held
-    fire releases whenever the arc is `reachable`. Measured (single turret, 7 shots): constant speed
-    7/7, accelerating from rest 1–2/7, braking 3/7, braking with L1 held 7/7. The cruise is a command
-    rewrite before the drivetrain (`bbCruiseCommand`, `play.ts`; 2D and 3D steps). The "landing gate
-    releases nothing" numbers above and the predicate below describe pre-11 worlds (replays). The
-    dotted path still draws only when the shot would enter. It replaced the random miss of patch 9
-    (`bbLegacyMotionMiss`, replays only).
   - ⚠️ **THE DRAWN PATH AND THE FIRE GATE ARE ONE PREDICATE** (owner, 2026-09-19: "the dotted
     lines still appear when the shot is not able to be made"). `bbTurretShotEnters` /
     `bbDumpShotEnters` (`play.ts`) are what stage 5b, `sim3d/elements3d.ts` and `shotPath.ts` all

@@ -74,14 +74,6 @@ export interface RobotCommand {
    * that both halves of an alliance already know. Protocol bit 512 — the next one past `bbRamp`. Optional; absent reads false.
    */
   bbPass?: boolean;
-  /**
-   * BIOBUZZ, VELOCIDADE CONSTANTE (L1, dono 2026-12-21): HELD — while it is down the robot keeps
-   * the field velocity it had at the press and ignores the translation stick (`bbCruiseCommand`,
-   * `games/biobuzz/play.ts`). It exists so a driver can shoot while moving without the measured
-   * shoot-while-move correction getting the lead wrong (`BB_SWM_VEL_LAG`). Protocol bit 1024.
-   * Optional; absent reads false.
-   */
-  bbCruise?: boolean;
 }
 
 /** menu-configured driver assists */
@@ -396,16 +388,6 @@ export interface RobotState {
    * it is what keeps a 30 Hz snapshot from shipping four 17-digit floats per robot.
    */
   bbTurretYawVel?: number;
-  /** BIOBUZZ: the chassis ACCELERATION (in/s², field frame) as the turret estimates it, smoothed
-   * (`bbSwmMeasure`). The shoot-while-move lead reads the velocity as `vel − a·τ`
-   * (`BB_SWM_VEL_LAG`), the released element inherits the real `vel`, and the gap between them is
-   * the miss an accelerating robot gets. Optional; absent reads zero. */
-  bbSwmAcc?: Vec2;
-  /** BIOBUZZ: last tick's `vel` (in/s), what `bbSwmAcc` is differenced against. */
-  bbSwmPrevVel?: Vec2;
-  /** BIOBUZZ: the field velocity (in/s) the robot is holding while `bbCruise` is held, latched at
-   * the press; absent when the button is up. */
-  bbCruiseVel?: Vec2;
   bbTurretPitchVel?: number;
   bbTurret2YawVel?: number;
   bbTurret2PitchVel?: number;

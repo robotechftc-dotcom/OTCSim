@@ -70,7 +70,6 @@ export type TouchHoldField =
   | 'bbNectar'
   | 'bbRamp'
   | 'bbPass'
-  | 'bbCruise'
   | 'driveMode';
 
 /** an action the pad PULSES once per tap (`InputManager.pressVirtual`). Flip and park are

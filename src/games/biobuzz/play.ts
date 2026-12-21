@@ -4,8 +4,6 @@ import { clamp, hyp, nextRandom, rot, wrapAngle } from '../../math';
 import { solveArtifacts, type SweepFrom } from '../../sim/physicsEngine';
 import { simModuleFor } from '../sim';
 import { stepGroundBall } from '../../sim/physics';
-import { driveParams } from '../../sim/drivetrain';
-import { viewAngleOf } from '../../sim/field';
 import { robotSolids, type RobotSolids } from '../../sim/artifactSolids';
 import {
   BB_AIM_GAIN,
@@ -28,7 +26,6 @@ import {
   bbSideRollerY,
   type BbFlowerReach,
 } from './config';
-import { BB_CRUISE_GAIN, BB_CRUISE_MIN_SPEED } from './config';
 import { biobuzzColliders } from './colliders';
 import {
   BB_PASS_PRESET_DEFAULT,
@@ -55,9 +52,6 @@ import {
   bbRampStep,
   bbRampSwingProgress,
   bbSlewTurret,
-  bbSwmMeasure,
-  bbSwmMeasured,
-  bbSwmView,
   bbTurretRelease,
   bbTurretOnTarget,
   bbTurretSolution,
@@ -746,23 +740,14 @@ export function updateBiobuzz(
       const speed: (number | undefined)[] = [];
       const lands: boolean[] = [];
       const exits: readonly (0 | 1)[] = launcher.kind === 'twinturret' ? [0, 1] : [0];
-      // SWM MEDIDO (`SIM_PATCH` 11, `BB_SWM_VEL_LAG`): the turret leads from the velocity it
-      // MEASURED (a lagged filter), slews to that and fires wherever it ends up pointing — no
-      // landing gate, so a robot that is ACCELERATING gets the lead wrong and MISSES. A pre-11
-      // replay leads from the true velocity and holds the shot until `bbTurretShotEnters` says
-      // it would go in.
-      const delayed = bbSwmMeasured(world);
-      if (delayed) bbSwmMeasure(rob, dt);
-      const aimFrom = delayed ? bbSwmView(rob) : rob;
       for (const which of exits) {
-        const sol = bbTurretSolution(aimFrom, target, which);
+        const sol = bbTurretSolution(rob, target, which);
         bbSlewTurret(rob, sol?.yaw ?? null, sol?.pitch ?? null, dt, which);
         speed[which] = sol?.speed;
+        // WILL IT LAND — `bbTurretShotEnters`, the ONE predicate `shotPath.ts` draws off.
         lands[which] = passing
           ? asking && !!sol && sol.reachable && bbTurretOnTarget(rob, sol, which)
-          : delayed
-            ? asking && !!sol && sol.reachable
-            : asking && !!sol && sol.reachable && bbTurretShotEnters(pretend, rob, which, sol.speed, dt);
+          : asking && !!sol && sol.reachable && bbTurretShotEnters(pretend, rob, which, sol.speed, dt);
       }
       shots.set(rob.id, { target, speed, lands });
     } else {
@@ -1438,53 +1423,6 @@ export function bbAimAssist(
   const err = wrapAngle(want - r.heading);
   if (Math.abs(err) < BB_AIM_TOL) return 0; // lined up — hold still rather than hunt
   return clamp(err * BB_AIM_GAIN, -1, 1);
-}
-
-/**
- * VELOCIDADE CONSTANTE (L1) — the command the drivetrain gets while `bbCruise` is held. Returns
- * `cmd` untouched otherwise, and clears the latch.
- *
- * The press LATCHES the field velocity the robot has at that tick (`r.bbCruiseVel`; under
- * `BB_CRUISE_MIN_SPEED` it latches zero, i.e. hold still). Every held tick then asks the shared
- * drive model (`updateRobot`) for that velocity plus `BB_CRUISE_GAIN` times the error, divided by
- * the top speed the drive actually has right now (power draw included, read off last tick's
- * `r.powerDraw`), and writes it back in whatever frame this driver's stick is read in. The
- * translation stick is ignored while held; the rotate stick still turns a holonomic chassis,
- * whose field velocity is re-resolved into the robot frame every tick. A TANK drives straight
- * (equal sides): it cannot turn and keep a field velocity.
- *
- * Runs BEFORE the aim hook, so a dumper's aim turn still applies on top. Not gated on the
- * launcher: any BIOBUZZ build may cruise. Gated on `SIM_PATCH` 11 like the rest of the change.
- */
-export function bbCruiseCommand(world: World, r: RobotState, cmd: RobotCommand, enabled: boolean): RobotCommand {
-  if (!enabled || !cmd.bbCruise || !(world.simPatch === undefined || world.simPatch >= 11)) {
-    if (r.bbCruiseVel) delete r.bbCruiseVel;
-    return cmd;
-  }
-  if (!r.bbCruiseVel) {
-    const q = (v: number): number => Math.round(v * 1e3) / 1e3;
-    r.bbCruiseVel = hyp(r.vel.x, r.vel.y) < BB_CRUISE_MIN_SPEED ? { x: 0, y: 0 } : { x: q(r.vel.x), y: q(r.vel.y) };
-  }
-  const t = r.bbCruiseVel;
-  const dp = driveParams(r.spec, r.butterflyTank);
-  const top = dp.maxSpeed * Math.max(0.05, 1 - (r.powerDraw ?? 0));
-  // the field velocity to ask for: the target plus a proportional push on the error
-  const want = { x: t.x + BB_CRUISE_GAIN * (t.x - r.vel.x), y: t.y + BB_CRUISE_GAIN * (t.y - r.vel.y) };
-  const local = rot(want, -r.heading); // robot frame: +x forward, +y left
-  if (dp.saturation === 'tank') {
-    const f = clamp(local.x / top, -1, 1);
-    return { ...cmd, driveX: 0, driveY: 0, rotate: 0, leftDrive: f, rightDrive: f };
-  }
-  const robotVec = { x: local.x / top, y: dp.strafeMult > 0 ? local.y / (top * dp.strafeMult) : 0 };
-  // keep the translation inside the stick's unit range, direction preserved
-  const m = Math.max(1, hyp(robotVec.x, robotVec.y));
-  robotVec.x /= m;
-  robotVec.y /= m;
-  // back into the driver's stick frame — the exact inverse of `updateRobot`'s mapping
-  const stick = r.fieldCentric
-    ? rot(rot(robotVec, r.heading), viewAngleOf(r.alliance))
-    : { x: -robotVec.y, y: robotVec.x };
-  return { ...cmd, driveX: stick.x, driveY: stick.y };
 }
 
 /** the two DECODE-only exemption sets `solveArtifacts` takes, empty for BIOBUZZ and shared

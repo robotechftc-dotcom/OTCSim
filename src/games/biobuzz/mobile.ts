@@ -60,19 +60,6 @@ const BB_TOUCH_BUTTONS: readonly TouchButton[] = [
     ready: (l) => l.held.length > 0,
   },
   {
-    // VELOCIDADE CONSTANTE (L1 on a pad): held, keeps the velocity the robot had at the press so a
-    // shot on the move is not thrown off by acceleration. Every build can drive, so it is always
-    // present.
-    action: 'bbCruise',
-    hold: 'bbCruise',
-    label: 'CONST.',
-    aria: 'Velocidade constante',
-    glyph: '⇉',
-    cls: 'bbcruise',
-    side: 'left',
-    present: () => true,
-  },
-  {
     // the deployable ramp — the `ramp` intake archetype only; every other build's sim ignores
     // the bit outright (`bbRampStep` returns before touching the robot).
     action: 'bbRamp',

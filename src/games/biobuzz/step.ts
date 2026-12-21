@@ -6,7 +6,7 @@ import { updateRobot, type DriveWrench } from '../../sim/robot';
 import { robotsEnabled } from '../../sim/match';
 import { BB_FLOWER_UNLOCK_S, BB_HALF_X, BB_HALF_Y } from './config';
 import { biobuzzColliders } from './colliders';
-import { bbAimAssist, bbCruiseCommand, updateBiobuzz } from './play';
+import { bbAimAssist, updateBiobuzz } from './play';
 import { updateBiobuzzPenalties } from './penalties';
 import { BB_WALL, bbApplyScore, bbLeftNow, bbParkedNow, bbScoreWorld, bbWallsTouched } from './score';
 import { biobuzzPhysics } from './state';
@@ -120,8 +120,6 @@ function step2d(world: World, dt: number, commands: Map<number, RobotCommand>): 
     // written into both: `rotate` for every other drivetrain (`omega = rotate · maxTurn`), and the
     // side drives as the driver's own forward (their mean) ∓ the turn (`omega = (rd − ld) ·
     // maxTurn / 2`, the same rate), with the forward trimmed so the turn always gets its share.
-    // 1b. VELOCIDADE CONSTANTE (L1) — replaces the translation command while held (`bbCruiseCommand`).
-    cmd = bbCruiseCommand(world, r, cmd, enabled);
     const aim = bbAimAssist(world, r, cmd, enabled);
     if (aim !== null) {
       const fwd = ((cmd.leftDrive ?? 0) + (cmd.rightDrive ?? 0)) / 2;

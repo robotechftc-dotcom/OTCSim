@@ -59,13 +59,6 @@ and then the code. **`uiaudit`** is what actually enforces both, as ratchets.
   map keeps its own ramp button, D-DOWN included. A map with no ramp row takes R3 unless a
   conflicting action already holds R3 in main or in a BIOBUZZ override; then it loads unbound
   (no pad fallback). D-DOWN is unbound by default.
-  **L1 IS VELOCIDADE CONSTANTE** (`bbCruise`, BIOBUZZ, 2026-12-21; key 1). Place POLLEN moved
-  LB → B, and Intake lost B (now LT alone). `mergeBindings` moves a map still on the old defaults
-  (POLLEN on exactly LB; Intake on exactly LT + B gives B up); a rebound POLLEN keeps its button and
-  cruise loads unbound on the pad. ⚠️ Known cost: with **Turn with: triggers** the default Intake
-  (LT) is paused and nothing replaces it. The widest BIOBUZZ touch pad is 11 buttons now, and on a
-  360-tall phone up to 667 wide RAMPA and PARK double up (no order or side fits; the smoke check
-  names that one exception).
   **Every action carries as many alternatives as the player wants**: the `+` keycap at the end
   of a row captures into a new slot, and Backspace or Delete while a slot is waiting removes
   it (neither key is anywhere a driving hand goes, so nothing bindable is lost). **On a pad,

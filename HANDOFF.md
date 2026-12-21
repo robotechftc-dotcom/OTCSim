@@ -1,25 +1,12 @@
-# HANDOFF — 2026-12-21b (BIOBUZZ: shoot while move medido + L1 velocidade constante)
+# HANDOFF — 2026-12-21c (BIOBUZZ: REVERTIDO o SWM medido / L1 / atraso de mira)
 
-**State:** branch `claude/confident-noether-asxfhm`, também na `alpha` (site de teste na Vercel). `build`, `server:check`, `uiaudit`, `docaudit` passam; `npm test` só com as duas falhas antigas (`theme: COLORS.backdrop…` e `fieldDims.gen.ts`). **Precisa deploy do servidor** para valer online (`SIM_PATCH` 11 + bit de protocolo novo).
-
-- Substitui o "atraso na mira" de 0,2 s da mesma data (o dono testou e não gostou). Agora: a torreta corrige o tiro pela velocidade MEDIDA do chassi, `v − a·τ` (`bbSwmVelOf`, `a` = aceleração suavizada em `RobotState.bbSwmAcc` por `BB_SWM_ACC_SMOOTH` 0,1 s, `τ` = `BB_SWM_VEL_LAG` 0,3 s). Velocidade constante acerta; acelerando/freando erra. Sem trava de pouso: com fogo apertado sai para onde aponta. Tudo em `robot.ts` (`bbSwmMeasure`, `bbSwmView`), estágio 5b de `play.ts` e `sim3d/elements3d.ts`, e o `verdict` dos bots.
-- **L1 = Velocidade constante** (`RobotCommand.bbCruise`, bit 1024; tecla `1`; botão touch "CONST."). Segurando, `bbCruiseCommand` (`play.ts`, chamado em `step.ts` e `step3dImpl.ts` antes do aim hook) trava a velocidade de campo do aperto (`RobotState.bbCruiseVel`) e ignora o stick de translação; holonômico ainda gira, tank vai reto.
-- Controle: Colocar POLLEN LB → **B** (escolha do dono); Intake perde o B (fica LT). `mergeBindings` migra mapas salvos nos padrões antigos. ⚠️ Com "girar com os gatilhos" o Intake padrão fica sem botão. ⚠️ Touch: no build mais largo (twin turret + rampa + butterfly) em celular 360 de altura e até 667 de largura, RAMPA e PARK se sobrepõem (exceção nomeada no smoke).
-- Medido (torreta simples, 7 tiros, 2D/3D): constante 7/7; acelerando do zero 2/7 / 1/7; freando 3/7; freando com L1 7/7; mexendo o stick sem L1 3/7, com L1 7/7. Tank igual.
-- `SIM_PATCH` 11 foi redefinido (o atraso de pose viveu < 1 h só na `alpha`). Replays 9–10 ainda rolam o erro sorteado antigo (`bbLegacyMotionMiss`).
-- Testes: `smoke-biobuzz/robot.ts` (6)–(9), checks `cruise pad:` e fixtures de controle em `smoke.ts`, partida 2v2 dos bots no seed 7004.
-
-# (anterior) HANDOFF — 2026-12-21 (BIOBUZZ: atraso na mira da torreta no lugar do erro sorteado)
-
-**State:** branch `claude/confident-noether-asxfhm`. `build` e `server:check` passam; `npm test` só com a falha antiga do `fieldDims.gen.ts`. **Precisa deploy do servidor** (é regra da sim, `SIM_PATCH` 11).
-
-- Pedido do dono: tirar as taxas de erro (35 % acima de 30 in/s, 65 % acima de 70) e pôr **atraso no shooter**: a bola sai para onde a torreta aponta, e um robô rápido não mira a tempo e erra.
-- `BB_TURRET_AIM_DELAY` = 0,2 s (`games/biobuzz/config.ts`). A torreta calcula a mira a partir da pose de 0,2 s atrás (`bbDelayedAimPose`, `robot.ts`: recua `vel·τ` e `angVel·τ`, sem estado novo no fio). Parado = mira perfeita.
-- **A trava de pouso saiu para tiros no HIVE**: com fogo apertado a torreta dispara na cadência se existe arco que alcance (`reachable`), sem esperar `bbTurretShotEnters`. Passe e dumper continuam como estavam. Tudo isso em `play.ts` (2D) e `sim3d/elements3d.ts` (3D), gated em `bbTurretAimDelayed(world)`.
-- Medido (torreta simples, fogo apertado, lado aberto da célula): 2D 0/20/41/61/79 in/s → 93/93/93/14/0 % de acerto; 3D → 100/100/79/0/0 %. Antes (patch 10): 3D 100/100/50/50/25 %. Para afrouxar, baixe `BB_TURRET_AIM_DELAY`.
-- O erro sorteado virou `bbLegacyMotionMiss` / `BB_LEGACY_MISS_*` e só roda em replay gravado com patch 9 ou 10.
-- Bots: o `verdict` do AI (`ai/policy.ts`) usa a mesma velocidade atrasada. A partida 2v2 de teste mudou de seed 7005 → 7004 (taxa de falta 4/20 depois vs 5/20 antes; detalhes no comentário em `aiplay.ts`).
-- Smoke: `robot.ts` (6)–(9) novos; o bloco "imprecisão" agora testa o caminho de replay e que ao vivo nada é sorteado; a checagem de aim assist espera a torreta assentar antes de atirar.
+**State:** a árvore voltou exatamente à de `5d53a32` (taxa de erro sorteada, SIM_PATCH 10,
+POLLEN no LB). O usuário testou em produção e não gostou de nenhuma das duas propostas:
+`d4bcaa6` (atraso de pose de 0,2 s) e `6e291d0` (SWM pela velocidade medida + L1 velocidade
+constante, SIM_PATCH 11). Os dois commits continuam no histórico se alguém quiser reaproveitar.
+⚠️ SIM_PATCH 11 existiu em produção por ~30 min: replays gravados nessa janela tocam com a
+física do patch 10 (podem dar DRIFT). Não reuse o número 11 para outra coisa sem pensar nisso;
+o próximo patch deve ser 12.
 
 # (anterior) HANDOFF — 2026-12-21 (OTC: no máximo 4 vagas no Nacional por regional oficial)
 

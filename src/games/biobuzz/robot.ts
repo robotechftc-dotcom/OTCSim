@@ -16,16 +16,14 @@ import {
   BB_FIRE_BURST_MAX,
   BB_FIRE_INTERVAL,
   BB_FLOWERS,
-  BB_LEGACY_MISS_FAST_CHANCE,
-  BB_LEGACY_MISS_FAST_SPEED,
-  BB_LEGACY_MISS_SLOW_CHANCE,
-  BB_LEGACY_MISS_SLOW_SPEED,
-  BB_LEGACY_MISS_SPEED_MAX,
-  BB_LEGACY_MISS_SPEED_MIN,
-  BB_LEGACY_MISS_YAW_MAX_DEG,
-  BB_LEGACY_MISS_YAW_MIN_DEG,
-  BB_SWM_ACC_SMOOTH,
-  BB_SWM_VEL_LAG,
+  BB_MISS_FAST_CHANCE,
+  BB_MISS_FAST_SPEED,
+  BB_MISS_SLOW_CHANCE,
+  BB_MISS_SLOW_SPEED,
+  BB_MISS_SPEED_MAX,
+  BB_MISS_SPEED_MIN,
+  BB_MISS_YAW_MAX_DEG,
+  BB_MISS_YAW_MIN_DEG,
   bbHead,
   BB_INTAKES,
   BB_LAUNCH_LINE_FRAC,
@@ -797,26 +795,27 @@ export interface BbShot {
  * feed is what a shared hopper physically is — but every exit that is loaded and on target
  * fires on it, so the two turrets of a double start together and each keeps its own 13/s
  * afterwards. The idle guard (clamp forward when the hopper is empty) stops a burst catch-up on
- * refill; `BB_FIRE_BURST_MAX` bounds any that remains. DETERMINISM: no randomness in a live match;
- * a replay from `SIM_PATCH` 9–10 rolls its old moving-launch miss (`bbLegacyMotionMiss`).
+ * refill; `BB_FIRE_BURST_MAX` bounds any that remains. DETERMINISM: the only randomness is the
+ * moving-launch miss (`bbMotionMiss`), drawn on the world's seeded chain.
  */
-/** ⚠️ REPLAY-ONLY: the chance (0..1) the `SIM_PATCH` 9–10 random miss gave a launch made with
- * the chassis moving at `speed` in/s. A live match never rolls it — see `BB_SWM_VEL_LAG`. */
-export function bbLegacyMissChance(speed: number): number {
-  if (speed >= BB_LEGACY_MISS_FAST_SPEED) return BB_LEGACY_MISS_FAST_CHANCE;
-  if (speed > BB_LEGACY_MISS_SLOW_SPEED) return BB_LEGACY_MISS_SLOW_CHANCE;
+/** a chance (0..1) that a launch made with the chassis moving at `speed` in/s goes wide — see
+ * `BB_MISS_FAST_SPEED`'s header. Pure, exported for the smoke lanes. */
+export function bbMotionMissChance(speed: number): number {
+  if (speed >= BB_MISS_FAST_SPEED) return BB_MISS_FAST_CHANCE;
+  if (speed > BB_MISS_SLOW_SPEED) return BB_MISS_SLOW_CHANCE;
   return 0;
 }
 
 /**
- * ⚠️ REPLAY-ONLY — the random moving-launch miss of `SIM_PATCH` 9 and 10, kept so a replay
- * recorded under it draws the same rng sequence and plays back as it was recorded. Every live
- * world (`simPatch` absent) and every replay from 11 on returns `vel` untouched: misses there
- * come from the turret's measured velocity (`bbSwmMeasure`), not a dice roll.
+ * IMPRECISÃO EM MOVIMENTO — `vel` as it leaves, or the same launch thrown wide (rotated in the
+ * plane and short) if this launch's roll says it misses. One roll per LAUNCH, on the world's
+ * seeded chain, so server, client and replay draw the same sequence; a robot at or under
+ * `BB_MISS_SLOW_SPEED` draws nothing at all, which keeps a parked robot's rng untouched.
+ * Gated on `SIM_PATCH` 9: an older replay runs the launch exactly as it was recorded.
  */
-function bbLegacyMotionMiss(world: World, r: RobotState, vel: Vec3): Vec3 {
-  if (!(world.simPatch === 9 || world.simPatch === 10)) return vel;
-  const p = bbLegacyMissChance(hyp(r.vel.x, r.vel.y));
+function bbMotionMiss(world: World, r: RobotState, vel: Vec3): Vec3 {
+  if (!(world.simPatch === undefined || world.simPatch >= 9)) return vel;
+  const p = bbMotionMissChance(hyp(r.vel.x, r.vel.y));
   if (p <= 0) return vel;
   const roll = (): number => {
     const n = nextRandom(world.rngState);
@@ -825,53 +824,11 @@ function bbLegacyMotionMiss(world: World, r: RobotState, vel: Vec3): Vec3 {
   };
   if (roll() >= p) return vel;
   const side = roll() < 0.5 ? -1 : 1;
-  const yaw =
-    side * (BB_LEGACY_MISS_YAW_MIN_DEG + (BB_LEGACY_MISS_YAW_MAX_DEG - BB_LEGACY_MISS_YAW_MIN_DEG) * roll()) * (Math.PI / 180);
-  const k = BB_LEGACY_MISS_SPEED_MIN + (BB_LEGACY_MISS_SPEED_MAX - BB_LEGACY_MISS_SPEED_MIN) * roll();
+  const yaw = side * (BB_MISS_YAW_MIN_DEG + (BB_MISS_YAW_MAX_DEG - BB_MISS_YAW_MIN_DEG) * roll()) * (Math.PI / 180);
+  const k = BB_MISS_SPEED_MIN + (BB_MISS_SPEED_MAX - BB_MISS_SPEED_MIN) * roll();
   const c = dcos(yaw);
   const s = dsin(yaw);
   return { x: (vel.x * c - vel.y * s) * k, y: (vel.x * s + vel.y * c) * k, z: vel.z };
-}
-
-/**
- * SHOOT WHILE MOVE MEDIDO (`SIM_PATCH` 11) — does this world aim from the MEASURED chassis
- * velocity and fire without the landing gate? Every live world does; a replay recorded before 11
- * runs what it was recorded under (true velocity, the gate holds a shot until it would enter).
- */
-export function bbSwmMeasured(world: World): boolean {
-  return world.simPatch === undefined || world.simPatch >= 11;
-}
-
-/**
- * ONE TICK OF THE TURRET'S ACCELERATION ESTIMATE — the change of `r.vel` since last tick
- * (`r.bbSwmPrevVel`), smoothed first-order over `BB_SWM_ACC_SMOOTH`, stored on `r.bbSwmAcc`.
- * QUANTIZED to 1e-3, like the turret rates, so a snapshot does not carry 17-digit floats. A robot
- * with no previous reading (spawn, an older snapshot) reads zero acceleration.
- */
-export function bbSwmMeasure(r: RobotState, dt: number): void {
-  const q = (v: number): number => Math.round(v * 1e3) / 1e3;
-  const prev = r.bbSwmPrevVel ?? r.vel;
-  const a = r.bbSwmAcc ?? { x: 0, y: 0 };
-  const k = Math.min(1, dt / BB_SWM_ACC_SMOOTH);
-  const ax = (r.vel.x - prev.x) / dt;
-  const ay = (r.vel.y - prev.y) / dt;
-  r.bbSwmAcc = { x: q(a.x + (ax - a.x) * k), y: q(a.y + (ay - a.y) * k) };
-  r.bbSwmPrevVel = { x: q(r.vel.x), y: q(r.vel.y) };
-}
-
-/** the chassis velocity as the turret MEASURES it: `v − a·τ` (`BB_SWM_VEL_LAG`). */
-export function bbSwmVelOf(r: RobotState): { x: number; y: number } {
-  const a = r.bbSwmAcc ?? { x: 0, y: 0 };
-  return { x: r.vel.x - a.x * BB_SWM_VEL_LAG, y: r.vel.y - a.y * BB_SWM_VEL_LAG };
-}
-
-/**
- * THE ROBOT AS THE TURRET'S SHOOT-WHILE-MOVE CORRECTION SEES IT: the real pose, the real yaw
- * rate, but the MEASURED velocity (`bbSwmVelOf`). `bbTurretSolution` leads from this. A copy; the
- * real robot is untouched.
- */
-export function bbSwmView(r: RobotState): RobotState {
-  return r.bbSwmAcc ? { ...r, vel: bbSwmVelOf(r) } : r;
 }
 
 export function bbLaunch(world: World, r: RobotState, cmd: RobotCommand, enabled: boolean, shot?: BbShot): void {
@@ -928,11 +885,11 @@ export function bbLaunch(world: World, r: RobotState, cmd: RobotCommand, enabled
       // footprint is what arrives at the opening and the cluster cannot collide with itself.
       // The SEAT's own height travels with it — the bucket is two across and two high.
       // ONE FLING, ONE ROLL: the bucket leaves together, so it goes wide together.
-      const flingVel = bbLegacyMotionMiss(world, r, fling.vel);
+      const flingVel = bbMotionMiss(world, r, fling.vel);
       for (const st of fling.seats) releasePollen(world, r, flingVel, target ?? undefined, st.pos, undefined, st.z);
     } else if (throws) {
       // LIFO, each element onto its own converging arc — and its own miss roll
-      for (const t of throws) releasePollen(world, r, bbLegacyMotionMiss(world, r, t.vel), target ?? undefined, t.origin);
+      for (const t of throws) releasePollen(world, r, bbMotionMiss(world, r, t.vel), target ?? undefined, t.origin);
     } else {
       // aim assist off and out of range: straight over the edge, a parallel line, lobbed as far
       // as a dumper throws
@@ -943,7 +900,7 @@ export function bbLaunch(world: World, r: RobotState, cmd: RobotCommand, enabled
         releasePollen(
           world,
           r,
-          bbLegacyMotionMiss(world, r, { x: dir.x * lob.vh, y: dir.y * lob.vh, z: lob.vz }),
+          bbMotionMiss(world, r, { x: dir.x * lob.vh, y: dir.y * lob.vh, z: lob.vz }),
           undefined,
           { x: origin.x + perp.x * t * half, y: origin.y + perp.y * t * half },
         );
@@ -974,7 +931,7 @@ export function bbLaunch(world: World, r: RobotState, cmd: RobotCommand, enabled
       // THE HEIGHT TRAVELS WITH THE POINT. `rel.z` is the hood lip at this turret's CURRENT
       // pitch, not `BB_LAUNCH_Z0` — a turret at full elevation releases ~2.1 in lower than one
       // at rest.
-      releasePollen(world, r, bbLegacyMotionMiss(world, r, rel.vel), undefined, rel.origin, colour, rel.z);
+      releasePollen(world, r, bbMotionMiss(world, r, rel.vel), undefined, rel.origin, colour, rel.z);
       released = true;
     }
     if (!released) break; // nothing left either exit can fire: stop, and leave the clock alone

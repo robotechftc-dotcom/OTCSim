@@ -2,7 +2,7 @@ import type { RobotCommand, Vec2, World } from '../../../types';
 import { updateRobot, type DriveWrench } from '../../../sim/robot';
 import { robotsEnabled } from '../../../sim/match';
 import { recordRobotContacts, squareUpRobotsWalls, squareUpTurnsWalls } from '../../../sim/physics';
-import { bbAimAssist, bbCruiseCommand } from '../play';
+import { bbAimAssist } from '../play';
 import { updateBiobuzzPenalties } from '../penalties';
 import { bbApplyScore, bbScoreWorld } from '../score';
 import { biobuzzStepMatch } from '../step';
@@ -91,8 +91,6 @@ export function step3d(world: World, dt: number, commands: Map<number, RobotComm
   // 1-3. resolve commands, the dumper aim hook, the shared drivetrain model.
   for (const r of world.robots) {
     let cmd = enabled ? (commands.get(r.id) ?? ZERO_CMD) : ZERO_CMD;
-    // VELOCIDADE CONSTANTE (L1), the same line as 2D's stage 1b.
-    cmd = bbCruiseCommand(world, r, cmd, enabled);
     const aim = bbAimAssist(world, r, cmd, enabled);
     if (aim !== null) {
       const fwd = ((cmd.leftDrive ?? 0) + (cmd.rightDrive ?? 0)) / 2;

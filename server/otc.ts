@@ -973,14 +973,14 @@ async function act(c: Caller, body: Body): Promise<unknown> {
           );
         }
         if (!nv.mine) {
-          throw new OtcError('O Nacional oficial é das equipes classificadas nos regionais oficiais (as 10% melhores de cada um).');
+          throw new OtcError('O Nacional oficial é das equipes classificadas nos regionais oficiais (as 10% melhores de cada um, no máximo 4).');
         }
         // a guaranteed place: enters approved, as the team that qualified, with no need for the
         // registration to be open (only before the schedule exists, like any direct entry)
         const q = nacionalViewOf(t0.season, await allTournaments(), nv.revealAt, Date.now(), true).qualifiers?.find(
           (x) => x.userId === c.userId,
         );
-        if (!q) throw new OtcError('O Nacional oficial é das equipes classificadas nos regionais oficiais (as 10% melhores de cada um).');
+        if (!q) throw new OtcError('O Nacional oficial é das equipes classificadas nos regionais oficiais (as 10% melhores de cada um, no máximo 4).');
         return view(await mutate(id, (t) => addTeamDirect(t, c.userId, { number: q.number, name: q.name }, now())));
       }
       // the regional's state (0906), then one OFFICIAL regional per season (friendlies are

@@ -117,7 +117,7 @@ export interface OtcTournament {
    * OFFICIAL (`true`) or FRIENDLY (absent/`false`). Absent on every document written before
    * official tournaments existed, so those read as friendlies. An account plays at most ONE
    * official REGIONAL per season (server/otc.ts); friendlies and the Nacional do not count.
-   * The best 10% of each official regional qualify for the season's official Nacional.
+   * The best 10% of each official regional (at most 4) qualify for the season's official Nacional.
    */
   official?: boolean;
   /** e.g. "2026-27": the season the one-official-regional rule and the Nacional are keyed by */
@@ -1183,11 +1183,13 @@ export function syncFinal(t: OtcTournament, nowIso: string): void {
 
 /**
  * Places in the official Nacional a regional of `teams` teams earns: the best 10%, ROUNDED UP,
- * never fewer than one (owner, 2026-12-19). 1–10 teams → 1, 11–20 → 2, 21–30 → 3 …; 0 → 0.
+ * never fewer than one (owner, 2026-12-19) and never more than `NACIONAL_MAX_SLOTS` (owner,
+ * 2026-12-21). 1–10 teams → 1, 11–20 → 2, 21–30 → 3, 31+ → 4; 0 → 0.
  */
+export const NACIONAL_MAX_SLOTS = 4;
 export function nacionalSlots(teams: number): number {
   if (teams <= 0) return 0;
-  return Math.max(1, Math.ceil(teams / 10));
+  return Math.min(NACIONAL_MAX_SLOTS, Math.max(1, Math.ceil(teams / 10)));
 }
 
 export interface OtcQualifier extends OtcStanding {

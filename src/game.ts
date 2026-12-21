@@ -584,6 +584,12 @@ export class GameController {
    * SOLO, ON A FAST DISPLAY: every pose as it was one tick ago, so a frame between two ticks can be
    * drawn partway (`drawWorldSolo`). Valid only for the world object and tick it was taken for.
    */
+  /**
+   * ONLINE, ON A FAST DISPLAY: the local robot's pose one predicted tick ago, in the WORLD frame (no
+   * `localSmooth` in it), so `displayWorld` can draw it between ticks. `clock` is the predicted tick
+   * it was taken BEFORE stepping; it is used only while the clock is exactly one tick later.
+   */
+  private localPrev: { clock: number; x: number; y: number; heading: number } | null = null;
   private interpPrev: {
     world: World;
     tick: number;
@@ -2247,6 +2253,7 @@ export class GameController {
       }
       const tick = lead + 1;
       const local = localizeCommand(cmd);
+      this.captureLocalPrev(lead);
       s.sendInput(tick, cmd);
       this.inputBuf.push({ tick, cmd: local });
       if (pred) {
@@ -2826,6 +2833,16 @@ export class GameController {
     };
   }
 
+  /** the local robot's pose before a predicted tick steps, when the display is fast enough to want it */
+  private captureLocalPrev(clock: number): void {
+    if (!shouldInterpolate(this.pacer.period())) {
+      this.localPrev = null;
+      return;
+    }
+    const me = this.world.robots.find((r) => r.id === this.localRobotId);
+    this.localPrev = me ? { clock, x: me.pos.x, y: me.pos.y, heading: me.heading } : null;
+  }
+
   /** remember every pose before a solo tick steps, when the display is fast enough to want it */
   private captureInterpPrev(): void {
     if (!shouldInterpolate(this.pacer.period())) {
@@ -2872,12 +2889,21 @@ export class GameController {
    * the two authoritative snapshots bracketing the render clock — Minecraft-style, so
    * they glide smoothly regardless of the 30 Hz snapshot rate or network jitter. */
   private displayWorld(dtMs: number): World {
-    const local = (r: RobotState): RobotState =>
-      ({
+    // THE LOCAL ROBOT IS DRAWN BETWEEN TWO PREDICTED TICKS on a fast display (`captureLocalPrev`),
+    // then the reconcile's decaying error offset goes on top, exactly as before.
+    const lp = this.localPrev;
+    const clockNow = this.usesPredictor() ? this.predictTick : this.world.tick;
+    const lpAlpha = lp && lp.clock === clockNow - 1 && shouldInterpolate(this.pacer.period()) ? clamp(this.acc / C.SIM_DT, 0, 1) : 1;
+    const local = (r: RobotState): RobotState => {
+      const base = lp && lpAlpha > 0.001 && lpAlpha < 1
+        ? interpPose(lp, { x: r.pos.x, y: r.pos.y, heading: r.heading }, lpAlpha)
+        : { x: r.pos.x, y: r.pos.y, heading: r.heading };
+      return {
         ...r,
-        pos: { x: r.pos.x + this.localSmooth.x, y: r.pos.y + this.localSmooth.y },
-        heading: r.heading + this.localSmooth.heading,
-      });
+        pos: { x: base.x + this.localSmooth.x, y: base.y + this.localSmooth.y },
+        heading: base.heading + this.localSmooth.heading,
+      };
+    };
     // `z` is NOT smoothed: `localSmooth` is a 2D correction offset and a height error is not
     // a rubberbanding artifact — a robot pressed under a descending tray is where the server
     // says it is, and easing that would draw it inside the geometry.
@@ -3281,6 +3307,14 @@ export class GameController {
       this.remoteSmooth.set(r.id, { x: dx, y: dy, heading: Math.atan2(Math.sin(p0.heading - r.heading), Math.cos(p0.heading - r.heading)) });
     }
     const post = this.world.robots.find((r) => r.id === this.localRobotId);
+    // the stored previous pose lives in the world frame this reconcile just moved the robot in, so
+    // it moves by the same correction: otherwise the next frames would draw from the OLD frame to
+    // the new one and hop by the whole correction inside a single tick
+    if (this.localPrev && pre && post) {
+      this.localPrev.x += post.pos.x - pre.pos.x;
+      this.localPrev.y += post.pos.y - pre.pos.y;
+      this.localPrev.heading += Math.atan2(Math.sin(post.heading - pre.heading), Math.cos(post.heading - pre.heading));
+    }
     if (pre && post) {
       let dx = preX - post.pos.x;
       let dy = preY - post.pos.y;
@@ -3330,6 +3364,7 @@ export class GameController {
     this.netEvents = [];
     this.snapBuf = [];
     this.renderTick = 0;
+    this.localPrev = null;
     this.localSmooth = { x: 0, y: 0, heading: 0 };
     this.remoteSmooth.clear();
     this.clearElementSmoothing();

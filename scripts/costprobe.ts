@@ -426,8 +426,8 @@ async function measure(s: Scenario): Promise<Measured> {
     for (const [seat, st] of setups.entries()) local.set(st.id, localizeCommand(command(world.tick + 1, seat, s)));
     mod.step(world, C.SIM_DT, local);
     rec.record(world.tick, local);
-    // SNAPSHOT_INTERVAL is 2 in server/room.ts, i.e. 30Hz
-    if (world.tick % 2 === 0) {
+    // SNAPSHOT_INTERVAL is 1 in server/room.ts, i.e. 60Hz (was 2 / 30Hz before)
+    if (world.tick % 1 === 0) {
       const cur = new Map<number, string>();
       for (const b of world.balls) cur.set(b.id, JSON.stringify(b, round3));
       const changed: Artifact[] = [];

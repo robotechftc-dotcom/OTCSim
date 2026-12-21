@@ -135,13 +135,11 @@ export interface PersistOutcome {
 }
 
 const ZERO_CMD: RobotCommand = { driveX: 0, driveY: 0, rotate: 0, leftDrive: 0, rightDrive: 0, intake: false, fire: false };
-/** send an authoritative snapshot every N ticks. 2 = 30 Hz: the client hard-snaps
- * to each snapshot, so a higher rate means smaller, more frequent corrections =>
- * less visible stutter between them (bumped from 3/20 Hz for smoothness). Sending
- * every tick (1) saturates the event loop + starves the /health probe and bursts
- * snapshots; 30 Hz is the balance. Delta-encoding (Phase 1) keeps each frame small,
- * so the ~50% more frames over 20 Hz is cheap. */
-const SNAPSHOT_INTERVAL = 2;
+/** send an authoritative snapshot every N ticks. 1 = 60 Hz (every sim tick), so the
+ * online match is no longer capped at 30 fps. Delta-encoding keeps each frame small.
+ * ⚠️ This doubles snapshot egress versus the old 2 (30 Hz); see docs/area/netcode.md
+ * and scripts/costprobe.ts before judging the bill. */
+const SNAPSHOT_INTERVAL = 1;
 /** how many ticks to keep re-applying a robot's last command when its next input
  * hasn't arrived (absorbs jitter without freezing); past this it coasts to ZERO.
  *
@@ -200,13 +198,13 @@ const ACK_STALE_TICKS = 240;
  * How many recent broadcast frames' CHANGE SETS are retained so a delta can be keyed to an
  * older baseline than the last one sent (see `lossy` in `Client`).
  *
- * Sized to outlast `ACK_STALE_TICKS`: at `SNAPSHOT_INTERVAL` 2 that window is 120 frames, and a
+ * Sized to outlast `ACK_STALE_TICKS`: at `SNAPSHOT_INTERVAL` 1 that window is 240 frames, and a
  * client whose ack falls further behind than it is force-resynced with a keyframe anyway — so
  * history running out and the stale-ack resync firing are the SAME event, which is what keeps
  * "no usable baseline" from ever being a state the room has to recover from separately. Each
  * entry is a tick plus the ids that moved on it, so the whole ring is a few thousand ints.
  */
-const SNAP_HISTORY_FRAMES = 128;
+const SNAP_HISTORY_FRAMES = 256;
 /** baseline sentinel: "this recipient holds nothing we can diff against, send the whole world".
  *  Safe as a tick value because a world's ticks start at 0 and an ack below 0 is refused. */
 const KEYFRAME = -1;

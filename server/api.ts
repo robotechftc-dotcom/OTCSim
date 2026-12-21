@@ -6,7 +6,7 @@ import { simModuleFor } from '../src/games/sim';
 import { authorizeUrl, exchangeForId, linkConfigured, readState } from './oauthLink';
 import { runStarSweep } from './stargazers';
 import { BALANCE_VERSION, SIM_DT } from '../src/config';
-import { monthsFor, policyFromEnv, whyNoMonths } from './kofi';
+import { kofiTokenOk, monthsFor, policyFromEnv, whyNoMonths } from './kofi';
 import { CHALLENGE_FORMATS } from '../src/net/protocol';
 import { sanitizeReplay } from '../src/net/sanitize';
 import { moderateName, scrubName } from './moderation';
@@ -114,7 +114,8 @@ import {
   ADDRESS_LIMIT,
   VISITOR_LIMIT,
 } from './analytics';
-import { emailGateRefusal, verifyAuthToken } from './auth';
+import { containsEmail, emailGateRefusal, revokeUserTokens, verifyAuthToken } from './auth';
+import { clientKey } from './limits';
 import { lockdownRefusal, refreshLockdown } from './siteState';
 import { LEGAL_VERSION } from '../src/legalText';
 import { DEPLOY_REGIONS, interRegionMs } from './regions';
@@ -271,6 +272,17 @@ function readBody(req: IncomingMessage, limit = 512 * 1024): Promise<string> {
   });
 }
 
+/** a replay upload; every other JSON body here is a name, an id or a flag */
+const UPLOAD_BODY_MAX = 512 * 1024;
+
+/** a JSON OBJECT body. Anything else (`null`, a list, a bare string) throws, so it is the
+ *  route's 400 rather than a TypeError further down that answers 500. */
+async function jsonBody(req: IncomingMessage, limit = 16 * 1024): Promise<Record<string, unknown>> {
+  const v: unknown = JSON.parse(await readBody(req, limit));
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not a JSON object');
+  return v as Record<string, unknown>;
+}
+
 /**
  * THROTTLE FOR `/api/lan`, because it is the one authenticated route that accepts a REPLAY.
  *
@@ -299,7 +311,23 @@ const LAN_MAX_IN_FLIGHT = 4;
 let lanInFlight = 0;
 const lanRate = new Map<string, { n: number; until: number }>();
 
-function uploadRateOk(bucket: string, userId: string): boolean {
+/** writes per minute per ACCOUNT, by bucket. Far above what a person does by hand; they stop a
+ *  loop from billing the hosted name check or filling strangers' request lists. */
+const NAME_WRITES = 20;
+const FRIEND_WRITES = 120;
+const FRIEND_REQUESTS = 30;
+const SETTINGS_WRITES = 120;
+/** public reads per minute per ADDRESS. Sized for a whole school behind one NAT. */
+const PUBLIC_LOOKUPS = 1200;
+
+/** `uploadRateOk` for a public route, keyed on a hash of the address (never the address). With
+ *  no public address to read, everybody would share one bucket, so nothing is limited. */
+function addressRateOk(bucket: string, req: IncomingMessage, max: number): boolean {
+  const key = clientKey(req.socket.remoteAddress, req.headers['x-forwarded-for']);
+  return !key || uploadRateOk(bucket, createHash('sha256').update(key).digest('hex').slice(0, 16), max);
+}
+
+function uploadRateOk(bucket: string, userId: string, max = LAN_MAX_PER_WINDOW): boolean {
   const key = `${bucket}:${userId}`;
   const now = Date.now();
   // Sweep on the way past, so an idle server does not keep a map of everyone who ever posted.
@@ -315,7 +343,7 @@ function uploadRateOk(bucket: string, userId: string): boolean {
     return true;
   }
   hit.n++;
-  return hit.n <= LAN_MAX_PER_WINDOW;
+  return hit.n <= max;
 }
 
 /**
@@ -369,6 +397,8 @@ function playedRateOk(ip: string): boolean {
   return hit.n <= PLAYED_MAX_PER_WINDOW;
 }
 
+const TOO_FAST = 'Muitas ações seguidas. Espere um minuto e tente de novo.';
+
 /** the Bearer token from an Authorization header, if it looks like one */
 function bearer(req: IncomingMessage): string | undefined {
   const auth = req.headers['authorization'];
@@ -407,7 +437,7 @@ async function saveLanUpload(
 ): Promise<boolean> {
   let body: Record<string, unknown>;
   try {
-    body = JSON.parse(await readBody(req)) as Record<string, unknown>;
+    body = await jsonBody(req, UPLOAD_BODY_MAX);
   } catch {
     return json(400, { error: 'bad request' }), true;
   }
@@ -676,9 +706,6 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       return await handleAnalytics(req, res, url, json);
     }
 
-    // ---- OTC tournaments (fork-only; server/otc.ts) ---------------------------------------
-    if (await handleOtcApi(req, url, json, (r) => readBody(r, 64 * 1024))) return true;
-
     /* ---- A CLOSED SITE REFUSES EVERY WRITE (0051, scope `site`) -------------------------
        One door in front of every POST below — profile edits, friends, practice and LAN
        uploads, settings, play counts — rather than a check in each, so a route added later
@@ -696,21 +723,30 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       }
     }
 
+    // ---- OTC tournaments (fork-only; server/otc.ts) ---------------------------------------
+    // Below the closed-site door: a lockdown stops tournament writes too (admins still pass).
+    if (await handleOtcApi(req, url, json, (r) => readBody(r, 64 * 1024))) return true;
+
     // ---- authenticated write: set your own display name --------------------
     if (req.method === 'POST' && url.pathname === '/api/user/handle') {
       const auth = req.headers['authorization'];
       const token = typeof auth === 'string' && auth.startsWith('Bearer ') ? auth.slice(7) : undefined;
       const user = await verifyAuthToken(token);
       if (!user) return json(401, { error: 'sign in required' }), true;
+      if (!uploadRateOk('name', user.userId, NAME_WRITES)) return json(429, { error: TOO_FAST }), true;
       let handle: unknown;
       try {
-        handle = JSON.parse(await readBody(req)).handle;
+        handle = (await jsonBody(req)).handle;
       } catch {
         return json(400, { error: 'bad request' }), true;
       }
       const clean = typeof handle === 'string' ? handle.trim() : '';
       if (clean.length < 2 || clean.length > 24) {
         return json(400, { error: 'name must be 2–24 characters' }), true;
+      }
+      // the name is public everywhere; an address in it is somebody's contact details
+      if (containsEmail(clean)) {
+        return json(400, { error: 'Não use um e-mail como nome: ele aparece para todo mundo.' }), true;
       }
       // authoritative content moderation via the hosted service (the client shows a
       // hint from the same check, but any client value is spoofable — the server is
@@ -731,9 +767,10 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       const token = typeof auth === 'string' && auth.startsWith('Bearer ') ? auth.slice(7) : undefined;
       const user = await verifyAuthToken(token);
       if (!user) return json(401, { error: 'sign in required' }), true;
+      if (!uploadRateOk('name', user.userId, NAME_WRITES)) return json(429, { error: TOO_FAST }), true;
       let raw: unknown;
       try {
-        raw = JSON.parse(await readBody(req)).username;
+        raw = (await jsonBody(req)).username;
       } catch {
         return json(400, { error: 'bad request' }), true;
       }
@@ -765,7 +802,9 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       if (!username) return json(200, { valid: false, available: false }), true;
       // a blocked name is never claimable — surface it as invalid with a reason so
       // the client can show the "not allowed" hint (vs. a plain format error)
-      if (!(await moderateName(username)).allowed) {
+      // Past the address limit the hosted check is skipped, not the answer: the client reads a
+      // refusal here as "taken", and the claim itself runs the same check again.
+      if (addressRateOk('lookup', req, PUBLIC_LOOKUPS) && !(await moderateName(username)).allowed) {
         return json(200, { valid: false, available: false, reason: 'inappropriate' }), true;
       }
       const available = dbEnabled ? await usernameAvailable(username) : true;
@@ -792,7 +831,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       }
       let body: Record<string, unknown>;
       try {
-        body = JSON.parse(await readBody(req)) as Record<string, unknown>;
+        body = await jsonBody(req);
       } catch {
         return json(400, { error: 'bad json' }), true;
       }
@@ -819,7 +858,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       if (req.method === 'GET') return json(200, { title: null, earned: [] }), true;
       let body: Record<string, unknown>;
       try {
-        body = JSON.parse(await readBody(req)) as Record<string, unknown>;
+        body = await jsonBody(req);
       } catch {
         return json(400, { error: 'bad json' }), true;
       }
@@ -854,7 +893,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       if (!dbEnabled) return json(503, { error: 'As recompensas precisam do banco de dados.' }), true;
       let body: Record<string, unknown>;
       try {
-        body = JSON.parse(await readBody(req)) as Record<string, unknown>;
+        body = await jsonBody(req);
       } catch {
         return json(400, { error: 'bad json' }), true;
       }
@@ -874,7 +913,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       if (!dbEnabled) return json(503, { error: 'Os emblemas precisam do banco de dados.' }), true;
       let body: Record<string, unknown>;
       try {
-        body = JSON.parse(await readBody(req)) as Record<string, unknown>;
+        body = await jsonBody(req);
       } catch {
         return json(400, { error: 'bad json' }), true;
       }
@@ -904,7 +943,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       if (!dbEnabled) return json(200, { marked: 0 }), true;
       let body: Record<string, unknown>;
       try {
-        body = JSON.parse(await readBody(req)) as Record<string, unknown>;
+        body = await jsonBody(req);
       } catch {
         return json(400, { error: 'bad json' }), true;
       }
@@ -1022,7 +1061,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       const providerUserId = await exchangeForId(provider, code, origin);
       if (!providerUserId) return back('error');
       if (!dbEnabled) return back('error');
-      await ensureProfile(who.userId, '');
+      await ensureProfile(who.userId, 'Player');
       const linked = await linkProvider(who.userId, provider, providerUserId);
       /**
        * ⚠️ **SWEEP RIGHT NOW, BEFORE THE REDIRECT. A REWARD THAT ARRIVES IN AN HOUR IS
@@ -1068,6 +1107,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
         const settings = dbEnabled ? await getUserSettings(user.userId) : null;
         return json(200, { settings }), true;
       }
+      if (!uploadRateOk('settings', user.userId, SETTINGS_WRITES)) return json(429, { error: TOO_FAST }), true;
       // POST: save the whole settings blob
       let settings: unknown;
       try {
@@ -1075,7 +1115,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
         // or two — a few KB at the outside — and it is stored per account, so the default cap
         // let a signed-in client park half a megabyte of anything in Postgres under the name
         // "settings". The limit is the shape of the data, not the shape of the transport.
-        settings = JSON.parse(await readBody(req, 64 * 1024)).settings;
+        settings = (await jsonBody(req, 64 * 1024)).settings;
       } catch {
         return json(400, { error: 'bad request' }), true;
       }
@@ -1243,7 +1283,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       }
       let body: Record<string, unknown>;
       try {
-        body = JSON.parse(await readBody(req)) as Record<string, unknown>;
+        body = await jsonBody(req, UPLOAD_BODY_MAX);
       } catch {
         return json(400, { error: 'bad request' }), true;
       }
@@ -1373,7 +1413,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
 
       let txn: unknown;
       try {
-        txn = JSON.parse(await readBody(req)).transactionId;
+        txn = (await jsonBody(req)).transactionId;
       } catch {
         return json(400, { error: 'bad request' }), true;
       }
@@ -1486,12 +1526,14 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       if (!dbEnabled) return json(503, { error: 'unavailable' }), true;
       let confirm: unknown;
       try {
-        confirm = JSON.parse(await readBody(req)).confirm;
+        confirm = (await jsonBody(req)).confirm;
       } catch {
         return json(400, { error: 'bad request' }), true;
       }
       if (confirm !== 'DELETE') return json(400, { error: 'confirmation required' }), true;
       const gone = await deleteAccount(user.userId);
+      // the token that asked is still valid for a while; the next poll with it would re-create the row
+      revokeUserTokens(user.userId);
       console.log(`[api] account deleted: ${user.userId} -> ${gone}`);
       return json(200, { ok: true, deleted: gone }), true;
     }
@@ -1528,12 +1570,10 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
         return json(400, { error: 'bad request' }), true;
       }
 
-      // Constant-time-ish compare is overkill for a webhook token, but bail on a
-      // mismatch before touching the DB either way.
       // Token check comes BEFORE the dbEnabled guard on purpose: an
       // unauthenticated caller should not be able to probe whether the database
       // is up, and it keeps the auth decision independent of deploy state.
-      if (payload.verification_token !== secret) {
+      if (!kofiTokenOk(payload?.verification_token, secret)) {
         return json(401, { error: 'bad token' }), true;
       }
       if (!payload.message_id) return json(400, { error: 'missing message_id' }), true;
@@ -1623,10 +1663,11 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       }
 
       if (req.method !== 'POST') return json(405, { error: 'method not allowed' }), true;
+      if (!uploadRateOk('friends', user.userId, FRIEND_WRITES)) return json(429, { error: TOO_FAST }), true;
 
       let body: Record<string, unknown>;
       try {
-        body = JSON.parse(await readBody(req)) as Record<string, unknown>;
+        body = await jsonBody(req);
       } catch {
         return json(400, { error: 'bad request' }), true;
       }
@@ -1677,6 +1718,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
 
       switch (url.pathname) {
         case '/api/friends/request': {
+          if (!uploadRateOk('friend-request', user.userId, FRIEND_REQUESTS)) return json(429, { error: TOO_FAST }), true;
           // The recipient accepts by naming the SENDER by username, so a sender
           // who has none would plant a row nobody can ever act on. The username
           // gate normally guarantees one; this covers the accounts that slipped
@@ -1763,7 +1805,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     // /api/friends.
     if (req.method === 'GET' && url.pathname === '/api/users/search') {
       const raw = (url.searchParams.get('q') ?? '').trim().toLowerCase();
-      if (raw.length < 2) return json(200, { users: [] }), true;
+      if (raw.length < 2 || raw.length > 40) return json(200, { users: [] }), true;
+      if (!addressRateOk('search', req, PUBLIC_LOOKUPS)) return json(429, { error: TOO_FAST }), true;
       const users = dbEnabled ? await searchUsersByName(raw, 20) : [];
       return json(200, { users }), true;
     }
@@ -1777,7 +1820,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     // A season is an INTEGER key. `Number('abc')` is NaN and `Number('1.5')` is not a key, and
     // both went straight into a bound parameter, where Postgres refused them as a 500. Refused
     // here instead, as what they are.
-    if (seasonParam !== null && !Number.isSafeInteger(Number(seasonParam))) {
+    // The column is int4: past that Postgres refuses it, again as a 500.
+    if (seasonParam !== null && (!Number.isSafeInteger(Number(seasonParam)) || Math.abs(Number(seasonParam)) > 0x7fffffff)) {
       return json(400, { error: 'bad season' }), true;
     }
     const season =
@@ -1792,7 +1836,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     const historyOpts = {
       balanceVersion: season,
       game,
-      offset: Math.max(0, Number(url.searchParams.get('offset') ?? 0) || 0),
+      offset: Math.min(1_000_000, Math.max(0, Number(url.searchParams.get('offset') ?? 0) || 0)),
       limit: url.searchParams.get('limit') ? Number(url.searchParams.get('limit')) : undefined,
       type: url.searchParams.get('type') ?? undefined,
       result: url.searchParams.get('result') ?? undefined,
@@ -2014,6 +2058,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
 
     return json(404, { error: 'unknown endpoint' }), true;
   } catch (e) {
+    // a malformed percent-escape in the path (`decodeURIComponent`): the caller's mistake
+    if (e instanceof URIError) return json(400, { error: 'bad request' }), true;
     console.error('[api] error:', e);
     return json(500, { error: 'internal error' }), true;
   }

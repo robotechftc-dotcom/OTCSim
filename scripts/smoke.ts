@@ -205,7 +205,7 @@ import {
 } from '../src/sim/physics';
 import { beamBlock, beamDrag, beamDragFactor, beamStrafeBlock, beamForwardness, beamRide, canCrossBeams, cogFactor, wheelsOnBeam, CHAIN_BEAMS } from '../src/games/chain/beams';
 import { butterflyTankRpmLimits, driveParams, massLimits, rpmLimits, motorStep, driveSummary, widthLimits, pushForce, shoveMass } from '../src/sim/drivetrain';
-import { PERF_DISPLAY_LEVELS, coerceSettings, defaultSettings, hasStoredSettings, practiceSeatsFor, practiceSetups, resolveAccountLoad, saveSettings, switchGame, syncAudioMirrors } from '../src/settings';
+import { DEFAULT_GAME, PERF_DISPLAY_LEVELS, coerceSettings, defaultSettings, hasStoredSettings, practiceSeatsFor, practiceSetups, resolveAccountLoad, retireSeasons, saveSettings, switchGame, syncAudioMirrors } from '../src/settings';
 import { legalRegion, routeTarget } from '../server/routing';
 import {
   authFlowsForTesting,
@@ -993,6 +993,43 @@ const slotCount = (w: World, a: 'red' | 'blue') =>
   );
   const other = resolveAccountLoad({ ...account, game: 'decode' }, local, false);
   check('account load: the URL\'s game stays active', other.settings.game === 'biobuzz', other.settings.game);
+}
+
+// ---- RETIRED SEASONS: a reset opens on BIOBUZZ, and DECODE/Chain data is dropped -------------
+// "Resetar todas as configurações" wrote `defaultSettings()`, whose game was DECODE — hidden on
+// every OTC channel — so the reset put the player on a season the picker does not even list.
+{
+  const fresh = defaultSettings();
+  check('retired seasons: a fresh/reset blob is on BIOBUZZ', fresh.game === 'biobuzz', fresh.game);
+  check(
+    'retired seasons: ...with BIOBUZZ\'s own robot, not DECODE\'s chassis on a BIOBUZZ tag',
+    JSON.stringify(fresh.spec) === JSON.stringify(switchGame(switchGame(fresh, 'decode'), 'biobuzz').spec),
+  );
+  check('retired seasons: ...and no archived DECODE loadout', fresh.loadouts?.decode === undefined);
+  check('retired seasons: a corrupt blob falls back to BIOBUZZ', coerceSettings(null).game === 'biobuzz');
+
+  const keepBB = (g: string): boolean => g === 'biobuzz';
+  // an old account blob: active on DECODE, a Chain archive, seats + key overrides for both
+  let old = switchGame(switchGame(coerceSettings({ game: 'decode' }), 'chain'), 'decode');
+  old = {
+    ...old,
+    practiceSeats: { ...(old.practiceSeats ?? {}), decode: practiceSeatsFor(old, 'decode'), biobuzz: practiceSeatsFor(old, 'biobuzz') },
+    bindings: { ...old.bindings, perGame: { decode: {}, chain: {} } },
+  };
+  const clean = retireSeasons(old, keepBB);
+  check('retired seasons: an active DECODE blob moves to BIOBUZZ', clean.game === 'biobuzz', clean.game);
+  check(
+    'retired seasons: DECODE and Chain loadouts are gone',
+    clean.loadouts?.decode === undefined && clean.loadouts?.chain === undefined,
+    JSON.stringify(Object.keys(clean.loadouts ?? {})),
+  );
+  check(
+    'retired seasons: their practice seats go, BIOBUZZ\'s stay',
+    clean.practiceSeats?.decode === undefined && clean.practiceSeats?.biobuzz !== undefined,
+  );
+  check('retired seasons: an emptied perGame is pruned back to absent', clean.bindings.perGame === undefined);
+  check('retired seasons: a clean blob is returned as the SAME object (no save loop)', retireSeasons(clean, keepBB) === clean);
+  check('retired seasons: a fresh blob needs no cleaning', retireSeasons(fresh, keepBB) === fresh);
 }
 
 // ---- TWO LOCAL PLAYERS: one computer, two robots (`src/input/localPlayers.ts`) -----------
@@ -22171,7 +22208,7 @@ const dumperSetup = (): RobotSetup => {
         a.fieldCentric && a.aimAssist && a.autoIntake && a.autoFire;
       check(
         'assists: every assist defaults ON, for DECODE and Chain Reaction alike',
-        allOn(dDecode) && allOn(dChain) && allOn(defaultSettings().assists),
+        allOn(dDecode) && allOn(dChain) && allOn(switchGame(defaultSettings(), 'decode').assists),
         `decode=${JSON.stringify(dDecode)} chain=${JSON.stringify(dChain)}`,
       );
 
@@ -27449,13 +27486,11 @@ const dumperSetup = (): RobotSetup => {
   );
 }
 /**
- * THE DISCORD ACTIVITY'S SEASON DEFAULT — BIOBUZZ in the embed, DECODE everywhere else.
+ * THE DISCORD ACTIVITY'S SEASON DEFAULT — BIOBUZZ in the embed.
  *
- * Both halves fail SILENTLY and in opposite directions, which is why both are pinned:
- * seeding without the stored-settings test overrides a season the player deliberately
- * chose, on every single launch; and moving the default into `defaultSettings()` would
- * quietly change the season for every first-time visitor to the SITE and the desktop app,
- * which is explicitly not what was asked for.
+ * Seeding without the stored-settings test overrides a season the player deliberately chose,
+ * on every single launch. (OTC moved the APP-WIDE default to BIOBUZZ as well — DECODE is hidden
+ * on every channel, and a reset used to land on it; see the RETIRED SEASONS block.)
  */
 {
   const store = new Map<string, string>();
@@ -27474,8 +27509,8 @@ const dumperSetup = (): RobotSetup => {
   g.localStorage = stub;
   try {
     check(
-      'discord activity: the APP-WIDE default season is still DECODE (the site is unchanged)',
-      defaultSettings().game === 'decode',
+      'settings: the APP-WIDE default season is BIOBUZZ (a reset must not land on hidden DECODE)',
+      defaultSettings().game === 'biobuzz' && DEFAULT_GAME === 'biobuzz',
       defaultSettings().game,
     );
     check('settings: an empty origin reports no stored settings', !hasStoredSettings());
@@ -30306,8 +30341,6 @@ const scoreScreenCharged = (x: { dodges: DodgeReport[]; behaviour: ScoreScreenBe
   }
 }
 
-console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`);
-process.exit(failures === 0 ? 0 : 1);
 // FRAME PACING (src/framePacing.ts): rAF deltas wobble around 16.67 ms and the accumulator rounds
 // the wobble into 0-tick and 2-tick frames. The pacer must make a 60 Hz display step exactly one
 // tick per frame, keep the sim on the wall clock, and leave a real hitch or a stall alone.
@@ -30369,12 +30402,14 @@ process.exit(failures === 0 ? 0 : 1);
     game.includes('const world = this.session ? this.displayWorld(dtMs) : this.drawWorldSolo();'));
   check('interp source: the previous pose is captured right before each solo tick steps',
     /this\.captureInterpPrev\(\);\s*this\.mod\.step\(this\.world, C\.SIM_DT, commands\);/.test(game));
-  check('interp source: a previous pose is only used for the same world object and the tick right before it',
-    game.includes('p.world !== this.world || p.tick !== this.world.tick - 1'));
-}
-
   check('interp source: online, the local robot is drawn between predicted ticks, off a pose captured before each predicted step',
     /this\.captureLocalPrev\(lead\);\s*s\.sendInput\(tick, cmd\);/.test(game) &&
       game.includes('lp.clock === clockNow - 1') && game.includes('interpPose(lp,'));
   check('interp source: a reconcile moves the stored previous pose by its own correction (no hop inside one tick)',
     /this\.localPrev\.x \+= post\.pos\.x - pre\.pos\.x;/.test(game));
+  check('interp source: a previous pose is only used for the same world object and the tick right before it',
+    game.includes('p.world !== this.world || p.tick !== this.world.tick - 1'));
+}
+
+console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`);
+process.exit(failures === 0 ? 0 : 1);

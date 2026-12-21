@@ -10,6 +10,9 @@
  *       --controller scratch/agente1.mjs --secs 170 [--host] [--players 4] \
  *       [--server ws://localhost:8787] [--log scratch/agente1.log]
  *
+ * PILOT_TOKEN  (environment) the account's JWT, for a room that seats accounts: a tournament match
+ *              (`scripts/otcworkertest.ts --serve`), where the referee starts and --host does nothing.
+ *
  * --host       creates the room (first joiner) and sends START once `--players` drivers are
  *              in and ready. Exactly one pilot passes it.
  *
@@ -230,6 +233,7 @@ ws.on('open', () => {
     player,
     config: { kind: 'versus', game: 'biobuzz' },
     caps: CLIENT_CAPS,
+    ...(process.env.PILOT_TOKEN ? { authToken: process.env.PILOT_TOKEN } : {}),
   } as ClientMsg);
 });
 ws.on('message', (d: Buffer) => onMessage(d));

@@ -53,6 +53,9 @@ export const MAX_PEERS_PER_HOST = 8;
  */
 export const MAX_LAN_HOSTS = 500;
 
+/** LAN rooms one account may hold at once, so one account cannot take every slot above */
+export const MAX_LAN_HOSTS_PER_USER = 4;
+
 /** a socket, as much of one as this module needs */
 export interface SignalSocket {
   id: string;
@@ -106,12 +109,16 @@ export class LanSignalling {
    */
   claim(socket: SignalSocket, rawCode: string, userId: string | undefined, codeInUse: (code: string) => boolean): ClaimResult {
     if (!userId) return { ok: false, reason: 'auth' };
+    if (typeof rawCode !== 'string') return { ok: false, reason: 'badcode' }; // straight off the wire
     const code = normalizeRoomCode(rawCode);
     if (!isValidRoomCode(code)) return { ok: false, reason: 'badcode' };
     if (this.hosts.size >= MAX_LAN_HOSTS) return { ok: false, reason: 'busy' };
     if (this.hosts.has(code) || codeInUse(code)) return { ok: false, reason: 'taken' };
     // one host per socket: claiming a second code silently orphans the first one's guests
     this.release(socket.id);
+    let held = 0;
+    for (const h of this.hosts.values()) if (h.userId === userId) held++;
+    if (held >= MAX_LAN_HOSTS_PER_USER) return { ok: false, reason: 'busy' };
     this.hosts.set(code, { socket, userId, peers: new Map(), claimedAt: Date.now() });
     this.hostOf.set(socket.id, code);
     return { ok: true, code };
@@ -125,6 +132,7 @@ export class LanSignalling {
    * guest has nothing to offer until it knows there is somewhere to connect to.
    */
   join(socket: SignalSocket, rawCode: string): JoinResult {
+    if (typeof rawCode !== 'string') return { ok: false, reason: 'badcode' };
     const code = normalizeRoomCode(rawCode);
     if (!isValidRoomCode(code)) return { ok: false, reason: 'badcode' };
     const host = this.hosts.get(code);

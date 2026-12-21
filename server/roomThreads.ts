@@ -10,6 +10,7 @@
  */
 import type { ClientMsg, LiveRoom, RoomConfig } from '../src/net/protocol';
 import type { PendingMatch } from './matchTypes';
+import type { OtcRoomPolicy, OtcRoomState } from './otc';
 import type { BehaviourReport, Client, Room } from './room';
 
 /** a `Client` with its three socket functions removed — the part that can be cloned. The
@@ -38,6 +39,10 @@ export const CB_BEHAVIOUR = 16;
 export type Op =
   | { k: 'create'; rid: number; code: string; config: RoomConfig; group: string; cbs: number }
   | { k: 'group'; rid: number; group: string }
+  /** OTC fork: this room is a tournament match, and who plays on which side */
+  | { k: 'otc'; rid: number; policy: OtcRoomPolicy | null }
+  /** OTC fork: the referee's START / ABORT. Answered with an `OtcAnswer`. */
+  | { k: 'otcCmd'; rid: number; call: number; cmd: 'start' | 'reset' }
   | { k: 'add'; rid: number; seq: number; sock: number; client: ClientData }
   | { k: 'spec'; rid: number; seq: number; sock: number; client: ClientData }
   | { k: 'hide'; rid: number; id: string }
@@ -60,6 +65,15 @@ export type Op =
   | { k: 'perfReset' };
 
 /**
+ * What a room said to the referee. WRAPPED, because the room's own answer for "done" is `null`
+ * and so is the pool's answer for a worker that died or no longer knows the room: unwrapped, a
+ * lost room would have read as a match that started.
+ */
+export interface OtcAnswer {
+  refusal: string | null;
+}
+
+/**
  * What the socket thread must be able to answer about a room WITHOUT asking the worker, because
  * it answers synchronously today: the join door (`canJoin`, `seatFor`, `lobbySummary`), the
  * one-game lock (`staging`), `/api/live`, the presence beat and admission control. The worker
@@ -77,6 +91,8 @@ export interface RoomFacts {
   holds: boolean;
   abandonable: boolean;
   spectators: number;
+  /** OTC fork: what the referee sees of a tournament room; null for any other room */
+  otc: OtcRoomState | null;
 }
 
 /** per-worker load, pushed once a second for `/api/perf` */

@@ -106,6 +106,25 @@ com torneios, V-D-E e melhor colocação), **Inscrições** (aprovar/recusar com
   `otc_announcements` (0904). Op `announce { tournamentId?, message }`.
 - "Competidores" = pessoas distintas que pilotaram numa partida confirmada (nomes do resultado).
 
+## Histórico, privacidade e travas (2026-12-22)
+
+- **Histórico (`otc_audit`, 0906):** toda operação que muda um torneio grava uma linha na mesma
+  transação: quem, com que papel (`robotech`, `operadora`, `arbitro`, `equipe`, `sala`), o quê, e o
+  antes e depois (placar, situação da inscrição, seleção). Iniciar e encerrar uma sala também entram,
+  mas depois da ação, porque a sala não é uma transação. `GET /api/otc/<id>/historico`
+  (operadora ou Robotech; `?antes=<id>` pagina). Ainda não há tela para isso.
+- **Permissão** é checada de novo dentro da trava da linha do torneio.
+- **Travas:** classificatória não pode ser repetida depois que a seleção começou (o placar pode ser
+  corrigido); uma correção na chave que troque o vencedor é recusada se as partidas seguintes já
+  foram jogadas; em torneio **oficial**, um árbitro não confirma nem repete a partida da própria
+  equipe (a operadora pode). Conta suspensa não age em torneios (pode desistir).
+- **Limites:** 120 operações por minuto por conta; 20 comunicados por hora por operadora.
+- **Visitantes** veem nomes de operadoras e árbitros, nunca o ID da conta. As leituras públicas ficam
+  2 s em memória; qualquer mudança as descarta.
+- **Conta apagada:** `deleteAccount` tira a pessoa dos documentos (`server/db/otcPrivacy.ts`): em
+  torneio ainda não sorteado, a inscrição sai; depois do sorteio, ficam o número e os placares, e o
+  nome vira "Equipe <número>". A exportação de dados traz as participações da conta.
+
 ## Subir o servidor (Fly, região gru)
 
 ```bash
@@ -116,8 +135,9 @@ fly machine list -a otcsim           # deve haver UMA máquina, em gru
 ```
 
 Troque `otcsim` pelo nome do app de vocês em `fly.otc.toml` (ou `FLY_OTC_APP=…`).
-`fly.otc.toml` define `DEPLOY_REGIONS=gru` (todas as partidas em São Paulo) e `SIM_WORKERS=0`
-(as salas ficam no processo principal, que é por onde o árbitro as controla).
+`fly.otc.toml` define `DEPLOY_REGIONS=gru` (todas as partidas em São Paulo) e `SIM_WORKERS=auto`
+(uma thread de salas por núcleo além do primeiro; as salas de torneio e os controles do árbitro
+funcionam nelas desde 2026-12-22).
 
 ## Site (Vercel)
 
@@ -130,14 +150,14 @@ Neon Auth>`. O `vercel.json` do DSIM só publica as branches `main` e `alpha`.
 |---|---|
 | `src/net/otcTournament.ts` | todas as regras, puras (inscrição, sorteio, cartões, ranking, eliminatórias) |
 | `server/otc.ts` | permissões, banco (um documento JSON por torneio), API `/api/otc…`, admissão na sala, resultado do fim da partida |
-| `server/db/migrations/0900_*.sql` … `0903_*.sql` | torneios, códigos de sala, equipe de cada conta, lista de operadoras do organizador (0902), data de revelação do Nacional (0903) |
+| `server/db/migrations/0900_*.sql` … `0906_*.sql` | torneios, códigos de sala, equipe de cada conta, lista de operadoras do organizador (0902), data de revelação do Nacional (0903), histórico (0906) |
 | `server/room.ts` | política OTC na sala: aliança fixa, sem bot, só o árbitro inicia/encerra, números do ranking |
 | `server/index.ts` | admissão na entrada da sala e ponte para os controles do árbitro |
 | `server/regions.ts` | `DEPLOY_REGIONS` configurável por variável de ambiente |
 | `src/ui/Tournament.tsx`, `src/ui/otc.css` | as páginas |
 | `scripts/otcsmoke.ts`, `otcdbtest.ts`, `otcroomtest.ts` | `npm run test:otc` |
+| `scripts/otcworkertest.ts` | `npm run test:otcworkers`: a partida de torneio no servidor real, com e sem `SIM_WORKERS` (`-- --full` joga até o fim) |
 
 ## Limites conhecidos
 
-- Uma sala de torneio só funciona com `SIM_WORKERS=0` (já configurado no `fly.otc.toml`).
 - Não testado ainda com 4 pessoas reais conectadas: testar antes do primeiro evento.

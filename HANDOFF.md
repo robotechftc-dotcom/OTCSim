@@ -1,3 +1,38 @@
+# HANDOFF — 2026-12-22b (salas de torneio em vários núcleos)
+
+**State:** NÃO commitado, por cima da sessão de segurança abaixo. Só servidor, sem migração nem mudança de protocolo. `test:otcworkers` (24 e 30, com partida completa), `test:workers` 83, `test:otc`, `test:mm`, `test:wssec`, `build` passam; `npm test`: as 2 falhas antigas da shared, mais checagens de TEMPO da lane `perf` do BIOBUZZ (~10 ms contra 8 ms), que passaram mais cedo no mesmo dia; `src/sim` e `src/games` não mudaram e a medição oscila de 4,6 a 10 ms. Medir de novo com a máquina fria.
+
+- **O que é:** a sala de torneio abre com `SIM_WORKERS` ligado. `RoomHandle.otc`/`otcState`/`otcStart`/`otcReset`; ops `otc` e `otcCmd`; `RoomFacts.otc`. A resposta do árbitro vem embrulhada (`OtcAnswer`), porque `null` da sala é "feito" e `null` do pool é "worker morreu".
+- **Corrigido junto (vale para toda sala):** quem recupera a vaga pela CONTA com a partida rolando (outro computador) recebia só `rejoined` e ficava na tela de espera. `Room.reattach` agora manda o `matchStart`.
+- **Testado:** 4 agentes, um por robô, numa partida de torneio real em 2 workers (31-38, confirmada). O teleop deles foi fraco (controladores ficaram sem alvo), então contato entre robôs não foi exercitado ali.
+- **Falta (dono):** a VPS precisa de `SIM_WORKERS=auto` no contêiner; o script de deploy copia as variáveis do contêiner atual. `fly.otc.toml` já está em `auto`. Na tela real, com 4 pessoas, ainda não foi testado.
+
+---
+
+# HANDOFF — 2026-12-21b (quadros: 60 Hz cravado e interpolação para 120 Hz)
+
+**State:** commitado em `feat/imprecisao-em-movimento` (`aa8a825a`), sem push. Só cliente, sem deploy. `tsc` passa; `npm test` shared: só as 2 falhas antigas de outras sessões (`otc.announce`, `saveBlob`/`OperatorPanel`); BIOBUZZ PASS.
+
+- **Causa do "60 fps não cravado":** o acumulador do passo fixo arredondava o jitter do rAF (±1 ms) em quadros de 0 e 2 ticks. `src/framePacing.ts` (`FramePacer`) aprende o período da tela (mediana) e trava o delta em exatamente 1 tick em 60/59,94 Hz (histerese 3%/6%); em outras telas acerta o relógio com `debt`. Liga em `game.ts` no loop solo e no rAF online (o timer de aba escondida não é suavizado).
+- **120 Hz+:** no solo, `captureInterpPrev` guarda as poses antes de cada tick e `drawWorldSolo` desenha `lerp(tick anterior, atual, acc/SIM_DT)` só quando o período aprendido é < 13,4 ms. Teleporte > 12 in é desenhado onde está. Em 60 Hz não interpola (evita 1 tick de atraso).
+- **Online (`6cfd78da`):** `captureLocalPrev` guarda a pose do robô local antes de cada tick previsto; `displayWorld` interpola dela até a atual e só então soma `localSmooth`; `reconcile` desloca a pose guardada pela própria correção. Vale para 2D e 3D (predictor).
+- **Não feito:** bolas do 2D online (vêm do mundo previsto, 60 Hz) e ângulos de torreta não interpolam. **Não medido numa tela de 60/120 Hz real:** o painel embutido roda o 3D por software a 30 fps (delta 33,3 ms, travado).
+- **Testes:** blocos "FRAME PACING" e "DRAWING BETWEEN TICKS" no fim de `smoke.ts`; o pin "raf source" agora espera `netTick(true)`.
+
+---
+
+# HANDOFF — 2026-12-21 (BIOBUZZ: sombras desligadas no Medium, para o desempenho)
+
+**State:** uma linha alterada, sem commit: `src/games/biobuzz/graphics/settings.ts`, `GFX_PRESETS.medium.shadows` de `'low'` para `'off'`. `npm run build` passa; `npm test`: suíte `biobuzz` PASS; suíte `shared` com 3 falhas que já existiam e não tocam este arquivo (tema `COLORS.backdrop` vs `--ds-bg`, `notices: otc.announce`, `saveBlob` em `OperatorPanel.tsx`).
+
+- **O que e por que:** o pedido era tirar os efeitos pesados para o jogo parar de travar. Não há shader da OTC separado; o único shader customizado é o do plástico dos painéis (`renderFieldGlb.ts`, `clearPanelMaterial`), que foi mantido. As sombras em VSM (um passe de profundidade inteiro por quadro) eram o custo do Medium, que é o tier padrão.
+- **Escopo:** só o Medium. High e Ultra mantêm sombras, reflexos e HDRI, porque os testes fixam essas células e a exportação de vídeo usa o High como contrato (`scripts/smoke-biobuzz/render.ts`, `GFX_PRESETS.high.environment === 'school-hall'`).
+- **Não medido:** não há medição de quadros aqui. Confirmar no navegador com o painel de desempenho (`perfDisplay`) antes e depois.
+- **Próximo passo se ainda travar:** `elementShadows` `blob` (barato) e `aa` `msaa2` no Medium; ou o shader dos painéis, que muda a aparência ajustada com o dono (ver comentários em `renderFieldGlb.ts`).
+- **Atenção:** `GFX_PRESETS` é a tabela de §4.4 de `docs/biobuzz/plan-3d.md`, e o comentário do arquivo diz que a tabela manda. Esta mudança a contraria de propósito por pedido do dono; a tabela de §4.4 precisa ser atualizada para não ficar errada.
+
+---
+
 # HANDOFF — 2026-12-19f (OTC: painel estadual das operadoras)
 
 **State:** commitado em `feat/imprecisao-em-movimento`, sem push. `build`, `server:check`, `uiaudit`, `test:otc` (561 + 101 + 16) e `dbtest` passam. **Precisa deploy do servidor** (migração `0904_otc_state_panel.sql` + rota `GET /api/otc/painel` + ops `setRosterState`/`announce`). Arquivos desta sessão: `src/net/otcPanel.ts`, `src/ui/OperatorPanel.tsx`, `src/ui/otcLabels.ts` (rótulos tirados de `Tournament.tsx`), `src/ui/Tournament.tsx`, `src/ui/otc.css`, `src/net/otcApi.ts`, `src/notices.ts`, `src/ui/NoticeDialog.tsx`, `server/otc.ts`, a migração, `scripts/otcsmoke.ts`, `scripts/otcdbtest.ts`, `docs/otc.md`, `docs/ui-components.md`, `.claude/launch.json` (`otc-dev-c` 8789 + `dev-net-c` 5192, porque outra sessão usa 8787/5190). Ficaram fora do commit mudanças de outras sessões (`settings.ts`, `App.tsx`, `smoke.ts`, `repo.ts`, `index.ts`, `api.ts`, `Admin.tsx`).
@@ -7,6 +42,16 @@
 - **Rota:** `painel` cai em `/torneio/<id>`; nunca colide com id real (alfabeto sem `i`/`l`). Seção vai no `#hash`.
 - **Comunicados:** aviso novo `otc.announce` na caixa de avisos (0057) + histórico em `otc_announcements`. Cliente antigo ignora o tipo desconhecido (sem cartão em branco).
 - **Testado no navegador** (servidor de teste local, contas op1/robotech/equipe1): painel com números certos, aprovar inscrição, enviar comunicado (9 equipes), Competição/Equipes, seletor de estado na lista da Robotech, equipe recusada (403 e sem botão). **Não testado:** download dos CSV no navegador (coberto pelos testes), tema escuro, celular.
+
+# (anterior) HANDOFF — 2026-12-19e (reset de configurações caía no DECODE; dados de DECODE/Chain apagados dos settings)
+
+**State:** NÃO commitado (só na pasta: `src/settings.ts`, `src/ui/App.tsx`, `scripts/smoke.ts`). Só cliente, sem deploy. `build` e `server:check` passam; `npm test` shared: só a antiga `theme: COLORS.backdrop`; lane BIOBUZZ: só `perf:`/orçamento de reconcile (máquina ocupada).
+
+- **Bug:** "Resetar todas as configurações" gravava `defaultSettings()`, cujo jogo era DECODE (oculto em todo canal no OTC). A guarda de temporada oculta em `App` só roda ao carregar a página, então o reset deixava o jogador no DECODE até recarregar.
+- **Correção:** `DEFAULT_GAME = 'biobuzz'`; `defaultSettings()` agora sai em BIOBUZZ com o loadout próprio dele. A base com cara de DECODE virou `baseSettings()` (privada) e `coerceSettings` continua validando contra ela, para não mudar os fallbacks de blobs existentes.
+- **Temporadas anteriores (pedido do dono: só os dados dos settings, o código dos jogos fica):** `retireSeasons(s, gameVisible)` troca um blob ativo em DECODE/Chain para BIOBUZZ e apaga `loadouts`, `practiceSeats` e `bindings.perGame` dessas temporadas. Roda na carga local (`App` init, no lugar da guarda antiga) e na carga da conta (`onSyncLoad`), que reenvia o blob limpo para a conta. Devolve o MESMO objeto quando não há o que limpar. `savedAutos` não tem jogo, ficou.
+- **Não feito:** nada apagado no banco (recordes, replays, ranked de DECODE/Chain continuam lá). Não testado no navegador.
+- **Testes:** bloco "RETIRED SEASONS" em `smoke.ts`; check de Discord/assists ajustados ao novo padrão.
 
 # (anterior) HANDOFF — 2026-12-19d (sincronização da conta desfazia a troca de "Centrado no campo")
 

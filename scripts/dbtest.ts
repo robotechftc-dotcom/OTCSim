@@ -3040,6 +3040,12 @@ async function main(): Promise<void> {
     });
     await repo.claimKofiPayment('exp-me', 'exp-txn');
 
+    await repo.linkProvider('exp-me', 'github', '424242');
+    await repo.submitReport({ reporterId: 'exp-me', reportedId: 'exp-other', reason: 'griefing', detail: 'my own words', roomCode: 'exprm', game: 'decode' } as Parameters<typeof repo.submitReport>[0]);
+    await db.query(`insert into score_reports (reporter_id, room_code, detail) values ('exp-me', 'exprm', 'wrong score, says me')`);
+    await db.query(`insert into supporter_grants (user_id, source, months, note) values ('exp-me', 'admin', 1, 'exp-other')`);
+    await db.query(`update profiles set cosmetics = '["exp-cosmetic"]' where user_id = 'exp-me'`);
+
     const ex = await repo.exportAccount('exp-me');
     check('export: an account with data exports something', !!ex);
     if (!ex) throw new Error('export: exportAccount returned null for a live account');
@@ -3055,6 +3061,7 @@ async function main(): Promise<void> {
       ex.account.handle === 'Exporter' &&
         ex.account.username === 'exporter' &&
         ex.account.replaysPublic === true &&
+        typeof ex.account.teamNumber === 'number' &&
         ex.account.termsVersion === '2026-08-04',
       JSON.stringify(ex.account),
     );
@@ -3062,6 +3069,11 @@ async function main(): Promise<void> {
       'export: the synced settings blob comes back whole',
       !!ex.settings && (ex.settings as { dsimExportProbe?: boolean }).dsimExportProbe === true,
     );
+    check('export: linked accounts, membership history and cosmetics are included',
+      ex.linkedAccounts[0]?.provider_user_id === '424242' && ex.supporterHistory.some((r) => r.source === 'admin') &&
+        JSON.stringify(ex.account.cosmetics) === '["exp-cosmetic"]' && Array.isArray(ex.account.equippedBadges) && !!ex.account.badgesEarned);
+    check('export: reports I filed carry my words, not whom I reported',
+      ex.reportsFiled.players[0]?.detail === 'my own words' && ex.reportsFiled.scores[0]?.detail === 'wrong score, says me');
     check('export: saved robot presets are included', ex.robotPresets.length === 1);
     check(
       'export: records are included, with the replay id behind each score',
@@ -4498,6 +4510,106 @@ async function main(): Promise<void> {
     check('search: two identically-named rows still page apart', sp1[0].userId !== sp2[0].userId);
     check('search: and the page after the last one is empty', (await repo.searchProfiles('Zzpager', 1, 2)).length === 0);
 
+    // ---- the admin user LIST: an empty box is everyone, in a chosen order -------------
+    // Created in an order that is NEITHER alphabetical nor its reverse, with a lower-case
+    // "alpha" twice: under a plain byte order 'B' < 'a', so a case-SENSITIVE sort would put
+    // Bravo and Charlie first and the check below would see it. Team numbers are whatever
+    // account creation gave them (0905); only a row left without one is numbered here, the
+    // same max+1 way, and Delta is cleared to null to pin "no number goes last".
+    {
+      const zq = [
+        ['adm-zq1', 'zqsort Charlie'],
+        ['adm-zq2', 'zqsort alpha'],
+        ['adm-zq3', 'zqsort Bravo'],
+        ['adm-zq4', 'zqsort alpha'],
+        ['adm-zq5', 'zqsort Delta'],
+      ] as const;
+      for (const [id, handle] of zq) {
+        await repo.ensureProfile(id, handle);
+        await db.query(
+          `update profiles set team_number = (select coalesce(max(team_number), 0) + 1 from profiles)
+            where user_id = $1 and team_number is null`,
+          [id],
+        );
+      }
+      // 0905 makes the column NOT NULL, so this row needs the constraint lifted (and put back
+      // below): the sort must still hold if a number is ever missing
+      await db.query('alter table profiles alter column team_number drop not null');
+      const zq5Number = (await db.query<{ n: number }>(`select team_number as n from profiles where user_id = 'adm-zq5'`)).rows[0].n;
+      await db.query(`update profiles set team_number = null where user_id = 'adm-zq5'`);
+      const teamOf = new Map<string, number | null>(
+        ((await db.query(`select user_id, team_number from profiles where user_id like 'adm-zq%'`)).rows as {
+          user_id: string;
+          team_number: number | null;
+        }[]).map((r) => [r.user_id, r.team_number]),
+      );
+      const ids = (rows: { userId: string }[]): string => rows.map((r) => r.userId).join(',');
+      const byTeam = (dir: 1 | -1) => (a: string, b: string): number => {
+        const ta = teamOf.get(a) ?? null;
+        const tb = teamOf.get(b) ?? null;
+        if (ta === null || tb === null) return ta === tb ? (a < b ? -1 : 1) : ta === null ? 1 : -1;
+        return ta !== tb ? (ta - tb) * dir : a < b ? -1 : 1;
+      };
+      const all = zq.map(([id]) => id as string);
+
+      check(
+        'list: alphabetical is case-insensitive, ties broken by account id',
+        ids(await repo.searchProfiles('zqsort', 25, 0, 'name')) === 'adm-zq2,adm-zq4,adm-zq3,adm-zq1,adm-zq5',
+      );
+      check('list: no sort argument is alphabetical', ids(await repo.searchProfiles('zqsort')) === 'adm-zq2,adm-zq4,adm-zq3,adm-zq1,adm-zq5');
+      check(
+        'list: team number ascending, no number last',
+        ids(await repo.searchProfiles('zqsort', 25, 0, 'team_asc')) === [...all].sort(byTeam(1)).join(','),
+      );
+      check(
+        'list: team number descending, no number STILL last',
+        ids(await repo.searchProfiles('zqsort', 25, 0, 'team_desc')) === [...all].sort(byTeam(-1)).join(','),
+      );
+      check('list: the null row really is the last one', (await repo.searchProfiles('zqsort', 25, 0, 'team_desc')).at(-1)?.userId === 'adm-zq5');
+      const zrow = (await repo.searchProfiles('adm-zq1'))[0];
+      check(
+        'list: a row carries its team number',
+        zrow?.teamNumber === teamOf.get('adm-zq1') && typeof zrow?.teamNumber === 'number',
+      );
+      check('list: an account with no number answers null', (await repo.searchProfiles('adm-zq5'))[0]?.teamNumber === null);
+      await db.query(`update profiles set team_number = $1 where user_id = 'adm-zq5'`, [zq5Number]);
+      await db.query('alter table profiles alter column team_number set not null');
+      check(
+        'list: an unknown or missing sort reads alphabetical (old consoles send none)',
+        repo.adminUserSortOf('drop table profiles') === 'name' &&
+          repo.adminUserSortOf(null) === 'name' &&
+          repo.adminUserSortOf('team_desc') === 'team_desc',
+      );
+      check(
+        'list: a sort key from outside the whitelist cannot reach the SQL',
+        ids(await repo.searchProfiles('zqsort', 25, 0, 'lower(handle); --' as never)) === 'adm-zq2,adm-zq4,adm-zq3,adm-zq1,adm-zq5',
+      );
+
+      // EVERYONE. The empty box lists every profile, and paging through it in small pages
+      // gives exactly the one-shot order — nobody twice, nobody skipped — in all three orders.
+      const total = Number(((await db.query(`select count(*)::int as n from profiles`)).rows as { n: number }[])[0].n);
+      for (const sort of repo.ADMIN_USER_SORTS) {
+        const whole = await repo.searchProfiles('', 100_000, 0, sort);
+        const paged: { userId: string; teamNumber: number | null }[] = [];
+        for (let off = 0; off <= total; off += 7) paged.push(...(await repo.searchProfiles('   ', 7, off, sort)));
+        check(`list(${sort}): an empty query returns every account`, whole.length === total && total > 5);
+        check(`list(${sort}): pages of 7 add up to the same order`, ids(paged) === ids(whole));
+        check(`list(${sort}): nobody appears twice`, new Set(paged.map((r) => r.userId)).size === paged.length);
+        if (sort !== 'name') {
+          const firstNull = whole.findIndex((r) => r.teamNumber === null);
+          check(
+            `list(${sort}): every account without a number comes after every one with`,
+            firstNull === -1 || whole.slice(firstNull).every((r) => r.teamNumber === null),
+          );
+          const nums = whole.map((r) => r.teamNumber).filter((n): n is number => n !== null);
+          check(
+            `list(${sort}): numbered accounts are in ${sort === 'team_asc' ? 'ascending' : 'descending'} order`,
+            nums.every((n, i) => i === 0 || (sort === 'team_asc' ? nums[i - 1] <= n : nums[i - 1] >= n)),
+          );
+        }
+      }
+    }
+
     /* ---- MODERATION CAPABILITIES (migration 0043 + the reads behind them) --------------
        The five things a moderator could not do before: suspend an account, take an abusive
        @username away, see the reports it FILED rather than only a count of them, flag a
@@ -5887,6 +5999,77 @@ async function main(): Promise<void> {
     check('board: ...the season it shipped in and later take the new rule', repo.boardMinGames('1v1', 'decode', 7) === 10 && repo.boardMinGames('2v2', G, 5) === 7);
     const lb = await repo.eloLeaderboard({ mode: '1v1', act, game: G });
     check('board: nobody with under 10 1v1 games is on the board', lb.length === 0, JSON.stringify(lb));
+  }
+
+  // ---- 0907: an e-mail address stops being a public display name ----
+  {
+    const rows: [string, string, string | null, string][] = [
+      ['em-1', 'aluna.silva@escola.com.br', 'aluna07', 'aluna07'],
+      ['em-2', 'someone@example.com', null, 'Player'],
+      ['em-3', '@equipe do sertão', 'sertao07', '@equipe do sertão'],
+      ['em-4', 'Robo v2.0', null, 'Robo v2.0'],
+      ['em-5', 'a@b', null, 'a@b'],
+    ];
+    for (const [id, handle, username] of rows) await db.query('insert into profiles (user_id, handle, username) values ($1, $2, $3)', [id, handle, username]);
+    const sql = readFileSync(join(ROOT, 'server/db/migrations/0907_email_handles.sql'), 'utf8');
+    for (let run = 0; run < 2; run++) await db.exec(sql);
+    const got = new Map((await db.query<{ user_id: string; handle: string }>(`select user_id, handle from profiles where user_id like 'em-%'`)).rows.map((r) => [r.user_id, r.handle]));
+    check('0907: only handles that are e-mails change, to @username or Player', rows.every(([id, , , want]) => got.get(id) === want), JSON.stringify([...got]));
+  }
+
+  // ---- the connection itself (server/db/pool.ts): TLS, time limits, broken connections ----
+  {
+    const poolMod = await import('../server/db/pool');
+    const { default: pg } = await import('pg');
+    const { secureDsn } = poolMod;
+    const neon = 'postgresql://u:p%40ss@ep-x-pooler.sa-east-1.aws.neon.tech/db';
+    for (const [name, tail] of [
+      ['require', '?sslmode=require&channel_binding=require'],
+      ['nothing', '?channel_binding=require'],
+      ['no-verify', '?channel_binding=require&sslmode=no-verify'],
+      ['libpq compat', '?uselibpqcompat=true&sslmode=require&channel_binding=require'],
+    ]) {
+      const got = secureDsn(neon + tail);
+      check(`pool: a Neon DSN saying ${name} still verifies the certificate`,
+        got.dsn === `${neon}?channel_binding=require&sslmode=verify-full` && !got.warning, got.dsn.split('?')[1]);
+    }
+    const c = new pg.Client({ connectionString: secureDsn(`${neon}?sslmode=no-verify`).dsn }) as unknown as { connectionParameters: { ssl: unknown; password: string } };
+    const ssl = c.connectionParameters.ssl as { rejectUnauthorized?: boolean } | false;
+    check('pool: ...as pg itself reads it, password intact', !!ssl && ssl.rejectUnauthorized !== false && c.connectionParameters.password === 'p@ss');
+    check('pool: a database on a private network is left alone, silently',
+      ['postgres://u:p@db:5432/x', 'postgres://u:p@127.0.0.1/x', 'postgres://u:p@10.0.0.4/x?sslmode=disable'].every((d) => secureDsn(d).dsn === d && !secureDsn(d).warning));
+    const remote = 'postgres://u:p@db.example.com/x?sslmode=no-verify';
+    check('pool: another remote host keeps its setting, with a warning', secureDsn(remote).dsn === remote && !!secureDsn(remote).warning);
+    check('pool: the warning never prints the DSN', !secureDsn(remote).warning!.includes('example'));
+
+    const real = adapt(db);
+    // q(): a real pg.Pool gets the per-query limit (never a startup option: PgBouncer refuses those)
+    const fakePool = new pg.Pool();
+    let asked: { text?: string; values?: unknown[]; query_timeout?: number } = {};
+    (fakePool as unknown as { query: unknown }).query = async (x: typeof asked) => ((asked = x), { rows: [] });
+    poolMod.setPoolForTests(fakePool as unknown as DbPool);
+    await poolMod.q('select $1::int', [1]);
+    check('pool: q() bounds how long a statement may take', asked.text === 'select $1::int' && asked.values?.[0] === 1 && asked.query_timeout === 60_000, asked as never);
+
+    const said: string[] = [];
+    const released: unknown[] = [];
+    let dead = false;
+    poolMod.setPoolForTests({
+      query: real.query,
+      connect: async () => ({
+        query: (async (text: string) => {
+          said.push(text);
+          if (dead) throw new Error('connection terminated');
+          return { rows: [] };
+        }) as never,
+        release: (e?: Error | boolean) => void released.push(e),
+      }),
+    });
+    await poolMod.tx(async () => 1);
+    check('pool: a transaction sets its own limits, for itself only', /^begin; set local statement_timeout = 60000; set local idle_in_transaction/.test(said[0]) && released[0] === false, said[0]);
+    await poolMod.tx(async () => ((dead = true), Promise.reject(new Error('x')))).catch(() => {});
+    check('pool: a connection that cannot roll back is discarded', released[1] === true);
+    poolMod.setPoolForTests(real);
   }
 
   await db.close();

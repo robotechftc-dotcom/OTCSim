@@ -160,6 +160,7 @@ export async function exchangeForId(
   try {
     const res = await fetchImpl(c.tokenUrl, {
       method: 'POST',
+      signal: AbortSignal.timeout(8000), // a hung provider must not hold the browser's redirect
       headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         client_id: clientId,
@@ -175,6 +176,7 @@ export async function exchangeForId(
     if (!token) return null;
 
     const who = await fetchImpl(c.identityUrl, {
+      signal: AbortSignal.timeout(8000),
       headers: {
         accept: 'application/json',
         'user-agent': 'dsim-rewards',

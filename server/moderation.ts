@@ -91,6 +91,10 @@ async function callProvider(text: string): Promise<boolean> {
   return !flagged;
 }
 
+/** the LOCAL word list alone: synchronous and free, for a path that cannot wait on the hosted
+ *  model (the token's name claim, read on every authenticated request — `server/auth.ts`) */
+export const localNameAllowed = (text: string): boolean => !blocklistHit(BLOCKLIST, text);
+
 /**
  * Decide whether `raw` is an acceptable name. Empty/whitespace and the
  * moderation-disabled case both resolve to allowed (length/emptiness is the caller's

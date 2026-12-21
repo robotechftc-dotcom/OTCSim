@@ -26,7 +26,7 @@ Write for the first and it works in the second.
 Through **`/admin`** → the announcements panel, or directly:
 
 `POST /api/admin/announcement` with `{kind, title, body, tagline}` — admin JWT, or
-`?secret=$ADMIN_SECRET`. `POST /api/admin/announcement/delete?id=…` retires one (it sets
+the header `x-admin-secret: $ADMIN_SECRET`. `POST /api/admin/announcement/delete?id=…` retires one (it sets
 `active` false; the row survives).
 
 ⚠️ **It goes to EVERY player the moment it is published.** There is no draft state and no

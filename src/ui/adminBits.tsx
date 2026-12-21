@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ADMIN_FAIL_WHY } from './adminCopy';
+import { csvCell } from './adminCsv';
+import { adminLogExport, type AdminExportList } from '../net/api';
 import { saveBlob } from './saveBlob';
 
 /**
@@ -243,12 +245,19 @@ export function AccountName({
  * what moderation coordination actually is. Written here rather than per panel because the
  * escaping is the only hard part and it is the same escaping every time: a field is quoted
  * and its own quotes doubled, unconditionally, so a display name containing a comma, a quote
- * or a newline cannot shift every column after it.
+ * or a newline cannot shift every column after it (`csvCell`, which also keeps a name from
+ * being read as a formula).
+ *
+ * `personal` names a list that holds people's data; saving one is written to the audit log.
  */
-export function downloadCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]): void {
-  const cell = (v: string | number | null | undefined): string =>
-    `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const body = [headers.map(cell).join(','), ...rows.map((r) => r.map(cell).join(','))].join('\r\n');
+export function downloadCsv(
+  filename: string,
+  headers: string[],
+  rows: (string | number | null | undefined)[][],
+  personal?: AdminExportList,
+): void {
+  if (personal) adminLogExport(personal, rows.length);
+  const body = [headers.map(csvCell).join(','), ...rows.map((r) => r.map(csvCell).join(','))].join('\r\n');
   // BOM: Excel reads a CSV as the system codepage without one, and every non-ASCII display
   // name in the file comes out mojibake.
   saveBlob(new Blob(['﻿' + body], { type: 'text/csv;charset=utf-8' }), filename);

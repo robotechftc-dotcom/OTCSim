@@ -42,6 +42,11 @@
     "electron": "electron .",
     "dist": "set ELECTRON=1&& npm run build && npm run server:bundle && electron-builder --win",
     "dbtest": "tsx scripts/dbtest.ts && tsx scripts/otcdbtest.ts",
+    "test:admin": "tsx scripts/adminsecsmoke.ts",
+    "test:authsec": "tsx scripts/authsecsmoke.ts",
+    "test:wssec": "tsx scripts/wssecsmoke.ts",
+    "test:otcworkers": "tsx scripts/otcworkertest.ts",
+    "webaudit": "node scripts/webaudit.mjs",
     "adminharness": "tsx scripts/adminharness.ts",
     "loadtest": "tsx scripts/loadtest.ts",
     "uiaudit": "node scripts/uiaudit.mjs",
@@ -119,7 +124,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tsx": "^4.23.0",
-    "ws": "^8.21.0"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.4",

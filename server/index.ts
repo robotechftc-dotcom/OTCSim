@@ -1,6 +1,7 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer, type IncomingMessage } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { availableParallelism } from 'node:os';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import v8 from 'node:v8';
 import type { Client } from './room';
@@ -14,17 +15,32 @@ import {
   workerPerf,
   type RoomHandle,
 } from './roomHost';
-import { coerceCaps, decodeClientMsg, encodeMsg, BB3D_REFUSAL, DEFAULT_ROOM_CONFIG, physicsAllowed, RATED_FORMATS, SERVER_CAPS, type ClientMsg, type LiveRoom, type RoomConfig, type ServerMsg, type SiteStatus } from '../src/net/protocol';
+import { coerceCaps, encodeMsg, BB3D_REFUSAL, physicsAllowed, RATED_FORMATS, SERVER_CAPS, type ClientMsg, type LiveRoom, type RoomConfig, type ServerMsg, type SiteStatus } from '../src/net/protocol';
 import { sanitizePlayer } from '../src/net/sanitize';
 import { stripUnentitledCosmetics } from '../src/cosmetics';
-import { authConfigured, emailGateRefusal, verifyAuthToken } from './auth';
+import { authConfigured, emailGateRefusal, revokeUserTokens, verifyAuthToken } from './auth';
 import { initPhysics } from '../src/sim/physicsEngine';
 import { initPhysics3d } from '../src/games/biobuzz/sim3d/engine';
 import { migrate } from './db/migrate';
 import { persistMatch, persistDodges, persistBehaviour } from './persist';
 import { otcAdmission, otcOnMatchEnd, setOtcRoomAccess } from './otc';
-import { Room } from './room';
-import { routeTarget } from './routing';
+import { legalRegion, routeTarget } from './routing';
+import {
+  KeyedCount,
+  SocketBudgets,
+  clientKeyOf,
+  coerceAccessMs,
+  coerceRoomConfig,
+  recommendedRooms,
+  costlyKind,
+  envLimit,
+  isQueueMode,
+  originAllowed,
+  parseClientMsg,
+  parseOrigins,
+  wireRoomCode,
+  wireTag,
+} from './limits';
 import { SERVER_CHANNEL, isAlphaServer } from './channel';
 import { LAN_MODE, enforceLanPolicy } from './lanMode';
 import { LAN_SIGNALLING, LAN_UPLOADS } from './lanUploads';
@@ -39,6 +55,18 @@ import { noticeCorrection, noticeMisscore, noticeReportTriage, noticeStandingEdi
 import { recalcAct } from './ratingRecalc';
 import { handleApi } from './api';
 import { ADMIN_IDS, ADMIN_LIST, OWNER_ID } from './staff';
+import {
+  ADMIN_EXPORTS,
+  ADMIN_SECRET_HEADER,
+  ADMIN_SECRET_MIN,
+  AdminGate,
+  OncePer,
+  adminSecretState,
+  gateAddr,
+  isFormBody,
+  readAdminBody,
+  scoreParam,
+} from './adminGate';
 import {
   refreshLockdown,
   currentLockdown,
@@ -59,7 +87,7 @@ import {
 } from './siteState';
 import { serveClient, servingClient } from './static';
 import { Matchmaker } from './matchmaking';
-import { MATCHMAKER_REGION } from './regions';
+import { DEPLOY_REGIONS, MATCHMAKER_REGION } from './regions';
 import { BALANCE_VERSION } from '../src/config';
 import { periodLabel, seasonFor } from '../src/seasons';
 import { coerceGameId, isGameId, serverPhysics } from '../src/games/types';
@@ -79,6 +107,7 @@ import {
   deleteRecordById,
   deleteUserRecords,
   searchProfiles,
+  adminUserSortOf,
   setHandle,
   getProfile,
   grantSupporter,
@@ -173,7 +202,7 @@ const rooms = new Map<string, RoomHandle>();
 // OTC fork: the referee's controls reach a tournament room through here (server/otc.ts)
 setOtcRoomAccess((code) => {
   const r = rooms.get(code.toLowerCase());
-  if (!(r instanceof Room) || !r.otc) return null;
+  if (!r?.otc) return null;
   return { state: () => r.otcState(), start: () => r.otcStart(), reset: () => r.otcReset() };
 });
 /**
@@ -272,11 +301,20 @@ const LAN_REFUSALS: Record<
 // `pending_matches`? Arms the reaper below; see the note on its interval for why
 // an idle machine must not sweep on a timer.
 let pendingStaged = false;
+/**
+ * Ranked rooms THIS machine has just staged to host itself, code → when it lapses. Their four
+ * players are already committed and are charged a dodge if they cannot get in, so the room cap
+ * does not apply to them.
+ */
+const stagedCodes = new Map<string, number>();
 const matchmaker = new Matchmaker(
   dbEnabled
     ? {
         stage: async (m) => {
           pendingStaged = true;
+          const now = Date.now();
+          for (const [c, until] of stagedCodes) if (until < now) stagedCodes.delete(c);
+          stagedCodes.set(m.code.toLowerCase(), now + 60_000);
           await createPendingMatch(m);
         },
       }
@@ -518,18 +556,23 @@ function broadcastAll(m: ServerMsg): number {
   return n;
 }
 
-/** read a small request body (admin POSTs) with a hard cap so a bad client can't
- * exhaust memory. Rejects past 16KB — announcements are tiny. */
-function readAdminBody(req: import('node:http').IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let data = '';
-    req.on('data', (c) => {
-      data += c;
-      if (data.length > 16 * 1024) reject(new Error('body too large'));
-    });
-    req.on('end', () => resolve(data));
-    req.on('error', reject);
-  });
+/** who may call `/api/admin/*`, decided in one place (server/adminGate.ts) */
+const adminGate = new AdminGate({
+  isAdmin: (id) => ADMIN_IDS.has(id),
+  secret: () => process.env.ADMIN_SECRET,
+  onDenied: (userId, path, method) => {
+    console.warn(`[admin] DENIED ${method} ${path} for ${userId}`);
+    // the TARGET is the account that tried, so the attempt shows on its own panel
+    void writeAudit({ adminId: 'gate', action: 'admin.denied', targetUser: userId, detail: { path, method } });
+  },
+});
+/** one audit row per admin, list and filter every ten minutes: a trail, not a row per page */
+const adminReads = new OncePer(10 * 60_000, 2000);
+if (adminSecretState(process.env.ADMIN_SECRET) === 'weak') {
+  console.warn(
+    `[admin] ADMIN_SECRET has fewer than ${ADMIN_SECRET_MIN} characters and is IGNORED. Scripts get 403; ` +
+      'the console (signed-in admin) still works. Generate one with: openssl rand -hex 32',
+  );
 }
 
 // an explicit HTTP server so we can answer GET /health (Fly/Load-balancer probe)
@@ -556,6 +599,13 @@ const AUTO_STOPS = !!REGION && !!process.env.PRIMARY_REGION && REGION !== proces
  */
 const IDLE_RELEASE_MS = 15 * 60_000;
 const IDLE_CLOSE_CODE = 4002;
+/**
+ * A SIGNED-OUT SOCKET THAT BELONGS TO NOTHING IS CLOSED AFTER THIS LONG, on every server. A page
+ * opens a socket to join, watch, queue or play on a LAN; one that does none of those holds memory
+ * and a place under MAX_SOCKETS for nobody. Never a signed-in player, never a LAN peer.
+ */
+const IDLE_GUEST_MS = 5 * 60_000;
+const idleGuests = new Map<WebSocket, { saidAt: () => number; busy: () => boolean; release: () => void }>();
 /** every open socket's idle state, for the sweep below (satellites only) */
 const idleWatch = new Map<WebSocket, { saidAt: () => number; busy: () => boolean; release: () => void }>();
 if (AUTO_STOPS) {
@@ -667,16 +717,22 @@ const BUILD_REF = process.env.BUILD_REF || process.env.FLY_MACHINE_VERSION || 'd
  * headroom for the many rooms that are parked rather than actively driven, which cost
  * 0.031 cores instead of 0.075.
  *
- * 0 disables the cap. Off by default OFF Fly, because the load harness routinely runs
- * 48-room sweeps against a local server and a cap would silently truncate them.
+ * 0 disables the cap. Off by default for a server with no database and no region (local dev,
+ * LAN), because the load harness routinely runs 48-room sweeps there and a cap would silently
+ * truncate them. A deployment with a database but no region (the VPS) gets `ROOM_BACKSTOP`: far
+ * above what one machine can play, so it refuses nobody real and only stops a runaway. It is NOT
+ * a quality setting; the boot log recommends one for this machine (docs/capacity.md).
+ *
+ * A tournament match and a ranked match staged here are hosted past the cap (`joinRoom`).
  */
+const ROOM_BACKSTOP = 300;
 const MAX_ROOMS = ((): number => {
   const raw = process.env.MAX_ROOMS;
   if (raw !== undefined && raw !== '') {
     const n = Number(raw);
     if (Number.isFinite(n) && n >= 0) return Math.floor(n);
   }
-  return REGION ? 24 : 0;
+  return REGION ? 24 : dbEnabled ? ROOM_BACKSTOP : 0;
 })();
 
 /**
@@ -717,6 +773,34 @@ const spectatorCap = (name: string, dflt: number): number => {
 };
 const MAX_SPECTATORS_PER_ROOM = spectatorCap('MAX_SPECTATORS_PER_ROOM', 24);
 const MAX_SPECTATORS = spectatorCap('MAX_SPECTATORS', 192);
+/**
+ * CONNECTION CAPS, both env-overridable, `0` = no cap. Total: a socket costs ~300 KB of deflate
+ * window whether or not it ever joins anything. Per address: a runaway guard and nothing finer,
+ * because a whole school shares one address (server/limits.ts). No per-address cap on a LAN
+ * server, where every guest is on the local network by definition.
+ */
+const MAX_SOCKETS = envLimit(process.env.MAX_SOCKETS, 4000);
+const MAX_SOCKETS_PER_IP = envLimit(process.env.MAX_SOCKETS_PER_IP, 400);
+const socketsByAddress = new KeyedCount(LAN_MODE ? Infinity : MAX_SOCKETS_PER_IP);
+/** browser origins allowed to open a game socket; unset = any (see `originAllowed`) */
+const ALLOWED_ORIGINS = parseOrigins(process.env.ALLOWED_ORIGINS);
+/** rooms one account may hold open at once. A finished or abandoned run overlaps the next. */
+const MAX_ROOMS_PER_ACCOUNT = 6;
+/** rooms that signed-out visitors behind ONE address may hold open between them: more than a
+ *  whole class playing alone, and never the entire server */
+const MAX_ANON_ROOMS_PER_ADDRESS = Math.min(60, MAX_ROOMS > 0 ? Math.max(8, Math.floor(MAX_ROOMS * 0.75)) : 60);
+/** who opened each room, for the two limits above; forgotten with the room */
+const openedBy = new WeakMap<RoomHandle, { key: string | null; userId: string | null }>();
+function roomsOpenedBy(match: (o: { key: string | null; userId: string | null }) => boolean): number {
+  let n = 0;
+  for (const r of rooms.values()) {
+    const o = openedBy.get(r);
+    if (o && r.holdsCapacity() && match(o)) n++;
+  }
+  return n;
+}
+/** one region means "try another region" is advice nobody can follow */
+const SINGLE_REGION = !REGION || DEPLOY_REGIONS.length <= 1;
 /** attached spectators across every room on this machine (see the caps above) */
 let spectatorTotal = 0;
 
@@ -1032,8 +1116,11 @@ const httpServer = createServer((req, res) => {
     res.end('ok');
     return;
   }
-  // ADMIN API — gated by ADMIN_USER_IDS (your account's UUID, via the signed-in
-  // JWT); the ADMIN_SECRET query still works for curl. CORS'd for the web app.
+  // ADMIN API — gated by server/adminGate.ts: ADMIN_USER_IDS (your account's UUID, via the
+  // signed-in JWT), or ADMIN_SECRET in the `x-admin-secret` header on the operations routes a
+  // script needs. Never in the URL. CORS'd for the web app: `*` is safe because the credential
+  // is a header a page must already hold, never a cookie, and the secret's header is
+  // deliberately absent from allow-headers, so no browser page can send it.
   //   GET  /api/admin/status                          -> { isAdmin, userId }
   //   POST /api/admin/announce?seconds=300&msg=…       schedule a restart notice
   //   POST /api/admin/announce?cancel=1                clear a pending notice
@@ -1042,6 +1129,9 @@ const httpServer = createServer((req, res) => {
       'access-control-allow-origin': '*',
       'access-control-allow-headers': 'authorization, content-type',
       'access-control-allow-methods': 'GET, POST, OPTIONS',
+      // every answer here is about somebody: no cache may keep one
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
     };
     if (req.method === 'OPTIONS') {
       res.writeHead(204, cors);
@@ -1054,19 +1144,70 @@ const httpServer = createServer((req, res) => {
       const token = typeof auth === 'string' && auth.startsWith('Bearer ') ? auth.slice(7) : undefined;
       const user = await verifyAuthToken(token);
       const isAdmin = !!user && ADMIN_IDS.has(user.userId);
-      /**
-       * WHO THE AUDIT LOG ATTRIBUTES THIS CALL TO.
-       *
-       * `'secret'` rather than a made-up person for the `ADMIN_SECRET` query path: that path
-       * is a deploy script (`scripts/announce-deploy.sh`) and has no human behind it, and a
-       * log that names one is worse than a log that says so. The five routes that accept the
-       * secret are the only ones that can produce it.
-       */
-      const actor = user?.userId ?? 'secret';
-
       if (req.method === 'GET' && u.pathname === '/api/admin/status') {
         res.writeHead(200, { ...cors, 'content-type': 'application/json' });
         res.end(JSON.stringify({ isAdmin, userId: user?.userId ?? null }));
+        return;
+      }
+      const given = req.headers[ADMIN_SECRET_HEADER];
+      const verdict = adminGate.check({
+        method: req.method,
+        path: u.pathname,
+        userId: user?.userId ?? null,
+        secret: typeof given === 'string' ? given : undefined,
+        secretInUrl: u.searchParams.has('secret'),
+        addr: gateAddr(req),
+      });
+      if (!verdict.ok) {
+        // 401 (not 403) for a missing or expired sign-in, so the console fetches a fresh token
+        res.writeHead(verdict.status, { ...cors, 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: verdict.error }));
+        return;
+      }
+      /**
+       * WHO THE AUDIT LOG ATTRIBUTES THIS CALL TO.
+       *
+       * `'secret'` rather than a made-up person for the `ADMIN_SECRET` path: that path is a
+       * deploy script (`scripts/announce-deploy.sh`) and has no human behind it, and a log that
+       * names one is worse than a log that says so. Only the routes marked `secret` in the
+       * gate's table can produce it.
+       */
+      const actor = verdict.actor;
+      // The console posts names, reasons and account ids as a FORM BODY, so they stay out of
+      // the proxy's logs. An older console still sends them in the query, and both are read.
+      if (req.method === 'POST' && verdict.route.form && isFormBody(req)) {
+        let form: string;
+        try {
+          form = await readAdminBody(req);
+        } catch {
+          res.writeHead(413, { ...cors, 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'body too large (16 KB)' }));
+          return;
+        }
+        for (const [k, v] of new URLSearchParams(form)) u.searchParams.set(k, v);
+      }
+      /** a read of somebody's personal data leaves a trail too (coalesced, see `adminReads`) */
+      const auditRead = async (action: string, targetUser: string | null, note?: string): Promise<void> => {
+        if (!adminReads.first(`${actor}|${action}|${targetUser ?? ''}|${note ?? ''}`)) return;
+        await writeAudit({ adminId: actor, action, targetUser, note });
+      };
+      /**
+       * POST /api/admin/export  list=accounts&rows=25 — the console SAVED a list as CSV.
+       *
+       * The file is made in the browser from rows it already holds, so this records what an
+       * honest console did; the reads themselves are audited where they are answered.
+       */
+      if (u.pathname === '/api/admin/export') {
+        const list = u.searchParams.get('list') ?? '';
+        if (!ADMIN_EXPORTS.has(list)) {
+          res.writeHead(400, { ...cors, 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'unknown list' }));
+          return;
+        }
+        const rows = Math.max(0, Math.min(1_000_000, Math.floor(Number(u.searchParams.get('rows')) || 0)));
+        await writeAudit({ adminId: actor, action: 'export.csv', detail: { list, rows } });
+        res.writeHead(200, { ...cors, 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
         return;
       }
       /**
@@ -1276,6 +1417,7 @@ const httpServer = createServer((req, res) => {
           res.end(JSON.stringify({ ok: true, note: row }));
           return;
         }
+        await auditRead('user.view', target);
         const detail = await adminUserDetail(target);
         res.writeHead(200, { ...cors, 'content-type': 'application/json' });
         res.end(JSON.stringify({ user: detail }));
@@ -1348,6 +1490,7 @@ const httpServer = createServer((req, res) => {
           return;
         }
         if (target) {
+          await auditRead('report.view', target);
           const [reports, matches, standings, events] = await Promise.all([
             listReportsFor(target),
             userRecentMatches(target),
@@ -1478,12 +1621,12 @@ const httpServer = createServer((req, res) => {
           return;
         }
         if (req.method === 'POST') {
-          const red = Number(u.searchParams.get('red'));
-          const blue = Number(u.searchParams.get('blue'));
-          // A SCORE IS A NON-NEGATIVE INTEGER and nothing else. `Number('')` is 0 and
-          // `Number('x')` is NaN, and either one written into a published result silently is
-          // worse than a 400 — this endpoint exists precisely because the number was wrong.
-          if (!Number.isFinite(red) || !Number.isFinite(blue) || red < 0 || blue < 0) {
+          const red = scoreParam(u.searchParams.get('red'));
+          const blue = scoreParam(u.searchParams.get('blue'));
+          // A SCORE IS A NON-NEGATIVE INTEGER and nothing else. `Number('')` is 0 (and so is a
+          // MISSING one), and either written into a published result silently is worse than a
+          // 400 — this endpoint exists precisely because the number was wrong.
+          if (red === null || blue === null) {
             res.writeHead(400, cors);
             res.end('bad score');
             return;
@@ -1667,16 +1810,9 @@ const httpServer = createServer((req, res) => {
        * Without `apply` it is a DRY RUN: one read-only snapshot, nothing written, every board
        * row old → new and whether the log replays exactly as it was rated. With `apply=1` it
        * does the same under a lock on the rating tables and writes, refusing (409) unless that
-       * replay was exact. ADMIN_SECRET is accepted so the run can be driven from a shell.
+       * replay was exact. ADMIN_SECRET is accepted (as a header) so a shell can drive the run.
        */
       if (req.method === 'POST' && u.pathname === '/api/admin/rating-recalc') {
-        const secretOk =
-          !!process.env.ADMIN_SECRET && u.searchParams.get('secret') === process.env.ADMIN_SECRET;
-        if (!isAdmin && !secretOk) {
-          res.writeHead(403, cors);
-          res.end('forbidden');
-          return;
-        }
         if (!dbEnabled) {
           res.writeHead(503, cors);
           res.end('database disabled');
@@ -1699,7 +1835,8 @@ const httpServer = createServer((req, res) => {
         } catch (e) {
           console.error('[recalc] failed:', e);
           res.writeHead(500, { ...cors, 'content-type': 'application/json' });
-          res.end(JSON.stringify({ ok: false, error: String((e as Error)?.message ?? e) }));
+          // the reason (often a database message) is in the server log, not in the answer
+          res.end(JSON.stringify({ ok: false, error: 'recalc failed, see the server log' }));
         }
         return;
       }
@@ -1711,13 +1848,6 @@ const httpServer = createServer((req, res) => {
         // hand in a browser while everything around it was automated. Same secret, same
         // exposure as the four routes that already take it, and strictly less dangerous
         // than the one that restarts the server.
-        const secretOk =
-          !!process.env.ADMIN_SECRET && u.searchParams.get('secret') === process.env.ADMIN_SECRET;
-        if (!isAdmin && !secretOk) {
-          res.writeHead(403, cors);
-          res.end('forbidden');
-          return;
-        }
         if (!dbEnabled) {
           res.writeHead(200, { ...cors, 'content-type': 'application/json' });
           res.end(JSON.stringify({ ok: false, error: 'no database — maintenance needs one to be shared across regions' }));
@@ -1779,13 +1909,6 @@ const httpServer = createServer((req, res) => {
         return;
       }
       if (req.method === 'POST' && u.pathname === '/api/admin/announce') {
-        const secretOk =
-          !!process.env.ADMIN_SECRET && u.searchParams.get('secret') === process.env.ADMIN_SECRET;
-        if (!isAdmin && !secretOk) {
-          res.writeHead(403, cors);
-          res.end('forbidden');
-          return;
-        }
         /* A DATABASE ROW NOW (0052), so every machine shows it — see `pushSiteStatus`. This
            machine pushes at once; the rest within `SITE_PUSH_MS`. `notified` counts this
            machine's sockets only, which is all it ever counted. */
@@ -1828,13 +1951,6 @@ const httpServer = createServer((req, res) => {
        * keeps the membership. ADMIN_SECRET works, so testers can be added from a shell.
        */
       if (u.pathname === '/api/admin/access') {
-        const secretOk =
-          !!process.env.ADMIN_SECRET && u.searchParams.get('secret') === process.env.ADMIN_SECRET;
-        if (!isAdmin && !secretOk) {
-          res.writeHead(403, cors);
-          res.end('forbidden');
-          return;
-        }
         const out = (code: number, body: unknown): void => {
           res.writeHead(code, { ...cors, 'content-type': 'application/json' });
           res.end(JSON.stringify(body));
@@ -1898,13 +2014,6 @@ const httpServer = createServer((req, res) => {
        * `restart` is not created here: `/api/admin/announce` owns the countdown.
        */
       if (u.pathname === '/api/admin/banners') {
-        const secretOk =
-          !!process.env.ADMIN_SECRET && u.searchParams.get('secret') === process.env.ADMIN_SECRET;
-        if (!isAdmin && !secretOk) {
-          res.writeHead(403, cors);
-          res.end('forbidden');
-          return;
-        }
         const out = (code: number, body: unknown): void => {
           res.writeHead(code, { ...cors, 'content-type': 'application/json' });
           res.end(JSON.stringify(body));
@@ -1916,6 +2025,7 @@ const httpServer = createServer((req, res) => {
         if (req.method !== 'POST') return out(405, { ok: false, error: 'method not allowed' });
         const action = u.searchParams.get('action');
         const id = Number(u.searchParams.get('id'));
+        if (action !== 'create' && (!Number.isSafeInteger(id) || id < 1)) return out(400, { ok: false, error: 'bad id' });
         const input = (): BannerInput | string => {
           const kind = u.searchParams.get('kind') ?? 'info';
           if (!isBannerKind(kind) || kind === 'restart') return 'kind must be info, known-bug or warning';
@@ -1962,18 +2072,12 @@ const httpServer = createServer((req, res) => {
       }
       // SEASONS: archive the live boards and open a fresh season, or purge the
       // replays of an archived season (frees storage; boards stay, watchability
-      // drops). Both are admin-gated (JWT admin id OR the ADMIN_SECRET query).
+      // drops). Starting one also accepts ADMIN_SECRET; the purge cannot be undone, so it
+      // needs a signed-in admin (server/adminGate.ts).
       if (
         req.method === 'POST' &&
         (u.pathname === '/api/admin/season/start' || u.pathname === '/api/admin/season/purge-replays')
       ) {
-        const secretOk =
-          !!process.env.ADMIN_SECRET && u.searchParams.get('secret') === process.env.ADMIN_SECRET;
-        if (!isAdmin && !secretOk) {
-          res.writeHead(403, cors);
-          res.end('forbidden');
-          return;
-        }
         if (!dbEnabled) {
           res.writeHead(503, { ...cors, 'content-type': 'application/json' });
           res.end(JSON.stringify({ ok: false, error: 'DB disabled' }));
@@ -2017,6 +2121,11 @@ const httpServer = createServer((req, res) => {
         let freed = 0;
         if (seasonArg !== null) {
           const s = Number(seasonArg);
+          if (!Number.isSafeInteger(s) || s < 1) {
+            res.writeHead(400, { ...cors, 'content-type': 'application/json' });
+            res.end(JSON.stringify({ ok: false, error: 'bad season' }));
+            return;
+          }
           if (s >= current) {
             res.writeHead(400, { ...cors, 'content-type': 'application/json' });
             res.end(JSON.stringify({ ok: false, error: 'refusing to purge the live season' }));
@@ -2038,7 +2147,7 @@ const httpServer = createServer((req, res) => {
       }
 
       // MODERATION — inspect/delete leaderboard records + rename inappropriate
-      // display names. Same admin gate as above (JWT admin id OR ADMIN_SECRET);
+      // display names. A SIGNED-IN ADMIN ONLY: these read or change people's accounts;
       // every action is re-authorized here on the server, never trusting the UI.
       if (
         u.pathname === '/api/admin/records' ||
@@ -2054,9 +2163,7 @@ const httpServer = createServer((req, res) => {
         u.pathname === '/api/admin/supporter/history' ||
         u.pathname === '/api/admin/supporter/refund'
       ) {
-        const secretOk =
-          !!process.env.ADMIN_SECRET && u.searchParams.get('secret') === process.env.ADMIN_SECRET;
-        if (!isAdmin && !secretOk) {
+        if (!isAdmin) {
           res.writeHead(403, cors);
           res.end('forbidden');
           return;
@@ -2075,7 +2182,7 @@ const httpServer = createServer((req, res) => {
         if (req.method === 'GET' && u.pathname === '/api/admin/records') {
           const mode = u.searchParams.get('mode') === 'duo' ? 'duo' : 'solo';
           const drivetrain = u.searchParams.get('drivetrain') ?? 'overall';
-          const limit = Math.min(500, Math.max(1, Number(u.searchParams.get('limit') ?? 100)));
+          const limit = Math.min(500, Math.max(1, Math.floor(Number(u.searchParams.get('limit')) || 100)));
           const adminRecGame = coerceGameId(u.searchParams.get('game'));
           const season = await currentSeasonNumber(BALANCE_VERSION, adminRecGame);
           const rows = await adminListRecords({ mode, drivetrain, balanceVersion: season, limit, game: adminRecGame });
@@ -2122,7 +2229,8 @@ const httpServer = createServer((req, res) => {
           jsonOut(200, { ok: true, removed });
           return;
         }
-        // GET /api/admin/users?q= — find profiles to rename/moderate
+        // GET /api/admin/users?q=&sort=&limit=&offset= — find profiles to rename/moderate;
+        // an empty `q` lists every account
         if (req.method === 'GET' && u.pathname === '/api/admin/users') {
           const query = (u.searchParams.get('q') ?? '').trim();
           // PAGED AND CAPPED. It was a bare `searchProfiles(query)` behind a box with no
@@ -2130,9 +2238,15 @@ const httpServer = createServer((req, res) => {
           // as though they were all of them — which for a moderation search is not a
           // cosmetic limit, it is the wrong answer to "is this account here".
           const limit = Math.min(50, Math.max(1, Number(u.searchParams.get('limit')) || 25));
-          const offset = Math.max(0, Math.min(5000, Number(u.searchParams.get('offset')) || 0));
+          // the cap covers the whole team-number range: an EMPTY query now lists every
+          // account (1..99999 teams), so 5000 would have stopped "load more" partway.
+          const offset = Math.max(0, Math.min(100_000, Number(u.searchParams.get('offset')) || 0));
+          // `sort` is WHITELISTED (name | team_asc | team_desc); absent or unknown reads
+          // alphabetical, which is what an older console that sends none expects.
+          const sort = adminUserSortOf(u.searchParams.get('sort'));
+          await auditRead('user.list', null, query || undefined);
           // one row past the page, so "is there more" needs no second count(*)
-          const found = query ? await searchProfiles(query, limit + 1, offset) : [];
+          const found = await searchProfiles(query, limit + 1, offset, sort);
           jsonOut(200, { users: found.slice(0, limit), more: found.length > limit });
           return;
         }
@@ -2292,6 +2406,8 @@ const httpServer = createServer((req, res) => {
             note: u.searchParams.get('note') ?? undefined,
           });
           const gone = await deleteAccount(uid);
+          // an open tab holds a token that is still valid; its next poll would re-create the profile
+          revokeUserTokens(uid);
           console.log(`[admin] deleted account ${uid} ("${profile.handle}") -> ${gone}`);
           jsonOut(200, { ok: gone });
           return;
@@ -2398,16 +2514,9 @@ const httpServer = createServer((req, res) => {
       }
 
       // ANNOUNCEMENTS — publish patch notes / new-season / new-act reveals, or
-      // retire an existing one. Same admin gate (JWT admin id OR ADMIN_SECRET);
+      // retire an existing one. ADMIN_SECRET works (docs/patch-notes.md);
       // reads go through the PUBLIC GET /api/announcements (active feed).
       if (u.pathname === '/api/admin/announcement' || u.pathname === '/api/admin/announcement/delete') {
-        const secretOk =
-          !!process.env.ADMIN_SECRET && u.searchParams.get('secret') === process.env.ADMIN_SECRET;
-        if (!isAdmin && !secretOk) {
-          res.writeHead(403, cors);
-          res.end('forbidden');
-          return;
-        }
         if (!dbEnabled) {
           res.writeHead(503, { ...cors, 'content-type': 'application/json' });
           res.end(JSON.stringify({ ok: false, error: 'DB disabled' }));
@@ -2606,7 +2715,11 @@ const httpServer = createServer((req, res) => {
     const live = localLive();
     // read once, up front: `snapSendGap` DRAINS each room's accumulator when asked to, and it
     // runs while the body is being built, i.e. before the `?reset=1` branch below
-    const gapReset = !!new URL(req.url, 'http://x').searchParams.get('reset');
+    // The windows are shared by everyone who reads this, so on a real deployment a stranger must
+    // not be able to clear them: `?reset=1` needs PERF_KEY there (header `x-perf-key`).
+    const perfKey = process.env.PERF_KEY ?? '';
+    const mayReset = !dbEnabled || (perfKey !== '' && req.headers['x-perf-key'] === perfKey);
+    const gapReset = mayReset && !!new URL(req.url, 'http://x').searchParams.get('reset');
     const ms = (n: number): number => Math.round((n / 1e6) * 100) / 100; // ns → ms
     const heap = v8.getHeapStatistics();
     const mb = (n: number): number => Math.round(n / 1048576);
@@ -2674,7 +2787,7 @@ const httpServer = createServer((req, res) => {
       // is always the last second, and like `snapSendGapMs` it is up to a second old.
       workers: workerPerf(),
     };
-    if (new URL(req.url, 'http://x').searchParams.get('reset')) {
+    if (gapReset) {
       loopDelay.reset();
       loopDelaySince = Date.now();
       resetWorkerPerf();
@@ -2856,6 +2969,11 @@ const httpServer = createServer((req, res) => {
 // works), so we set TCP_NODELAY on each socket in-process. Covers WS upgrades and
 // the small HTTP (health/API) responses too.
 httpServer.on('connection', (socket) => socket.setNoDelay(true));
+// SLOW REQUESTS. Node's defaults allow a minute for the headers and five for the body, which is
+// a long time to hold a socket open for a request that never finishes. The largest honest body
+// is a replay upload from a phone, so the body still gets two minutes.
+httpServer.headersTimeout = 20_000;
+httpServer.requestTimeout = 120_000;
 
 // COMPRESSION IS ON, AND WHAT MAKES IT PAY IS THE WINDOW SURVIVING BETWEEN
 // MESSAGES. This was `perMessageDeflate: false` for a long time, on the reasoning
@@ -3042,9 +3160,44 @@ function replaySrcRegion(req: IncomingMessage): string {
   return m ? m[1].toLowerCase() : '';
 }
 
+/**
+ * Refused connections, one log line a minute at most: a client retries every second, so a line
+ * per refusal would be its own flood. Never prints the address (it identifies a person).
+ */
+const refusals = {
+  total: 0,
+  address: 0,
+  since: 0,
+  note(kind: 'total' | 'address'): void {
+    this[kind]++;
+    const now = Date.now();
+    if (now - this.since < 60_000) return;
+    console.warn(
+      `[admit] sockets refused: ${this.total} at MAX_SOCKETS (${MAX_SOCKETS}), ${this.address} at MAX_SOCKETS_PER_IP (${MAX_SOCKETS_PER_IP})`,
+    );
+    this.since = now;
+    this.total = this.address = 0;
+  },
+};
 
 httpServer.on('upgrade', (req, socket, head) => {
+  // Node takes its own error handler off an upgraded socket and `ws` only adds one once it
+  // accepts, so a reset in between would surface as an uncaughtException
+  const onEarlyError = (): void => void socket.destroy();
+  socket.on('error', onEarlyError);
+  const refuse = (status: string): void => {
+    socket.end(`HTTP/1.1 ${status}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n`);
+  };
   try {
+    if (!originAllowed(req.headers.origin, ALLOWED_ORIGINS)) return refuse('403 Forbidden');
+    if (wss.clients.size >= MAX_SOCKETS) {
+      refusals.note('total');
+      return refuse('503 Service Unavailable');
+    }
+    if (socketsByAddress.full(clientKeyOf(req))) {
+      refusals.note('address');
+      return refuse('429 Too Many Requests');
+    }
     const url = new URL(req.url ?? '/', 'http://x');
     const target = routeTarget(url, MATCHMAKER_REGION);
     // `fly-replay-src` is set by Fly after it has already replayed once — never
@@ -3060,7 +3213,10 @@ httpServer.on('upgrade', (req, socket, head) => {
       socket.destroy();
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      socket.off('error', onEarlyError);
+      wss.emit('connection', ws, req);
+    });
   } catch {
     socket.destroy();
   }
@@ -3078,6 +3234,12 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
   // file) pings and reaps anything that stops answering
   socketAlive.set(ws, true);
   ws.on('pong', () => socketAlive.set(ws, true));
+
+  const addressKey = clientKeyOf(req);
+  socketsByAddress.take(addressKey);
+  const budgets = new SocketBudgets(Date.now());
+  /** the "slow down" sentence goes out once per spell, not once per refused frame */
+  let toldSlowDown = 0;
 
   // server-observed home region (see replaySrcRegion) — the fallback for a client
   // whose own region probe failed, so a cold-satellite player is no longer
@@ -3102,6 +3264,15 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
   /** a `rejoin` is waiting on a room worker's answer (never set for an in-process room) */
   let rejoining = false;
   /**
+   * A `join` is still working through its awaits. One at a time: `room` is only set at the END
+   * of that path, so two joins sent back to back for different codes both used to pass every
+   * check and seat this one socket in BOTH rooms. The first room then held a client whose close
+   * it could never hear, and counted against MAX_ROOMS until the process restarted.
+   */
+  let joining = false;
+  /** hands back the room the running join claimed; null once a seat is really taken */
+  let undoJoin: (() => void) | null = null;
+  /**
    * Which ranked-queue ATTEMPT is the live one.
    *
    * Entering the queue is four awaits deep (token, standing, party, profile) and none of
@@ -3122,6 +3293,8 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
   let saidAt = Date.now();
   /** a LAN host waits on this socket for guests; it is not idle while it does */
   let lanHosting = false;
+  /** has used LAN signalling at all, as host or guest: its match runs elsewhere, unseen from here */
+  let lanPeer = false;
   /** the server closed this socket for idleness — its detach is a clean leave */
   let idleReleased = false;
   if (AUTO_STOPS) {
@@ -3137,6 +3310,11 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       },
     });
   }
+  idleGuests.set(ws, {
+    saidAt: () => saidAt,
+    busy: () => room !== null || joining || rejoining || lanPeer || authedUserId !== null,
+    release: () => ws.close(IDLE_CLOSE_CODE, 'idle'),
+  });
   const wasEmpty = onlineCount === 0;
   onlineCount++;
   liveSockets.set(id, { authed: false });
@@ -3272,24 +3450,33 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
   // slot by user id. The registry slot is claimed synchronously (before any await) so
   // a racing second joiner finds the same room instead of creating a duplicate.
   const joinRoom = async (msg: Extract<ClientMsg, { t: 'join' }>): Promise<void> => {
-    const code = msg.room.toLowerCase();
+    const code = wireRoomCode(msg.room);
+    if (!code) {
+      send({ t: 'error', message: 'Esse não é um código de sala válido.' });
+      return;
+    }
+    /**
+     * A ROOM THE SERVER ALREADY OWES SOMEBODY IS HOSTED EVEN AT THE CAP: a ranked match staged
+     * here (its players are charged a dodge if they cannot enter) and a tournament match for the
+     * teams scheduled in it, which casual lobbies must not be able to crowd out. Asked only at
+     * the cap, so an ordinary join pays nothing for it.
+     */
+    let owed = (stagedCodes.get(code) ?? 0) > Date.now();
+    if (!owed && dbEnabled && MAX_ROOMS > 0 && !rooms.has(code) && roomsHoldingCapacity() >= MAX_ROOMS) {
+      const who = await verifyAuthToken(msg.authToken).catch(() => null);
+      owed = !!who && !!(await otcAdmission(code, who.userId).catch(() => null))?.ok;
+      if (closed || room) return;
+    }
     let r = rooms.get(code);
     let created = false;
-    // sanitize the untrusted room game to a known id (unknown ⇒ 'decode'); the room
-    // resolves its sim module from this, and a mismatched joiner is refused below.
-    const cfg: RoomConfig = {
-      ...(msg.config ?? DEFAULT_ROOM_CONFIG),
-      game: coerceGameId(msg.config?.game),
-      // the untrusted physics, forced to the enum. Anything that is not the one known
-      // non-default value becomes ABSENT, i.e. `'2d'` — a room is a thing the server has to
-      // be able to step, so an unrecognised string must not reach `createWorld`.
-      //
-      // ⚠️ `Room.physics` NO LONGER READS THIS (owner ruling, 2026-09-18: every server room of
-      // a 3D-capable game is 3D). It is still coerced rather than dropped because old clients
-      // keep sending it and the config is echoed back in the operator snapshot; nothing
-      // downstream may treat it as the room's answer.
-      physics: msg.config?.physics === '3d' ? '3d' : undefined,
-    };
+    // rebuilt from known fields (unknown game ⇒ 'decode'); the room resolves its sim module
+    // from this, and a mismatched joiner is refused below.
+    //
+    // ⚠️ `Room.physics` DOES NOT READ `physics` (owner ruling, 2026-09-18: every server room of
+    // a 3D-capable game is 3D). It is still carried because old clients keep sending it and the
+    // config is echoed back in the operator snapshot; nothing downstream may treat it as the
+    // room's answer.
+    const cfg: RoomConfig = coerceRoomConfig(msg.config);
     /**
      * READ BEFORE THE CAPACITY REFUSAL, not just before the group guard below, because the
      * refusal's SENTENCE depends on it: "pick a different region" is an instruction only a
@@ -3300,28 +3487,32 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
      */
     const wantGroup = typeof msg.group === 'string' ? msg.group.replace(/[^A-Za-z0-9._:-]/g, '').slice(0, 64) : '';
     if (!r && MAX_ROOMS > 0 && roomsHoldingCapacity() >= MAX_ROOMS) {
-      // AT CAPACITY. Refuse to HOST anything new; joining a room that already exists
-      // here is always allowed, because that player's partner is already on this
-      // machine and bouncing them would break a room that is under way.
-      //
-      // `code` lets a new client offer another region — the same room code is joinable
-      // elsewhere, so this is a "try over there", not a dead end. `message` stays
-      // self-sufficient for every client that predates the field.
-      //
-      // ⚠️ AND IT IS A DEAD END FOR A GROUPED JOINER, so it must not say otherwise. There is
-      // one region in the embed and the activity's room code is DETERMINISTIC, so if the first
-      // participant to open an instance's lobby is refused, nobody in that voice channel can
-      // reach a room at all. Waiting is the only move they have; the sentence says so.
-      console.warn(`[admit] refused room ${code}: at cap (${roomsHoldingCapacity()}/${MAX_ROOMS}, ${rooms.size} in registry)`);
-      send({
-        t: 'error',
-        code: 'region_full',
-        message:
-          wantGroup ?
-            'Todos os servidores da atividade do Discord estão ocupados agora. Tente de novo em um minuto.'
-          : 'Esta região está ocupada. Escolha outra região e tente de novo.',
-      });
-      return;
+      if (!owed) {
+        // AT CAPACITY. Refuse to HOST anything new; joining a room that already exists
+        // here is always allowed, because that player's partner is already on this
+        // machine and bouncing them would break a room that is under way.
+        //
+        // `code` lets a new client offer another region — the same room code is joinable
+        // elsewhere, so this is a "try over there", not a dead end. `message` stays
+        // self-sufficient for every client that predates the field.
+        //
+        // ⚠️ AND IT IS A DEAD END FOR A GROUPED JOINER, so it must not say otherwise. There is
+        // one region in the embed and the activity's room code is DETERMINISTIC, so if the first
+        // participant to open an instance's lobby is refused, nobody in that voice channel can
+        // reach a room at all. Waiting is the only move they have; the sentence says so.
+        console.warn(`[admit] refused room ${code}: at cap (${roomsHoldingCapacity()}/${MAX_ROOMS}, ${rooms.size} in registry)`);
+        send({
+          t: 'error',
+          code: 'region_full',
+          message:
+            wantGroup ?
+              'Todos os servidores da atividade do Discord estão ocupados agora. Tente de novo em um minuto.'
+            : SINGLE_REGION ?
+              'O servidor está cheio agora. Espere uma partida terminar e tente de novo em um minuto.'
+            : 'Esta região está ocupada. Escolha outra região e tente de novo.',
+        });
+        return;
+      }
     }
     /**
      * THE ACTIVITY'S GROUP IS PART OF THE KEY, NOT JUST A LABEL.
@@ -3379,6 +3570,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       }
       rooms.set(code, r);
       created = true;
+      openedBy.set(r, { key: addressKey, userId: null });
     }
     const theRoom = r;
     /**
@@ -3404,6 +3596,12 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         rooms.delete(code);
         theRoom.release?.(); // a room on a worker: nothing here holds it any more
       }
+    };
+    // ...and the same for a join that THROWS (a database that stopped answering mid-way): the
+    // caller runs this, or the room it opened would be counted for the life of the process.
+    undoJoin = () => {
+      if (room === theRoom) room = null;
+      abandon();
     };
     // Room codes are KIND-SCOPED: a custom (versus) code must never admit a
     // duo-record joiner, or vice-versa (both mint codes from the same generator, so
@@ -3511,7 +3709,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
      */
     if (user) {
       const susp = await getSuspension(user.userId);
-      if (closed) {
+      if (closed || room) {
         abandon();
         return;
       }
@@ -3527,7 +3725,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
      */
     {
       const gate = await otcAdmission(code, user?.userId ?? null);
-      if (closed) {
+      if (closed || room) {
         abandon();
         return;
       }
@@ -3536,13 +3734,47 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         abandon();
         return;
       }
+      // The first team through the door opens the room, so its settings would decide what all four
+      // play: a team still on another game would shut the other three out of their own match.
+      if (gate?.ok && (r.config.kind !== 'versus' || r.gameId !== 'biobuzz')) {
+        send({ t: 'error', message: 'Partida de torneio é de BIOBUZZ. Entre pela página do torneio.' });
+        abandon();
+        return;
+      }
       if (gate?.ok) {
-        if (r instanceof Room) r.otc = gate.policy;
-        else {
-          send({ t: 'error', message: 'Servidor sem suporte a salas de torneio (SIM_WORKERS precisa ser 0).' });
-          abandon();
-          return;
-        }
+        owed = true;
+        r.otc = gate.policy;
+      }
+    }
+    /**
+     * A STAGED RANKED ROOM SEATS ONLY ITS OWN ROSTER. Its code goes to those players alone, but a
+     * code can be passed on, and a stranger seated before the match began took a seat and counted
+     * among the clients the start waits for.
+     */
+    if (r.staging() && !r.stagedFor(user?.userId ?? '')) {
+      send({ t: 'error', message: 'Esta é uma partida ranqueada de outros jogadores.' });
+      abandon();
+      return;
+    }
+    // HOW MANY ROOMS ONE PERSON MAY HOLD OPEN, now that we know who is asking. Never a staged or
+    // tournament room, and never on a server that cannot tell accounts apart.
+    if (created && !owed && authConfigured && !r.staging()) {
+      const uid = user?.userId ?? null;
+      openedBy.set(r, { key: addressKey, userId: uid });
+      const tooMany =
+        uid !== null ? roomsOpenedBy((o) => o.userId === uid) > MAX_ROOMS_PER_ACCOUNT
+        : addressKey !== null &&
+          roomsOpenedBy((o) => o.userId === null && o.key === addressKey) > MAX_ANON_ROOMS_PER_ADDRESS;
+      if (tooMany) {
+        send({
+          t: 'error',
+          message:
+            uid !== null ?
+              'Sua conta já tem salas demais abertas. Feche uma delas e tente de novo.'
+            : 'Há muitas salas abertas nesta rede. Entre na sua conta ou use uma sala que já existe.',
+        });
+        abandon();
+        return;
       }
     }
     /**
@@ -3715,7 +3947,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       // the room only opens the strategy window if EVERY member supports it)
       caps: coerceCaps(msg.caps),
       // release channel: alpha rooms are segregated + never persisted (in-dev)
-      channel: typeof msg.channel === 'string' ? msg.channel : undefined,
+      channel: wireTag(msg.channel, 32),
     };
     if (user) {
       client.userId = user.userId;
@@ -3765,6 +3997,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       abandon();
       return;
     }
+    undoJoin = null; // seated: from here the socket's close is what gives the seat back
     room.add(client);
     conn = client.conn ?? 0; // remember which socket-generation owns our slot
     room.maybeStartRanked(); // no-op unless a staged ranked room is now fully present
@@ -3780,7 +4013,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
   /** attach this socket to a live room as a watcher (the `spectate` message, once any gate has passed) */
   const attachSpectator = (msg: Extract<ClientMsg, { t: 'spectate' }>): void => {
     if (room) return;
-    const r = rooms.get(msg.room.toLowerCase());
+    const r = rooms.get(wireRoomCode(msg.room) ?? '');
     if (!r) {
       send({ t: 'error', message: 'Essa partida não está mais ao vivo.' });
       return;
@@ -3856,14 +4089,21 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       }
       return;
     }
-    let msg;
-    try {
-      msg = decodeClientMsg(String(data));
-    } catch {
-      return; // ignore malformed frames
+    const msg = parseClientMsg(String(data));
+    if (!msg) return; // ignore malformed frames
+    // THE EXPENSIVE MESSAGES HAVE THEIR OWN, MUCH SMALLER BUDGETS (server/limits.ts): the rate
+    // above is sized for `input`, and a token check or a report is not an input
+    const costly = costlyKind(msg.t);
+    if (costly && !budgets.spend(costly, now)) {
+      if (costly === 'enter' && now - toldSlowDown > 5000) {
+        toldSlowDown = now;
+        send({ t: 'error', message: 'Muitas tentativas seguidas. Espere alguns segundos e tente de novo.' });
+      }
+      return;
     }
     // a person did something (timers send `ping` and `input` whether anyone is there or not)
     if (msg.t !== 'ping' && msg.t !== 'input') saidAt = now;
+    if (msg.t.startsWith('lan')) lanPeer = true;
     if (msg.t === 'lanHost') lanHosting = true;
     else if (msg.t === 'lanStopHosting') lanHosting = false;
     // never let a bad message take down the process (and every other room)
@@ -3879,8 +4119,19 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         return;
       }
       if (msg.t === 'join') {
-        if (room) return; // already in a room on this connection
-        void joinRoom(msg).catch((e) => console.error(`[server] join error from ${id}:`, e));
+        if (room || joining || rejoining) return; // already in a room, or on the way into one
+        joining = true;
+        void joinRoom(msg)
+          .catch((e) => {
+            console.error(`[server] join error from ${id}:`, e);
+            undoJoin?.();
+            // answered, or the lobby waits forever for a roster that is not coming
+            send({ t: 'error', message: 'Não deu para entrar na sala agora. Tente de novo em instantes.' });
+          })
+          .finally(() => {
+            joining = false;
+            undoJoin = null;
+          });
       } else if (msg.t === 'spectate') {
         if (room) return;
         /* A CLOSED SITE CLOSES WATCHING TOO. Asked only while a site lockdown is armed, so the
@@ -3899,7 +4150,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         attachSpectator(msg);
       } else if (msg.t === 'rejoin') {
         if (room || rejoining) return;
-        const r = rooms.get(msg.room.toLowerCase());
+        const r = rooms.get(wireRoomCode(msg.room) ?? '');
         // THE THIRD DOOR. A seat in a `'3d'` room can only have been taken by a client that
         // passed the gate on `join`, so this refuses almost nothing — but it refuses it with
         // the sentence that explains it, instead of a bare `rejoined: ok=false` that reads as
@@ -3953,7 +4204,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
          * Still no reply, for the original reason: answering nothing keeps it from being a
          * probe for which rooms and which seats exist.
          */
-        rooms.get(msg.room.toLowerCase())?.abandonSlot(msg.clientId, msg.seatToken);
+        rooms.get(wireRoomCode(msg.room) ?? '')?.abandonSlot(msg.clientId, msg.seatToken);
       } else if (msg.t === 'reportScore') {
         /**
          * A MISSCORE claim from this room. No target to resolve — see the protocol note —
@@ -4029,6 +4280,8 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         send({ t: 'reported', ok: true });
       } else if (msg.t === 'queue') {
         if (room) return; // already in a room/match
+        const mode = msg.mode;
+        if (!isQueueMode(mode)) return; // indexes the queues: anything else is not a queue
         /**
          * THE FOURTH DOOR, and the only one that refuses before a room exists.
          *
@@ -4173,10 +4426,10 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
             send,
             player: {
               ...queuedPlayer,
-              name: prof?.handle || u.handle || msg.player.name,
+              name: prof?.handle || u.handle || queuedPlayer.name,
             },
             userId: u.userId,
-            mode: msg.mode,
+            mode,
             // the client's home region (Fly's x-region for its connection) + measured
             // access latency; the matchmaker estimates cross-region ping from these to
             // pick a fair host. Prefer the client's own measurement; if it failed
@@ -4184,15 +4437,15 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
             // SERVER-OBSERVED source region from fly-replay-src before defaulting to
             // THIS instance's region (iad) — otherwise every unprobed player lands on
             // iad and every match hosts one-sided.
-            homeRegion: msg.homeRegion || edgeRegion || REGION,
-            accessMs: msg.accessMs ?? 0,
-            noWiden: msg.noWiden ?? false,
+            homeRegion: (legalRegion(msg.homeRegion) ? msg.homeRegion : '') || edgeRegion || REGION,
+            accessMs: coerceAccessMs(msg.accessMs),
+            noWiden: msg.noWiden === true,
             caps: coerceCaps(msg.caps),
             // segregate the queue by GAME (a CR queuer never pairs into a DECODE room)
             game: coerceGameId(msg.game),
-            channel: typeof msg.channel === 'string' ? msg.channel : undefined,
+            channel: wireTag(msg.channel, 32),
             // segregate the pool by build too (two builds never share a match)
-            build: typeof msg.build === 'string' ? msg.build : undefined,
+            build: wireTag(msg.build, 64),
             // "play a friend": only ever the VERIFIED token (see verifyParty) —
             // never the raw one off the wire
             party: party?.token,
@@ -4263,7 +4516,9 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
   ws.on('close', (code: number) => {
     closed = true; // an in-flight async join must stop and hand its room back
     idleWatch.delete(ws);
+    idleGuests.delete(ws);
     onlineCount--;
+    socketsByAddress.give(addressKey);
     if (spectating) {
       spectating = false;
       spectatorTotal = Math.max(0, spectatorTotal - 1);
@@ -4343,6 +4598,14 @@ console.log(
  */
 const roomWorkers = startRoomWorkers(simWorkerCount());
 if (roomWorkers > 0) console.log(`[server] ${roomWorkers} room worker thread(s): rooms step off the socket thread`);
+{
+  const rec = recommendedRooms(roomWorkers);
+  console.log(
+    `[server] room cap: ${MAX_ROOMS === 0 ? 'none' : MAX_ROOMS}${process.env.MAX_ROOMS ? ' (MAX_ROOMS)' : ' (default)'}; ` +
+      `estimate for this machine (${availableParallelism()} core(s), ${roomWorkers} worker(s)): ` +
+      `about ${rec.playing} 2v2 matches at once, recommended MAX_ROOMS=${rec.maxRooms} (docs/capacity.md)`,
+  );
+}
 
 Promise.all([initPhysics(), initPhysics3d()])
   .then(() => console.log('[server] Rapier physics ready (2D + BIOBUZZ 3D) - matches enabled'))
@@ -4518,8 +4781,19 @@ boostSweeper.unref();
 // 15s cadence ⇒ a dead socket is gone within ~30s instead of lingering for the OS
 // TCP timeout, so it can no longer pad a ranked bucket or hold a match slot.
 const WS_HEARTBEAT_MS = 15_000;
+/** what a socket may owe before it is dropped. Snapshots stop at 256 KB (room.ts), so only a peer
+ *  that has stopped reading altogether gets here. */
+const MAX_SOCKET_BACKLOG = 8 * 1024 * 1024;
 const pinger = setInterval(() => {
+  const now = Date.now();
+  for (const g of [...idleGuests.values()]) {
+    if (!g.busy() && now - g.saidAt() > IDLE_GUEST_MS) g.release();
+  }
   for (const ws of wss.clients) {
+    if (ws.bufferedAmount > MAX_SOCKET_BACKLOG) {
+      ws.terminate();
+      continue;
+    }
     if (socketAlive.get(ws) === false) {
       ws.terminate();
       continue;
@@ -4533,3 +4807,22 @@ const pinger = setInterval(() => {
   }
 }, WS_HEARTBEAT_MS);
 pinger.unref();
+
+/**
+ * A CLEAN STOP. Docker sends SIGTERM and kills ten seconds later, and node as PID 1 ignores the
+ * signal unless something listens, so every deploy sat out the full ten seconds and then cut
+ * every socket and any score still being written. Now: stop accepting, close each socket with 1012
+ * (service restart, which every client build answers by reconnecting), give the writes in flight a
+ * moment, leave. A match in progress is still lost; announce the restart first (docs/deploy.md).
+ */
+let stopping = false;
+const shutdown = (signal: string): void => {
+  if (stopping) return;
+  stopping = true;
+  console.log(`[server] ${signal}: closing ${wss.clients.size} socket(s)`);
+  httpServer.close();
+  for (const ws of wss.clients) ws.close(1012, 'restart');
+  setTimeout(() => process.exit(0), dbEnabled ? 4000 : 250);
+};
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

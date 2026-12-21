@@ -31,6 +31,7 @@ import {
   type ClientData,
   type Ev,
   type Op,
+  type OtcAnswer,
   type RoomFacts,
 } from './roomThreads';
 
@@ -149,6 +150,7 @@ function pushFacts(rid: number): void {
     holds: r.holdsCapacity(),
     abandonable: r.isAbandonable(),
     spectators: r.spectatorCount(),
+    otc: r.otc ? r.otcState() : null,
   };
   const s = JSON.stringify(f);
   if (s === e.last) return;
@@ -282,6 +284,14 @@ function handle(op: Op): void {
     case 'group':
       r.group = op.group;
       break;
+    case 'otc':
+      r.otc = op.policy;
+      break;
+    case 'otcCmd': {
+      const answer: OtcAnswer = { refusal: op.cmd === 'start' ? r.otcStart() : r.otcReset() };
+      reply(op.call, answer);
+      break;
+    }
     case 'add': {
       e.ack = op.seq;
       const c = makeClient(op.rid, op.sock, op.client);

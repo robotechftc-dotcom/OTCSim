@@ -15,10 +15,14 @@ The old P2P lockstep/mesh/TURN/Supabase-lobby is DELETED. Full roadmap: `docs/ne
 
 - **`server/`** (Node + `ws`, run via `tsx`) imports the SHARED sim (no fork) and runs a
   fixed-`SIM_DT` authoritative loop per room: ingest each client's latest `RobotCommand` by
-  robot id, `step(world, SIM_DT, inputs)`, broadcast a **delta snapshot every 2 ticks
-  (30 Hz)**. `server/room.ts` = lobby + match + host lifecycle + deterministic drop.
-  `SNAPSHOT_INTERVAL` was dropped from 60 Hz after profiling (the lag was NETWORK, not CPU;
-  halving snapshot bandwidth + `setNoDelay(true)` to kill Nagle was the fix).
+  robot id, `step(world, SIM_DT, inputs)`, broadcast a **delta snapshot every tick (60 Hz,
+  `SNAPSHOT_INTERVAL` = 1)**. `server/room.ts` = lobby + match + host lifecycle + deterministic drop.
+  ⚠️ `SNAPSHOT_INTERVAL` was 2 (30 Hz) before 2026-12-21: it was dropped from 60 Hz after
+  profiling (the lag was NETWORK, not CPU; halving snapshot bandwidth + `setNoDelay(true)` to
+  kill Nagle was the fix). The owner asked for the 30 fps cap to be removed on 2026-12-21, which
+  doubles snapshot egress and changes the 60 Hz lag picture — re-measure snapshot gap and
+  `npm run costprobe` before judging it. `SNAP_HISTORY_FRAMES` is 256 to cover the same
+  `ACK_STALE_TICKS` (240) window at 60 Hz.
 - ⚠️ **ROOMS CAN RUN ON WORKER THREADS (`SIM_WORKERS`, 2026-09-27).** One Node process is one JS
   thread, so every room on a machine used to share one core. `server/roomHost.ts` (socket
   thread), `server/roomWorker.ts` (a worker) and `server/roomThreads.ts` (the messages between
@@ -43,6 +47,11 @@ The old P2P lockstep/mesh/TURN/Supabase-lobby is DELETED. Full roadmap: `docs/ne
     clone, so `send`/`sendRaw`/`backlog` are its only functions and the worker rebuilds them
     around the SOCKET KEY (`registerSocket`). A worker room's `conn` in `index.ts` is that key
     (spectators get one too, from `addSpectator`); the worker maps it to the room's own stamp.
+  - **TOURNAMENT ROOMS (OTC)** cross too: `RemoteRoom.otc` posts the schedule's sides before the
+    first `add` (and again on a revive), `RoomFacts.otc` mirrors what the referee sees, and
+    `otcStart`/`otcReset` are awaited calls. ⚠️ Their answer is WRAPPED (`OtcAnswer`): the room's
+    "done" is `null`, which is also what a dead worker's call resolves to. Checked by
+    `npm run test:otcworkers`, on both kinds of server.
   - `Client.backlog` crosses as a report, in 16 KB steps, re-read every 50 ms while non-zero —
     a room skipping a backed-up socket writes nothing to it, so nothing else would report it
     drained.

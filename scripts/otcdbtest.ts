@@ -57,6 +57,17 @@ async function main(): Promise<void> {
     }
   };
 
+  /** a tournament as Robotech reads it, through the HTTP handler */
+  const getAdmin = async (path: string): Promise<any> => {
+    let out: any = null;
+    otc.setOtcCallerForTest(() => as('robotech'));
+    await otc.handleOtcApi({ method: 'GET', headers: {} } as unknown as IncomingMessage, new URL(`http://x${path}`), (_c, b) => (out = b), async () => '');
+    otc.setOtcCallerForTest(null);
+    return out;
+  };
+  const getDoc = (tid: string): Promise<any> => getAdmin(`/api/otc/${tid}`);
+  const getAdminNacional = (season: string): Promise<any> => getAdmin(`/api/otc/nacional/${season}`);
+
   // ---- creation is Robotech's ----
   check('create: an operator cannot create', (await err('op', { op: 'create', name: 'X' })).includes('permissão'));
   const v0 = (await ok('robotech', { op: 'create', name: 'Regional Sergipe', type: 'regional-oficial', season: '2026-27', operators: ['@op'] })) as OtcView;
@@ -369,6 +380,153 @@ async function main(): Promise<void> {
     check('announce: the history names the tournament', sent.announcements[0]?.tournamentName === 'Regional Sergipe');
     check('announce: Robotech sees it too', (await getAs('robotech', '/api/otc/painel')).body.announcements.length === 1);
     check('announce: another operator does not', (await getAs('ref', '/api/otc/painel')).code === 403);
+  }
+
+  // ---- what the public page gives away, the trail, and the locked bracket ----
+  {
+    const getAs = async (who: string | null, path: string): Promise<{ code: number; body: any }> => {
+      let code = 0;
+      let body: any = null;
+      otc.setOtcCallerForTest(() => (who ? as(who) : null));
+      await otc.handleOtcApi(req(), new URL(`http://x${path}`), (c, b) => ((code = c), (body = b)), async () => '');
+      otc.setOtcCallerForTest(null);
+      return { code, body };
+    };
+    const post = async (who: string, body: Record<string, unknown>): Promise<{ code: number; body: any }> => {
+      let code = 0;
+      let out: any = null;
+      otc.setOtcCallerForTest(() => as(who));
+      await otc.handleOtcApi({ method: 'POST', headers: {} } as unknown as IncomingMessage, new URL('http://x/api/otc/act'), (c, b) => ((code = c), (out = b)), async () => JSON.stringify(body));
+      otc.setOtcCallerForTest(null);
+      return { code, body: out };
+    };
+    const seenBy = (await getAs(null, `/api/otc/${id}`)).body.tournament;
+    check('view: public sees who operates and referees by name, never by account id',
+      seenBy.operators[0].name === '@op' && [...seenBy.operators, ...seenBy.referees].every((p: any) => p.userId === ''), [seenBy.operators, seenBy.referees]);
+    check('view: the operator still gets the ids', (await getAs('op', `/api/otc/${id}`)).body.tournament.referees[0].userId === 'ref');
+
+    // authorization is per tournament: `ref` runs nothing in the friendly
+    for (const op of ['setRegistration', 'approve', 'reject', 'removeTeam', 'generate', 'options', 'setReferees', 'selStart', 'selUndo', 'selAbsent', 'start', 'confirm', 'replay']) {
+      check(`authz: ${op} on another tournament is refused`, (await err('ref', { op, id: friendly.tournament.id, match: 'Q1' })).includes('permissão'));
+    }
+    check('authz: a referee is not an operator', (await err('ref', { op: 'setReferees', id, usernames: '' })).includes('permissão'));
+
+    // the trail
+    const hist = await getAs('op', `/api/otc/${id}/historico`);
+    const rowsOf = (op: string) => hist.body.rows.filter((r: any) => r.op === op);
+    check('audit: the operator reads the trail, a referee and the public do not',
+      hist.code === 200 && (await getAs('ref', `/api/otc/${id}/historico`)).code === 403 && (await getAs(null, `/api/otc/${id}/historico`)).code === 403);
+    check('audit: approvals name who and whom', rowsOf('approve').length === 8 && rowsOf('approve').every((r: any) => r.actor === '@op' && r.role === 'operadora' && r.detail.after.status === 'approved'), rowsOf('approve')[0]);
+    check('audit: the room result and the referee are separate rows', rowsOf('roomResult')[0]?.role === 'sala' && rowsOf('confirm').some((r: any) => r.role === 'arbitro' && r.actor === '@ref'));
+    check('audit: a replay keeps the score it threw away', rowsOf('replay')[0]?.detail.before.red.score === 80 && rowsOf('replay')[0]?.detail.after.status === 'scheduled', rowsOf('replay')[0]);
+    const before = (await db.query<{ n: number }>('select count(*)::int as n from otc_audit')).rows[0].n;
+    await err('ref', { op: 'confirm', id, match: 'Q1', red: { score: -5 } });
+    await err('stranger', { op: 'confirm', id, match: 'Q1' });
+    check('audit: a refused operation leaves no row', (await db.query<{ n: number }>('select count(*)::int as n from otc_audit')).rows[0].n === before);
+
+    // the selection froze the ranking
+    check('locked: no qualification replay once the selection started', (await err('ref', { op: 'replay', id, match: q1.id })).includes('já começou'));
+
+    // the door a suspended account meets, and it is per account
+    await db.query("update profiles set suspended_until = now() + interval '1 day' where user_id = 'ref'");
+    check('suspended: refused', (await post('ref', { op: 'confirm', id, match: q1.id })).code === 403);
+    await db.query("update profiles set suspended_until = null where user_id = 'ref'");
+    check('suspended: lifted', (await post('ref', { op: 'confirm', id, match: q1.id })).code === 200);
+    let last = 0;
+    for (let i = 0; i < 121; i++) last = (await post('stranger', { op: 'here', id })).code;
+    check('rate: one account is held to a pace, others are not', last === 429 && (await post('team0', { op: 'here', id })).code === 200, last);
+
+    // an inbox and a public result never carry the token's name (it can be an e-mail)
+    await otc.otcActForTest({ userId: 'op', name: 'op@example.com', admin: false }, { op: 'announce', tournamentId: id, message: 'Sem e-mail' });
+    const data = await db.query<{ data: any }>("select data from player_notices where message = 'Sem e-mail' limit 1");
+    check('announce: signed with the profile name', data.rows[0].data.from === 'op', data.rows[0]);
+    let refusal = '';
+    for (let i = 0; i < 25 && !refusal; i++) refusal = await err('op', { op: 'announce', tournamentId: id, message: `n${i}` });
+    check('announce: an operator is held to a number per hour', refusal.includes('última hora'), refusal);
+  }
+
+  // ---- a playoff correction may not rewrite a bracket already played; own-match rulings ----
+  {
+    const season = '2030-31';
+    const b = (await ok('robotech', { op: 'create', name: 'Chave de 4', type: 'regional-oficial', season, operators: ['op'] })) as OtcView;
+    const bid = b.tournament.id;
+    await ok('op', { op: 'setRegistration', id: bid, open: true });
+    for (let i = 0; i < 12; i++) {
+      await db.query('insert into profiles (user_id, handle, username) values ($1, $2, $3)', [`b${i}`, `Piloto ${i}`, `b${i}`]);
+      await ok(`b${i}`, { op: 'setTeam', number: 7000 + i, name: `B ${i}` });
+      await ok(`b${i}`, { op: 'register', id: bid });
+      await ok('op', { op: 'approve', id: bid, userId: `b${i}` });
+    }
+    await ok('op', { op: 'setReferees', id: bid, usernames: '@b0 @ref' });
+    let w = (await ok('op', { op: 'generate', id: bid })) as OtcView;
+    const own = w.tournament.matches.find((m) => [...m.red, ...m.blue].includes(7000))!;
+    const notOwn = w.tournament.matches.find((m) => ![...m.red, ...m.blue].includes(7000))!;
+    const score = { red: { score: 50 }, blue: { score: 10 } };
+    check('referee: not their own match in an official tournament', (await err('b0', { op: 'confirm', id: bid, match: own.id, ...score })).includes('própria equipe'));
+    check('referee: any other match is fine', !!(await ok('b0', { op: 'confirm', id: bid, match: notOwn.id, ...score })));
+    // one room result, so the document holds the pilots' names
+    const c1 = own.code.toLowerCase();
+    await otc.otcOnMatchEnd(c1, {
+      game: 'biobuzz', config: { kind: 'versus', game: 'biobuzz' }, ranked: false, replay: {},
+      result: { score: { red: 50, blue: 10 }, foulPoints: { red: 0, blue: 0 }, hash: 0, ticks: 0 },
+      participants: [...own.red, ...own.blue].map((n) => ({ userId: `b${n - 7000}`, handle: `Piloto ${n - 7000}`, alliance: own.red.includes(n) ? 'red' : 'blue' })),
+    } as unknown as MatchOutcome);
+    for (const m of w.tournament.matches) w = (await ok('op', { op: 'confirm', id: bid, match: m.id, ...score })) as OtcView;
+    w = (await ok('op', { op: 'selStart', id: bid })) as OtcView;
+    while (w.tournament.status === 'selection') {
+      await ok('op', { op: 'selInvite', id: bid, team: invitable(w.tournament.selection!)[0] });
+      w = (await ok('op', { op: 'selRespond', id: bid, accept: true })) as OtcView;
+    }
+    check('bracket: 4 alliances', w.tournament.playoffAlliances === 4);
+    const flip = { red: { score: 10 }, blue: { score: 50 } };
+    await ok('ref', { op: 'confirm', id: bid, match: 'M1', ...score });
+    w = (await ok('ref', { op: 'confirm', id: bid, match: 'M2', ...score })) as OtcView;
+    check('bracket: a flip is allowed while nothing after it was played', !!(await ok('ref', { op: 'confirm', id: bid, match: 'M1', ...flip })));
+    w = (await ok('ref', { op: 'confirm', id: bid, match: 'M1', ...score })) as OtcView;
+    await ok('ref', { op: 'confirm', id: bid, match: 'M4', ...score });
+    check('bracket: a flip under a played match is refused', (await err('ref', { op: 'confirm', id: bid, match: 'M1', ...flip })).includes('partidas seguintes'));
+    check('bracket: a correction that keeps the winner is fine', !!(await ok('ref', { op: 'confirm', id: bid, match: 'M1', red: { score: 60 }, blue: { score: 10 } })));
+    for (let i = 0; i < 8 && w.tournament.status !== 'done'; i++) {
+      w = (await getDoc(bid)) as OtcView;
+      for (const m of w.tournament.matches.filter((x) => x.status === 'scheduled')) w = (await ok('ref', { op: 'confirm', id: bid, match: m.id, ...score })) as OtcView;
+    }
+    check('bracket: it ends', w.tournament.status === 'done', w.tournament.status);
+
+    // ---- account deletion takes the person out and leaves the official result ----
+    const repo = await import('../server/db/repo');
+    w = (await getDoc(bid)) as OtcView; // as Robotech: a referee's view has no account ids
+    const champ = w.tournament.final!.standings[0];
+    const uid = champ.userId;
+    const ex = (await repo.exportAccount(uid))!;
+    const mineT = ex.otc.tournaments.find((t) => t.id === bid) as any;
+    check('export: the tournament entry, its place, and nobody else', mineT?.team.number === champ.number && mineT.finalRank === 1 && !JSON.stringify(ex.otc).match(/"b\d+"/), ex.otc);
+    const setup = (await ok('robotech', { op: 'create', name: 'Aberto', season, operators: ['op'] })) as OtcView;
+    await ok('op', { op: 'setRegistration', id: setup.tournament.id, open: true });
+    await ok(uid, { op: 'register', id: setup.tournament.id });
+    await ok('op', { op: 'setReferees', id: setup.tournament.id, usernames: `@${uid}` });
+    const strip = (t: any) => t.matches.map((m: any) => [m.id, m.red, m.blue, m.result?.red.score, m.result?.blue.score]);
+    await repo.deleteAccount(uid);
+    // a second one, so two erased accounts are told apart
+    const uid2 = w.tournament.final!.standings[1].userId;
+    await repo.deleteAccount(uid2);
+    const raw = (await db.query<{ doc: any }>('select doc from otc_tournaments where id = $1', [bid])).rows[0].doc;
+    const nick = `Piloto ${uid.slice(1)}`;
+    const text = JSON.stringify(raw);
+    check('delete account: no id or pilot name left in the finished tournament', !text.includes(`"${uid}"`) && !text.includes(`"${nick}"`));
+    check('delete account: matches, scores and standings are untouched',
+      JSON.stringify(strip(raw)) === JSON.stringify(strip(w.tournament)) &&
+        raw.final.standings.map((s: any) => s.number).join() === w.tournament.final!.standings.map((s) => s.number).join());
+    check('delete account: the team reads as its number', raw.final.standings[0].name === `Equipe ${champ.number}`);
+    check('delete account: two erased accounts stay distinct', raw.final.standings[0].userId !== raw.final.standings[1].userId);
+    const s2 = (await db.query<{ doc: any }>('select doc from otc_tournaments where id = $1', [setup.tournament.id])).rows[0].doc;
+    check('delete account: an entry in an open tournament leaves', s2.registrations.length === 0 && s2.referees.length === 0);
+    const leftA = await db.query<{ n: number }>(`select count(*)::int as n from otc_audit where actor_id = $1 or target = $1 or strpos(detail::text, '"' || $1 || '"') > 0`, [uid]);
+    check('delete account: the trail keeps the rows without the id', leftA.rows[0].n === 0);
+    check('delete account: the Nacional still counts both places', ((await getAdminNacional(season)).qualifiers ?? []).length === 2);
+    // a referee who leaves takes their name off the results they confirmed
+    await repo.deleteAccount('ref');
+    const raw2 = (await db.query<{ doc: any }>('select doc from otc_tournaments where id = $1', [bid])).rows[0].doc;
+    check('delete account: confirmations stay, unsigned', raw2.matches.some((m: any) => m.result.confirmedBy === 'Conta apagada') && !raw2.matches.some((m: any) => m.result.confirmedBy === 'ref'));
   }
 
   // ---- deleting ----

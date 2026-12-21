@@ -357,7 +357,7 @@ registro financeiro.
 Usamos poucos provedores de infraestrutura, cada um agindo em nosso nome:
 
 - **Neon**: banco de dados e autenticação.
-- **Fly.io**: os servidores de jogo multijogador, que é também onde a medição de uso acima é
+- **EletricHost**: o servidor de jogo multijogador, que é também onde a medição de uso acima é
   contada. É nosso próprio software nos nossos próprios servidores; nenhuma empresa de
   estatísticas recebe esses dados.
 - **Vercel**: hospedagem do site.
@@ -408,10 +408,18 @@ pedido — a essa altura não sobra nada que se refira a você.
 - **Escolhas de anúncios**: veja a seção Anúncios acima.
 - **Jogar anonimamente**: não entre numa conta.
 
-Duas coisas sobrevivem de propósito à exclusão da conta, e é mais justo dizer isso do que
-prometer o contrário: as partidas que você jogou continuam no histórico dos outros jogadores
-(sem o seu nome), porque também são o registro das partidas deles; e os registros de
-pagamento são mantidos, sem o seu e-mail, porque são registros financeiros.
+Algumas coisas sobrevivem à exclusão da conta, e é mais justo dizer isso do que prometer o
+contrário:
+
+- as partidas que você jogou continuam no histórico dos outros jogadores (sem o seu nome),
+  porque também são o registro das partidas deles;
+- os registros de pagamento são mantidos, sem o seu e-mail, porque são registros financeiros;
+- seu **login** (e-mail e senha) fica com o provedor de autenticação, e o botão não o apaga:
+  mande um e-mail para que ele também seja apagado;
+- se a conta tinha uma suspensão ou punição, ela fica guardada com o ID da conta, para que
+  excluir e entrar de novo não a apague;
+- os resultados de **torneios** já disputados continuam no registro do torneio, com o número da
+  equipe e sem o nome, porque também são o resultado das outras equipes.
 
 Você tem direito de acesso, correção, exclusão e portabilidade dos seus dados, inclusive
 pela Lei Geral de Proteção de Dados (LGPD). O botão de excluir cobre a exclusão e o de

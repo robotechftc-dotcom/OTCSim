@@ -2,9 +2,13 @@
  * STAFF IDS, parsed from the environment once. Split out of `index.ts` so the site gate
  * (`siteState.ts`) and the HTTP API can ask "is this an admin" without importing the server.
  */
+import { LAN_MODE } from './lanMode';
+
 // accounts allowed to use the admin API (their auth-JWT `sub`/userId). Set as a
 // Fly secret: ADMIN_USER_IDS="uuid1,uuid2". Empty => admin API is locked to nobody.
-export const ADMIN_LIST = (process.env.ADMIN_USER_IDS ?? '')
+// A LAN server has no admins. Read here because this module loads BEFORE `enforceLanPolicy`
+// scrubs the variables.
+export const ADMIN_LIST = (LAN_MODE ? '' : (process.env.ADMIN_USER_IDS ?? ''))
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -21,4 +25,4 @@ export const ADMIN_IDS = new Set(ADMIN_LIST);
  *
  * Owner implies admin: the gate above is `ADMIN_IDS`, and the owner is in it.
  */
-export const OWNER_ID = (process.env.OWNER_USER_ID ?? '').trim() || ADMIN_LIST[0] || null;
+export const OWNER_ID = (LAN_MODE ? '' : (process.env.OWNER_USER_ID ?? '')).trim() || ADMIN_LIST[0] || null;

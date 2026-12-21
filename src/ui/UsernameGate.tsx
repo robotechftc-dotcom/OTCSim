@@ -1,16 +1,18 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { authClient } from '../lib/authClient';
 import { gameServerConfigured } from '../net/env';
-import { fetchProfile, updateUsername } from '../net/api';
+import { fetchProfile, updateUsername, USERNAME_RE } from '../net/api';
 import { UsernameInput, useUsernameCheck, usernameHintClass } from './UsernameField';
 import { trackEvent } from '../analytics';
 import { GateDialog } from './TermsGate';
 
-/** derive a reasonable default username from an auth name / email local-part */
-function suggest(seed: string | undefined): string {
-  if (!seed) return '';
-  return seed.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20);
-}
+/**
+ * The name to start the field with: ONLY a username this person already chose on our sign-up
+ * form (its claim can fail to land, and this gate is the fallback). Never one derived from the
+ * provider's full name or the e-mail address: the username is public and permanent, many
+ * players are minors, and a filled-in field gets accepted without a thought.
+ */
+const suggest = (name: string | undefined): string => (name && USERNAME_RE.test(name) ? name : '');
 
 /**
  * Blocking username gate. A signed-in account that has no unique username yet
@@ -47,7 +49,7 @@ export function UsernameGate({ suspended = false, children }: { suspended?: bool
       .then((p) => {
         if (!alive) return;
         setNeeds(!p.username);
-        if (!p.username) setValue((v) => v || suggest(user.name ?? user.email));
+        if (!p.username) setValue((v) => v || suggest(user.name));
       })
       .catch(() => {
         if (alive) setNeeds(false); // can't confirm ⇒ don't trap the user
@@ -91,10 +93,10 @@ export function UsernameGate({ suspended = false, children }: { suspended?: bool
         setNeeds(false);
       })
       .catch((e2: unknown) => {
-        // Only the server's own username verdicts ("That username is taken.") are written for a
+        // Only the server's own username verdicts ("Esse nome de usuário já está em uso.") are written for a
         // person; anything else (a dropped connection, no server) gets the app's sentence.
         const msg = e2 instanceof Error ? e2.message : String(e2);
-        const verdict = /^That username/.test(msg);
+        const verdict = /^Esse nome de usuário/.test(msg);
         if (!verdict) console.warn('[username] save failed:', msg);
         setErr(verdict ? msg : 'Não foi possível salvar esse nome de usuário. Confira sua conexão e tente de novo.');
         setBusy(false);
@@ -107,7 +109,7 @@ export function UsernameGate({ suspended = false, children }: { suspended?: bool
         <h2 className="ds-dialog-title" id="ds-uname-gate-title">Escolha seu nome de usuário</h2>
       </div>
       <p className="ds-hint">
-        Este é o endereço do seu perfil, /profile/{value || 'username'}, e o nome pelo qual os outros jogadores encontram você. Sugerimos um a partir do seu login; mude se quiser.
+        Este é o endereço do seu perfil, /profile/{value || 'username'}, e o nome pelo qual os outros jogadores encontram você. Todo mundo pode ver: use o nome da equipe ou um apelido, não seu nome completo.
       </p>
       <form className="ds-form" onSubmit={submit}>
         <label>

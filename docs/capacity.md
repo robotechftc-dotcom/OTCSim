@@ -29,6 +29,65 @@ re-measure on Linux before sizing a fleet on them. Satellites that carry load ar
 `performance-1x` (`SATELLITE_SIZES` in `scripts/fly-deploy.sh`): upsizing one now adds rooms,
 and its `MAX_ROOMS` has to rise with it.
 
+## 60 Hz SNAPSHOTS, ONE VPS, 1,000 PEOPLE (2026-12-22)
+
+`SNAPSHOT_INTERVAL` went from 2 to 1 on 2026-12-21, so every figure below this section that depends
+on frames sent (egress, socket thread) was taken at HALF today's rate. Re-measured with
+`npm run costprobe` on the Windows dev box; the VPS's cores, RAM and link are not documented anywhere,
+and a VPS vCPU is usually slower than a laptop core, so treat these as the optimistic side.
+
+| room | simulation | wire per client | wire per room |
+|---|---|---|---|
+| BIOBUZZ 3D 2v2 | 0.110 core | 36.1 KiB/s | 1.2 Mbit/s |
+| BIOBUZZ 3D solo | 0.067 core | 11.8 KiB/s | 0.10 Mbit/s |
+| DECODE 2v2 | 0.110 core | 52.3 KiB/s | 1.7 Mbit/s |
+| Chain Reaction 2v2 | 0.151 core | 152.6 KiB/s | 5.0 Mbit/s |
+
+Wire is a zlib model; add ~15% for frame, TLS and TCP headers. Socket work is NOT in the table: 0.3% of
+a core per client was measured at 30 Hz, and 0.6% at 60 Hz is an assumption (twice the sends).
+
+**What one process plays at once** (65% load, BIOBUZZ 3D 2v2):
+
+| `SIM_WORKERS` | matches | drivers | `MAX_ROOMS` to set |
+|---|---|---|---|
+| `0` (the VPS today) | ~4 | ~16 | 8 |
+| `1` (2 vCPU) | ~5 | ~20 | 10 |
+| `3` (4 vCPU) | ~17 | ~68 | 34 |
+| `5` or more (6+ vCPU) | ~27, the socket thread's limit | ~108 | 54 |
+
+With `SIM_WORKERS=0` extra vCPUs add nothing. Tournament rooms run on workers like any other room
+since 2026-12-22 (`npm run test:otcworkers`).
+
+**Three different "1,000 people":**
+
+- *1,000 registered*, 5-10% playing at a time: 50-100 drivers, 13-25 matches, 2-3.5 busy cores,
+  17-34 Mbit/s. Fits one 6-vCPU machine with workers, NOT `SIM_WORKERS=0`.
+- *1,000 with the site open*: the pages come from Vercel; this server sees ~125 presence polls a second
+  from a shared cache. Cheap in CPU. The database pool is the thing to watch: `DB_POOL_MAX` is
+  10 by default now (it was 5); 15 is reasonable for one process.
+- *1,000 driving at once*: 250 matches, ~28 cores of simulation plus ~6 of socket work (~50 vCPU with
+  margin), ~340 Mbit/s out, about ten processes. No single VPS does this, and the server cannot be
+  split over machines in one region yet (rooms live in one process).
+
+Every match also stores a replay, up to ~0.9 MiB for a 2v2.
+
+### Setting `MAX_ROOMS`
+
+Unset, a server with a database and no region (the VPS) stops at 300 rooms. That is an abuse backstop
+and protects nobody's frame rate. The boot log prints the cap in force and a recommendation for the
+machine (`[server] room cap: …`). It is twice the number of matches because waiting lobbies count too.
+
+It is an environment variable of the CONTAINER. `scripts/vps-deploy.sh` copies the variables of the
+running container into the new one, so it has to be added once by recreating the container with
+`-e MAX_ROOMS=<n>` (or in the compose file); every later deploy keeps it. At the cap a new room is
+refused with "O servidor está cheio agora. Espere uma partida terminar…"; joining an existing room, a
+ranked match already staged and a tournament's own rooms still work.
+
+Other limits, all optional, `0` = off: `MAX_SOCKETS` (4000), `MAX_SOCKETS_PER_IP` (400, because a school
+is one address), `MAX_SPECTATORS_PER_ROOM` (24), `MAX_SPECTATORS` (192).
+
+---
+
 **Read the next section before quoting any number from this file.** Half of what a capacity model
 normally reports is not measurable on the machine these runs came from, and the half that is
 measurable is the half that matters.

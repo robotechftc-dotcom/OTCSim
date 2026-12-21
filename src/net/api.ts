@@ -1411,7 +1411,7 @@ export async function adminSetReportStatus(
   if (messages.reporters?.trim()) q.set('reporterMessage', messages.reporters.trim());
   if (messages.player?.trim()) q.set('playerMessage', messages.player.trim());
   try {
-    const res = await fetchAuthed(token, `${base}/api/admin/reports?${q.toString()}`, { method: 'POST' });
+    const res = await fetchAuthed(token, `${base}/api/admin/reports`, { method: 'POST', body: q });
     if (!res.ok) return null;
     const body = (await res.json().catch(() => ({}))) as { notified?: number };
     return { notified: typeof body.notified === 'number' ? body.notified : null };
@@ -1479,9 +1479,7 @@ export async function adminResolveScoreReport(
   const q = new URLSearchParams({ id, verdict, smite: String(Math.max(0, Math.round(smite))) });
   if (message?.trim()) q.set('message', message.trim());
   try {
-    const res = await fetchAuthed(token, `${base}/api/admin/score-reports?${q.toString()}`, {
-      method: 'POST',
-      });
+    const res = await fetchAuthed(token, `${base}/api/admin/score-reports`, { method: 'POST', body: q });
     return res.ok;
   } catch {
     return false;
@@ -1578,9 +1576,7 @@ export async function adminCorrectMatchScore(
   if (note) q.set('note', note);
   if (refund) q.set('refund', '1');
   try {
-    const res = await fetchAuthed(token, `${base}/api/admin/match?${q.toString()}`, {
-      method: 'POST',
-      });
+    const res = await fetchAuthed(token, `${base}/api/admin/match`, { method: 'POST', body: q });
     if (!res.ok) return null;
     return (await res.json()) as {
       redBefore: number; blueBefore: number; redAfter: number; blueAfter: number;
@@ -1639,9 +1635,7 @@ export async function adminEditStanding(
   else if (typeof opts.lock === 'number') q.set('lock', String(Math.max(0, Math.round(opts.lock))));
   if (opts.note) q.set('note', opts.note);
   try {
-    const res = await fetchAuthed(token, `${base}/api/admin/standing?${q.toString()}`, {
-      method: 'POST',
-      });
+    const res = await fetchAuthed(token, `${base}/api/admin/standing`, { method: 'POST', body: q });
     if (!res.ok) return null;
     return (await res.json()) as { scoreBefore: number; scoreAfter: number; pardoned: number };
   } catch {
@@ -1744,9 +1738,7 @@ export async function adminDeleteRecord(id: string): Promise<boolean> {
   const base = gameServerHttpUrl();
   const token = await getAuthToken();
   if (!base || !token) return false;
-  const res = await fetchAuthed(token, base + '/api/admin/record/delete?id=' + encodeURIComponent(id), {
-    method: 'POST',
-    });
+  const res = await fetchAuthed(token, base + '/api/admin/record/delete', { method: 'POST', body: new URLSearchParams({ id }) });
   return res.ok;
 }
 
@@ -1755,9 +1747,7 @@ export async function adminClearUserRecords(userId: string): Promise<number | nu
   const base = gameServerHttpUrl();
   const token = await getAuthToken();
   if (!base || !token) return null;
-  const res = await fetchAuthed(token, base + '/api/admin/user/records/clear?userId=' + encodeURIComponent(userId), {
-    method: 'POST',
-    });
+  const res = await fetchAuthed(token, base + '/api/admin/user/records/clear', { method: 'POST', body: new URLSearchParams({ userId }) });
   if (!res.ok) return null;
   const data = (await res.json().catch(() => ({}))) as { removed?: number };
   return data.removed ?? 0;
@@ -1777,10 +1767,22 @@ export interface AdminUserRow {
   /** a Ko-fi payer address is linked, so this account renews automatically */
   autoRenews?: boolean;
   role?: StaffRole | null;
+  /** the account's team number (1..99999); absent from an older server, null when the
+   *  account has none. Show it through `formatTeamNumber`. */
+  teamNumber?: number | null;
+}
+
+/** the orders the admin user list can be read in — mirrors `ADMIN_USER_SORTS` in repo.ts */
+export type AdminUserSort = 'name' | 'team_asc' | 'team_desc';
+
+/** a team number as the 5 digits it is shown as ("00042"); null/absent/invalid ⇒ null */
+export function formatTeamNumber(n: number | null | undefined): string | null {
+  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? String(n).padStart(5, '0') : null;
 }
 
 /**
- * Search profiles by handle (substring), exact userId, or exact username.
+ * Search profiles by handle (substring), exact userId, or exact username. An EMPTY query
+ * lists every account (a server older than that answers an empty list).
  *
  * PAGED. `more` says there is at least one row past this page, which the server answers by
  * fetching one extra rather than by counting — a count over a `ilike '%…%'` is the same scan
@@ -1788,14 +1790,15 @@ export interface AdminUserRow {
  */
 export async function adminSearchUsers(
   query: string,
-  opts: { limit?: number; offset?: number } = {},
+  opts: { limit?: number; offset?: number; sort?: AdminUserSort } = {},
 ): Promise<{ users: AdminUserRow[]; more: boolean }> {
   const base = gameServerHttpUrl();
   const token = await getAuthToken();
-  if (!base || !token || !query.trim()) return { users: [], more: false };
+  if (!base || !token) return { users: [], more: false };
   const q = new URLSearchParams({ q: query.trim() });
   if (opts.limit) q.set('limit', String(opts.limit));
   if (opts.offset) q.set('offset', String(opts.offset));
+  if (opts.sort) q.set('sort', opts.sort);
   const res = await fetchAuthed(token, base + '/api/admin/users?' + q.toString(), {
     });
   if (!res.ok) return { users: [], more: false };
@@ -1808,11 +1811,18 @@ async function adminPost<T>(path: string, params: Record<string, string>): Promi
   const base = gameServerHttpUrl();
   const token = await getAuthToken();
   if (!base || !token) return null;
-  const res = await fetchAuthed(token, base + path + '?' + new URLSearchParams(params).toString(), {
-    method: 'POST',
-    });
+  // a FORM BODY, not the query: names, reasons and account ids stay out of the proxy's logs
+  const res = await fetchAuthed(token, base + path, { method: 'POST', body: new URLSearchParams(params) });
   if (!res.ok) return null;
   return (await res.json().catch(() => null)) as T | null;
+}
+
+/** which console list a CSV holds — the whitelist is `ADMIN_EXPORTS` in server/adminGate.ts */
+export type AdminExportList = 'accounts' | 'sessions' | 'reports' | 'audit' | 'user-matches';
+
+/** record in the audit log that a list with personal data was saved to a file */
+export function adminLogExport(list: AdminExportList, rows: number): void {
+  void adminPost('/api/admin/export', { list, rows: String(rows) }).catch(() => null);
 }
 
 /** comp a supporter membership (contributor, botched payment, goodwill) */
@@ -1863,9 +1873,7 @@ export async function adminRenameUser(userId: string, handle: string): Promise<s
   const token = await getAuthToken();
   if (!base || !token) return null;
   const q = new URLSearchParams({ userId, handle: handle.trim() });
-  const res = await fetchAuthed(token, base + '/api/admin/user/rename?' + q.toString(), {
-    method: 'POST',
-    });
+  const res = await fetchAuthed(token, base + '/api/admin/user/rename', { method: 'POST', body: q });
   if (!res.ok) return null;
   const data = (await res.json().catch(() => ({}))) as { handle?: string };
   return data.handle ?? null;

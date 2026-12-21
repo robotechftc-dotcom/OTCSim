@@ -62,7 +62,7 @@ fly secrets set -a dsim-alpha \
   DATABASE_URL='postgresql://…the ALPHA branch…' \
   NEON_AUTH_URL='…same as production…' \
   ADMIN_USER_IDS='…your uuid…' \
-  ADMIN_SECRET='…any long random string…'
+  ADMIN_SECRET='…openssl rand -hex 32…'
 ```
 Double-check `DATABASE_URL` before the first deploy: it is the one setting that decides
 whether alpha writes land in the preview or in production. Migrations run at boot, so the
@@ -142,7 +142,7 @@ status). Everything below also works from the admin console: **Live** (lockdown)
      --data-urlencode "redirect=https://playdsim.com" \
      --data-urlencode "redirectLabel=Go to DSIM" \
      --data-urlencode "bypass=beta,dev,contributor" \
-     --data-urlencode "secret=$ADMIN_SECRET"
+     -H "x-admin-secret: $ADMIN_SECRET"
    curl -s "$GS/api/status"        # lockdown.scope "site", biting true
    ```
    No `startsAt`/`endsAt`: it bites now and lasts until lifted (`active=0`, same curl).
@@ -162,11 +162,11 @@ name, an @username or an account id; a player who has never signed in on alpha i
 its database yet, and signing in once on the closed screen fixes that.
 ```bash
 curl -fsS -G -X POST "$GS/api/admin/access" --data-urlencode "action=grant" \
-  --data-urlencode "group=beta" --data-urlencode "tag=PlayerOne" --data-urlencode "secret=$ADMIN_SECRET"
+  --data-urlencode "group=beta" --data-urlencode "tag=PlayerOne" -H "x-admin-secret: $ADMIN_SECRET"
 # a list, one tag per line (group = beta | dev | contributor):
 curl -fsS -X POST --data-binary @testers.txt "$GS/api/admin/access" --url-query "action=bulk" \
-  --url-query "group=beta" --url-query "secret=$ADMIN_SECRET"
-curl -fsS -G "$GS/api/admin/access" --data-urlencode "secret=$ADMIN_SECRET"   # the list
+  --url-query "group=beta" -H "x-admin-secret: $ADMIN_SECRET"
+curl -fsS -G "$GS/api/admin/access" -H "x-admin-secret: $ADMIN_SECRET"   # the list
 ```
 The bulk answer names every tag that did not resolve. Revoke: `action=revoke&group=…&userId=…`.
 
@@ -176,10 +176,10 @@ GS=https://dohun-sim-decode.fly.dev
 curl -fsS -G -X POST "$GS/api/admin/banners" --data-urlencode "action=create" \
   --data-urlencode "kind=known-bug" \
   --data-urlencode "msg=Ramp robots can stick on a hive foot bar. [Tracking](https://github.com/…)" \
-  --data-urlencode "game=biobuzz" --data-urlencode "secret=$ADMIN_SECRET"
-curl -fsS -G "$GS/api/admin/banners" --data-urlencode "secret=$ADMIN_SECRET"   # ids
+  --data-urlencode "game=biobuzz" -H "x-admin-secret: $ADMIN_SECRET"
+curl -fsS -G "$GS/api/admin/banners" -H "x-admin-secret: $ADMIN_SECRET"   # ids
 curl -fsS -G -X POST "$GS/api/admin/banners" --data-urlencode "action=end" \
-  --data-urlencode "id=12" --data-urlencode "secret=$ADMIN_SECRET"
+  --data-urlencode "id=12" -H "x-admin-secret: $ADMIN_SECRET"
 ```
 `kind` is `info`, `known-bug` or `warning`; optional `game`, `channel` (`stable`/`alpha`),
 `startsAt`/`endsAt` (ms). `action=update&id=…` edits it and shows it again to players who
@@ -342,6 +342,13 @@ ADMIN_SECRET='<same value>' scripts/announce-deploy.sh "Server update — reconn
 ADMIN_SECRET='<same value>' scripts/announce-deploy.sh "msg" 120
 ```
 
+**`ADMIN_SECRET` rules (`server/adminGate.ts`).** It is accepted ONLY in the `x-admin-secret`
+header, never in the URL (URLs land in proxy logs and shell history), and must have at least 24
+characters: a shorter one is ignored with a warning at boot. It opens the operations routes only
+(announce, maintenance, access, banners, announcement, season/start, rating-recalc). Anything
+that reads or changes an account, and the replay purge, needs a signed-in admin. Any value that
+was ever sent as `?secret=` must be ROTATED (`openssl rand -hex 32`).
+
 The `ADMIN_SECRET` must match the Fly secret of the same name; the announce endpoint
 also accepts a signed-in admin's JWT (the Admin panel's "Announce restart" button does
 the same thing manually). Check `GET /api/presence` first — if `online` is 0, you can
@@ -442,7 +449,9 @@ is closest to how the 13.3 figure was measured. Re-measure with
 `./scripts/loadsweep.sh` per `docs/launch-load-test.md` §2 and replace this table with real numbers.
 
 **`MAX_ROOMS`** (env) caps how many rooms a machine will host; past it, new rooms are refused with
-`region_full` and the client offers another region. Unlimited off Fly. On Fly it is **24 on the
+`region_full` and the client offers another region. Off Fly it is a 300-room backstop
+when there is a database (unlimited without one); the boot log prints the cap in force and the value
+recommended for the machine (docs/capacity.md). On Fly it is **24 on the
 primary (iad)**, **10 on a dedicated-core satellite and 6 on a shared one** —
 `SATELLITE_MAX_ROOMS_DEDICATED` / `SATELLITE_MAX_ROOMS` in `scripts/fly-deploy.sh`, applied with `--env MAX_ROOMS=` on the `fly machine update` loop, because `fly deploy` regenerates
 machine config from `fly.toml` and would revert a hand-set value. The satellites run
@@ -484,7 +493,7 @@ see the correction in `docs/capacity.md` §6). On by default; worth ~80% of outb
 and `off` work too, in any case — it is a lever somebody reaches for under load and it used to
 accept only the literal string `0`.
 
-**`DB_POOL_MAX`** is 5 per machine. ⚠️ Past ~20 machines that is 100+ **direct** Neon connections;
+**`DB_POOL_MAX`** is 10 per machine. ⚠️ Past ~10 machines that is 100+ **direct** Neon connections;
 switch to Neon's pooled (`-pooler`) connection string before going wide. Connections are free in
 Neon's billing model — query *time* is what costs — so this is a limit question, not a cost one.
 

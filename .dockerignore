@@ -10,3 +10,14 @@ docs
 scripts
 *.md
 scratch-*.ts
+# at ANY depth: the two patterns above only match the root, not server/.env
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+.github
+.claude
+.agents
+.vercel
+scratch
+server.log

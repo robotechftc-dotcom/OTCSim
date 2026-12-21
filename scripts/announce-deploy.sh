@@ -12,7 +12,8 @@
 #   ADMIN_SECRET=... scripts/announce-deploy.sh ["message"] [wait_seconds]
 #
 # ADMIN_SECRET must match the Fly secret of the same name (the announce endpoint
-# accepts it via ?secret=, so this needs no signed-in browser session). Set once:
+# accepts it in the x-admin-secret header, so this needs no signed-in browser session;
+# at least 24 characters, or the server ignores it). Set once:
 #   fly secrets set ADMIN_SECRET='<random>' -a dohun-sim-decode
 #
 # Defaults: a generic message + a 300s (5 min) warning. Pass 0 to deploy now.
@@ -29,9 +30,10 @@ WAIT="${2:-300}"
 echo "==> announcing restart in $((WAIT / 60))m${WAIT}s to every connected client"
 # -G + --data-urlencode builds a correctly-encoded query string; -X POST keeps it
 # a POST (the endpoint reads query params, not a body). --fail => non-2xx aborts.
-curl -fsS -G -X POST "$HOST/api/admin/announce" \
+# The secret goes in through a config on stdin (-K -): not in the URL (proxy logs) and not in
+# the argument list (visible to `ps`).
+printf 'header = "x-admin-secret: %s"\n' "$ADMIN_SECRET" | curl -fsS -K - -G -X POST "$HOST/api/admin/announce" \
   --data-urlencode "seconds=$WAIT" \
-  --data-urlencode "secret=$ADMIN_SECRET" \
   --data-urlencode "msg=$MSG"
 echo
 

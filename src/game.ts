@@ -52,6 +52,7 @@ import { MatchAudio } from './audio';
 import type { MatchResultInfo, NetSession, NetStatus, Snapshot } from './net/session';
 import { localizeCommand } from './net/protocol';
 import { LeadController } from './net/leadControl';
+import { FramePacer, interpPose, lerpNum, shouldInterpolate, INTERP_SNAP_IN } from './framePacing';
 import { REMOTE_SMOOTH_HALFLIFE, blendPose, followDrawn, nearDrawWeight, type Pose } from './net/contactDraw';
 import { FULL_RESYNC_EVERY, cmdsAgree, digestsAgree, worldDigest, type WorldDigest } from './net/worldDigest';
 import { clamp } from './math';
@@ -577,6 +578,18 @@ export class GameController {
   private lastRafAt = 0;
   /** how far ahead of the server the predicted clock runs — see `src/net/leadControl.ts` */
   private readonly lead = new LeadController();
+  /** evens out rAF's frame deltas before they reach the accumulator (`src/framePacing.ts`) */
+  private readonly pacer = new FramePacer();
+  /**
+   * SOLO, ON A FAST DISPLAY: every pose as it was one tick ago, so a frame between two ticks can be
+   * drawn partway (`drawWorldSolo`). Valid only for the world object and tick it was taken for.
+   */
+  private interpPrev: {
+    world: World;
+    tick: number;
+    robots: Map<number, { x: number; y: number; z: number; heading: number }>;
+    balls: Map<number, { x: number; y: number; z: number }>;
+  } | null = null;
   /** predict/reconcile input buffer: local commands not yet folded into a server
    * snapshot, replayed forward after each reconcile (keyed by the tick produced) */
   private inputBuf: { tick: number; cmd: RobotCommand }[] = [];
@@ -1742,13 +1755,13 @@ export class GameController {
     if (this.disposed) return;
     const dtMs = this.lastT ? t - this.lastT : 16;
     this.lastT = t;
-    if (!this.session) this.frameLogic(dtMs);
+    if (!this.session) this.frameLogic(this.pacer.next(dtMs));
     else {
       // online: step in the frame that draws it (`RAF_STALE_MS`). Guarded, because an exception
       // here would end the render loop, where the timer that used to own this simply fired again.
       this.lastRafAt = performance.now();
       try {
-        this.netTick();
+        this.netTick(true);
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error('net sim step failed', err);
@@ -1777,7 +1790,7 @@ export class GameController {
     }
     // solo renders the predicted world directly; the networked path renders remote
     // robots + balls INTERPOLATED (smooth) with the local robot predicted
-    const world = this.session ? this.displayWorld(dtMs) : this.world;
+    const world = this.session ? this.displayWorld(dtMs) : this.drawWorldSolo();
     // the DRAW half of the read-out's split (the sim half is timed in `frameLogic`) — the 3D
     // pass, if there is one, plus the 2D pass that always runs.
     const drawT0 = performance.now();
@@ -1921,11 +1934,12 @@ export class GameController {
   };
 
   /** one networked sim advance, from whichever driver is live; both read the one `lastSimT`. */
-  private netTick(): void {
+  private netTick(fromRaf = false): void {
     const now = performance.now();
     const dtMs = this.lastSimT ? now - this.lastSimT : 8;
     this.lastSimT = now;
-    this.frameLogic(dtMs);
+    // only the rAF driver is paced: the hidden-tab timer's deltas are not frames
+    this.frameLogic(fromRaf ? this.pacer.next(dtMs) : dtMs);
   }
 
   /** solo stepping: local keypress start/restart, one local command per tick */
@@ -1966,6 +1980,7 @@ export class GameController {
        * unrecorded bot command makes the replay a different match from the run.
        */
       for (const [id, seat] of this.bots) commands.set(id, localizeCommand(seat.step(this.world)));
+      this.captureInterpPrev();
       this.mod.step(this.world, C.SIM_DT, commands);
       this.recorder?.record(this.world.tick, commands);
       // counted HERE, beside the record call, because it must measure exactly the ticks that
@@ -2809,6 +2824,47 @@ export class GameController {
       stepped: this.autoDropped,
       worldProbeMs: this.worldProbeMs,
     };
+  }
+
+  /** remember every pose before a solo tick steps, when the display is fast enough to want it */
+  private captureInterpPrev(): void {
+    if (!shouldInterpolate(this.pacer.period())) {
+      this.interpPrev = null;
+      return;
+    }
+    const robots = new Map<number, { x: number; y: number; z: number; heading: number }>();
+    for (const r of this.world.robots) robots.set(r.id, { x: r.pos.x, y: r.pos.y, z: r.z ?? 0, heading: r.heading });
+    const balls = new Map<number, { x: number; y: number; z: number }>();
+    for (const b of this.world.balls) balls.set(b.id, { x: b.pos.x, y: b.pos.y, z: b.z });
+    this.interpPrev = { world: this.world, tick: this.world.tick, robots, balls };
+  }
+
+  /**
+   * SOLO'S WORLD TO DRAW. On a 120 Hz or faster panel a frame usually lands between two 60 Hz ticks;
+   * draw it at `lerp(one tick ago, now, leftover)` instead of repeating the last tick. Only robots
+   * and balls move, and only their poses: the sim, the replay and the HUD all keep reading
+   * `this.world` untouched. Anything that did not exist a tick ago, or moved like a teleport, is
+   * drawn where it is.
+   */
+  private drawWorldSolo(): World {
+    const p = this.interpPrev;
+    if (!p || p.world !== this.world || p.tick !== this.world.tick - 1 || !shouldInterpolate(this.pacer.period())) return this.world;
+    const alpha = clamp(this.acc / C.SIM_DT, 0, 1);
+    if (alpha <= 0.001) return this.world;
+    const robots = this.world.robots.map((r) => {
+      const q = p.robots.get(r.id);
+      if (!q) return r;
+      const pose = interpPose(q, { x: r.pos.x, y: r.pos.y, heading: r.heading }, alpha);
+      if (pose.x === r.pos.x && pose.y === r.pos.y && pose.heading === r.heading) return r;
+      return { ...r, pos: { x: pose.x, y: pose.y }, heading: pose.heading, ...(r.z !== undefined ? { z: lerpNum(q.z, r.z, alpha) } : null) };
+    });
+    const balls = this.world.balls.map((b) => {
+      const q = p.balls.get(b.id);
+      if (!q) return b;
+      if (Math.hypot(b.pos.x - q.x, b.pos.y - q.y) > INTERP_SNAP_IN) return b;
+      return { ...b, pos: { x: lerpNum(q.x, b.pos.x, alpha), y: lerpNum(q.y, b.pos.y, alpha) }, z: lerpNum(q.z, b.z, alpha) };
+    });
+    return { ...this.world, robots, balls };
   }
 
   /** the world to RENDER (networked path): the local robot stays predicted (+ eased

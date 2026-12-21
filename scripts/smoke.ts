@@ -420,6 +420,7 @@ import { initPhysics3d } from '../src/games/biobuzz/sim3d/engine';
 import { simModuleFor } from '../src/games/sim';
 import { LeadController, LEAD_GAP_MS, LEAD_MAX_FAST, LEAD_MAX_SLOW, LEAD_TARGET_MAX } from '../src/net/leadControl';
 import { restoreWireClocks } from '../src/net/wireClocks';
+import { FramePacer, PACE_MAX_FRAME_MS, INTERP_SNAP_IN, interpPose, shouldInterpolate } from '../src/framePacing';
 import { CONTACT_DRAW_FAR_IN, CONTACT_DRAW_FULL_IN, blendPose, followDrawn, nearDrawWeight } from '../src/net/contactDraw';
 import { AGREE_BALL_IN, AGREE_POS_IN, AGREE_STICK, cmdsAgree, digestsAgree, worldDigest } from '../src/net/worldDigest';
 import { serverPhysics, GAME_IDS } from '../src/games/types';
@@ -15689,7 +15690,7 @@ function pinScene(
   check('lead source: MAX_PREDICT_LEAD is still the hard cap', /const MAX_PREDICT_LEAD = 40;/.test(game));
   check('raf source: online, rAF drives the sim and the timer steps only once rAF has gone quiet',
     /if \(performance\.now\(\) - this\.lastRafAt < RAF_STALE_MS\) return;/.test(game) &&
-      /this\.lastRafAt = performance\.now\(\);\s*try \{\s*this\.netTick\(\);/.test(game));
+      /this\.lastRafAt = performance\.now\(\);\s*try \{\s*this\.netTick\(true\);/.test(game));
 }
 
 // ---- WIRE CLOCKS: a snapshot's rounded clocks come back exactly (src/net/wireClocks.ts) ---------
@@ -26505,3 +26506,68 @@ const scoreScreenCharged = (x: { dodges: DodgeReport[]; behaviour: ScoreScreenBe
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
+// FRAME PACING (src/framePacing.ts): rAF deltas wobble around 16.67 ms and the accumulator rounds
+// the wobble into 0-tick and 2-tick frames. The pacer must make a 60 Hz display step exactly one
+// tick per frame, keep the sim on the wall clock, and leave a real hitch or a stall alone.
+{
+  let seed = 12345;
+  const rnd = (): number => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const SIM_MS = 1000 / 60;
+  // frames arrive at i * period + a bounded timestamp error, so dt is the DIFFERENCE of two errors
+  // (up to 2 * jitter) and the running sum cannot wander — which is what a real vsync'd tab does
+  const run = (period: number, jitter: number, frames: number, paced: boolean) => {
+    const pacer = new FramePacer();
+    let acc = 0, raw = 0, used = 0, uneven = 0, prev = 0;
+    for (let i = 1; i <= frames; i++) {
+      const t = i * period + (rnd() * 2 - 1) * jitter;
+      const dt = t - prev;
+      prev = t;
+      const d = paced ? pacer.next(dt) : dt;
+      raw += dt; used += d;
+      acc += d;
+      let n = 0;
+      while (acc >= SIM_MS - 1e-9) { acc -= SIM_MS; n++; }
+      if (i > 40 && n !== 1) uneven++;
+    }
+    return { uneven, drift: Math.abs(raw - used) };
+  };
+  const rawRun = run(SIM_MS, 0.7, 3000, false);
+  const pacedRun = run(SIM_MS, 0.7, 3000, true);
+  check('frame pacing: raw jittered 60 Hz frames DO step 0/2 ticks (the bug exists)', rawRun.uneven > 50, `uneven=${rawRun.uneven}`);
+  check('frame pacing: paced 60 Hz steps exactly one tick on every frame', pacedRun.uneven === 0, `uneven=${pacedRun.uneven}`);
+  check('frame pacing: paced time stays on the wall clock (drift under one frame)', pacedRun.drift < SIM_MS, `drift=${pacedRun.drift.toFixed(2)} ms`);
+  const ntsc = run(1001 / 60, 0.7, 3000, true);
+  check('frame pacing: a 59.94 Hz panel is also one tick per frame (the sim runs 0.1% slow, not uneven)', ntsc.uneven === 0, `uneven=${ntsc.uneven}`);
+  const hz144 = new FramePacer();
+  let last = 0, prev144 = 0;
+  for (let i = 1; i <= 300; i++) { const t = i * (1000 / 144) + (rnd() * 2 - 1) * 0.3; last = hz144.next(t - prev144); prev144 = t; }
+  check('frame pacing: learns a 144 Hz period (not mistaken for 60 Hz)', Math.abs(hz144.period() - 1000 / 144) < 0.3 && Math.abs(last - 1000 / 144) < 0.6, `period=${hz144.period().toFixed(2)} last=${last.toFixed(2)}`);
+  const hitch = new FramePacer();
+  for (let i = 0; i < 60; i++) hitch.next(SIM_MS);
+  check('frame pacing: a 50 ms hitch is NOT snapped away (the sim must catch up)', hitch.next(50) > 45);
+  check('frame pacing: a stall (> max frame) passes through untouched', hitch.next(PACE_MAX_FRAME_MS + 400) === PACE_MAX_FRAME_MS + 400);
+  const cold = new FramePacer();
+  check('frame pacing: unknown period passes the raw delta', cold.next(17.3) === 17.3 && cold.period() === 0);
+  check('frame pacing: reset forgets the period', (() => { const p = new FramePacer(); for (let i = 0; i < 40; i++) p.next(SIM_MS); p.reset(); return p.period() === 0; })());
+}
+
+// DRAWING BETWEEN TICKS (src/framePacing.ts + GameController.drawWorldSolo)
+{
+  const mid = interpPose({ x: 0, y: 0, heading: 0 }, { x: 2, y: 4, heading: 1 }, 0.5);
+  check('interp: halfway between two poses', mid.x === 1 && mid.y === 2 && Math.abs(mid.heading - 0.5) < 1e-12, JSON.stringify(mid));
+  const cur = { x: 2, y: 4, heading: 1 };
+  check('interp: alpha 1 is the current pose, alpha 0 the previous', interpPose({ x: 0, y: 0, heading: 0 }, cur, 1).x === 2 && interpPose({ x: 0, y: 0, heading: 0 }, cur, 0).x === 0);
+  const wrap = interpPose({ x: 0, y: 0, heading: 3.1 }, { x: 0, y: 0, heading: -3.1 }, 0.5);
+  check('interp: a heading crossing +-pi takes the short way round', Math.abs(Math.abs(wrap.heading) - Math.PI) < 0.1, `heading=${wrap.heading}`);
+  const tele = { x: INTERP_SNAP_IN + 5, y: 0, heading: 0 };
+  check('interp: a teleport (spawn, restock, respawn) is drawn where it is, never halfway', interpPose({ x: 0, y: 0, heading: 0 }, tele, 0.5) === tele);
+  check('interp: only fast displays interpolate (60 Hz must not pay a tick of delay)', !shouldInterpolate(1000 / 60) && !shouldInterpolate(0) && shouldInterpolate(1000 / 120) && shouldInterpolate(1000 / 144));
+  const game = readFileSync('src/game.ts', 'utf8');
+  check('interp source: solo draws drawWorldSolo, online keeps displayWorld',
+    game.includes('const world = this.session ? this.displayWorld(dtMs) : this.drawWorldSolo();'));
+  check('interp source: the previous pose is captured right before each solo tick steps',
+    /this\.captureInterpPrev\(\);\s*this\.mod\.step\(this\.world, C\.SIM_DT, commands\);/.test(game));
+  check('interp source: a previous pose is only used for the same world object and the tick right before it',
+    game.includes('p.world !== this.world || p.tick !== this.world.tick - 1'));
+}
+

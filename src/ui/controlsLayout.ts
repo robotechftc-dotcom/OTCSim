@@ -59,6 +59,7 @@ export const ACTION_LABELS: Record<KeyAction, string> = {
   bbNectar: 'Jogador humano: entregar NECTAR',
   bbRamp: 'Abrir rampa',
   bbPass: 'Passar para o parceiro',
+  bbCruise: 'Velocidade constante (segurar)',
   viewToggle: 'Trocar visão 2D / 3D',
   cameraCycle: 'Próxima câmera',
   eyeUp: 'Câmera mais alta',

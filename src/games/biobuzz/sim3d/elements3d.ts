@@ -18,9 +18,10 @@ import {
   bbRampSettled,
   bbRampStep,
   bbRampSwingProgress,
-  bbDelayedAimPose,
   bbSlewTurret,
-  bbTurretAimDelayed,
+  bbSwmMeasure,
+  bbSwmMeasured,
+  bbSwmView,
   bbTurretOnTarget,
   bbTurretSolution,
   type BbShot,
@@ -247,9 +248,10 @@ export function elements3dAimAndLaunch(
       const speed: (number | undefined)[] = [];
       const lands: boolean[] = [];
       const exits: readonly (0 | 1)[] = launcher.kind === 'twinturret' ? [0, 1] : [0];
-      // ATRASO NA MIRA (`SIM_PATCH` 11) — the same lines as 2D's stage 5b; see the comment there.
-      const delayed = bbTurretAimDelayed(world);
-      const aimFrom = delayed ? bbDelayedAimPose(rob) : rob;
+      // SWM MEDIDO (`SIM_PATCH` 11) — the same lines as 2D's stage 5b; see the comment there.
+      const delayed = bbSwmMeasured(world);
+      if (delayed) bbSwmMeasure(rob, dt);
+      const aimFrom = delayed ? bbSwmView(rob) : rob;
       for (const which of exits) {
         const sol = bbTurretSolution(aimFrom, target, which);
         bbSlewTurret(rob, sol?.yaw ?? null, sol?.pitch ?? null, dt, which);

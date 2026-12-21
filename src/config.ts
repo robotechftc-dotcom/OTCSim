@@ -260,10 +260,12 @@ export const SIM_VERSION = 4;
  *      (`games/biobuzz/penalties.ts`, `bbDummyIsVictim`). Antes nada era cobrado.
  *      E a G407 segue a escala da OTC (`bbG407Ladder`): 1ª vez com 5+ elementos = advertência,
  *      2ª em diante = MAJOR. Sem cartão automático: cartões são do árbitro.
- *  11  BIOBUZZ: ATRASO NA MIRA da torreta no lugar do erro sorteado do 9. A torreta mira a partir
- *      da pose de `BB_TURRET_AIM_DELAY` s atrás e dispara para onde aponta, sem a trava que
- *      segurava o tiro até ele entrar (`bbDelayedAimPose`, `games/biobuzz/robot.ts`). Sem sorteio.
- *      Replays 9–10 continuam rolando o erro antigo (`bbLegacyMotionMiss`).
+ *  11  BIOBUZZ: SHOOT WHILE MOVE MEDIDO no lugar do erro sorteado do 9. A torreta corrige o tiro
+ *      pela velocidade MEDIDA do chassi (filtro de `BB_SWM_VEL_LAG` s, `bbSwmMeasure`), então erra
+ *      quando o robô acelera, e dispara para onde aponta, sem a trava que segurava o tiro até ele
+ *      entrar. E o L1 (`bbCruise`) mantém a velocidade constante. Sem sorteio. Replays 9–10
+ *      continuam rolando o erro antigo (`bbLegacyMotionMiss`). (Por menos de uma hora, só na
+ *      `alpha`, o 11 foi um atraso de POSE de 0,2 s; um replay daquela hora roda como DRIFT.)
  */
 export const SIM_PATCH = 11;
 

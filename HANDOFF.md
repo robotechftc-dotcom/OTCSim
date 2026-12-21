@@ -1,4 +1,15 @@
-# HANDOFF — 2026-12-21 (BIOBUZZ: atraso na mira da torreta no lugar do erro sorteado)
+# HANDOFF — 2026-12-21b (BIOBUZZ: shoot while move medido + L1 velocidade constante)
+
+**State:** branch `claude/confident-noether-asxfhm`, também na `alpha` (site de teste na Vercel). `build`, `server:check`, `uiaudit`, `docaudit` passam; `npm test` só com as duas falhas antigas (`theme: COLORS.backdrop…` e `fieldDims.gen.ts`). **Precisa deploy do servidor** para valer online (`SIM_PATCH` 11 + bit de protocolo novo).
+
+- Substitui o "atraso na mira" de 0,2 s da mesma data (o dono testou e não gostou). Agora: a torreta corrige o tiro pela velocidade MEDIDA do chassi, `v − a·τ` (`bbSwmVelOf`, `a` = aceleração suavizada em `RobotState.bbSwmAcc` por `BB_SWM_ACC_SMOOTH` 0,1 s, `τ` = `BB_SWM_VEL_LAG` 0,3 s). Velocidade constante acerta; acelerando/freando erra. Sem trava de pouso: com fogo apertado sai para onde aponta. Tudo em `robot.ts` (`bbSwmMeasure`, `bbSwmView`), estágio 5b de `play.ts` e `sim3d/elements3d.ts`, e o `verdict` dos bots.
+- **L1 = Velocidade constante** (`RobotCommand.bbCruise`, bit 1024; tecla `1`; botão touch "CONST."). Segurando, `bbCruiseCommand` (`play.ts`, chamado em `step.ts` e `step3dImpl.ts` antes do aim hook) trava a velocidade de campo do aperto (`RobotState.bbCruiseVel`) e ignora o stick de translação; holonômico ainda gira, tank vai reto.
+- Controle: Colocar POLLEN LB → **B** (escolha do dono); Intake perde o B (fica LT). `mergeBindings` migra mapas salvos nos padrões antigos. ⚠️ Com "girar com os gatilhos" o Intake padrão fica sem botão. ⚠️ Touch: no build mais largo (twin turret + rampa + butterfly) em celular 360 de altura e até 667 de largura, RAMPA e PARK se sobrepõem (exceção nomeada no smoke).
+- Medido (torreta simples, 7 tiros, 2D/3D): constante 7/7; acelerando do zero 2/7 / 1/7; freando 3/7; freando com L1 7/7; mexendo o stick sem L1 3/7, com L1 7/7. Tank igual.
+- `SIM_PATCH` 11 foi redefinido (o atraso de pose viveu < 1 h só na `alpha`). Replays 9–10 ainda rolam o erro sorteado antigo (`bbLegacyMotionMiss`).
+- Testes: `smoke-biobuzz/robot.ts` (6)–(9), checks `cruise pad:` e fixtures de controle em `smoke.ts`, partida 2v2 dos bots no seed 7004.
+
+# (anterior) HANDOFF — 2026-12-21 (BIOBUZZ: atraso na mira da torreta no lugar do erro sorteado)
 
 **State:** branch `claude/confident-noether-asxfhm`. `build` e `server:check` passam; `npm test` só com a falha antiga do `fieldDims.gen.ts`. **Precisa deploy do servidor** (é regra da sim, `SIM_PATCH` 11).
 

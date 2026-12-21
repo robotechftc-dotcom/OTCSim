@@ -21,6 +21,7 @@ export type KeyAction =
   | 'bbNectar'
   | 'bbRamp'
   | 'bbPass'
+  | 'bbCruise'
   | 'viewToggle'
   | 'cameraCycle'
   | 'eyeUp'
@@ -49,6 +50,7 @@ export type PadAction =
   | 'bbNectar'
   | 'bbRamp'
   | 'bbPass'
+  | 'bbCruise'
   | 'driveMode'
   | 'flipFront'
   | 'park'
@@ -252,6 +254,7 @@ export const ACTION_GAMES: Readonly<Record<KeyAction, readonly GameId[]>> = {
   bbNectar: ['biobuzz'],
   bbRamp: ['biobuzz'],
   bbPass: ['biobuzz'],
+  bbCruise: ['biobuzz'],
   viewToggle: ['biobuzz'],
   cameraCycle: ['biobuzz'],
   eyeUp: ['biobuzz'],
@@ -371,6 +374,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   'bbNectar',
   'bbRamp',
   'bbPass',
+  'bbCruise',
   'viewToggle',
   'cameraCycle',
   'eyeUp',
@@ -390,6 +394,7 @@ export const PAD_ACTIONS: PadAction[] = [
   'bbNectar',
   'bbRamp',
   'bbPass',
+  'bbCruise',
   'driveMode',
   'flipFront',
   'park',
@@ -460,6 +465,9 @@ export const DEFAULT_BINDINGS: ControlBindings = {
     // BIOBUZZ: PASS to your partner — launch the held element at a field POINT rather than at
     // your own hive. See the role table above.
     bbPass: ['v'],
+    // BIOBUZZ: VELOCIDADE CONSTANTE (held). '1': the number row is clear of every default and of
+    // the "assumed free" letters the bindings smoke lane uses (g, h, j, y, u).
+    bbCruise: ['1'],
     // THE VIEW KEYS (`VIEW_ACTIONS`). T flips 2D and 3D, and I / O raise and lower the eye —
     // the keys they always had. The CAMERA moved off C, which is Place POLLEN, onto L: next to
     // I and O, and free in every game. Not U: the bindings smoke lane uses it as a free key.
@@ -478,7 +486,8 @@ export const DEFAULT_BINDINGS: ControlBindings = {
     driveStick: 'left',
     buttons: {
       fire: [7, 0], // RT or A
-      intake: [6, 1], // LT or B
+      // LT. B was a second intake button until 2026-12-21, when it became Place POLLEN.
+      intake: [6],
       /**
        * LB (4) places into the structure (`bbPlace`) and L3 (10) passes (`bbPass`).
        *
@@ -493,7 +502,11 @@ export const DEFAULT_BINDINGS: ControlBindings = {
       // D-UP — place a NECTAR. The d-pad because placement is a MOMENTARY press, which can
       // afford to cost the drive thumb its stick.
       bbPlaceNectar: [12],
-      bbPlace: [4], // LB
+      // B. It was LB until 2026-12-21, when LB became Velocidade constante (owner: "o botão de
+      // manter uma velocidade constante no L1"); B was Intake's second button and the owner chose
+      // it. NOT D-RIGHT: that is the in-match MENU (`PAD_MENU_BUTTON`). A stored map still on the
+      // old defaults is moved by `mergeBindings`.
+      bbPlace: [1],
       // D-LEFT. Its own direction, one step from the two other d-pad actions: two actions on
       // one index is a silent double-fire, not a conflict the rebinder reports.
       bbNectar: [14],
@@ -503,6 +516,8 @@ export const DEFAULT_BINDINGS: ControlBindings = {
       // and `mergeBindings` will not stack it on a button such a map already uses.
       bbRamp: [11],
       bbPass: [10], // L3 (left stick click)
+      // L1 / LB — VELOCIDADE CONSTANTE, held (owner, 2026-12-21).
+      bbCruise: [4],
       driveMode: [5], // RB — the only unused face/shoulder button
       flipFront: [3], // Y
       park: [2], // X
@@ -758,6 +773,21 @@ export function mergeBindings(saved: unknown): ControlBindings {
   // button the player put elsewhere, and one press fires both (Deploy ramp moved to R3 on
   // 2026-09-26, and a stored map can have R3 on anything). Singles only: a single never
   // conflicts with a combo that contains it.
+  // L1 BECAME VELOCIDADE CONSTANTE (2026-12-21). A map from before it, still holding Place POLLEN on
+  // exactly its old default LB (4), moves Place POLLEN to its new default B (1), so the rule below
+  // can hand LB to the new action. B was Intake's second default button: an Intake still on exactly
+  // its old default (LT + B) gives B up; anything else holding B blocks the move. A player who
+  // rebound Place POLLEN keeps their own choice, and the new action then loads unbound on the pad.
+  if (freshPad.includes('bbCruise') && out.pad.buttons.bbPlace.length === 1 && out.pad.buttons.bbPlace[0] === 4) {
+    const intakeOld = out.pad.buttons.intake.length === 2 && out.pad.buttons.intake[0] === 6 && out.pad.buttons.intake[1] === 1;
+    const bTaken = PAD_ACTIONS.some(
+      (o) => o !== 'bbPlace' && !(o === 'intake' && intakeOld) && actionsConflict(o, 'bbPlace') && out.pad.buttons[o].includes(1),
+    );
+    if (!bTaken) {
+      if (intakeOld) out.pad.buttons.intake = [6];
+      out.pad.buttons.bbPlace = [1];
+    }
+  }
   for (const a of freshPad) {
     out.pad.buttons[a] = out.pad.buttons[a].filter(
       (i) =>

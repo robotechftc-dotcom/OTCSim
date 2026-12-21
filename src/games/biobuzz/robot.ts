@@ -24,7 +24,8 @@ import {
   BB_LEGACY_MISS_SPEED_MIN,
   BB_LEGACY_MISS_YAW_MAX_DEG,
   BB_LEGACY_MISS_YAW_MIN_DEG,
-  BB_TURRET_AIM_DELAY,
+  BB_SWM_ACC_SMOOTH,
+  BB_SWM_VEL_LAG,
   bbHead,
   BB_INTAKES,
   BB_LAUNCH_LINE_FRAC,
@@ -800,7 +801,7 @@ export interface BbShot {
  * a replay from `SIM_PATCH` 9–10 rolls its old moving-launch miss (`bbLegacyMotionMiss`).
  */
 /** ⚠️ REPLAY-ONLY: the chance (0..1) the `SIM_PATCH` 9–10 random miss gave a launch made with
- * the chassis moving at `speed` in/s. A live match never rolls it — see `BB_TURRET_AIM_DELAY`. */
+ * the chassis moving at `speed` in/s. A live match never rolls it — see `BB_SWM_VEL_LAG`. */
 export function bbLegacyMissChance(speed: number): number {
   if (speed >= BB_LEGACY_MISS_FAST_SPEED) return BB_LEGACY_MISS_FAST_CHANCE;
   if (speed > BB_LEGACY_MISS_SLOW_SPEED) return BB_LEGACY_MISS_SLOW_CHANCE;
@@ -811,7 +812,7 @@ export function bbLegacyMissChance(speed: number): number {
  * ⚠️ REPLAY-ONLY — the random moving-launch miss of `SIM_PATCH` 9 and 10, kept so a replay
  * recorded under it draws the same rng sequence and plays back as it was recorded. Every live
  * world (`simPatch` absent) and every replay from 11 on returns `vel` untouched: misses there
- * come from the turret's aim delay (`bbDelayedAimPose`), not a dice roll.
+ * come from the turret's measured velocity (`bbSwmMeasure`), not a dice roll.
  */
 function bbLegacyMotionMiss(world: World, r: RobotState, vel: Vec3): Vec3 {
   if (!(world.simPatch === 9 || world.simPatch === 10)) return vel;
@@ -833,27 +834,44 @@ function bbLegacyMotionMiss(world: World, r: RobotState, vel: Vec3): Vec3 {
 }
 
 /**
- * ATRASO NA MIRA (`SIM_PATCH` 11) — does this world run the turret's aim delay and fire without
- * the landing gate? Every live world does; a replay recorded before 11 runs what it was recorded
- * under (no delay, the gate holds a shot until it would enter).
+ * SHOOT WHILE MOVE MEDIDO (`SIM_PATCH` 11) — does this world aim from the MEASURED chassis
+ * velocity and fire without the landing gate? Every live world does; a replay recorded before 11
+ * runs what it was recorded under (true velocity, the gate holds a shot until it would enter).
  */
-export function bbTurretAimDelayed(world: World): boolean {
+export function bbSwmMeasured(world: World): boolean {
   return world.simPatch === undefined || world.simPatch >= 11;
 }
 
 /**
- * WHERE THE TURRET THINKS THE CHASSIS IS — the pose `BB_TURRET_AIM_DELAY` seconds ago, dead-reckoned
- * back from the current velocity and yaw rate. The turret SOLVES its aim from this pose (stage 5b,
- * 2D and 3D), so a parked robot aims perfectly and a fast one aims at where it used to be. A copy:
- * the real robot is never moved. Stateless on purpose, so nothing new rides the wire.
+ * ONE TICK OF THE TURRET'S ACCELERATION ESTIMATE — the change of `r.vel` since last tick
+ * (`r.bbSwmPrevVel`), smoothed first-order over `BB_SWM_ACC_SMOOTH`, stored on `r.bbSwmAcc`.
+ * QUANTIZED to 1e-3, like the turret rates, so a snapshot does not carry 17-digit floats. A robot
+ * with no previous reading (spawn, an older snapshot) reads zero acceleration.
  */
-export function bbDelayedAimPose(r: RobotState): RobotState {
-  const t = BB_TURRET_AIM_DELAY;
-  return {
-    ...r,
-    pos: { x: r.pos.x - r.vel.x * t, y: r.pos.y - r.vel.y * t },
-    heading: wrapAngle(r.heading - r.angVel * t),
-  };
+export function bbSwmMeasure(r: RobotState, dt: number): void {
+  const q = (v: number): number => Math.round(v * 1e3) / 1e3;
+  const prev = r.bbSwmPrevVel ?? r.vel;
+  const a = r.bbSwmAcc ?? { x: 0, y: 0 };
+  const k = Math.min(1, dt / BB_SWM_ACC_SMOOTH);
+  const ax = (r.vel.x - prev.x) / dt;
+  const ay = (r.vel.y - prev.y) / dt;
+  r.bbSwmAcc = { x: q(a.x + (ax - a.x) * k), y: q(a.y + (ay - a.y) * k) };
+  r.bbSwmPrevVel = { x: q(r.vel.x), y: q(r.vel.y) };
+}
+
+/** the chassis velocity as the turret MEASURES it: `v − a·τ` (`BB_SWM_VEL_LAG`). */
+export function bbSwmVelOf(r: RobotState): { x: number; y: number } {
+  const a = r.bbSwmAcc ?? { x: 0, y: 0 };
+  return { x: r.vel.x - a.x * BB_SWM_VEL_LAG, y: r.vel.y - a.y * BB_SWM_VEL_LAG };
+}
+
+/**
+ * THE ROBOT AS THE TURRET'S SHOOT-WHILE-MOVE CORRECTION SEES IT: the real pose, the real yaw
+ * rate, but the MEASURED velocity (`bbSwmVelOf`). `bbTurretSolution` leads from this. A copy; the
+ * real robot is untouched.
+ */
+export function bbSwmView(r: RobotState): RobotState {
+  return r.bbSwmAcc ? { ...r, vel: bbSwmVelOf(r) } : r;
 }
 
 export function bbLaunch(world: World, r: RobotState, cmd: RobotCommand, enabled: boolean, shot?: BbShot): void {

@@ -77,6 +77,7 @@ export interface GamepadSample {
   bbNectar: boolean;
   bbRamp: boolean;
   bbPass: boolean;
+  bbCruise: boolean;
   driveMode: boolean;
   flipFront: boolean;
   park: boolean;
@@ -98,6 +99,7 @@ const EMPTY: GamepadSample = {
   bbNectar: false,
   bbRamp: false,
   bbPass: false,
+  bbCruise: false,
   driveMode: false,
   flipFront: false,
   park: false,
@@ -202,6 +204,7 @@ export class GamepadInput {
       bbNectar: on.bbNectar,
       bbRamp: on.bbRamp,
       bbPass: on.bbPass,
+      bbCruise: on.bbCruise,
       driveMode: on.driveMode,
       flipFront: on.flipFront && !this.prevFlip,
       park: on.park && !this.prevPark,

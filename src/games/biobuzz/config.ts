@@ -2546,26 +2546,49 @@ export const BB_TURRET_SOLVE_PASSES = 4;
 export const BB_FIRE_INTERVAL = 1 / 13;
 
 /**
- * ⚠️ **ATRASO NA MIRA DA TORRETA** (dono, 2026-12-21, `SIM_PATCH` 11): "coloque para ter atraso no
- * shooter, então as bolas serão lançadas para onde o shooter está mirando; se o robô for muito
- * rápido, o robô não vai mirar a tempo na hive, então vai errar". Segundos.
+ * ⚠️ **SHOOT WHILE MOVE (SWM) MEDIDO — ERRA QUANDO ACELERA** (dono, 2026-12-21, `SIM_PATCH` 11):
+ * "o shoot while move calcula a velocidade do robô e deduz a angulação necessária para acertar a
+ * bola, então o robô vai errar quando estiver acelerando". Segundos.
  *
- * A torreta calcula a mira a partir de onde o chassi ESTAVA há `BB_TURRET_AIM_DELAY` segundos
- * (pose recuada por `vel·τ` e `angVel·τ`, `bbDelayedAimPose` em `robot.ts`), não de onde ele está.
- * É a latência de sensor + controle de uma torreta de verdade. Parado, a pose atrasada é a pose
- * atual e a mira é perfeita; andando, o alvo que a torreta persegue fica `v·τ` atrás, e o tiro,
- * que sai para onde o cano aponta, erra para o lado de onde o robô veio.
+ * A torreta não lê a velocidade real do chassi: ela MEDE, e a medida atrasa `τ` = `BB_SWM_VEL_LAG`.
+ * Modelado como `medida = v − a·τ`, com `a` a aceleração do chassi suavizada por
+ * `BB_SWM_ACC_SMOOTH` (`RobotState.bbSwmAcc`, atualizada no estágio 5b por `bbSwmMeasure`,
+ * `robot.ts`). É o erro que um filtro de atraso `τ` tem sob aceleração constante, mas sem a cauda:
+ * some assim que a velocidade para de mudar. A correção de shoot while move (`bbTurretSolution`)
+ * usa a velocidade medida para deduzir guinada, elevação e velocidade de lançamento; a bola herda
+ * a velocidade REAL do chassi ao sair. Então:
+ *   · parado, ou andando a velocidade CONSTANTE → medida = real, o tiro entra;
+ *   · ACELERANDO (ou freando, ou mudando de direção) → a medida erra por `a·τ` e o tiro erra
+ *     pelo que faltou de correção.
+ * Por isso o L1 (`bbCruise`, `BB_CRUISE_*` abaixo) segura a velocidade: é como o piloto evita o erro.
  *
- * E O TIRO NÃO ESPERA MAIS A MIRA: com fogo apertado a torreta dispara na cadência para onde
- * está apontando, desde que exista um arco que alcance (`reachable`). A trava antiga
- * (`bbTurretShotEnters` decidindo se o tiro entraria) segurava o disparo até ele acertar, e foi
- * por isso que andar rápido nunca errava. Ela continua valendo para replays anteriores ao 11.
+ * E O TIRO NÃO ESPERA A MIRA: com fogo apertado a torreta dispara na cadência para onde está
+ * apontando, desde que exista um arco que alcance (`reachable`). A trava antiga
+ * (`bbTurretShotEnters` decidindo se o tiro entraria) segurava o disparo até ele acertar e só
+ * continua valendo para replays anteriores ao 11.
  *
  * Substitui a IMPRECISÃO EM MOVIMENTO aleatória do `SIM_PATCH` 9 (35 % / 65 % de erro sorteado
  * acima de 30 / 70 in/s), que só sobrevive para replays gravados com 9 ou 10 (`bbLegacyMotionMiss`).
- * APPROX: valor do dono para testar, ajuste aqui.
+ * APPROX: valor para testar, ajuste aqui.
  */
-export const BB_TURRET_AIM_DELAY = 0.2;
+export const BB_SWM_VEL_LAG = 0.3;
+/** how fast the turret's ACCELERATION estimate follows the real one (s, first-order). Short, so the
+ * error is there while the robot accelerates and gone a moment after it stops; long enough that
+ * one tick of contact does not read as a huge acceleration. APPROX. */
+export const BB_SWM_ACC_SMOOTH = 0.1;
+
+/**
+ * VELOCIDADE CONSTANTE (L1, `RobotCommand.bbCruise`, dono 2026-12-21). Segurando o botão, o robô
+ * guarda a velocidade de CAMPO que tinha no instante do aperto e a mantém, ignorando o stick de
+ * translação; soltou, volta ao stick. Implementado como um comando sintetizado antes do drivetrain
+ * (`bbCruiseCommand`, `play.ts`): avanço + correção proporcional `BB_CRUISE_GAIN` sobre o erro de
+ * velocidade, para vencer atrito e queda de tensão sem andar acelerando.
+ * Holonômico: o giro do piloto continua passando (a velocidade de campo é mantida enquanto gira).
+ * Tank: segue reto (lados iguais), porque um tank girando não mantém velocidade de campo.
+ * Abaixo de `BB_CRUISE_MIN_SPEED` (in/s) o aperto trava em ZERO, ou seja, segura o robô parado.
+ */
+export const BB_CRUISE_GAIN = 3;
+export const BB_CRUISE_MIN_SPEED = 2;
 
 /** ⚠️ SÓ PARA REPLAYS gravados com `SIM_PATCH` 9 ou 10 — o erro sorteado que o atraso acima
  * substituiu. Uma partida ao vivo nunca lê estes valores. */

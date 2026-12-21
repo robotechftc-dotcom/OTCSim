@@ -67,7 +67,7 @@ import {
   BB_TURRET_PITCH_REST,
   BB_TURRET_PITCH_SLEW,
   BB_TURRET_SLEW,
-  BB_TURRET_AIM_DELAY,
+  BB_SWM_VEL_LAG,
   BB_TURRET_SOLVE_PASSES,
   bbStorageMax,
   BB_DECK_Z,
@@ -123,7 +123,8 @@ import {
   bbRampStep,
   bbRampSwingProgress,
   bbRobotSolids,
-  bbDelayedAimPose,
+  bbSwmMeasure,
+  bbSwmVelOf,
   bbLegacyMissChance,
   bbSlewTurret,
   bbSolveShot,
@@ -1587,7 +1588,7 @@ export function robotChecks(check: Check): void {
       r.angVel = 0;
     }
 
-    // (6) ATRASO NA MIRA (`SIM_PATCH` 11, owner 2026-12-21). The shot is no longer HELD until it
+    // (6) SWM MEDIDO (`SIM_PATCH` 11, owner 2026-12-21). The shot is no longer HELD until it
     // would go in: with fire held the turret releases on the cadence wherever it points. So a hard
     // reversal, which leaves the barrel behind its solution, now FIRES off-solution — a miss the
     // driver caused, instead of a shot that silently waits.
@@ -1611,74 +1612,107 @@ export function robotChecks(check: Check): void {
         if (r.hopper.length < before && e > settled + 0.02) firedOff++;
       }
       check('lead: a hard REVERSAL leaves the barrel visibly behind its solution', peak > 0.15, `peak error ${(peak / BB_DEG).toFixed(1)} deg`);
-      check('aim delay: ...and the shot is NOT held — it leaves where the barrel points', firedOff > 0, `${firedOff} releases while off-solution`);
+      check('swm: ...and the shot is NOT held — it leaves where the barrel points', firedOff > 0, `${firedOff} releases while off-solution`);
     }
 
-    // (7) THE DELAYED POSE: a parked robot aims from where it is, a moving one from `vel·τ` behind.
+    // (7) THE MEASUREMENT: steady velocity reads true, acceleration `a` reads `v − a·τ`.
     {
       const w = mkWorld('free', 67, mech(TURRET_C));
       const r = w.robots[0];
       park(r, 10, 20, 0.5);
-      const still = bbDelayedAimPose(r);
-      check('aim delay: a PARKED robot aims from its own pose', still.pos.x === 10 && still.pos.y === 20 && still.heading === 0.5);
       r.vel = { x: 50, y: -20 };
-      r.angVel = 1;
-      const moving = bbDelayedAimPose(r);
+      for (let i = 0; i < 60; i++) bbSwmMeasure(r, C.SIM_DT);
+      const steady = bbSwmVelOf(r);
+      check('swm: at a CONSTANT velocity the turret measures it exactly', Math.abs(steady.x - 50) < 1e-6 && Math.abs(steady.y + 20) < 1e-6, `(${steady.x}, ${steady.y})`);
+      const A = 120; // in/s², along +x
+      for (let i = 0; i < 60; i++) {
+        r.vel = { x: r.vel.x + A * C.SIM_DT, y: -20 };
+        bbSwmMeasure(r, C.SIM_DT);
+      }
+      const acc = bbSwmVelOf(r);
       check(
-        'aim delay: a MOVING robot aims from vel·τ and angVel·τ behind, and the real robot is not moved',
-        Math.abs(moving.pos.x - (10 - 50 * BB_TURRET_AIM_DELAY)) < 1e-9 &&
-          Math.abs(moving.pos.y - (20 + 20 * BB_TURRET_AIM_DELAY)) < 1e-9 &&
-          Math.abs(moving.heading - (0.5 - BB_TURRET_AIM_DELAY)) < 1e-9 &&
-          r.pos.x === 10 && r.heading === 0.5,
-        `(${moving.pos.x}, ${moving.pos.y}) h=${moving.heading}`,
+        'swm: ACCELERATING, the measurement trails by a·τ',
+        Math.abs(r.vel.x - acc.x - A * BB_SWM_VEL_LAG) < 0.5 && Math.abs(acc.y + 20) < 1e-3,
+        `lag ${(r.vel.x - acc.x).toFixed(2)} want ${(A * BB_SWM_VEL_LAG).toFixed(2)}`,
       );
+      for (let i = 0; i < 60; i++) bbSwmMeasure(r, C.SIM_DT);
+      const settled = bbSwmVelOf(r);
+      check('swm: ...and it is exact again a second after the acceleration stops', Math.abs(settled.x - r.vel.x) < 0.01, `off by ${(settled.x - r.vel.x).toFixed(4)}`);
     }
 
-    // (8) SLOW HITS, FAST MISSES — through the world, both physics. A blue turret runs along its
-    // own cell's open side with fire held; the hit rate must fall with speed.
+    // (8) THROUGH THE WORLD, BOTH PHYSICS: a blue turret running along its own cell's open side
+    // with fire held. CONSTANT velocity scores, ACCELERATING from rest misses, and the same robot
+    // with the drive stick released mid-run (braking) misses unless VELOCIDADE CONSTANTE is held.
     for (const phys of ['2d', '3d'] as const) {
-      const rate = (k: number): { hit: number; fired: number } => {
+      type Run = { hit: number; fired: number; vmin: number; vmax: number };
+      const shoot = (runup: number, k: number, firing: (i: number) => RobotCommand): Run => {
         const w = phys === '3d' ? mkWorld3d('free', 66, mech(TURRET_C)) : mkWorld('free', 66, mech(TURRET_C));
         const r = w.robots[0];
-        park(r, 40 + 30 * k, 50, Math.PI);
         r.aimAssist = true;
-        const drive = (fire: boolean) => cmd({ leftDrive: k, rightDrive: k, driveY: k, fire });
-        for (let i = 0; i < 30; i++) tick(w, drive(false));
+        park(r, runup > 0 ? 68 : 40 + 30 * k, 50, Math.PI);
+        for (let i = 0; i < 30; i++) tick(w, cmd({}));
+        for (let i = 0; i < Math.round(runup / C.SIM_DT); i++) tick(w, cmd({ leftDrive: k, rightDrive: k, driveY: k }));
         const fired = new Set<number>();
         const entered = new Set<number>();
         const seen = (): void => {
           for (const b of w.balls) if (b.state.kind === 'element' && b.state.el.startsWith('hive')) entered.add(b.id);
         };
-        for (let i = 0; i < 60; i++) {
+        let vmin = Infinity;
+        let vmax = 0;
+        for (let i = 0; i < 30; i++) {
           if (r.hopper.length < 3) give(w, r, ['yellow']);
           const held = new Set(w.balls.filter((b) => b.state.kind === 'held').map((b) => b.id));
-          tick(w, drive(true));
+          tick(w, { ...firing(i), fire: true });
           for (const b of w.balls) if (held.has(b.id) && b.state.kind === 'flight') fired.add(b.id);
           seen();
+          const v = hyp(r.vel.x, r.vel.y);
+          vmin = Math.min(vmin, v);
+          vmax = Math.max(vmax, v);
         }
         for (let i = 0; i < 180; i++) {
           tick(w, cmd({}));
           seen();
         }
-        return { hit: [...fired].filter((id) => entered.has(id)).length, fired: fired.size };
+        return { hit: [...fired].filter((id) => entered.has(id)).length, fired: fired.size, vmin, vmax };
       };
-      const slow = rate(0.25);
-      const fast = rate(1);
+      const fwd = cmd({ leftDrive: 0.5, rightDrive: 0.5, driveY: 0.5 });
+      const line = (o: Run): string => `${o.hit}/${o.fired} at ${o.vmin.toFixed(0)}..${o.vmax.toFixed(0)} in/s`;
+      const steady = shoot(0.6, 0.5, () => fwd);
+      const accel = shoot(0, 1, () => cmd({ leftDrive: 1, rightDrive: 1, driveY: 1 }));
+      const braking = shoot(0.6, 1, () => cmd({}));
+      const cruising = shoot(0.6, 1, () => cmd({ bbCruise: true }));
+      check(`swm (${phys}): at a CONSTANT velocity a moving turret scores every shot`, steady.fired >= 5 && steady.hit === steady.fired, line(steady));
+      check(`swm (${phys}): ACCELERATING from rest, most shots miss`, accel.fired >= 5 && accel.hit * 2 < accel.fired, line(accel));
+      check(`swm (${phys}): BRAKING (stick released at speed), shots miss`, braking.fired >= 5 && braking.hit < braking.fired, line(braking));
       check(
-        `aim delay (${phys}): a SLOW robot shooting on the move still scores most of its shots`,
-        slow.fired >= 10 && slow.hit >= slow.fired * 0.75,
-        `${slow.hit}/${slow.fired}`,
+        `cruise (${phys}): L1 held with the stick released keeps the speed, and every shot scores`,
+        cruising.fired >= 5 && cruising.hit === cruising.fired && cruising.vmax - cruising.vmin < 3,
+        line(cruising),
       );
-      check(
-        `aim delay (${phys}): a robot at FULL speed fires anyway and its turret cannot keep up — it misses`,
-        fast.fired >= 10 && fast.hit <= fast.fired * 0.25,
-        `${fast.hit}/${fast.fired}`,
-      );
+    }
+
+    // (8b) VELOCIDADE CONSTANTE, the latch itself.
+    {
+      const w = mkWorld('free', 69, mech(TURRET_C));
+      const r = w.robots[0];
+      park(r, 0, 0, 0);
+      tick(w, cmd({ bbCruise: true }));
+      check('cruise: pressed at REST it latches zero and holds the robot still', r.bbCruiseVel?.x === 0 && r.bbCruiseVel?.y === 0);
+      for (let i = 0; i < 30; i++) tick(w, cmd({ bbCruise: true, driveY: 1, leftDrive: 1, rightDrive: 1 }));
+      check('cruise: ...and the translation stick is ignored while it is held', hyp(r.vel.x, r.vel.y) < 2, `speed ${hyp(r.vel.x, r.vel.y).toFixed(2)}`);
+      tick(w, cmd({ driveY: 1, leftDrive: 1, rightDrive: 1 }));
+      check('cruise: RELEASED, the latch clears', r.bbCruiseVel === undefined);
+      for (let i = 0; i < 20; i++) tick(w, cmd({ driveY: 1, leftDrive: 1, rightDrive: 1 }));
+      check('cruise: ...and the stick drives again', hyp(r.vel.x, r.vel.y) > 20, `speed ${hyp(r.vel.x, r.vel.y).toFixed(2)}`);
+      const old = mkWorld('free', 69, mech(TURRET_C));
+      old.simPatch = 10;
+      tick(old, cmd({ bbCruise: true }));
+      check('cruise: a pre-11 replay ignores the bit', old.robots[0].bbCruiseVel === undefined);
     }
 
     // (9) NO DICE: a live world rolls nothing on a launch; only a SIM_PATCH 9–10 replay does.
     {
-      check('aim delay: the old random-miss table is kept for 9–10 replays only (0 / 35 / 65 %)', bbLegacyMissChance(20) === 0 && bbLegacyMissChance(50) === 0.35 && bbLegacyMissChance(80) === 0.65);
+      check('swm: the old random-miss table is kept for 9–10 replays only (0 / 35 / 65 %)', bbLegacyMissChance(20) === 0 && bbLegacyMissChance(50) === 0.35 && bbLegacyMissChance(80) === 0.65);
       const roll = (patch: number | undefined): boolean => {
         const w = mkWorld('free', 68, mech(TURRET_C));
         if (patch !== undefined) w.simPatch = patch;
@@ -1690,8 +1724,8 @@ export function robotChecks(check: Check): void {
         bbLaunch(w, r, cmd({ fire: true }), true, { target: bbAimTarget(w, r), speed: [200], lands: [true] });
         return w.rngState !== before;
       };
-      check('aim delay: a LIVE launch at 80 in/s draws nothing from the world rng', !roll(undefined));
-      check('aim delay: ...a SIM_PATCH 10 replay still rolls its old miss', roll(10));
+      check('swm: a LIVE launch at 80 in/s draws nothing from the world rng', !roll(undefined));
+      check('swm: ...a SIM_PATCH 10 replay still rolls its old miss', roll(10));
     }
   }
 
@@ -1934,7 +1968,7 @@ export function robotChecks(check: Check): void {
 
   // ── IMPRECISÃO EM MOVIMENTO — SÓ PARA REPLAYS 9–10 (o atraso na mira a substituiu) ──────
   /**
-   * O erro sorteado de 2026-12-18 saiu do jogo ao vivo (`SIM_PATCH` 11, `BB_TURRET_AIM_DELAY`) e
+   * O erro sorteado de 2026-12-18 saiu do jogo ao vivo (`SIM_PATCH` 11, `BB_SWM_VEL_LAG`) e
    * sobrevive só para um replay gravado com 9 ou 10. Cada lançamento num mundo `simPatch` 10 é
    * comparado com O MESMO lançamento num gêmeo `simPatch` 8 (sem a regra), e um mundo AO VIVO
    * (`simPatch` ausente) precisa sair idêntico ao 8: nenhum sorteio.

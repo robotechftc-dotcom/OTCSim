@@ -19,6 +19,7 @@ export interface VirtualInput {
   bbNectar: boolean;
   bbRamp: boolean;
   bbPass: boolean;
+  bbCruise: boolean;
   driveMode: boolean;
 }
 
@@ -36,6 +37,7 @@ const NEUTRAL: Readonly<VirtualInput> = {
   bbNectar: false,
   bbRamp: false,
   bbPass: false,
+  bbCruise: false,
   driveMode: false,
 };
 
@@ -67,6 +69,7 @@ export class InputManager {
     bbNectar: false,
     bbRamp: false,
     bbPass: false,
+    bbCruise: false,
     driveMode: false,
   };
 
@@ -300,6 +303,9 @@ export class InputManager {
          but a comment describing the opposite would send whoever reads it next looking for a
          latch that was never written. */
       bbPass: heldAny(keys.bbPass) || g.bbPass || v.bbPass,
+      // BIOBUZZ VELOCIDADE CONSTANTE — genuinely HELD: the sim keeps the latched velocity while
+      // the bit is up and lets go the tick it drops (`bbCruiseCommand`).
+      bbCruise: heldAny(keys.bbCruise) || g.bbCruise || v.bbCruise,
       // BUTTERFLY wheel-set swap — also passed HELD, edge-triggered in the sim. Doing the
       // edge sim-side (not here) keeps it deterministic under prediction + reconcile:
       // a replayed input can't double-toggle the way a client-side edge flag would.

@@ -78,6 +78,9 @@ const BTN_BBRAMP = 256;
 // new client NOTHING against an old server: the packet is accepted, the bit is simply
 // ignored by a step that has no pass in it.
 const BTN_BBPASS = 512;
+// BIOBUZZ VELOCIDADE CONSTANTE (L1), HELD. Inside the 16-bit `buttons` like BTN_BBPASS, so an
+// older server accepts the packet and simply ignores the bit (its step has no cruise).
+const BTN_BBCRUISE = 1024;
 /** the widest `buttons` an honest sender can produce — every bit above is refused. */
 const BUTTONS_MAX = 0xffff;
 
@@ -94,7 +97,8 @@ export function quantizeCommand(c: RobotCommand): QCommand {
       (c.bbPlace ? BTN_BBPLACE : 0) |
       (c.bbNectar ? BTN_BBNECTAR : 0) |
       (c.bbRamp ? BTN_BBRAMP : 0) |
-      (c.bbPass ? BTN_BBPASS : 0),
+      (c.bbPass ? BTN_BBPASS : 0) |
+      (c.bbCruise ? BTN_BBCRUISE : 0),
     ld: Math.round(clamp(c.leftDrive ?? 0, -1, 1) * 127),
     rd: Math.round(clamp(c.rightDrive ?? 0, -1, 1) * 127),
   };
@@ -157,6 +161,7 @@ export function dequantizeCommand(q: QCommand): RobotCommand {
     bbNectar: (q.buttons & BTN_BBNECTAR) !== 0,
     bbRamp: (q.buttons & BTN_BBRAMP) !== 0,
     bbPass: (q.buttons & BTN_BBPASS) !== 0,
+    bbCruise: (q.buttons & BTN_BBCRUISE) !== 0,
   };
 }
 

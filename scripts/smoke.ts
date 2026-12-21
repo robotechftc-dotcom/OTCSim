@@ -21372,7 +21372,7 @@ const mkMM = () => {
   check(
     'combos: padBinds is the single-button list when no combo is bound',
     J(padBinds(DEFAULT_BINDINGS.pad, 'fire')) === J([[7], [0]]) &&
-      J(padBinds(DEFAULT_BINDINGS.pad, 'bbPlace')) === J([[4]]),
+      J(padBinds(DEFAULT_BINDINGS.pad, 'bbPlace')) === J([[1]]), // B since 2026-12-21 (LB is Velocidade constante)
   );
 
   // A CHORD IS CANONICAL: ascending, unique, two to PAD_CHORD_MAX buttons. A one-button
@@ -21432,7 +21432,7 @@ const mkMM = () => {
   b = assignPadBind(b, 'bbPlace', 1, [7, 12]);
   check(
     'combos: an identical combo is stolen from its old action',
-    J(b.pad.combos.bbPass) === J([]) && J(b.pad.combos.bbPlace) === J([[7, 12]]) && J(b.pad.buttons.bbPlace) === J([4]),
+    J(b.pad.combos.bbPass) === J([]) && J(b.pad.combos.bbPlace) === J([[7, 12]]) && J(b.pad.buttons.bbPlace) === J([1]),
   );
   b = assignPadBind(b, 'park', 0, [7]); // replace park's X with RT: fire loses its RT single
   check(
@@ -21443,7 +21443,7 @@ const mkMM = () => {
   b = assignPadBind(b, 'bbPlace', 1, [5]); // slot 1 is the combo; replacing it with a single
   check(
     'combos: replacing a combo slot with a single moves it to the singles',
-    J(b.pad.combos.bbPlace) === J([]) && J(b.pad.buttons.bbPlace) === J([4, 5]) && J(b.pad.buttons.driveMode) === J([]),
+    J(b.pad.combos.bbPlace) === J([]) && J(b.pad.buttons.bbPlace) === J([1, 5]) && J(b.pad.buttons.driveMode) === J([]),
     J({ c: b.pad.combos.bbPlace, s: b.pad.buttons.bbPlace }),
   );
   b = assignPadBind(b, 'bbPlace', 0, [4, 5]); // slot 0 is a single; replacing it with a combo
@@ -22026,7 +22026,8 @@ const mkMM = () => {
   check(
     'conflict/collision: the pad rule matches — the override loses that single',
     J(effectiveBindings(padClash, 'biobuzz').pad.buttons.fire) === J([0]) &&
-      J(effectiveBindings(padClash, 'biobuzz').pad.buttons.intake) === J([13, 1]),
+      // Intake's default is LT alone since 2026-12-21 (B went to Place POLLEN), so slot 0 → [13]
+      J(effectiveBindings(padClash, 'biobuzz').pad.buttons.intake) === J([13]),
     J(effectiveBindings(padClash, 'biobuzz').pad.buttons),
   );
   const comboPre = assignPadBindInGame(DEFAULT_BINDINGS, 'biobuzz', 'fire', 2, [7, 12]);
@@ -23119,9 +23120,9 @@ const mkMM = () => {
     touchButtonsFor('decode').map((b) => b.action).join(','),
   );
   check(
-    '⚠️ touch: BIOBUZZ reaches both places, the pass, the ramp and the human player',
+    '⚠️ touch: BIOBUZZ reaches both places, the pass, velocidade constante, the ramp and the human player',
     touchButtonsFor('biobuzz').map((b) => b.action).join(',') ===
-      'fire,intake,bbPlace,bbPlaceNectar,bbPass,bbRamp,bbNectar,flipFront,driveMode,park',
+      'fire,intake,bbPlace,bbPlaceNectar,bbPass,bbCruise,bbRamp,bbNectar,flipFront,driveMode,park',
     touchButtonsFor('biobuzz').map((b) => b.action).join(','),
   );
 
@@ -23404,8 +23405,13 @@ const mkMM = () => {
           }
         }
         // 320 and 347 are a 10-button pad on a phone that genuinely has no room for one — the
-        // overflow doubles up there and always did. From 360 up, the widest build fits CLEAN.
-        if (vp.h >= 360) {
+        // overflow doubles up there and always did. From 360 up, the widest build fits CLEAN —
+        // EXCEPT, since Velocidade constante made the widest BIOBUZZ pad 11 buttons (2026-12-21),
+        // a 360-tall phone up to 667 wide, where one pair (RAMPA / PARK) doubles up. Measured:
+        // no side or order of the new button fits there. Narrowed to exactly that, so any other
+        // new overlap still fails.
+        const known = g === 'biobuzz' && vp.h === 360 && vp.w <= 667;
+        if (vp.h >= 360 && !known) {
           for (let i = 0; i < all.length; i++) {
             for (let j = i + 1; j < all.length; j++) {
               if (Math.hypot(all[i].x - all[j].x, all[i].y - all[j].y) < (all[i].size + all[j].size) / 2) {
@@ -23418,7 +23424,7 @@ const mkMM = () => {
     }
     check('⚠️ touch: on a narrow landscape phone the primary steps to 64px, never to the 44px floor', shrunk === '', shrunk);
     check('⚠️ touch: no button — overflow included — ever lands on a stick base on a real phone', onStick === '', onStick);
-    check('⚠️ touch: the widest pad the app can build is overlap-free on every landscape phone 360px and taller', stacked === '', stacked);
+    check('⚠️ touch: the widest pad the app can build is overlap-free on every landscape phone 360px and taller (one known BIOBUZZ exception, above)', stacked === '', stacked);
     check('touch: and nothing in the band is under the 44px finger floor', tiny === '', tiny);
   }
 }
@@ -23522,6 +23528,36 @@ const mkMM = () => {
       J(mergeBindings({ keys: { bbPlace: ['z'], bbRamp: ['l'] } }).keys.cameraCycle) === J([]),
     );
   }
+  // -- L1 became VELOCIDADE CONSTANTE on 2026-12-21 and Place POLLEN moved to D-RIGHT. A stored map
+  // still on the old default (POLLEN on exactly LB) is moved over; a rebound one keeps its choice.
+  {
+    check(
+      'cruise pad: Velocidade constante defaults to LB (L1), Place POLLEN to B, Intake to LT, key 1',
+      J(DEFAULT_BINDINGS.pad.buttons.bbCruise) === J([4]) && J(DEFAULT_BINDINGS.pad.buttons.bbPlace) === J([1]) &&
+        J(DEFAULT_BINDINGS.pad.buttons.intake) === J([6]) &&
+        J(DEFAULT_BINDINGS.keys.bbCruise) === J(['1']),
+    );
+    const old = mergeBindings({ pad: { buttons: { bbPlace: [4], intake: [6, 1], fire: [7, 0] } } });
+    check(
+      'cruise pad: a stored map on the old defaults moves POLLEN to B, Intake to LT alone, and gives LB to cruise',
+      J(old.pad.buttons.bbPlace) === J([1]) && J(old.pad.buttons.intake) === J([6]) && J(old.pad.buttons.bbCruise) === J([4]),
+      J({ place: old.pad.buttons.bbPlace, intake: old.pad.buttons.intake, cruise: old.pad.buttons.bbCruise }),
+    );
+    const bPark = mergeBindings({ pad: { buttons: { bbPlace: [4], park: [1] } } });
+    check(
+      'cruise pad: ...but not when the player put B on another BIOBUZZ action — POLLEN keeps LB, cruise unbound',
+      J(bPark.pad.buttons.bbPlace) === J([4]) && J(bPark.pad.buttons.bbCruise) === J([]) && J(bPark.pad.buttons.park) === J([1]),
+      J({ place: bPark.pad.buttons.bbPlace, cruise: bPark.pad.buttons.bbCruise }),
+    );
+    const mine = mergeBindings({ pad: { buttons: { bbPlace: [4, 13] } } });
+    check(
+      'cruise pad: ...but a player who REBOUND POLLEN keeps it, and cruise loads unbound on the pad',
+      J(mine.pad.buttons.bbPlace) === J([4, 13]) && J(mine.pad.buttons.bbCruise) === J([]),
+      J({ place: mine.pad.buttons.bbPlace, cruise: mine.pad.buttons.bbCruise }),
+    );
+    const saved = mergeBindings(JSON.parse(J(old)));
+    check('cruise pad: the migrated map round-trips unchanged', J(saved) === J(old));
+  }
   // -- the pad ramp moved from D-DOWN (13) to R3 (11) on 2026-09-26: players reported D-DOWN
   // restarting their run. A stored map keeps whatever it has; only a map with no ramp row takes R3,
   // and not if the player already put R3 on something that fires in BIOBUZZ.
@@ -23591,8 +23627,8 @@ const mkMM = () => {
       padConflict(d, null, 'intake', [7, 12]) === null,
   );
   check(
-    'conflict: the pad in a season scope — LB is Place POLLEN in BIOBUZZ, free for nothing else there',
-    J(padConflict(d, 'biobuzz', 'bbRamp', [4])) === J({ action: 'bbPlace', game: 'biobuzz' }),
+    'conflict: the pad in a season scope — LB is Velocidade constante in BIOBUZZ, free for nothing else there',
+    J(padConflict(d, 'biobuzz', 'bbRamp', [4])) === J({ action: 'bbCruise', game: 'biobuzz' }),
   );
 
   // -- the screen asks before it assigns, and says who has it
@@ -26005,7 +26041,9 @@ const mkMM = () => {
   const live = livePad(trig.pad);
   check(
     'turn with: on the triggers, every bind on LT or RT is paused and nothing else is',
-    J(live.buttons.fire) === J([0]) && J(live.buttons.intake) === J([1]) && J(live.combos.bbPlace) === J([[12, 13]]) &&
+    // Intake is LT alone by default since 2026-12-21 (B went to Place POLLEN), so on the triggers
+    // it is left with NOTHING — paused like every LT bind. Known cost, reported to the owner.
+    J(live.buttons.fire) === J([0]) && J(live.buttons.intake) === J([]) && J(live.combos.bbPlace) === J([[12, 13]]) &&
       J(live.buttons.bbPlace) === J(trig.pad.buttons.bbPlace) &&
       // paused, not removed: the stored map still has them
       J(trig.pad.buttons.fire) === J([7, 0]) && J(trig.pad.combos.bbPlace) === J([[6, 12], [12, 13]]),

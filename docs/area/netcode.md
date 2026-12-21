@@ -1,4 +1,4 @@
-<!-- governs: server/**, api/**, router/**, src/net/**, src/lan/**, src/game.ts, src/sim/replay.ts, src/replaySavePolicy.ts, src/ui/ReplayView.tsx, src/ui/ReplayRail.tsx, src/ui/replayVideo.ts, src/ui/replayOverlay.ts, src/ui/webm.ts, src/ui/mp4.ts -->
+<!-- governs: server/**, api/**, router/**, src/net/**, src/lan/**, src/game.ts, src/framePacing.ts, src/sim/replay.ts, src/replaySavePolicy.ts, src/ui/ReplayView.tsx, src/ui/ReplayRail.tsx, src/ui/replayVideo.ts, src/ui/replayOverlay.ts, src/ui/webm.ts, src/ui/mp4.ts -->
 # Netcode — server authority, prediction, snapshots, replays, deploy
 
 The authoritative loop, delta snapshots, reconcile, interpolation, replay containers and video export, LAN, and the Fly deploy protocol. ⚠️ One app serves every client version, so protocol changes must stay backward-compatible.
@@ -103,6 +103,23 @@ The old P2P lockstep/mesh/TURN/Supabase-lobby is DELETED. Full roadmap: `docs/ne
   and stays rounded; sending it unrounded (a server change, ~11 bytes per robot per snapshot) would
   remove the rest. Chain Reaction keeps ~10% extra cues with no rounding at all: its particle
   prediction misses some shots by a tick. Smoke: "wire clocks:", "shot cues:" (shared).
+- ⚠️ **THE ACCUMULATOR IS FED A PACED DELTA, AND A FAST DISPLAY IS DRAWN BETWEEN TICKS**
+  (`src/framePacing.ts`, 2026-12-21; owner: "60 fps but not pinned, not smooth"). rAF deltas wobble
+  ±1 ms around 16.67, and the accumulator rounds that into frames that step ZERO ticks and then TWO.
+  `FramePacer` learns the display period (median of 30) and snaps a delta near a whole number of
+  periods onto it; within 3% of `SIM_DT` (6% to release) it locks to exactly one tick per frame
+  (a 59.94 Hz panel runs the sim 0.1% slow rather than slip a tick every 17 s); elsewhere it pays
+  the real-vs-snapped `debt` back 0.25 ms a frame. A stall (> 100 ms) is never snapped or learned.
+  It feeds ONLY the accumulator: the read-out's frame times, the smoothing half-lives and the sim
+  stay on the raw delta, and a replay stores commands per TICK, so none of it touches determinism.
+  **Past ~75 Hz (`INTERP_BELOW_MS`) the frame is drawn between ticks**: solo `captureInterpPrev` +
+  `drawWorldSolo` lerp the previous tick's poses to the current (robots and balls; a move over
+  `INTERP_SNAP_IN` is a teleport and is drawn where it is); online `captureLocalPrev` +
+  `displayWorld` do it for the LOCAL robot only, before `localSmooth` goes on top. ⚠️ **A reconcile
+  moves the stored previous pose by its own correction**, or the next frames draw from the old frame
+  into the new one and hop by the whole correction inside a tick. 60 Hz never interpolates (one
+  tick of display delay for nothing). Not done: online balls, turret angles. Smoke: "frame pacing:",
+  "interp:", "interp source:".
 - ⚠️ **ONLINE, rAF STEPS THE SIM; THE TIMER IS ONLY THE HIDDEN-TAB FALLBACK** (`RAF_STALE_MS`).
   Stepping on a 16 ms `setInterval` and drawing on rAF, with nothing interpolating the local robot,
   showed a 60 Hz display zero ticks one frame and two the next on 7–26% of frames (solo: 0.3%) —

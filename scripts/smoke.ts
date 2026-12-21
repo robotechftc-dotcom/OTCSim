@@ -26504,8 +26504,6 @@ const scoreScreenCharged = (x: { dodges: DodgeReport[]; behaviour: ScoreScreenBe
   }
 }
 
-console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`);
-process.exit(failures === 0 ? 0 : 1);
 // FRAME PACING (src/framePacing.ts): rAF deltas wobble around 16.67 ms and the accumulator rounds
 // the wobble into 0-tick and 2-tick frames. The pacer must make a 60 Hz display step exactly one
 // tick per frame, keep the sim on the wall clock, and leave a real hitch or a stall alone.
@@ -26569,10 +26567,12 @@ process.exit(failures === 0 ? 0 : 1);
     /this\.captureInterpPrev\(\);\s*this\.mod\.step\(this\.world, C\.SIM_DT, commands\);/.test(game));
   check('interp source: a previous pose is only used for the same world object and the tick right before it',
     game.includes('p.world !== this.world || p.tick !== this.world.tick - 1'));
-}
-
   check('interp source: online, the local robot is drawn between predicted ticks, off a pose captured before each predicted step',
     /this\.captureLocalPrev\(lead\);\s*s\.sendInput\(tick, cmd\);/.test(game) &&
       game.includes('lp.clock === clockNow - 1') && game.includes('interpPose(lp,'));
   check('interp source: a reconcile moves the stored previous pose by its own correction (no hop inside one tick)',
     /this\.localPrev\.x \+= post\.pos\.x - pre\.pos\.x;/.test(game));
+}
+
+console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`);
+process.exit(failures === 0 ? 0 : 1);

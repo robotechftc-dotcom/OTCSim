@@ -1,3 +1,13 @@
+# HANDOFF — 2026-12-21c (quadros: 60 Hz cravado e interpolação para 120 Hz, em cima da main)
+
+**State:** branch `publicar/fluidez-120hz`, saída de `origin/main` (1b8ccc49) com 3 commits; sem push. Só CLIENTE, sem deploy de servidor. Verificado nesta pasta limpa: `build`, `server:check`, `docaudit`, `npm test` shared (2662 checks) e lane BIOBUZZ (5182 checks) passam. A lane BIOBUZZ tem um orçamento de tempo (`step3d p95 <= 1.5ms`) que falha com a máquina ocupada (servidor de preview rodando): rodar de novo com a máquina parada.
+
+- **Causa:** o acumulador do passo fixo arredondava o jitter do rAF em quadros de 0 e 2 ticks. `src/framePacing.ts` (`FramePacer`) trava 1 tick por quadro em 60/59,94 Hz; telas de ~75 Hz+ desenham entre ticks (solo: robôs e bolas; online: só o robô local). Regras no guia `docs/area/netcode.md`.
+- **Não feito:** bolas do 2D online e ângulos de torreta não interpolam. **Não medido numa tela de 60/120 Hz real** (o painel embutido roda o 3D a 30 fps).
+- **Pasta suja de outra sessão:** `C:\Users\supor\Documents\OTCSim` (branch `feat/imprecisao-em-movimento`) tem modificações antigas de `repo.ts`, `settings.ts`, `Admin.tsx`, `smoke.ts` etc. que JÁ estão na `main` em versão mais nova (0905 team_number, retireSeasons, snapshots a 60 Hz). Não commitar essas cópias.
+
+---
+
 # HANDOFF — 2026-12-21c (BIOBUZZ: REVERTIDO o SWM medido / L1 / atraso de mira)
 
 **State:** a árvore voltou exatamente à de `5d53a32` (taxa de erro sorteada, SIM_PATCH 10,

@@ -648,7 +648,7 @@ function drawFlowerSection(
    * the reason everything above can be drawn in the renderer's ordinary on-field ink.
    *
    * This readout lives OUTSIDE the perimeter, on the BACKDROP, and the backdrop is the one
-   * surface in this view that THEMES (`#f9faf7` light, `#20262c` dark). `COLORS.white` is
+   * surface in this view that THEMES (`#f4f5f8` light, `#181a22` dark). `COLORS.white` is
    * `#e5e7eb`, so a white bore line on the light backdrop is very nearly invisible — the tile
    * ruler out there only survives because `text()` haloes every glyph in near-black. Haloing a
    * drawing is not an option, and a second ink chosen per theme would be a second vocabulary

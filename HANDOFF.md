@@ -1,4 +1,14 @@
-# HANDOFF — 2026-12-20g (OTC: card de compartilhamento, domínio da OTC, sem download do DSIM)
+# HANDOFF — 2026-12-21 (OTC: no máximo 4 vagas no Nacional por regional oficial)
+
+**State:** branch `claude/funny-maxwell-mce0rk`. `build`, `server:check`, `test:otc` passam.
+
+- `nacionalSlots` (`src/net/otcTournament.ts`) agora tem teto `NACIONAL_MAX_SLOTS = 4`: 10%
+  arredondando para cima, mínimo 1, **máximo 4** (31+ equipes → 4). Textos da UI
+  (`Tournament.tsx`), mensagem de erro do servidor (`server/otc.ts`), `docs/otc.md` e o smoke
+  (`otcsmoke.ts`) atualizados. ⚠️ É mudança de SERVIDOR (o servidor decide quem entra no
+  Nacional): precisa de deploy. Regionais já terminados recalculam na leitura, sem migração.
+
+# (anterior) HANDOFF — 2026-12-20g (OTC: card de compartilhamento, domínio da OTC, sem download do DSIM)
 
 **State:** branch `claude/sweet-gauss-nnsith`. `build`, `server:check`, `uiaudit`, `docaudit` passam; `npm test` só com as duas falhas antigas (cor do tema, `fieldDims.gen.ts`).
 

@@ -72,7 +72,8 @@ oficial** (`official` no documento; os torneios criados antes disso não têm o 
   classificatórias. Se uma partida for refeita e o torneio reabrir, o `final` some e volta no fim.
   A lista de torneios mostra "Resultados oficiais" e a página do torneio, "Classificação final".
 - **Vagas no Nacional:** as **10% melhores** da classificação final de cada regional oficial,
-  **arredondando para cima, no mínimo 1** (`nacionalSlots`: 1–10 equipes → 1, 11–20 → 2, …).
+  **arredondando para cima, no mínimo 1 e no máximo 4** (`nacionalSlots`: 1–10 equipes → 1,
+  11–20 → 2, 21–30 → 3, 31 ou mais → 4; teto `NACIONAL_MAX_SLOTS`, dono, 2026-12-21).
   Calculado a partir dos documentos dos regionais terminados, sempre que pedido.
 - **Revelação:** a lista fica **oculta** até a data que a Robotech define no painel "Nacional
   <temporada> · classificados" da lista de torneios (tabela `otc_nacional_reveal`, migração 0903; sem

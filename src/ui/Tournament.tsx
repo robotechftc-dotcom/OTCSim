@@ -499,7 +499,7 @@ function FormatPickers({ mpt, setMpt }: { mpt: string; setMpt: (v: string) => vo
 const TYPE_HINT: Record<'regional-amistoso' | 'regional-oficial' | 'nacional-oficial', string> = {
   'regional-amistoso': 'Amistoso: não conta para o Nacional e não tem limite de participação.',
   'regional-oficial':
-    'Oficial: cada equipe disputa um só regional oficial por temporada. As 10% melhores da classificação final (arredondando para cima, no mínimo 1) ganham vaga no Nacional oficial.',
+    'Oficial: cada equipe disputa um só regional oficial por temporada. As 10% melhores da classificação final (arredondando para cima, no mínimo 1 e no máximo 4) ganham vaga no Nacional oficial.',
   'nacional-oficial':
     'Nacional oficial: entram as equipes classificadas nos regionais oficiais da temporada, depois da data de revelação.',
 };
@@ -1803,7 +1803,7 @@ function NacionalPanel({ n, admin, onSaved }: { n: OtcNacional; admin: boolean; 
       </div>
       <div className="ds-panel-body stack">
         <p className="ds-hint">
-          As 10% melhores de cada regional oficial (arredondando para cima, no mínimo 1) ganham vaga no Nacional oficial.
+          As 10% melhores de cada regional oficial (arredondando para cima, no mínimo 1 e no máximo 4) ganham vaga no Nacional oficial.
           {n.regionals.length
             ? ` Regionais oficiais: ${n.regionals.map((r) => `${r.name} (${r.slots} ${r.slots === 1 ? 'vaga' : 'vagas'}${r.done ? '' : ', em andamento'})`).join(', ')}. Total: ${places} ${places === 1 ? 'vaga' : 'vagas'}.`
             : ' Nenhum regional oficial nesta temporada ainda.'}

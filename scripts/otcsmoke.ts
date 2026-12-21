@@ -428,9 +428,9 @@ const withAlliances = (k: number): OtcTournament => {
   check('official: an official regional on request', newTournament('o1', 'Oficial', { official: true }, NOW).official === true);
   check('official: the Nacional is always official', newTournament('o2', 'Nacional', { kind: 'nacional' }, NOW).official === true);
 
-  // 10%, rounded UP, at least one
-  const slots = [0, 1, 4, 9, 10, 11, 20, 21, 30, 31, 64].map(nacionalSlots);
-  check('nacional: 10% rounded up, min 1', slots.join() === '0,1,1,1,1,2,2,3,3,4,7', slots);
+  // 10%, rounded UP, at least one, at most four
+  const slots = [0, 1, 4, 9, 10, 11, 20, 21, 30, 31, 40, 41, 64, 500].map(nacionalSlots);
+  check('nacional: 10% rounded up, min 1, max 4', slots.join() === '0,1,1,1,1,2,2,3,3,4,4,4,4,4', slots);
 
   // a 12-team official regional played to the end
   const t = withAlliances(4); // 12 teams

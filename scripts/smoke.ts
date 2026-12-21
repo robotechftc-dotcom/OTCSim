@@ -30373,3 +30373,8 @@ process.exit(failures === 0 ? 0 : 1);
     game.includes('p.world !== this.world || p.tick !== this.world.tick - 1'));
 }
 
+  check('interp source: online, the local robot is drawn between predicted ticks, off a pose captured before each predicted step',
+    /this\.captureLocalPrev\(lead\);\s*s\.sendInput\(tick, cmd\);/.test(game) &&
+      game.includes('lp.clock === clockNow - 1') && game.includes('interpPose(lp,'));
+  check('interp source: a reconcile moves the stored previous pose by its own correction (no hop inside one tick)',
+    /this\.localPrev\.x \+= post\.pos\.x - pre\.pos\.x;/.test(game));

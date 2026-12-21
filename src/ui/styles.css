@@ -77,7 +77,7 @@ button {
   align-items: center;
   justify-content: center;
   /* Must match the canvas letterbox or a seam appears at the column edge.
-     `COLORS.backdrop` / `backdropDark` in config.ts are #f9faf7 / #20262c, which
+     `COLORS.backdrop` / `backdropDark` in config.ts are #f4f5f8 / #181a22, which
      are exactly the light/dark values of --ds-bg — keep the three in sync. */
   background: var(--ds-bg);
 }

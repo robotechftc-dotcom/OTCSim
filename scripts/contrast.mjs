@@ -92,7 +92,7 @@ const TILE3D = '#454545';
 /* `TILE_LINE`, the seam's light lip — LIGHTER than the mat, so it is the tighter cap of the
    two and it is measured on its own. #565656 read 3.89 here and was backed out for it. */
 const TILE3D_LIP = '#4c4c4c';
-const BACKDROP = '#f9faf7'; // COLORS.backdrop — the LIGHT letterbox a far-wall robot's label lands on
+const BACKDROP = '#f4f5f8'; // COLORS.backdrop — the LIGHT letterbox a far-wall robot's label lands on
 // the driver-name labels over remote robots (src/render/renderer.ts, COLORS.*Label)
 const LABEL_RED = '#f87171';
 const LABEL_BLUE = '#60a5fa';

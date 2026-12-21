@@ -2993,9 +2993,9 @@ export const COLORS = {
    * asserts the pair, so a retune of one without the other fails `npm test`).
    * The field mat NEVER themes: the board reads as a physical object sitting on
    * the floor, and its outline keeps it separated even when the floor goes dark
-   * (`backdropDark` #20262c vs `mat` #23262b is only 1.03:1 on fill alone). */
-  backdrop: '#f9faf7',
-  backdropDark: '#20262c',
+   * (`backdropDark` #181a22 vs `mat` #23262b is only a few hundredths of a ratio apart on fill alone). */
+  backdrop: '#f4f5f8',
+  backdropDark: '#181a22',
   mat: '#23262b',
   tile: '#2c3038',
   wall: '#4b5563',

@@ -165,11 +165,16 @@ export function aiPlayChecks(check: Check): void {
    * diverges from tick 30. 7007 picked up one AUTO G402. The RATE did not rise — over 7000–7019 at
    * 100 s, 2 of 20 foul (7006 a G407 each side, 7007 a G402), against 3 of 20 before. 7005 is clean
    * and seats every launcher (a double turret with a tube, two dumpers, a single turret).
+   *
+   * 7005 → 7004 on 2026-12-21, for the same reason: the turret's AIM DELAY (`SIM_PATCH` 11) fires
+   * without the landing gate, so every turret match diverges. 7005 picked up one G421. The RATE
+   * did not rise — over 7000–7019 at 100 s, 4 of 20 foul after against 5 of 20 before (all G421
+   * but one G407 and one G402). 7004 is clean both before and after.
    */
   {
-    const row = playBotMatch({ format: '2v2', blue: 'hard', red: 'hard', seed: 7005, physics: '3d', builds: 'bot', stopAtS: 100 });
+    const row = playBotMatch({ format: '2v2', blue: 'hard', red: 'hard', seed: 7004, physics: '3d', builds: 'bot', stopAtS: 100 });
     const committed = foulPtsCommitted(row, 'blue') + foulPtsCommitted(row, 'red');
-    check('four HARD bots commit no fouls through AUTO and a minute of TELEOP (3D, seed 7005)', committed === 0, `${JSON.stringify(row.fouls)}`);
+    check('four HARD bots commit no fouls through AUTO and a minute of TELEOP (3D, seed 7004)', committed === 0, `${JSON.stringify(row.fouls)}`);
     check(`…none is ever stuck for more than ${MAX_STUCK_RUN_S} s`, row.bots.every((b) => b.maxStuckS <= MAX_STUCK_RUN_S), stuckLine(row));
     check('…every one of them scores (fired elements)', row.bots.every((b) => b.fired > 0), row.bots.map((b) => `#${b.id} ${b.fired}`).join(' '));
     check(

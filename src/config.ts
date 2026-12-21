@@ -253,15 +253,19 @@ export const SIM_VERSION = 4;
  *      yaw rate), not a heading written after it (`sim3d/step3dImpl.ts` stage 6b); the online wall
  *      bump. A new number here because a replay this branch stamped 5 did NOT run it.
  *   9  BIOBUZZ: IMPRECISÃO EM MOVIMENTO — um lançamento com o chassi acima de 30 in/s tem 35 %
- *      de chance de errar, e a partir de 70 in/s 65 % (`bbMotionMiss`, `games/biobuzz/robot.ts`).
+ *      de chance de errar, e a partir de 70 in/s 65 % (hoje `bbLegacyMotionMiss`, `games/biobuzz/robot.ts`).
  *      Sorteia na cadeia do mundo, então um replay mais antigo não pode rodar isso.
  *  10  BIOBUZZ: um Boneco (robô `passive`) pode ser VÍTIMA de falta — prender (G421) ou invadir
  *      no AUTO (G402) um Boneco agora custa o que custaria contra um adversário de verdade
  *      (`games/biobuzz/penalties.ts`, `bbDummyIsVictim`). Antes nada era cobrado.
  *      E a G407 segue a escala da OTC (`bbG407Ladder`): 1ª vez com 5+ elementos = advertência,
  *      2ª em diante = MAJOR. Sem cartão automático: cartões são do árbitro.
+ *  11  BIOBUZZ: ATRASO NA MIRA da torreta no lugar do erro sorteado do 9. A torreta mira a partir
+ *      da pose de `BB_TURRET_AIM_DELAY` s atrás e dispara para onde aponta, sem a trava que
+ *      segurava o tiro até ele entrar (`bbDelayedAimPose`, `games/biobuzz/robot.ts`). Sem sorteio.
+ *      Replays 9–10 continuam rolando o erro antigo (`bbLegacyMotionMiss`).
  */
-export const SIM_PATCH = 10;
+export const SIM_PATCH = 11;
 
 /** a toggle-button release shorter than this is a dropout, not a release (`debouncedPress`,
  * `src/sim/robot.ts`). 2.5 ticks: a 3-tick gap, the fastest real re-press in replay 1dc6eb8f,

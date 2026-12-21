@@ -40,6 +40,8 @@ import {
   bbMouths,
   bbPlacePointLocal,
   bbTurretRelease,
+  bbDelayedAimPose,
+  bbTurretAimDelayed,
   bbTurretSolution,
   mouthAxes,
 } from '../robot';
@@ -1160,8 +1162,11 @@ function verdict(c: Ctx, target: ScoreTarget): boolean {
   const pretend: BiobuzzState['hives'][Alliance] = { ...bb.hives[a], up: bbCellSideOf(target), tipping: 0, released: false };
   const launcher = bbLauncherOf(r.spec, BB_HOOD_DEFAULT_DEG);
   const exits: readonly (0 | 1)[] = launcher.kind === 'twinturret' ? [0, 1] : [0];
+  // the SPEED the release will use is the one stage 5b solved — from the DELAYED pose under
+  // `SIM_PATCH` 11 (`bbDelayedAimPose`) — so the verdict reads the same one.
+  const aimFrom = bbTurretAimDelayed(c.world) ? bbDelayedAimPose(r) : r;
   for (const which of exits) {
-    const sol = bbTurretSolution(r, target, which);
+    const sol = bbTurretSolution(aimFrom, target, which);
     if (!sol || !sol.reachable) continue;
     const rel = bbTurretRelease(r, which, sol.speed);
     if (bbFlightEnters(pretend, a, rel.origin, rel.z, rel.vel, SIM_DT)) return true;

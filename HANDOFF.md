@@ -1,4 +1,16 @@
-# HANDOFF — 2026-12-20g (OTC: card de compartilhamento, domínio da OTC, sem download do DSIM)
+# HANDOFF — 2026-12-21 (BIOBUZZ: atraso na mira da torreta no lugar do erro sorteado)
+
+**State:** branch `claude/confident-noether-asxfhm`. `build` e `server:check` passam; `npm test` só com a falha antiga do `fieldDims.gen.ts`. **Precisa deploy do servidor** (é regra da sim, `SIM_PATCH` 11).
+
+- Pedido do dono: tirar as taxas de erro (35 % acima de 30 in/s, 65 % acima de 70) e pôr **atraso no shooter**: a bola sai para onde a torreta aponta, e um robô rápido não mira a tempo e erra.
+- `BB_TURRET_AIM_DELAY` = 0,2 s (`games/biobuzz/config.ts`). A torreta calcula a mira a partir da pose de 0,2 s atrás (`bbDelayedAimPose`, `robot.ts`: recua `vel·τ` e `angVel·τ`, sem estado novo no fio). Parado = mira perfeita.
+- **A trava de pouso saiu para tiros no HIVE**: com fogo apertado a torreta dispara na cadência se existe arco que alcance (`reachable`), sem esperar `bbTurretShotEnters`. Passe e dumper continuam como estavam. Tudo isso em `play.ts` (2D) e `sim3d/elements3d.ts` (3D), gated em `bbTurretAimDelayed(world)`.
+- Medido (torreta simples, fogo apertado, lado aberto da célula): 2D 0/20/41/61/79 in/s → 93/93/93/14/0 % de acerto; 3D → 100/100/79/0/0 %. Antes (patch 10): 3D 100/100/50/50/25 %. Para afrouxar, baixe `BB_TURRET_AIM_DELAY`.
+- O erro sorteado virou `bbLegacyMotionMiss` / `BB_LEGACY_MISS_*` e só roda em replay gravado com patch 9 ou 10.
+- Bots: o `verdict` do AI (`ai/policy.ts`) usa a mesma velocidade atrasada. A partida 2v2 de teste mudou de seed 7005 → 7004 (taxa de falta 4/20 depois vs 5/20 antes; detalhes no comentário em `aiplay.ts`).
+- Smoke: `robot.ts` (6)–(9) novos; o bloco "imprecisão" agora testa o caminho de replay e que ao vivo nada é sorteado; a checagem de aim assist espera a torreta assentar antes de atirar.
+
+# (anterior) HANDOFF — 2026-12-20g (OTC: card de compartilhamento, domínio da OTC, sem download do DSIM)
 
 **State:** branch `claude/sweet-gauss-nnsith`. `build`, `server:check`, `uiaudit`, `docaudit` passam; `npm test` só com as duas falhas antigas (cor do tema, `fieldDims.gen.ts`).
 

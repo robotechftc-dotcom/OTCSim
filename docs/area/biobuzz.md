@@ -1074,6 +1074,13 @@ newest-first — it is never ranked, which is what keeps the two eras from meeti
     **nothing**. The motor's rate window is centred on the CHASSIS yaw rate, so `turretHeading`
     being a WORLD angle costs the ring its own rate to hold, and a chassis spinning faster than the
     ring DRAGS the bearing.
+  - ⚠️ **SINCE `SIM_PATCH` 11 (2026-12-21) THE HIVE SHOT HAS NO LANDING GATE, AND THE AIM LAGS.**
+    Owner: the ball goes where the turret points, and a robot too fast to aim in time misses. The
+    turret solves from the pose `BB_TURRET_AIM_DELAY` (0.2 s) ago (`bbDelayedAimPose`) and a held
+    fire releases whenever the arc is `reachable`. The "landing gate releases nothing" numbers
+    above and the predicate below describe pre-11 worlds (replays). The dotted path still draws
+    only when the shot would enter, so it now tells the driver "this one goes in" rather than
+    "fire is armed". It replaced the random miss of patch 9 (`bbLegacyMotionMiss`, replays only).
   - ⚠️ **THE DRAWN PATH AND THE FIRE GATE ARE ONE PREDICATE** (owner, 2026-09-19: "the dotted
     lines still appear when the shot is not able to be made"). `bbTurretShotEnters` /
     `bbDumpShotEnters` (`play.ts`) are what stage 5b, `sim3d/elements3d.ts` and `shotPath.ts` all

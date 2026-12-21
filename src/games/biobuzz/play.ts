@@ -51,7 +51,9 @@ import {
   bbRampSettled,
   bbRampStep,
   bbRampSwingProgress,
+  bbDelayedAimPose,
   bbSlewTurret,
+  bbTurretAimDelayed,
   bbTurretRelease,
   bbTurretOnTarget,
   bbTurretSolution,
@@ -740,14 +742,21 @@ export function updateBiobuzz(
       const speed: (number | undefined)[] = [];
       const lands: boolean[] = [];
       const exits: readonly (0 | 1)[] = launcher.kind === 'twinturret' ? [0, 1] : [0];
+      // ATRASO NA MIRA (`SIM_PATCH` 11, `BB_TURRET_AIM_DELAY`): the turret solves from where the
+      // chassis WAS, slews to that, and fires wherever it ends up pointing — no landing gate, so a
+      // fast robot whose turret has not caught up MISSES. A pre-11 replay solves from the real
+      // pose and holds the shot until `bbTurretShotEnters` says it would go in.
+      const delayed = bbTurretAimDelayed(world);
+      const aimFrom = delayed ? bbDelayedAimPose(rob) : rob;
       for (const which of exits) {
-        const sol = bbTurretSolution(rob, target, which);
+        const sol = bbTurretSolution(aimFrom, target, which);
         bbSlewTurret(rob, sol?.yaw ?? null, sol?.pitch ?? null, dt, which);
         speed[which] = sol?.speed;
-        // WILL IT LAND — `bbTurretShotEnters`, the ONE predicate `shotPath.ts` draws off.
         lands[which] = passing
           ? asking && !!sol && sol.reachable && bbTurretOnTarget(rob, sol, which)
-          : asking && !!sol && sol.reachable && bbTurretShotEnters(pretend, rob, which, sol.speed, dt);
+          : delayed
+            ? asking && !!sol && sol.reachable
+            : asking && !!sol && sol.reachable && bbTurretShotEnters(pretend, rob, which, sol.speed, dt);
       }
       shots.set(rob.id, { target, speed, lands });
     } else {

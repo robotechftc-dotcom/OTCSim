@@ -67,6 +67,7 @@ import {
   BB_TURRET_PITCH_REST,
   BB_TURRET_PITCH_SLEW,
   BB_TURRET_SLEW,
+  BB_TURRET_AIM_DELAY,
   BB_TURRET_SOLVE_PASSES,
   bbStorageMax,
   BB_DECK_Z,
@@ -88,7 +89,7 @@ import {
   BB_TURRET_BRACES,
   BB_TURRET_MOTOR_R,
   BB_TURRET_PLATE_TOP_Z,
-  BB_MISS_YAW_MIN_DEG,
+  BB_LEGACY_MISS_YAW_MIN_DEG,
 } from '../../src/games/biobuzz/config';
 import { biobuzzColliders } from '../../src/games/biobuzz/colliders';
 import { bbEvalStart, bbStartBox } from '../../src/games/biobuzz/start';
@@ -111,7 +112,6 @@ import {
   bbFlowerInReach,
   bbFootprint,
   bbLaunch,
-  bbMotionMissChance,
   bbLobThrow,
   bbHopperCap,
   bbMouths,
@@ -123,6 +123,8 @@ import {
   bbRampStep,
   bbRampSwingProgress,
   bbRobotSolids,
+  bbDelayedAimPose,
+  bbLegacyMissChance,
   bbSlewTurret,
   bbSolveShot,
   bbTurretOrigin,
@@ -1585,18 +1587,22 @@ export function robotChecks(check: Check): void {
       r.angVel = 0;
     }
 
-    // (6) THE GATE HOLDS A SHOT IT WOULD MISS. A hard reversal moves the lead solution faster than
-    // the barrel can follow; Aim Assist must WAIT rather than release a miss.
+    // (6) ATRASO NA MIRA (`SIM_PATCH` 11, owner 2026-12-21). The shot is no longer HELD until it
+    // would go in: with fire held the turret releases on the cadence wherever it points. So a hard
+    // reversal, which leaves the barrel behind its solution, now FIRES off-solution — a miss the
+    // driver caused, instead of a shot that silently waits.
     {
       const w = mkWorld('free', 66, mech(TURRET_C));
       const r = w.robots[0];
       park(r, -45, 52, 0);
       const fwd = cmd({ leftDrive: 1, rightDrive: 1, driveY: 1, fire: true });
       const back = cmd({ leftDrive: -1, rightDrive: -1, driveY: -1, fire: true });
+      r.aimAssist = true; // the LIVE path: aim assist is always on in a match (`coerceAssists`)
       run(w, fwd, 2.5);
       const settled = Math.abs(wrapAngle(bbTurretSolution(r, bbAimTarget(w, r))!.yaw - r.turretHeading));
       let peak = 0;
       let firedOff = 0;
+      give(w, r, ['yellow', 'yellow', 'yellow', 'yellow']);
       for (let t = 0; t < 120; t++) {
         const before = r.hopper.length;
         tick(w, back);
@@ -1605,7 +1611,87 @@ export function robotChecks(check: Check): void {
         if (r.hopper.length < before && e > settled + 0.02) firedOff++;
       }
       check('lead: a hard REVERSAL leaves the barrel visibly behind its solution', peak > 0.15, `peak error ${(peak / BB_DEG).toFixed(1)} deg`);
-      check('lead: ...and the landing gate HOLDS the shot rather than firing a miss', firedOff === 0, `${firedOff} releases while off-solution`);
+      check('aim delay: ...and the shot is NOT held — it leaves where the barrel points', firedOff > 0, `${firedOff} releases while off-solution`);
+    }
+
+    // (7) THE DELAYED POSE: a parked robot aims from where it is, a moving one from `vel·τ` behind.
+    {
+      const w = mkWorld('free', 67, mech(TURRET_C));
+      const r = w.robots[0];
+      park(r, 10, 20, 0.5);
+      const still = bbDelayedAimPose(r);
+      check('aim delay: a PARKED robot aims from its own pose', still.pos.x === 10 && still.pos.y === 20 && still.heading === 0.5);
+      r.vel = { x: 50, y: -20 };
+      r.angVel = 1;
+      const moving = bbDelayedAimPose(r);
+      check(
+        'aim delay: a MOVING robot aims from vel·τ and angVel·τ behind, and the real robot is not moved',
+        Math.abs(moving.pos.x - (10 - 50 * BB_TURRET_AIM_DELAY)) < 1e-9 &&
+          Math.abs(moving.pos.y - (20 + 20 * BB_TURRET_AIM_DELAY)) < 1e-9 &&
+          Math.abs(moving.heading - (0.5 - BB_TURRET_AIM_DELAY)) < 1e-9 &&
+          r.pos.x === 10 && r.heading === 0.5,
+        `(${moving.pos.x}, ${moving.pos.y}) h=${moving.heading}`,
+      );
+    }
+
+    // (8) SLOW HITS, FAST MISSES — through the world, both physics. A blue turret runs along its
+    // own cell's open side with fire held; the hit rate must fall with speed.
+    for (const phys of ['2d', '3d'] as const) {
+      const rate = (k: number): { hit: number; fired: number } => {
+        const w = phys === '3d' ? mkWorld3d('free', 66, mech(TURRET_C)) : mkWorld('free', 66, mech(TURRET_C));
+        const r = w.robots[0];
+        park(r, 40 + 30 * k, 50, Math.PI);
+        r.aimAssist = true;
+        const drive = (fire: boolean) => cmd({ leftDrive: k, rightDrive: k, driveY: k, fire });
+        for (let i = 0; i < 30; i++) tick(w, drive(false));
+        const fired = new Set<number>();
+        const entered = new Set<number>();
+        const seen = (): void => {
+          for (const b of w.balls) if (b.state.kind === 'element' && b.state.el.startsWith('hive')) entered.add(b.id);
+        };
+        for (let i = 0; i < 60; i++) {
+          if (r.hopper.length < 3) give(w, r, ['yellow']);
+          const held = new Set(w.balls.filter((b) => b.state.kind === 'held').map((b) => b.id));
+          tick(w, drive(true));
+          for (const b of w.balls) if (held.has(b.id) && b.state.kind === 'flight') fired.add(b.id);
+          seen();
+        }
+        for (let i = 0; i < 180; i++) {
+          tick(w, cmd({}));
+          seen();
+        }
+        return { hit: [...fired].filter((id) => entered.has(id)).length, fired: fired.size };
+      };
+      const slow = rate(0.25);
+      const fast = rate(1);
+      check(
+        `aim delay (${phys}): a SLOW robot shooting on the move still scores most of its shots`,
+        slow.fired >= 10 && slow.hit >= slow.fired * 0.75,
+        `${slow.hit}/${slow.fired}`,
+      );
+      check(
+        `aim delay (${phys}): a robot at FULL speed fires anyway and its turret cannot keep up — it misses`,
+        fast.fired >= 10 && fast.hit <= fast.fired * 0.25,
+        `${fast.hit}/${fast.fired}`,
+      );
+    }
+
+    // (9) NO DICE: a live world rolls nothing on a launch; only a SIM_PATCH 9–10 replay does.
+    {
+      check('aim delay: the old random-miss table is kept for 9–10 replays only (0 / 35 / 65 %)', bbLegacyMissChance(20) === 0 && bbLegacyMissChance(50) === 0.35 && bbLegacyMissChance(80) === 0.65);
+      const roll = (patch: number | undefined): boolean => {
+        const w = mkWorld('free', 68, mech(TURRET_C));
+        if (patch !== undefined) w.simPatch = patch;
+        const r = w.robots[0];
+        park(r, 70, 50, Math.PI);
+        r.vel = { x: -80, y: 0 };
+        r.fireReadyAt = w.time;
+        const before = w.rngState;
+        bbLaunch(w, r, cmd({ fire: true }), true, { target: bbAimTarget(w, r), speed: [200], lands: [true] });
+        return w.rngState !== before;
+      };
+      check('aim delay: a LIVE launch at 80 in/s draws nothing from the world rng', !roll(undefined));
+      check('aim delay: ...a SIM_PATCH 10 replay still rolls its old miss', roll(10));
     }
   }
 
@@ -1846,18 +1932,18 @@ export function robotChecks(check: Check): void {
     }
   }
 
-  // ── IMPRECISÃO EM MOVIMENTO (dono, 2026-12-18) ───────────────────────────
+  // ── IMPRECISÃO EM MOVIMENTO — SÓ PARA REPLAYS 9–10 (o atraso na mira a substituiu) ──────
   /**
-   * 65 % de chance de erro a ≥ 70 in/s, 35 % acima de 30 e abaixo de 70, nada até 30. Cada
-   * lançamento é comparado com O MESMO lançamento num mundo gêmeo com `simPatch` 8 (onde a regra
-   * não existe): mesma semente, mesma pose, mesma velocidade de chassi, então a única diferença
-   * possível é o desvio sorteado.
+   * O erro sorteado de 2026-12-18 saiu do jogo ao vivo (`SIM_PATCH` 11, `BB_TURRET_AIM_DELAY`) e
+   * sobrevive só para um replay gravado com 9 ou 10. Cada lançamento num mundo `simPatch` 10 é
+   * comparado com O MESMO lançamento num gêmeo `simPatch` 8 (sem a regra), e um mundo AO VIVO
+   * (`simPatch` ausente) precisa sair idêntico ao 8: nenhum sorteio.
    */
   {
     check(
       'imprecisão: faixas de velocidade',
-      bbMotionMissChance(0) === 0 && bbMotionMissChance(30) === 0 && bbMotionMissChance(30.01) === 0.35 &&
-        bbMotionMissChance(69.99) === 0.35 && bbMotionMissChance(70) === 0.65 && bbMotionMissChance(120) === 0.65,
+      bbLegacyMissChance(0) === 0 && bbLegacyMissChance(30) === 0 && bbLegacyMissChance(30.01) === 0.35 &&
+        bbLegacyMissChance(69.99) === 0.35 && bbLegacyMissChance(70) === 0.65 && bbLegacyMissChance(120) === 0.65,
     );
     const target = hiveCellTarget('blue', 'north');
     const TURRET = { kind: 'turret', mount: 'front', hoodDeg: 75 };
@@ -1881,7 +1967,7 @@ export function robotChecks(check: Check): void {
       let missed = 0;
       let minYaw = Infinity;
       for (let s = 0; s < N; s++) {
-        const a = launch(1000 + s, v);
+        const a = launch(1000 + s, v, 10);
         const b = launch(1000 + s, v, 8);
         if (Math.abs(a.x - b.x) > 1e-9 || Math.abs(a.y - b.y) > 1e-9) {
           missed++;
@@ -1899,12 +1985,21 @@ export function robotChecks(check: Check): void {
     check('imprecisão: a 50 in/s erra ~35 %', Math.abs(mid.rate - 0.35) < 0.04, `taxa=${mid.rate.toFixed(3)} (N=${N})`);
     check('imprecisão: a 80 in/s erra ~65 %', Math.abs(fast.rate - 0.65) < 0.04, `taxa=${fast.rate.toFixed(3)} (N=${N})`);
     check(
-      'imprecisão: um erro sai pelo menos BB_MISS_YAW_MIN_DEG de lado',
-      fast.minYawDeg >= BB_MISS_YAW_MIN_DEG - 1e-6,
+      'imprecisão: um erro sai pelo menos BB_LEGACY_MISS_YAW_MIN_DEG de lado',
+      fast.minYawDeg >= BB_LEGACY_MISS_YAW_MIN_DEG - 1e-6,
       `menor desvio=${fast.minYawDeg.toFixed(2)}°`,
     );
-    const again = launch(4242, 80);
-    const again2 = launch(4242, 80);
+    {
+      let differs = 0;
+      for (let s = 0; s < 200; s++) {
+        const live = launch(1000 + s, 80);
+        const off = launch(1000 + s, 80, 8);
+        if (live.x !== off.x || live.y !== off.y || live.z !== off.z) differs++;
+      }
+      check('imprecisão: AO VIVO a 80 in/s nenhum lançamento é desviado por sorteio', differs === 0, `${differs}/200 desviados`);
+    }
+    const again = launch(4242, 80, 10);
+    const again2 = launch(4242, 80, 10);
     check('imprecisão: mesma semente, mesmo lançamento (determinístico)', again.x === again2.x && again.y === again2.y && again.z === again2.z);
   }
 
@@ -2689,8 +2784,12 @@ export function robotChecks(check: Check): void {
       park(r, 12, 50, Math.PI);
       emptyHopper(w, r);
       give(w, r, ['yellow']);
+      // ⚠️ SINCE `SIM_PATCH` 11 THE SHOT IS NOT HELD until it would land — it leaves where the
+      // barrel points. A robot teleported here has a turret still pointed at its spawn bearing, so
+      // let it track for a second first (it tracks with fire released, as in a real match).
+      run(w, cmd({}), 1);
       const res = aimRun(w, r, 4, 2);
-      check('aim assist: fire held on the up cell\'s open side releases the shot once it would land, and it scores', res.fired === 1 && res.scored === 1, JSON.stringify(res));
+      check('aim assist: fire held on the up cell\'s open side, turret settled, releases the shot and it scores', res.fired === 1 && res.scored === 1, JSON.stringify(res));
     }
     {
       const w = mkWorld('free', 89, AIM_TURRET);

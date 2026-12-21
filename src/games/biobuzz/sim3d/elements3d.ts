@@ -18,7 +18,9 @@ import {
   bbRampSettled,
   bbRampStep,
   bbRampSwingProgress,
+  bbDelayedAimPose,
   bbSlewTurret,
+  bbTurretAimDelayed,
   bbTurretOnTarget,
   bbTurretSolution,
   type BbShot,
@@ -245,8 +247,11 @@ export function elements3dAimAndLaunch(
       const speed: (number | undefined)[] = [];
       const lands: boolean[] = [];
       const exits: readonly (0 | 1)[] = launcher.kind === 'twinturret' ? [0, 1] : [0];
+      // ATRASO NA MIRA (`SIM_PATCH` 11) — the same lines as 2D's stage 5b; see the comment there.
+      const delayed = bbTurretAimDelayed(world);
+      const aimFrom = delayed ? bbDelayedAimPose(rob) : rob;
       for (const which of exits) {
-        const sol = bbTurretSolution(rob, target, which);
+        const sol = bbTurretSolution(aimFrom, target, which);
         bbSlewTurret(rob, sol?.yaw ?? null, sol?.pitch ?? null, dt, which);
         speed[which] = sol?.speed;
         /* A PASS IS A DELIVERY TO A POINT, so "will it land" is `sol.reachable` plus
@@ -256,7 +261,9 @@ export function elements3dAimAndLaunch(
            measured in 2D that put passes 34.8, 64.2 and 78.3 inches short. */
         lands[which] = passing
           ? asking && !!sol && sol.reachable && bbTurretOnTarget(rob, sol, which)
-          : asking && !!pretend && !!sol && sol.reachable && bbTurretShotEnters(pretend, rob, which, sol.speed, dt);
+          : delayed
+            ? asking && !!sol && sol.reachable
+            : asking && !!pretend && !!sol && sol.reachable && bbTurretShotEnters(pretend, rob, which, sol.speed, dt);
       }
       shots.set(rob.id, { target, speed, lands });
     } else {

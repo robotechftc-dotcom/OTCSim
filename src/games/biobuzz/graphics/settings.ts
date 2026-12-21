@@ -381,7 +381,9 @@ export const GFX_PRESETS: Record<GraphicsTier, GraphicsSettings> = {
     renderScale: 100,
     maxFps: 0,
     aa: 'msaa2',
-    shadows: 'low',
+    // owner (2026-12-21): shadows are the heavy effect — a full VSM depth pass every frame.
+    // Off on Medium, the default tier; High/Ultra keep them (the fixed-High export contract).
+    shadows: 'off',
     elementShadows: 'blob',
     ao: 'off',
     anisotropy: 4,

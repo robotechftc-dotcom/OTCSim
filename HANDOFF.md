@@ -11,6 +11,16 @@
 
 ---
 
+# HANDOFF — 2026-12-22 (teste de LGPD e dependências)
+
+**State:** branch `seguranca/lgpd-revisao`, em cima da `main` (ca3016d9). Nenhum código do jogo, do site ou do servidor mudou: só um teste novo e o `package-lock.json`. `build`, `server:check`, `npm test` (5182), `test:otc`, `dbtest`, `test:admin`, `test:authsec`, `test:wssec` e `test:lgpd` (35) passam.
+
+- **`npm run test:lgpd`** (`scripts/lgpdsmoke.ts`): a API real sobre PGlite, com um servidor de login falso, tudo em 127.0.0.1. Confere tokens forjados, entradas hostis, o que o público vê, a exportação e se sobra algo da pessoa no banco depois da exclusão.
+- **Tabela nova com dado pessoal:** a busca pós-exclusão cobre o banco inteiro, mas só acha o que a cena semeou. Semeie a tabela nova.
+- **Dependências:** `npm audit fix` sem `--force`. O que resta não tem correção compatível (`@neondatabase/auth` e o empacotador do desktop).
+
+---
+
 # HANDOFF — 2026-12-22d (auditoria e privacidade de torneio, refeitas sobre a `main`)
 
 **State:** branch `deploy/torneio-multinucleo`. Servidor (migração `0911_otc_audit.sql`, só acrescenta) e um texto do cliente. **Precisa de deploy.** Regras em `docs/otc.md`, "Histórico, privacidade e travas".

@@ -120,6 +120,7 @@ import {
   VISITOR_LIMIT,
 } from './analytics';
 import { containsEmail, emailGateRefusal, revokeUserTokens, verifyAuthToken } from './auth';
+import { ADMIN_IDS } from './staff';
 import { clientKey } from './limits';
 import { lockdownRefusal, refreshLockdown } from './siteState';
 import { LEGAL_VERSION } from '../src/legalText';
@@ -1590,9 +1591,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     // confirmation: the body must carry `confirm: 'DELETE'`, which no accidental
     // fetch or replayed request will ever contain.
     //
-    // Auth deliberately does NOT include the Neon Auth identity itself — that
-    // lives in the provider and is deleted from the account settings there. This
-    // removes everything DSIM stores; the policy says so in the same words.
+    // The Neon Auth login goes with it, unless a sanction is running (`eraseLogin`); the policy
+    // says so in the same words.
     if (url.pathname === '/api/user/delete' && req.method === 'POST') {
       const user = await verifyAuthToken(bearer(req));
       if (!user) return json(401, { error: 'sign in required' }), true;
@@ -1604,6 +1604,11 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
         return json(400, { error: 'bad request' }), true;
       }
       if (confirm !== 'DELETE') return json(400, { error: 'confirmation required' }), true;
+      // AN ADMIN CANNOT DELETE THEMSELVES: `ADMIN_USER_IDS` names this login's id, and signing up
+      // again gives another one, so the console would be lost. The admin route refuses it too.
+      if (ADMIN_IDS.has(user.userId)) {
+        return json(409, { error: 'staff account: remove it from ADMIN_USER_IDS first' }), true;
+      }
       const gone = await deleteAccount(user.userId);
       // the token that asked is still valid for a while; the next poll with it would re-create the row
       revokeUserTokens(user.userId);

@@ -20655,7 +20655,7 @@ const mkMM = () => {
   /* ---- the terms gate ------------------------------------------------------ */
   check(
     'terms gate: LEGAL_VERSION is the ISO form of LEGAL_UPDATED',
-    LEGAL_VERSION === '2026-09-25',
+    LEGAL_VERSION === '2026-12-22',
     LEGAL_UPDATED + ' -> ' + LEGAL_VERSION,
   );
   check(

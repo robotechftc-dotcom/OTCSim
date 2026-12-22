@@ -1,3 +1,16 @@
+# HANDOFF — 2026-12-22 (política da OTC e exclusão do login)
+
+**State:** branch `privacidade/politica-e-login`, em cima da `main` (ca3016d9). Muda SITE e SERVIDOR, sem migração. `build`, `server:check`, `npm test` (5182), `dbtest`, `test:otc`, `test:admin`, `test:authsec`, `uiaudit`, `docaudit` e `contrast` passam.
+
+- **Política e termos:** controlador, CNPJ, encarregado e contato vieram do dono; não mude sem ele. `LEGAL_UPDATED` andou: toda conta aceita os termos de novo, uma vez. O texto das bases legais ainda precisa de um advogado.
+- **Excluir conta apaga o login** (`eraseLogin` em `server/db/repo.ts`), na mesma transação: se falhar, nada é apagado. Com suspensão ou bloqueio ranqueado ativo, o login fica até a punição acabar.
+- **Admin não se autoexclui:** o ID em `ADMIN_USER_IDS` é o do login, e um cadastro novo teria outro.
+- **Exportação** traz e-mail, formas de entrar e sessões (IP e navegador), nunca senha ou token.
+- **Se ligar anúncios** (`VITE_ADSENSE_CLIENT`), reescreva antes a seção Anúncios da política: hoje ela diz que não há.
+- **Falta testar** excluir uma conta de teste no site depois do deploy: o esquema `neon_auth` é do Neon, e aqui ele é uma imitação.
+
+---
+
 # HANDOFF — 2026-12-22 (teste de LGPD e dependências)
 
 **State:** branch `seguranca/lgpd-revisao`, em cima da `main` (ca3016d9). Nenhum código do jogo, do site ou do servidor mudou: só um teste novo e o `package-lock.json`. `build`, `server:check`, `npm test` (5182), `test:otc`, `dbtest`, `test:admin`, `test:authsec`, `test:wssec` e `test:lgpd` (35) passam.

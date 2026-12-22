@@ -5564,6 +5564,70 @@ async function main(): Promise<void> {
     await db.exec(`drop schema neon_auth cascade;`);
   }
 
+  // ------------------------------------------------ deleting an account deletes its login
+  {
+    // the shape and the cascades are production's (read 2026-12-22)
+    await db.exec(`create schema neon_auth;
+      create table neon_auth."user" (id uuid primary key, email text, name text, "createdAt" timestamptz default now(), "emailVerified" boolean not null default true);
+      create table neon_auth.session (id serial primary key, "ipAddress" text, "userAgent" text, "createdAt" timestamptz default now(), "expiresAt" timestamptz, token text default 'segredo', "userId" uuid references neon_auth."user"(id) on delete cascade);
+      create table neon_auth.account (id serial primary key, "providerId" text default 'credential', password text, "userId" uuid references neon_auth."user"(id) on delete cascade);
+      create table neon_auth.verification (id serial primary key, identifier text not null);`);
+    const uid = (n: number): string => `00000000-0000-0000-0000-00000000000${n}`;
+    const mk = async (n: number, email: string, profile = true): Promise<void> => {
+      await db.query(`insert into neon_auth."user" (id, email) values ($1, $2)`, [uid(n), email]);
+      await db.query(`insert into neon_auth.session ("ipAddress", "userId") values ('203.0.113.9', $1)`, [uid(n)]);
+      await db.query(`insert into neon_auth.account (password, "userId") values ('hash', $1)`, [uid(n)]);
+      await db.query(`insert into neon_auth.verification (identifier) values ('forget-password-otp-' || $1::text)`, [email]);
+      if (profile) await repo.ensureProfile(uid(n), `Login${n}`, true);
+    };
+    const count = async (t: string, where = 'true'): Promise<number> =>
+      (await db.query<{ n: number }>(`select count(*)::int as n from neon_auth."${t}" where ${where}`)).rows[0].n;
+
+    await mk(1, 'Ana@escola.br');
+    await mk(2, 'mariana@escola.br');
+    const lx = (await repo.exportAccount(uid(1)))?.login;
+    check(
+      '⚠️ login: the export has the address and sessions, and never the hash, a token or another account’s',
+      lx?.email === 'Ana@escola.br' && JSON.stringify(lx).includes('203.0.113.9') && JSON.stringify(lx).includes('credential') &&
+        !/hash|segredo|mariana/.test(JSON.stringify(lx)),
+      JSON.stringify(lx),
+    );
+    check('login: deleting the account reports it gone', await repo.deleteAccount(uid(1)));
+    check(
+      '⚠️ login: ...and takes the e-mail, password, sessions and pending codes, and nobody else’s',
+      (await count('user')) === 1 && (await count('session')) === 1 && (await count('account')) === 1 &&
+        (await count('verification')) === 1 && (await count('user', `email = 'mariana@escola.br'`)) === 1,
+    );
+
+    await mk(3, 'caio@escola.br', false);
+    check('login: a login with no profile is deleted too', (await repo.deleteAccount(uid(3))) && (await count('user')) === 1);
+    check('login: a second delete has nothing left', !(await repo.deleteAccount(uid(3))));
+
+    await db.query(`update profiles set suspended_until = now() + interval '1 day' where user_id = $1`, [uid(2)]);
+    await repo.deleteAccount(uid(2));
+    const noProfile = (await db.query(`select 1 from profiles where user_id = $1`, [uid(2)])).rows.length === 0;
+    check('⚠️ login: a suspended account loses its data but keeps the login, so the ban holds', noProfile && (await count('user')) === 1);
+    check('login: ...and asking again changes nothing while it runs', !(await repo.deleteAccount(uid(2))) && (await count('user')) === 1);
+    await db.query(`update account_tombstones set suspended_until = now() - interval '1 minute' where user_id = $1`, [uid(2)]);
+    check('login: ...until it ends', (await repo.deleteAccount(uid(2))) && (await count('user')) === 0);
+
+    // a login that cannot be deleted must undo the rest: never "done" with the e-mail still there
+    await mk(4, 'davi@escola.br');
+    await db.exec(`create table neon_auth.hold (u uuid references neon_auth."user"(id));
+      insert into neon_auth.hold values ('${uid(4)}');`);
+    let threw = false;
+    try {
+      await repo.deleteAccount(uid(4));
+    } catch {
+      threw = true;
+    }
+    const kept = (await db.query(`select 1 from profiles where user_id = $1`, [uid(4)])).rows.length === 1;
+    check('⚠️ login: a failure throws and rolls the whole deletion back', threw && kept);
+    await db.exec(`drop schema neon_auth cascade;`);
+    await repo.deleteAccount(uid(4));
+    await db.query(`delete from account_tombstones where user_id = $1`, [uid(2)]);
+  }
+
   /* ---- persistence hardening (races, atomicity, deleted accounts) ----------------------
      Each block pins one fix. PGlite is ONE connection, so the row locks themselves cannot be
      raced here; what is asserted is what a single connection CAN prove — the statement is

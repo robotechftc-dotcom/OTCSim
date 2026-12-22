@@ -3326,7 +3326,10 @@ export async function searchProfiles(
  *  - OTC TOURNAMENTS are JSON documents (0900) no foreign key reaches. The person is taken out
  *    and the official result is kept (`eraseAccount`); their id leaves the audit trail (0911) too.
  *
- * Returns false if there was no such profile.
+ *  - THE LOGIN (Neon Auth's `user` row: e-mail, password, sessions) goes too, in the same
+ *    transaction, except while a suspension or ranked lock is running (`eraseLogin`).
+ *
+ * Returns false if there was neither a profile nor a login to delete.
  */
 export async function deleteAccount(userId: string): Promise<boolean> {
   return tx(async (query) => {
@@ -3334,7 +3337,7 @@ export async function deleteAccount(userId: string): Promise<boolean> {
       `select user_id from profiles where user_id = $1`,
       [userId],
     );
-    if (!exists[0]) return false;
+    if (!exists[0]) return eraseLogin(query, userId);
 
     // replays first — see the note above about the missing back-reference. PRACTICE runs are
     // in this list for the same reason: `practice_runs` cascades away with the profile, which
@@ -3369,7 +3372,7 @@ export async function deleteAccount(userId: string): Promise<boolean> {
       `update kofi_payments set email = null where claimed_by = $1`,
       [userId],
     );
-    /* THE SANCTIONS STAY (0054). Deleting DSIM's data does not delete the Neon Auth identity,
+    /* THE SANCTIONS STAY (0054). A sanctioned account keeps its Neon Auth identity (`eraseLogin`),
        so without this a suspended or ranked-locked player was one DELETE away from a clean
        slate — `getSuspension` reads a missing profile as "not suspended" and `getStanding` a
        missing row as a full score. Written only when there is something to carry, and before
@@ -3395,12 +3398,43 @@ export async function deleteAccount(userId: string): Promise<boolean> {
     );
     await eraseFromTournaments(query, userId);
     await query(`delete from profiles where user_id = $1`, [userId]);
+    await eraseLogin(query, userId);
     return true;
   }).then((gone) => {
     // this machine's memo would otherwise skip re-creating the row (see `PROFILE_MEMO_MS`)
     profileEnsured.delete(userId);
     return gone;
   });
+}
+
+/**
+ * Delete the LOGIN itself: Neon Auth keeps it in this database (`neon_auth`, a managed schema),
+ * and its password, sessions (with their IP and browser) and OAuth tokens cascade from `user`.
+ *
+ * KEPT WHILE A SANCTION IS RUNNING: a new sign-up gets a new id, so deleting would clear the
+ * suspension the tombstone carries. Deleting again once it has ended removes the login.
+ *
+ * Unlike `authEmailVerified` a failure here THROWS and rolls the whole deletion back: nobody may
+ * be told "done" while their e-mail is still stored. No such schema (LAN, tests, auth on another
+ * project) or an id that is not a uuid means there is no login here to delete.
+ */
+async function eraseLogin(query: Tx, userId: string): Promise<boolean> {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(userId)) return false;
+  const [has] = await query<{ ok: boolean }>(`select to_regclass('neon_auth."user"') is not null as ok`);
+  if (!has.ok) return false;
+  const held = await query(
+    `select 1 from account_tombstones
+      where user_id = $1 and (suspended_until > now() or restricted_until > now())`,
+    [userId],
+  );
+  if (held.length) return false;
+  const gone = await query<{ email: string | null }>(`delete from neon_auth."user" where id = $1::uuid returning email`, [userId]);
+  if (!gone.length) return false;
+  // pending codes are keyed by the address (`<purpose>-otp-<e-mail>`), not by the account
+  if (gone[0].email) {
+    await query(`delete from neon_auth.verification where lower(identifier) = lower($1) or right(lower(identifier), length($1) + 1) = '-' || lower($1)`, [gone[0].email]);
+  }
+  return true;
 }
 
 /** jsonb containment over every place a tournament document names an account ($1 = its id) */
@@ -3519,6 +3553,8 @@ export interface AccountExport {
   supporterHistory: Record<string, unknown>[];
   /** what this account reported, in its own words; never whom (another account) */
   reportsFiled: { players: Record<string, unknown>[]; scores: Record<string, unknown>[] };
+  /** what the login provider holds (address, ways to sign in, sessions); null when not here */
+  login: Record<string, unknown> | null;
   /** OTC tournaments: this account's own entries, powers, announcements and logged actions */
   otc: {
     teamClaim: Record<string, unknown> | null;
@@ -3720,7 +3756,7 @@ export async function exportAccount(userId: string): Promise<AccountExport | nul
     notes: [
       'Só entram linhas desta conta. Os outros jogadores de uma partida que você jogou ficam de fora de propósito — os nomes, IDs e ratings são deles, não seus.',
       'Os replays aparecem por ID e metadados. O registro de entradas tem dezenas de kilobytes por partida e pode ser baixado um de cada vez pelo app.',
-      'Sua identidade de login (e-mail e senha) fica com o provedor de autenticação, não neste banco de dados, então não está neste arquivo.',
+      'Em "login" estão seu e-mail, as formas de entrar e as sessões, com IP e navegador. A senha não entra: só guardamos um código que não permite lê-la.',
       'Configurações, tema e outros valores do dispositivo ficam no seu navegador, não aqui. A página de privacidade lista cada chave, e seu navegador pode mostrar o conteúdo delas.',
     ],
     account: {
@@ -3792,8 +3828,33 @@ export async function exportAccount(userId: string): Promise<AccountExport | nul
         [userId],
       ),
     },
+    login: await exportLogin(userId),
     otc: await exportOtc(userId),
   };
+}
+
+/** the login half of the export, off Neon Auth's managed schema: never a hash or a token */
+async function exportLogin(userId: string): Promise<Record<string, unknown> | null> {
+  try {
+    const [u] = await q<Record<string, unknown>>(
+      `select email, "emailVerified", name, "createdAt" from neon_auth."user" where id::text = $1`,
+      [userId],
+    );
+    if (!u) return null;
+    const [providers, sessions] = await Promise.all([
+      q<{ p: string }>(`select "providerId" as p from neon_auth.account where "userId"::text = $1 order by 1`, [userId]),
+      q<Record<string, unknown>>(
+        `select "createdAt", "expiresAt", "ipAddress", "userAgent" from neon_auth.session
+          where "userId"::text = $1 order by "createdAt"`,
+        [userId],
+      ),
+    ]);
+    return { ...u, providers: providers.map((r) => r.p), sessions };
+  } catch (e) {
+    // no such schema here, or Neon changed it: the rest of the file is still the person's
+    console.warn('[db] login left out of an export:', e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 /** the OTC half of the export: the same tables and documents `eraseFromTournaments` cleans */

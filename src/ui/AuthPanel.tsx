@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { authClient } from '../lib/authClient';
-import { describeAuthError, requestEmailVerification, requestPasswordReset } from '../lib/authFlows';
+import { describeAuthError, isEmailNotVerified, requestEmailVerification, requestPasswordReset } from '../lib/authFlows';
 import { isEmbeddedBrowser } from '../lib/browserEnv';
 import { desktop, type DesktopBridge } from '../desktop';
 import { SITE_URL } from '../seo';
@@ -11,7 +11,8 @@ import { CloseGlyph } from './FriendsPanel';
 import { useDialog } from './useDialog';
 import { VerifyCodeForm } from './VerifyCodeForm';
 
-/** which form the modal is showing. `verify` follows a sign-up: the code step. */
+/** which form the modal is showing. `verify` is the code step: after a sign-up, or after a
+ *  sign-in refused because the address was never confirmed. */
 type AuthMode = 'in' | 'up' | 'forgot' | 'verify';
 
 /** the panel title's element id, so `aria-labelledby` on the dialog can point at it */
@@ -41,6 +42,11 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
   const [resetSent, setResetSent] = useState(false);
   /** the required Terms + Privacy box on the sign-up form */
   const [agreed, setAgreed] = useState(false);
+  /** what asking for another code answered */
+  const [resend, setResend] = useState('');
+  /** what the sign-up form could not save yet: with a verified address required there is no
+   *  session until the code is accepted. `TermsGate` and `UsernameGate` are the fallback. */
+  const unsaved = useRef<(() => Promise<unknown>)[]>([]);
   const uname = useUsernameCheck(username);
   // In-app webviews (LinkedIn/Instagram/… browsers) get Google's
   // `disallowed_useragent` 403 — steer them to a real browser instead.
@@ -110,7 +116,7 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
         try {
           await updateUsername(uname.normalized);
         } catch {
-          /* gate is the fallback */
+          unsaved.current.push(() => updateUsername(uname.normalized));
         }
         /**
          * ASK FOR THE VERIFICATION EMAIL, and do not let it decide whether the
@@ -133,7 +139,7 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
         try {
           await acceptTerms();
         } catch {
-          /* TermsGate is the fallback */
+          unsaved.current.push(acceptTerms);
         }
         // THE CODE STEP, in this dialog rather than somewhere the player has to find: the
         // email carries a code, and this is the moment they have it open. "Later" closes,
@@ -145,6 +151,12 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
       }
       onClose();
     } catch (err) {
+      // the password was right and only the address is unconfirmed: send a code and ask for it
+      if (mode === 'in' && isEmailNotVerified(err)) {
+        void requestEmailVerification(email);
+        setMode('verify');
+        return;
+      }
       // ⚠️ NOT `err.message`. The SDK's own wording reached this form unedited — a dropped
       // connection printed "Failed to fetch" under a sign-in button. `describeAuthError`
       // answers the app's sentence for the failures it can name and hands back the one
@@ -160,6 +172,20 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
     } finally {
       setBusy(false);
     }
+  };
+
+  const sendAgain = async (): Promise<void> => {
+    if (busy) return;
+    setBusy(true);
+    const r = await requestEmailVerification(email);
+    setBusy(false);
+    setResend(r.ok ? 'Um novo código está a caminho.' : r.message);
+  };
+
+  /** the code was accepted, so there is a session now: save what the sign-up could not */
+  const verified = async (): Promise<void> => {
+    for (const save of unsaved.current.splice(0)) await save().catch(() => {});
+    onClose();
   };
 
   /**
@@ -250,10 +276,12 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
         {mode === 'verify' ? (
           <>
             <p className="ds-hint">
-              Enviamos um código para {email.trim()}. Digite aqui, ou depois pela sua página de Perfil.
+              Enviamos um código para {email.trim()}. Se não chegar em alguns minutos, confira o spam ou peça outro.
             </p>
-            <VerifyCodeForm email={email} onVerified={onClose} id="ds-auth-code" />
+            <VerifyCodeForm email={email} onVerified={() => void verified()} id="ds-auth-code" />
+            {resend && <p className="ds-hint" role="status">{resend}</p>}
             <div className="ds-form-switch">
+              <button className="ds-btn ghost" onClick={() => void sendAgain()} disabled={busy}>Enviar outro código</button>
               <button className="ds-btn ghost" onClick={onClose}>Depois</button>
             </div>
           </>

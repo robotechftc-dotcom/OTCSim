@@ -211,6 +211,7 @@ import {
   classifySdkError,
   normalizeCode,
   describeAuthError,
+  isEmailNotVerified,
   SITE_HOST,
   PASSWORD_MIN,
   RESET_PATH,
@@ -25060,6 +25061,14 @@ const mkMM = () => {
     '⚠️ discord activity: on the web the connection sentence is still the right one',
     /Confira sua conexão e tente de novo\./.test(webSaid) && !/Discord/.test(webSaid),
     webSaid,
+  );
+  check(
+    '⚠️ sign-in: only an unconfirmed address leads to the code step, in both code vocabularies',
+    isEmailNotVerified({ status: 403, code: 'EMAIL_NOT_VERIFIED' }) &&
+      isEmailNotVerified({ status: 403, code: 'email_not_confirmed' }) &&
+      !isEmailNotVerified({ status: 401, code: 'INVALID_EMAIL_OR_PASSWORD' }) &&
+      !isEmailNotVerified({ status: 403 }) &&
+      !isEmailNotVerified(new TypeError('Failed to fetch')),
   );
   check(
     'discord activity: the address in that copy is derived from SITE_URL, not typed out',

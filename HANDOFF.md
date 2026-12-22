@@ -1,3 +1,14 @@
+# HANDOFF — 2026-12-22 (entrar com e-mail não confirmado)
+
+**State:** branch `login/email-verificado`, em cima da `main` (9e19cfa1). Só SITE e um teste. `build`, `npm test`, `uiaudit`, `contrast` e `docaudit` passam.
+
+- **Por quê:** o dono quer exigir e-mail verificado no Neon Auth. Sem isto, quem fechasse a tela do código ficaria preso: o login respondia "senha incorreta".
+- **O que mudou:** o login recusado por e-mail não confirmado manda um código e abre a tela dele, com botão de reenviar. O usuário e o aceite dos termos do cadastro são salvos depois do código, quando há sessão.
+- **Ordem:** ligar `require_email_verification` no Neon só DEPOIS deste merge no ar, e testar um cadastro na hora. O remetente ainda é o compartilhado do Neon.
+- **Já ligado no Neon (2026-12-22):** encerrar sessões ao redefinir a senha; localhost desligado, então o login de produção não funciona mais em `npm run dev`.
+
+---
+
 # HANDOFF — 2026-12-22 (política da OTC e exclusão do login)
 
 **State:** branch `privacidade/politica-e-login`, em cima da `main` (ca3016d9). Muda SITE e SERVIDOR, sem migração. `build`, `server:check`, `npm test` (5182), `dbtest`, `test:otc`, `test:admin`, `test:authsec`, `uiaudit`, `docaudit` e `contrast` passam.

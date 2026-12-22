@@ -3,4 +3,5 @@ WORKDIR /app
 COPY primaryRouter.mjs .
 ENV NODE_ENV=production
 EXPOSE 8080
+USER node
 CMD ["node", "primaryRouter.mjs"]

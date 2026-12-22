@@ -1,3 +1,5 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+
 /**
  * Ko-fi payment policy — how much membership a payment buys.
  *
@@ -10,6 +12,16 @@
  * The rule this replaces granted one month for ANY Ko-fi event, so a one-dollar
  * thank-you tip bought exactly what the subscription did.
  */
+
+/**
+ * Is this the webhook's shared secret? Compared as SHA-256 digests, so the time taken says
+ * nothing about how much of a guess was right and unequal lengths need no special case.
+ */
+export function kofiTokenOk(given: unknown, secret: string): boolean {
+  if (typeof given !== 'string' || !secret) return false;
+  const digest = (s: string): Buffer => createHash('sha256').update(s).digest();
+  return timingSafeEqual(digest(given), digest(secret));
+}
 
 /** the fields of a Ko-fi webhook payload this policy actually reads */
 export interface KofiPayment {

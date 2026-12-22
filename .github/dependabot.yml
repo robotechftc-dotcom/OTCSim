@@ -1,0 +1,25 @@
+# Uma PR agrupada por semana e por tipo; nada é mesclado sozinho. Alertas de segurança são
+# ligados à parte, em Settings → Advanced Security (docs/seguranca.md).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # a física precisa ser idêntica no cliente e no servidor, e replays antigos dependem dela
+      - dependency-name: '@dimforge/*'
+      # beta: cada versão muda a API; atualizar à mão e testar o login
+      - dependency-name: '@neondatabase/auth'
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

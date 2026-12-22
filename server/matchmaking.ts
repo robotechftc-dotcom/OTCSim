@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Room, type Client } from './room';
 import { persistMatch, persistDodges, persistBehaviour } from './persist';
 import { actFor, getRating, getSkill, createPendingMatch, clearRoomInvites } from './db/repo';
@@ -332,7 +333,9 @@ export interface MatchmakerDeps {
 }
 
 let roomSeq = 0;
-const rand6 = (): string => Math.floor(Math.random() * 0x7fffffff).toString(36).padStart(6, '0').slice(-6);
+/** the secret half of a ranked room code. From the system CSPRNG, because the code is what gets a
+ *  socket to the door of a rated match and `Math.random` can be predicted from its own output. */
+const codeSecret = (): string => randomUUID().replace(/-/g, '').slice(0, 10);
 
 export class Matchmaker {
   private readonly queues: Record<QueueMode, QueueEntry[]> = { '1v1': [], '2v2': [] };
@@ -763,7 +766,7 @@ export class Matchmaker {
     const group = bestSplit(allianceOrder(rawGroup)).group;
     const half = group.length / 2;
     const seed = (this.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-    const code = `${hostRegion}-${mode}${roomSeq++}${rand6()}`;
+    const code = `${hostRegion}-${mode}${roomSeq++}${codeSecret()}`;
     const roster: PendingRosterEntry[] = await Promise.all(
       group.map(async (e, i) => ({
         userId: e.userId,

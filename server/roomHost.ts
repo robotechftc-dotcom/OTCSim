@@ -33,6 +33,7 @@ import { serverPhysics } from '../src/games/types';
 import { simModuleFor } from '../src/games/sim';
 import type { GameId, Physics } from '../src/types';
 import type { PendingMatch } from './matchTypes';
+import type { OtcRoomPolicy, OtcRoomState } from './otc';
 import {
   CB_ACTIVE,
   CB_BEHAVIOUR,
@@ -43,6 +44,7 @@ import {
   type ClientData,
   type Ev,
   type Op,
+  type OtcAnswer,
   type RoomFacts,
   type WorkerStats,
 } from './roomThreads';
@@ -96,6 +98,12 @@ export interface RoomHandle {
   releaseSeatLock(userId: string): boolean | void;
   resolveReport(reporterClientId: string, robotId: number): ReportTarget | Promise<ReportTarget>;
   resolveScoreReport(reporterClientId: string): ScoreReportTarget | Promise<ScoreReportTarget>;
+  /** OTC fork: set when this room is a tournament match, before anybody is added to it */
+  otc: OtcRoomPolicy | null;
+  otcState(): OtcRoomState;
+  /** the referee's START and ABORT: null when done, else the reason in words */
+  otcStart(): string | null | Promise<string | null>;
+  otcReset(): string | null | Promise<string | null>;
   /** the registry has dropped this room without it emptying (`abandon` in the join path) */
   release?(): void;
 }
@@ -201,6 +209,7 @@ function initialFacts(code: string, config: RoomConfig, capacity: number): RoomF
     holds: true,
     abandonable: true,
     spectators: 0,
+    otc: null,
   };
 }
 
@@ -211,6 +220,7 @@ export class RemoteRoom implements RoomHandle {
   private readonly unacked: { seq: number; kind: 'add' | 'spec' | 'reattach' | 'pending'; uid?: string; id?: string }[] = [];
   private pending: PendingMatch | null = null;
   private tag = '';
+  private policy: OtcRoomPolicy | null = null;
   /** keys of the sockets whose `room` is this one */
   private readonly attached = new Set<number>();
   /** accounts this room holds the one-game lock for — released by hand if its worker dies */
@@ -246,6 +256,8 @@ export class RemoteRoom implements RoomHandle {
       (cb.onDodge ? CB_DODGE : 0) |
       (cb.onBehaviour ? CB_BEHAVIOUR : 0);
     this.pool.post(this.slot, { k: 'create', rid: this.rid, code: this.code, config: this.config, group: this.tag, cbs });
+    // a revived tournament room is still that match
+    if (this.policy) this.pool.post(this.slot, { k: 'otc', rid: this.rid, policy: this.policy });
   }
 
   /**
@@ -286,6 +298,13 @@ export class RemoteRoom implements RoomHandle {
   set group(g: string) {
     this.tag = g;
     this.pool.post(this.slot, { k: 'group', rid: this.rid, group: g });
+  }
+  get otc(): OtcRoomPolicy | null {
+    return this.policy;
+  }
+  set otc(p: OtcRoomPolicy | null) {
+    this.policy = p;
+    this.pool.post(this.slot, { k: 'otc', rid: this.rid, policy: p });
   }
   stagedFor(userId: string): boolean {
     // `pendingMatch` is never cleared in a Room, so the roster this thread staged stays the answer
@@ -331,6 +350,9 @@ export class RemoteRoom implements RoomHandle {
   }
   isAbandonable(): boolean {
     return this.unacked.length === 0 && this.facts.abandonable;
+  }
+  otcState(): OtcRoomState {
+    return this.facts.otc ?? { phase: 'lobby', players: [] };
   }
   spectatorCount(): number {
     return this.facts.spectators + this.unackedOf('spec');
@@ -435,6 +457,19 @@ export class RemoteRoom implements RoomHandle {
     return this.request<ScoreReportTarget>((call) => ({ k: 'scoreReport', rid: this.rid, call, id: reporterClientId })).then(
       (v) => v ?? null,
     );
+  }
+
+  private referee(cmd: 'start' | 'reset'): Promise<string | null> {
+    return this.request<OtcAnswer>((call) => ({ k: 'otcCmd', rid: this.rid, call, cmd })).then((a) =>
+      // no answer is a room that is gone, never a yes
+      a ? a.refusal : 'A sala dessa partida caiu; peça às equipes para entrarem de novo.',
+    );
+  }
+  otcStart(): Promise<string | null> {
+    return this.referee('start');
+  }
+  otcReset(): Promise<string | null> {
+    return this.referee('reset');
   }
 
   release(): void {

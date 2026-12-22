@@ -49,4 +49,7 @@ ENV MEDIA_DIR=/data/media
 VOLUME ["/data/media"]
 EXPOSE 8080
 
+# The server writes nothing to disk and listens above 1024, so it does not need root.
+USER node
+
 CMD ["node", "dist-server/index.js"]

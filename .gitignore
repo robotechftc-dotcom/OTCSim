@@ -6,6 +6,14 @@ release/
 .env
 .env.*
 !.env.example
+# private keys and database dumps are never source
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+*.dump
+# review bundles zipped for sending (the repo is public)
+docs/*.zip
 .DS_Store
 .vercel
 scratch/

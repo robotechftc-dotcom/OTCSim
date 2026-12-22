@@ -92,6 +92,9 @@ canonicalizes `pathname + search` on mount, so anything put there is stripped.
   genuinely is no `profiles` row yet" (it is created lazily by `ensureProfile` on the API
   routes a client hits, not when its socket authenticates), and the client merge keeps the
   database row's names as a fallback for an OLDER SERVER — one Fly app serves every client.
+- **EVERY `/api/admin/*` PATH MUST BE IN `ADMIN_ROUTES`** (`server/adminGate.ts`, default-deny). `ADMIN_SECRET`
+  is read only from the `x-admin-secret` header, never the URL, and never opens a route that
+  touches accounts. `npm run test:admin` fails when `index.ts` and the table disagree.
 - **EVERY MUTATING ADMIN ROUTE WRITES TO `admin_audit`** (migration 0041), in addition to
   whatever domain record it already keeps (`supporter_grants`, `standing_events.voided_by`,
   `match_score_corrections`, `player_reports.reviewed_by`). Those four carry the before/after a

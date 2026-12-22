@@ -124,6 +124,7 @@ export function AdminAudit({ onOpenUser }: { onOpenUser?: (userId: string) => vo
                 r.note ?? '',
                 JSON.stringify(r.detail),
               ]),
+              'audit',
             )
           }
         >
@@ -181,8 +182,8 @@ export function AdminAudit({ onOpenUser }: { onOpenUser?: (userId: string) => vo
                   </td>
                   <td>
                     <span className="adm-who">
-                      <code className="adm-guest-id">{r.adminId === 'secret' ? 'script de deploy' : r.adminId.slice(0, 8)}</code>
-                      {r.adminId !== 'secret' && <CopyId id={r.adminId} label="ID do admin" />}
+                      <code className="adm-guest-id">{r.adminId === 'secret' ? 'script de deploy' : r.adminId === 'gate' ? 'bloqueio automático' : r.adminId.slice(0, 8)}</code>
+                      {r.adminId !== 'secret' && r.adminId !== 'gate' && <CopyId id={r.adminId} label="ID do admin" />}
                     </span>
                   </td>
                   <td>

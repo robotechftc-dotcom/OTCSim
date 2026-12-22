@@ -243,7 +243,8 @@ export function AdminUser({
     void act(
       async () => (await adminDeleteUser(userId, why))?.ok === true,
       'Conta excluída.',
-      'excluir a conta',
+      // the server's own cap (DESTRUCTIVE_PER_HOUR, server/adminGate.ts)
+      'excluir a conta (o limite é de 30 exclusões por hora)',
     );
   };
 
@@ -578,6 +579,7 @@ export function AdminUser({
                   m.createdAt,
                   m.replayId ?? '',
                 ]),
+                'user-matches',
               )
             }
           >

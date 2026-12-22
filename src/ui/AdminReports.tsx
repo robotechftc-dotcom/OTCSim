@@ -125,6 +125,7 @@ export function AdminReports({
                 u.userId, u.handle, u.username ?? '', u.open, u.total, u.reporters,
                 u.standing ?? '', u.latest, u.reasons.map((r) => `${r.reason}x${r.n}`).join(' '),
               ]),
+              'reports',
             )
           }
         >

@@ -18,9 +18,9 @@ primary_region = 'iad'
   # a frota inteira é uma região: o matchmaker e todo host de partida ficam em gru
   DEPLOY_REGIONS = 'iad'
   MATCHMAKER_REGION = 'iad'
-  # 0 = rooms in-process: the referee's START/ABORT reach a tournament room directly
-  # (server/otc.ts). One shared-cpu-4x core holds several 2v2 rooms of a regional.
-  SIM_WORKERS = '0'
+  # one room worker per vCPU beyond the first; tournament rooms run on them too (the referee's
+  # START/ABORT cross the thread, server/roomHost.ts). '0' = every room on one core.
+  SIM_WORKERS = 'auto'
 
 [http_service]
   internal_port = 8080

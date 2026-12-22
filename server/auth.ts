@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { LAN_MODE } from './lanMode';
+import { localNameAllowed } from './moderation';
 import { authEmailVerified } from './db/repo';
 
 /**
@@ -12,6 +13,10 @@ import { authEmailVerified } from './db/repo';
  *   NEON_AUTH_URL   the same base as the client's VITE_NEON_AUTH_URL
  *   NEON_AUTH_JWKS_URL  (optional) override the JWKS endpoint if Neon's differs
  *     from the Better Auth default `${NEON_AUTH_URL}/jwks`.
+ *   NEON_AUTH_ISSUER    (optional) the exact `iss` a token must carry. Unset ⇒ not checked.
+ *   NEON_AUTH_AUDIENCE  (optional) the exact `aud` a token must carry. Unset ⇒ not checked.
+ *     ⚠️ Read both values off a REAL token's payload before setting them: a wrong value makes
+ *     every player anonymous. The JWKS is already this project's own, so these are a second lock.
  *
  * NOTE (beta): the exact JWKS path + claim names should be confirmed against a
  * live token once (log a decoded token). Until the JWKS URL resolves, verify()
@@ -52,6 +57,49 @@ console.log(
     ? '[auth] LAN_MODE=1 — a self-hosted server verifies nothing; every client is anonymous'
     : `[auth] ${authConfigured ? `JWKS ${JWKS_URL}` : 'auth not configured — all runs anonymous'}`,
 );
+
+/**
+ * THE SIGNATURE ALGORITHMS A TOKEN MAY USE: asymmetric only. Neon Auth signs with EdDSA today;
+ * the others are what its JWT plugin can be switched to, so a change of key type there does not
+ * sign everybody out. No HMAC: a public key must never be usable as a shared secret.
+ */
+const TOKEN_ALGORITHMS = ['EdDSA', 'Ed25519', 'ES256', 'RS256', 'PS256'];
+
+/** does this text contain an e-mail address? */
+export const containsEmail = (s: string): boolean => /[^\s@]+@[^\s@]+\.[^\s@]+/.test(s);
+
+/**
+ * THE DISPLAY NAME A NEW PROFILE STARTS WITH, from the token's `name` claim.
+ *
+ * It is PUBLIC (leaderboards, search, rosters) from the first second, and many players are
+ * minors, so it carries as little as it can:
+ *  - never an e-mail address: the old `name ?? email` fallback published one;
+ *  - a provider's full name ("Maria Eduarda Silva") is cut to its first word. The sign-up form
+ *    here sends a single-word username, which passes through whole;
+ *  - bounded, stripped of control/format characters and checked against the local word list,
+ *    because a sign-up sent straight to the auth provider never met our own name checks.
+ * Existing profiles are untouched: the claim only SEEDS a row (`ensureProfile`).
+ */
+export function seedHandle(name: unknown): string {
+  if (typeof name !== 'string' || containsEmail(name)) return 'Player';
+  const first = name.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().split(/\s+/)[0].slice(0, 24);
+  return first.length >= 2 && localNameAllowed(first) ? first : 'Player';
+}
+
+/**
+ * TOKENS THAT OUTLIVED THEIR ACCOUNT. A JWT stays valid until its `exp`, so without this the
+ * next poll from another open tab re-created the profile a second after its owner deleted it.
+ * Tokens issued up to the deletion are refused; signing in again issues a newer one and works.
+ * In memory (one game server): a restart forgets it, and the tokens expire on their own.
+ */
+const revokedAt = new Map<string, number>();
+const REVOKED_KEEP_S = 24 * 3600;
+
+export function revokeUserTokens(userId: string, nowMs = Date.now()): void {
+  const now = Math.floor(nowMs / 1000);
+  for (const [id, at] of revokedAt) if (now - at > REVOKED_KEEP_S) revokedAt.delete(id);
+  revokedAt.set(userId, now);
+}
 
 export interface AuthedUser {
   userId: string;
@@ -200,13 +248,23 @@ export async function verifyAuthToken(token: string | undefined): Promise<Authed
     return null;
   }
   try {
-    const { payload } = await jwtVerify(token, jwks);
+    const { payload } = await jwtVerify(token, jwks, {
+      algorithms: TOKEN_ALGORITHMS,
+      // jose checks `exp` only when it is there: a token without one would never expire
+      requiredClaims: ['exp'],
+      issuer: process.env.NEON_AUTH_ISSUER || undefined,
+      audience: process.env.NEON_AUTH_AUDIENCE || undefined,
+    });
     const userId = typeof payload.sub === 'string' ? payload.sub : undefined;
     if (!userId) {
       console.log('[auth] verify: token has no `sub` claim; claims=', Object.keys(payload).join(','));
       return null;
     }
-    const name = payload.name ?? payload.email ?? undefined;
+    // Neon Auth also hands out session-less tokens (`/token/anonymous`): signed by the same
+    // keys, but nobody's account. Accepting one would seat every such visitor on ONE profile.
+    if (payload.role === 'anonymous' || userId === 'anonymous') return null;
+    const cut = revokedAt.get(userId);
+    if (cut !== undefined && (payload.iat ?? 0) <= cut) return null;
     // BOTH SPELLINGS: `email_verified` is the OIDC claim name, `emailVerified` is
     // Better Auth’s own field, and which one a Neon Auth project signs is its
     // configuration rather than ours. Anything that is not a boolean is "not told".
@@ -226,7 +284,7 @@ export async function verifyAuthToken(token: string | undefined): Promise<Authed
     // uninteresting case and is now silent.
     return {
       userId,
-      handle: typeof name === 'string' && name ? name : 'Player',
+      handle: seedHandle(payload.name),
       emailVerified,
     };
   } catch (e) {

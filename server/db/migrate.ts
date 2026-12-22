@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pool, dbEnabled, type DbClient } from './pool';
+import { pool, dbEnabled, guardClient, type DbClient } from './pool';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = join(here, 'migrations');
@@ -40,17 +40,22 @@ export async function migrate(): Promise<void> {
   /** run `fn` in one transaction holding the migrate lock */
   const locked = async <T>(fn: (c: DbClient) => Promise<T>): Promise<T> => {
     const client = await p.connect();
+    const unguard = guardClient(client);
+    let broken = false;
     try {
       await client.query('begin');
+      // a migration may legitimately be slow (a backfill, an index), whatever limit the ROLE has
+      await client.query('set local statement_timeout = 0');
       await client.query('select pg_advisory_xact_lock($1)', [MIGRATE_LOCK_KEY]);
       const out = await fn(client);
       await client.query('commit');
       return out;
     } catch (e) {
-      await client.query('rollback').catch(() => {});
+      await client.query('rollback').catch(() => (broken = true));
       throw e;
     } finally {
-      client.release();
+      unguard();
+      client.release(broken);
     }
   };
   await locked((c) =>

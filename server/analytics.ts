@@ -87,16 +87,17 @@ export function visitorHash(saltValue: string, ip: string, ua: string, site: str
 /**
  * THE CLIENT ADDRESS, used to compute a hash and then forgotten.
  *
- * `fly-client-ip` is what the Fly proxy sets and is the only one of these a client on this
- * deployment cannot forge; `x-forwarded-for` is honoured after it because a local reverse
- * proxy is the ordinary development setup, and its FIRST entry is the one the edge saw. A
- * forged header can at worst split one visitor into several — a slightly high unique count,
- * and nothing else. There is no privilege here to escalate to.
+ * `fly-client-ip` is believed only ON Fly, where the proxy overwrites it. Behind any other
+ * proxy (Caddy on the VPS) it is passed through as the client typed it, so honouring it there
+ * let one machine pick a new address per request and walk past every per-address limit.
+ * `x-forwarded-for` is what Caddy sets, replacing whatever the client sent by default. This
+ * bounds abuse and counts visits; it must never decide who somebody IS.
  */
 export function clientIp(req: IncomingMessage): string {
   const one = (v: string | string[] | undefined): string =>
     (Array.isArray(v) ? v[0] : (v ?? '')).split(',')[0].trim();
-  return one(req.headers['fly-client-ip']) || one(req.headers['x-forwarded-for']) || req.socket.remoteAddress || '';
+  const fly = process.env.FLY_APP_NAME ? one(req.headers['fly-client-ip']) : '';
+  return fly || one(req.headers['x-forwarded-for']) || req.socket.remoteAddress || '';
 }
 
 /**

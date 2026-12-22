@@ -94,9 +94,9 @@ export interface OtcRoomState {
 export interface OtcRoomControl {
   state(): OtcRoomState;
   /** referee START; null when started, else the reason in words */
-  start(): string | null;
+  start(): string | null | Promise<string | null>;
   /** referee ABORT / back to the lobby for a replay; nothing is filed */
-  reset(): string | null;
+  reset(): string | null | Promise<string | null>;
 }
 
 /** what a room enforces for a tournament match */
@@ -923,7 +923,7 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       if (op === 'start' && m.status !== 'scheduled') throw new OtcError(`A partida ${m.id} já foi jogada.`);
       const room = roomAccess(m.code);
       if (!room) throw new OtcError('Ninguém entrou na sala dessa partida ainda.');
-      const err = op === 'start' ? room.start() : room.reset();
+      const err = await (op === 'start' ? room.start() : room.reset());
       if (err) throw new OtcError(err);
       return { ok: true };
     }
@@ -952,7 +952,7 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       if (!isReferee(t0, c)) deny();
       const t = await mutate(id, (doc, nc) => replayMatch(doc, match, nc));
       const m = t.matches.find((x) => x.id === match);
-      if (m) roomAccess(m.code)?.reset();
+      if (m) await roomAccess(m.code)?.reset();
       return view(t);
     }
 

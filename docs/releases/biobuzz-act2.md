@@ -108,17 +108,17 @@ between the two.
 
 | step | action | check |
 |---|---|---|
-| T−60 min | Schedule maintenance: `curl -X POST "$GS/api/admin/maintenance?active=1&startsAt=<ms>&endsAt=<ms>&msg=DSIM+BIOBUZZ+Act+2+update&secret=$ADMIN_SECRET"` (or the admin console). Post the heads-up in the DSIM Discord. | `/api/presence` shows `maintenance`, `biting:false` |
+| T−60 min | Schedule maintenance: `curl -X POST -H "x-admin-secret: $ADMIN_SECRET" "$GS/api/admin/maintenance?active=1&startsAt=<ms>&endsAt=<ms>&msg=DSIM+BIOBUZZ+Act+2+update"` (or the admin console). Post the heads-up in the DSIM Discord. | `/api/presence` shows `maintenance`, `biting:false` |
 | T−0 | Window starts. Admins still get in. | `biting:true`; `/api/presence` rooms drain |
 | 1 | Neon: create branch `pre-act2-2026-09-xx` from production. This is the restore point. | branch listed |
 | 2 | Merge: `git push origin <frozen-sha>:main` (fast-forward; `main` is not protected). | `git log origin/main -1` = frozen SHA |
 | 3 | Wait for the Vercel production build of `main`. | `https://www.playdsim.com/version.json` shows the frozen SHA |
 | 4 | Fly, from a **main** worktree, foreground: `./scripts/fly-deploy.sh`. Never a bare `fly deploy`. | exits 0, no `!!` lines |
 | 5 | Verify the fleet. | `fly machine list -a dohun-sim-decode`: one image, all 1/1, sizes as intended. `/health` ok. `/api/seasons?game=decode` still `current 7, act 2`; `chain` still `current 5, act 2`. Fly logs: migrations to 0049, `[rewards]` lines for DECODE/CR Act 1. |
-| 6 | Roll BIOBUZZ: admin console → Seasons → BIOBUZZ → Start new ACT, or `curl -X POST "$GS/api/admin/season/start?game=biobuzz&act=new&announce=0&secret=$ADMIN_SECRET"`. `announce=0` because step 8 publishes our own copy. | response `{"season":5,"act":2,"seasonNo":1}`; log `[rewards] roll paid N grant(s)`; `/api/seasons?game=biobuzz` `current 5`; DECODE and Chain unchanged |
+| 6 | Roll BIOBUZZ: admin console → Seasons → BIOBUZZ → Start new ACT, or `curl -X POST -H "x-admin-secret: $ADMIN_SECRET" "$GS/api/admin/season/start?game=biobuzz&act=new&announce=0"`. `announce=0` because step 8 publishes our own copy. | response `{"season":5,"act":2,"seasonNo":1}`; log `[rewards] roll paid N grant(s)`; `/api/seasons?game=biobuzz` `current 5`; DECODE and Chain unchanged |
 | 7 | Smoke as admin: one BIOBUZZ practice and one custom room (3D), one DECODE and one Chain Reaction match, open a replay, check the badge claim dialog on an account that placed in Act 1. Don't set a BIOBUZZ record before step 6. | no console errors |
 | 8 | Publish in the admin console: an `act` announcement (title `BIOBUZZ · Act 2 · Season 1`, tagline `A NEW ACT BEGINS`, body below), then the `patch` announcement (§4). | `/api/announcements` lists both |
-| 9 | Lift maintenance: `curl -X POST "$GS/api/admin/maintenance?active=0&secret=$ADMIN_SECRET"`. | `/api/presence` `maintenance:null` |
+| 9 | Lift maintenance: `curl -X POST -H "x-admin-secret: $ADMIN_SECRET" "$GS/api/admin/maintenance?active=0"`. | `/api/presence` `maintenance:null` |
 | 10 | Post the DSIM Discord announcement (§5). The public FTC post (§6) can wait a day until the release has held up. | |
 | 11 | Afterwards: HANDOFF entry, watch `/api/perf` and the capacity task for 3D room load, optional desktop build (`ELECTRON=1`) for the Google sign-in pop-up. | |
 

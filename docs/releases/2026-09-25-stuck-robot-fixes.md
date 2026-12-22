@@ -119,20 +119,20 @@ for n in 1 2 3; do note $n | node -e 'const j = JSON.parse(require("fs").readFil
 
 # 3. Chain Reaction
 note 3 > /tmp/note-3.json
-curl -sS --url-query "secret=$ADMIN_SECRET" -H "content-type: application/json" --data-binary @/tmp/note-3.json "$GS/api/admin/announcement"
+curl -sS -H "x-admin-secret: $ADMIN_SECRET" -H "content-type: application/json" --data-binary @/tmp/note-3.json "$GS/api/admin/announcement"
 
 # 2. DECODE
 note 2 > /tmp/note-2.json
-curl -sS --url-query "secret=$ADMIN_SECRET" -H "content-type: application/json" --data-binary @/tmp/note-2.json "$GS/api/admin/announcement"
+curl -sS -H "x-admin-secret: $ADMIN_SECRET" -H "content-type: application/json" --data-binary @/tmp/note-2.json "$GS/api/admin/announcement"
 
 # 1. BIOBUZZ
 note 1 > /tmp/note-1.json
-curl -sS --url-query "secret=$ADMIN_SECRET" -H "content-type: application/json" --data-binary @/tmp/note-1.json "$GS/api/admin/announcement"
+curl -sS -H "x-admin-secret: $ADMIN_SECRET" -H "content-type: application/json" --data-binary @/tmp/note-1.json "$GS/api/admin/announcement"
 
 # check: all three listed, BIOBUZZ first
 curl -sS "$GS/api/announcements?limit=3"
 ```
 
 Each post answers `{"ok":true,"announcement":{…}}`. A wrong note is retired with
-`curl -sS -X POST --url-query "secret=$ADMIN_SECRET" --url-query "id=<id>" "$GS/api/admin/announcement/delete"`
+`curl -sS -X POST -H "x-admin-secret: $ADMIN_SECRET" --url-query "id=<id>" "$GS/api/admin/announcement/delete"`
 (sets `active` false; the row stays).

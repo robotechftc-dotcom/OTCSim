@@ -404,7 +404,7 @@ export function DeleteAccount() {
           Exclui para sempre seu perfil, nome de usuário, configurações salvas e robôs, recordes e corridas de treino com seus replays, rating e histórico do ranqueado, seu tempo de jogo e reputação da conta, e todas as amizades, bloqueios e convites.
         </p>
         <p className="ds-hint">
-          As partidas que você jogou continuam no histórico dos outros jogadores sem o seu nome, e os registros de pagamento são mantidos (sem o seu e-mail) porque são registros financeiros. Sua identidade de login fica com nosso provedor de autenticação. Exclua lá também se quiser que ela suma.
+          As partidas que você jogou continuam no histórico dos outros jogadores sem o seu nome, e os registros de pagamento são mantidos (sem o seu e-mail) porque são registros financeiros. Seu login (e-mail e senha) fica com nosso provedor de autenticação e este botão não o apaga. Para apagar também o login, mande um e-mail para {LEGAL_CONTACT}.
         </p>
         <div className="ds-claim-row">
           <input

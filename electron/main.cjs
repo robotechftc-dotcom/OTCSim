@@ -1,13 +1,49 @@
-const { app, BrowserWindow, Menu, dialog, shell, ipcMain, nativeTheme } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, ipcMain, nativeTheme, session } = require('electron');
 const path = require('path');
 const https = require('https');
 const fs = require('fs');
 const lanHost = require('./lanHost.cjs');
 
 const SITE = 'https://www.onlinetechchallenge.com.br';
+// the only pages that may use the `dsim` bridge (see `assertApp`)
+const APP_ORIGINS = new Set([SITE, 'https://onlinetechchallenge.com.br']);
 // OTC has no desktop release feed yet, so no update check. This pointed at DSIM's releases,
 // which would have offered DSIM's installer as an "update". Set it when OTC ships its own app.
 const LATEST_API = null;
+
+/** Hand a link to the OS only if it is a web or mail link: any other scheme (`file:`, `smb:`,
+ *  an app's own) can start a program on the user's machine. */
+function openExternalSafe(url) {
+  let protocol = '';
+  try {
+    protocol = new URL(url).protocol;
+  } catch {
+    return;
+  }
+  if (protocol === 'https:' || protocol === 'http:' || protocol === 'mailto:') shell.openExternal(url);
+}
+
+/** The main window follows same-window navigations (the redirect sign-in needs it), and the
+ *  preload runs on whatever page it lands on. So every handler that DOES something checks that
+ *  the caller is this app's own top frame: the site, or the bundled copy. */
+function assertApp(e) {
+  const frame = e.senderFrame;
+  if (frame && frame === e.sender.mainFrame) {
+    try {
+      const u = new URL(frame.url);
+      if (u.protocol === 'file:' || APP_ORIGINS.has(u.origin)) return;
+    } catch {
+      /* no usable URL: refused below */
+    }
+  }
+  throw new Error('forbidden');
+}
+
+/** Electron GRANTS every permission request by default. The app uses none of these. */
+const DENIED_PERMISSIONS = new Set([
+  'media', 'display-capture', 'geolocation', 'notifications', 'midi', 'midiSysex',
+  'hid', 'serial', 'usb', 'idle-detection', 'openExternal',
+]);
 
 /**
  * THE SPLASH. See electron/splash.html for what it says and why.
@@ -36,7 +72,7 @@ function showSplash() {
     show: true,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#181a22' : '#f4f5f8',
     // no preload, no node: this page is static markup and must stay that way
-    webPreferences: { contextIsolation: true, nodeIntegration: false },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   splash.loadFile(path.join(__dirname, 'splash.html'));
   splash.on('closed', () => {
@@ -71,6 +107,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
     // App icon (dock/taskbar/finder + Linux window) comes from the packaged icon
     // electron-builder generates from build/icon.png; no runtime path needed.
@@ -86,7 +123,7 @@ function createWindow() {
   // sign-in as a full-page redirect, and blocking it would break auth there. A
   // current one asks for a pop-up instead (`dsim:oauth` below).
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    openExternalSafe(url);
     return { action: 'deny' };
   });
 
@@ -313,7 +350,8 @@ async function promptUpdate(interactive) {
 ipcMain.handle('dsim:version', () => app.getVersion());
 ipcMain.handle('dsim:check', () => checkLatest()); // in-app UI: returns the result, no dialog
 ipcMain.handle('dsim:getAuto', () => getAutoCheck());
-ipcMain.handle('dsim:setAuto', (_e, v) => {
+ipcMain.handle('dsim:setAuto', (e, v) => {
+  assertApp(e);
   setAutoCheck(v);
   return getAutoCheck();
 });
@@ -337,6 +375,7 @@ ipcMain.handle('dsim:openDownload', () => shell.openExternal(`${SITE}/download`)
  * window's to know it is the desktop app.
  */
 ipcMain.handle('dsim:oauth', (e, opts) => {
+  assertApp(e);
   const url = opts && typeof opts.url === 'string' ? opts.url : '';
   const callback = opts && typeof opts.callback === 'string' ? opts.callback : '';
   if (!/^https:\/\//.test(url) || !/^https:\/\//.test(callback)) return Promise.resolve({ error: 'bad-request' });
@@ -382,7 +421,7 @@ ipcMain.handle('dsim:oauth', (e, opts) => {
     pop.webContents.on('did-navigate', (_ev, target) => atCallback(null, target));
     // a link inside the provider's page ("Help", "Privacy") goes to the real browser
     pop.webContents.setWindowOpenHandler(({ url: u }) => {
-      shell.openExternal(u);
+      openExternalSafe(u);
       return { action: 'deny' };
     });
     pop.on('closed', () => finish({ cancelled: true }));
@@ -400,7 +439,8 @@ ipcMain.handle('dsim:oauth', (e, opts) => {
  */
 const perfState = () => ({ unlimitedFps: getUnlimitedFps(), active: UNLIMITED_FPS_ACTIVE });
 ipcMain.handle('dsim:getPerf', () => perfState());
-ipcMain.handle('dsim:setPerf', (_e, v) => {
+ipcMain.handle('dsim:setPerf', (e, v) => {
+  assertApp(e);
   setUnlimitedFps(v);
   return perfState();
 });
@@ -410,7 +450,8 @@ ipcMain.handle('dsim:setPerf', (_e, v) => {
  * match runs on, so there is no match to interrupt from there — but the rule stands anyway:
  * nothing in the main process may decide on its own that now is a good moment to quit.
  */
-ipcMain.handle('dsim:relaunch', () => {
+ipcMain.handle('dsim:relaunch', (e) => {
+  assertApp(e);
   app.relaunch();
   app.quit();
 });
@@ -423,9 +464,18 @@ ipcMain.handle('dsim:relaunch', () => {
  * in the main process, because none of it is the renderer's business and some of it
  * (blanking `DATABASE_URL`) is a rule rather than a detail.
  */
-ipcMain.handle('dsim:lanStart', (_e, opts) => lanHost.start(app, opts || {}));
-ipcMain.handle('dsim:lanStop', () => lanHost.stop());
-ipcMain.handle('dsim:lanStatus', () => lanHost.status());
+ipcMain.handle('dsim:lanStart', (e, opts) => {
+  assertApp(e);
+  return lanHost.start(app, opts || {});
+});
+ipcMain.handle('dsim:lanStop', (e) => {
+  assertApp(e);
+  return lanHost.stop();
+});
+ipcMain.handle('dsim:lanStatus', (e) => {
+  assertApp(e);
+  return lanHost.status();
+});
 
 function buildMenu() {
   const isMac = process.platform === 'darwin';
@@ -450,6 +500,9 @@ function buildMenu() {
 }
 
 app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, done) =>
+    done(!DENIED_PERMISSIONS.has(permission)),
+  );
   buildMenu();
   // splash FIRST, so there is something on screen while `createWindow` starts its
   // reachability probe and the site load behind it

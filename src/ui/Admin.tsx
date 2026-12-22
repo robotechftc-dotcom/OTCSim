@@ -460,6 +460,7 @@ export function Admin({
                           u.supporter ? 'yes' : 'no',
                           u.supporterUntil ?? '',
                         ]),
+                        'accounts',
                       )
                     }
                   >

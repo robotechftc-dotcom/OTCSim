@@ -108,12 +108,14 @@ export default defineConfig({
         // Electron build ships this exact file. `src/ads/adsense.ts` already
         // refuses to render units under Electron, but a hardcoded <script> tag
         // sails straight past every runtime gate, so it is stripped at build.
+        //
+        // OTC: and nor does a web build with no VITE_ADSENSE_CLIENT. The hardcoded tag is a
+        // third-party script on every page, the sign-in one included, and without the env
+        // neither the consent message nor the non-personalized flag loads with it.
+        const client = (process.env.VITE_ADSENSE_CLIENT ?? '').trim();
         let out = html;
-        if (process.env.ELECTRON === '1') {
-          out = out.replace(
-            /\s*<script[^>]*data-dsim-adsense[^>]*>\s*<\/script>/g,
-            '\n    <!-- AdSense tag stripped: not permitted in an app wrapper -->',
-          );
+        if (process.env.ELECTRON === '1' || !client) {
+          out = out.replace(/\s*<script[^>]*data-dsim-adsense[^>]*>\s*<\/script>/g, '');
         }
 
         // ---- 2. the publisher id must not disagree with itself --------------
@@ -123,7 +125,6 @@ export default defineConfig({
         // than the tag requesting the ads - which is precisely the mismatch
         // ads.txt exists to detect, and it silently kills fill rate. Fail the
         // build instead of shipping it.
-        const client = (process.env.VITE_ADSENSE_CLIENT ?? '').trim();
         const inTag = html.match(/adsbygoogle\.js\?client=(ca-pub-\d+)/)?.[1];
         if (client && inTag && client !== inTag) {
           throw new Error(
@@ -146,6 +147,19 @@ export default defineConfig({
               ]
             : [];
         return { html: out, tags };
+      },
+    },
+    // index.html is served as written, so its long engineering comments went to every visitor.
+    // The inline theme script is left byte for byte alone: vercel.json pins its CSP hash.
+    {
+      name: 'strip-html-comments',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler: (html: string) =>
+          html
+            .replace(/\s*<!--[\s\S]*?-->/g, '')
+            .replace(/<style>[\s\S]*?<\/style>/g, (css) => css.replace(/\s*\/\*[\s\S]*?\*\//g, '')),
       },
     },
     {
@@ -186,6 +200,8 @@ export default defineConfig({
    * since 80, Safari 15, Firefox 114).
    */
   worker: { format: 'es' },
+  // Vite's default, stated so nobody turns public source maps on without noticing.
+  build: { sourcemap: false },
   // Absolute base for the WEB build so path-based routes (/leaderboard, /replay/…)
   // still resolve assets on a deep load / refresh (paired with the vercel.json SPA
   // rewrite). The Electron desktop build sets ELECTRON=1 (see the `dist` script) to

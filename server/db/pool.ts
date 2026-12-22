@@ -22,8 +22,8 @@ import { LAN_MODE } from '../lanMode';
  * Consequences:
  *   - CONNECTIONS ARE FREE. Idle pooled connections do not defer suspend (only an
  *     open transaction does), so `max` and `idleTimeoutMillis` are sized for
- *     concurrency and socket hygiene, NOT for cost. DB_POOL_MAX=5 per machine over
- *     ~5 regions sits far inside Neon's connection ceiling; raising it would not
+ *     concurrency and socket hygiene, NOT for cost. DB_POOL_MAX (default 10) on the
+ *     one server sits far inside Neon's connection ceiling; raising it would not
  *     cost a cent more and lowering it would not save one.
  *   - QUERY TIMING IS EVERYTHING. Anything recurring must be gated on real
  *     activity or it quietly converts a bursty workload into an always-on bill.
@@ -59,7 +59,8 @@ export interface DbClient {
     text: string,
     params?: unknown[],
   ): Promise<{ rows: T[] }>;
-  release(): void;
+  /** pass an error (or true) to DISCARD the connection instead of returning it to the pool */
+  release(err?: Error | boolean): void;
 }
 
 export interface DbPool {
@@ -70,12 +71,72 @@ export interface DbPool {
   connect(): Promise<DbClient>;
 }
 
+/** a positive integer from the environment, else the default (a typo must not become NaN) */
+function envInt(name: string, fallback: number, min = 0): number {
+  const raw = process.env[name];
+  const n = raw === undefined || raw.trim() === '' ? NaN : Number(raw);
+  return Number.isFinite(n) && n >= min ? Math.floor(n) : fallback;
+}
+
+/**
+ * How long ONE statement may run before it is abandoned (0 = no limit). A stuck query would
+ * otherwise hold one of a handful of connections forever, and enough of them stop the server.
+ * Generous on purpose: rating recalculations and reward jobs run through `tx`/`q` too.
+ *
+ * Applied PER QUERY and PER TRANSACTION, never as a startup option: Neon's pooler (PgBouncer)
+ * refuses a connection that asks for `statement_timeout` at startup. Migrations are exempt
+ * (`migrate.ts` talks to its connection directly).
+ */
+const STATEMENT_MS = envInt('DB_STATEMENT_TIMEOUT_MS', 60_000);
+/** a transaction that stopped talking still holds its row locks; Postgres ends it after this */
+const IDLE_TX_MS = STATEMENT_MS ? STATEMENT_MS * 2 : 0;
+
+/**
+ * The DSN with the server's certificate CHECKED.
+ *
+ * Today's `pg` reads `sslmode=require` as verify-full, but the next major version reads it the
+ * libpq way (encrypt, check nothing), and `uselibpqcompat=true` or `no-verify` already do. Neon
+ * serves a public certificate, so for a Neon host the only right answer is verify-full and it
+ * is written in, whatever the DSN says. Any other host keeps its own setting: a database on the
+ * same private network may have no TLS at all, and refusing it would take the site down.
+ * Edited as text, not through `URL`, so a password's encoding is never touched.
+ */
+export function secureDsn(dsn: string): { dsn: string; warning: string | null } {
+  let host = '';
+  try {
+    host = new URL(dsn).hostname.toLowerCase();
+  } catch {
+    return { dsn, warning: null }; // pg says what is wrong with it
+  }
+  const [base, query = ''] = dsn.split(/\?(.*)/s);
+  const params = query.split('&').filter(Boolean);
+  const nameOf = (p: string): string => p.split('=')[0].toLowerCase();
+  if (host.endsWith('.neon.tech')) {
+    const kept = params.filter((p) => nameOf(p) !== 'sslmode' && nameOf(p) !== 'uselibpqcompat');
+    return { dsn: `${base}?${[...kept, 'sslmode=verify-full'].join('&')}`, warning: null };
+  }
+  const mode = params.find((p) => nameOf(p) === 'sslmode')?.split('=')[1]?.toLowerCase();
+  const local = !host.includes('.') || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
+  const weak = !mode || mode === 'disable' || mode === 'no-verify' || params.some((p) => nameOf(p) === 'uselibpqcompat');
+  return {
+    dsn,
+    warning:
+      weak && !local
+        ? '[db] ⚠️ DATABASE_URL aponta para um host remoto sem verificar o certificado (use sslmode=verify-full)'
+        : null,
+  };
+}
+
+const secured = url ? secureDsn(url) : null;
+if (secured?.warning) console.warn(secured.warning);
+
 export let dbEnabled = !!url;
 
-export let pool: DbPool | null = url
+export let pool: DbPool | null = secured
   ? new pg.Pool({
-      connectionString: url,
-      max: Number(process.env.DB_POOL_MAX ?? 5),
+      connectionString: secured.dsn,
+      max: envInt('DB_POOL_MAX', 10, 1),
+      keepAlive: true,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
     })
@@ -115,8 +176,24 @@ export async function q<T extends pg.QueryResultRow = pg.QueryResultRow>(
   params: unknown[] = [],
 ): Promise<T[]> {
   if (!pool) throw new Error('DB disabled (DATABASE_URL unset)');
+  if (STATEMENT_MS && pool instanceof pg.Pool) {
+    // on a timeout pg-pool discards the connection, so a stuck one never goes back in the pool
+    return (await pool.query<T>({ text, values: params, query_timeout: STATEMENT_MS } as pg.QueryConfig)).rows;
+  }
   const res = await pool.query<T>(text, params);
   return res.rows;
+}
+
+/**
+ * A connection dropped WHILE BORROWED emits 'error' on the client itself (the pool only listens
+ * to idle ones), and an 'error' nobody listens to is an uncaught exception. The query in flight
+ * already rejects, so listening is all that is needed. Returns the un-listen.
+ */
+export function guardClient(client: DbClient): () => void {
+  if (!(client instanceof pg.Client)) return () => {};
+  const onError = (e: Error): void => console.error('[db] connection lost in a transaction:', e.message);
+  client.on('error', onError);
+  return () => void client.off('error', onError);
 }
 
 /** a scoped query function bound to ONE connection inside a transaction */
@@ -139,17 +216,26 @@ export type Tx = <T extends pg.QueryResultRow = pg.QueryResultRow>(
 export async function tx<T>(fn: (query: Tx) => Promise<T>): Promise<T> {
   if (!pool) throw new Error('DB disabled (DATABASE_URL unset)');
   const client = await pool.connect();
+  const unguard = guardClient(client);
+  let broken = false;
   try {
-    await client.query('begin');
+    // one round trip; `set local` ends with the transaction, which is what a pooler needs
+    await client.query(
+      STATEMENT_MS
+        ? `begin; set local statement_timeout = ${STATEMENT_MS}; set local idle_in_transaction_session_timeout = ${IDLE_TX_MS}`
+        : 'begin',
+    );
     const query: Tx = async <R extends pg.QueryResultRow>(text: string, params: unknown[] = []) =>
       (await client.query<R>(text, params)).rows;
     const out = await fn(query);
     await client.query('commit');
     return out;
   } catch (e) {
-    await client.query('rollback').catch(() => {});
+    // a rollback that fails means the connection is gone: do not hand it to the next caller
+    await client.query('rollback').catch(() => (broken = true));
     throw e;
   } finally {
-    client.release();
+    unguard();
+    client.release(broken);
   }
 }

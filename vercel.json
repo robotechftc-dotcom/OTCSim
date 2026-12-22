@@ -4,7 +4,11 @@
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self' https://discord.com https://*.discord.com https://*.discordsays.com" },
+        { "key": "Content-Security-Policy", "value": "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'self' https://discord.com https://*.discord.com https://*.discordsays.com" },
+        { "key": "Content-Security-Policy-Report-Only", "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-z28oRUgVYLYEoFLXNkQHfWTq2TJFPgxRQHk864akJac=' 'sha256-mRbqwmfNEWOTad6yWVH+MrLIb0ZxGuqgE9RBBmQeFXk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob: https://*.onlinetechchallenge.com.br wss://*.onlinetechchallenge.com.br https://*.neon.tech https://*.neon.build wss://*.discordsays.com https://dl.polyhaven.org http://localhost:*; worker-src 'self' blob:; frame-src 'self'; manifest-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'self' https://discord.com https://*.discord.com https://*.discordsays.com" },
+        { "key": "Strict-Transport-Security", "value": "max-age=63072000" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=()" },
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "X-Content-Type-Options", "value": "nosniff" }
       ]

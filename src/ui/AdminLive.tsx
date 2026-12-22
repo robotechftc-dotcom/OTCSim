@@ -137,6 +137,7 @@ export function AdminLive({
                   p.userId, p.handle ?? '', p.username ?? '', p.act, p.game ?? '',
                   p.queue ?? '', p.queuedS ?? '', p.room ?? '', p.region, p.sessions ?? 1,
                 ]),
+                'sessions',
               )
             }
           >

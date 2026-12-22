@@ -49,6 +49,14 @@ git merge --ff-only "origin/$BRANCH"
 after=$(git rev-parse HEAD)
 echo "    $before -> $after"
 
+# A imagem é construída da PASTA, não do commit: arquivo mudado à mão aqui vai para produção.
+# Só avisa, para um resto antigo na VPS não travar o deploy.
+dirty=$(git status --porcelain -- server src package.json package-lock.json tsconfig.server.json Dockerfile .dockerignore)
+if [ -n "$dirty" ]; then
+  echo "::warning::A VPS tem arquivos fora do commit $after, e eles entram na imagem:"
+  printf '%s\n' "$dirty"
+fi
+
 # ---------------------------------------------------------------- Docker
 # O contêiner do servidor: o que roda dist-server/index.js ou server/index.ts.
 find_container() {
@@ -100,9 +108,20 @@ restart_docker() {
   echo "==> docker: contêiner $name (imagem $img); reconstruindo a imagem a partir de $VPS_PATH"
   docker build -t "$img" "$VPS_PATH"
 
+  # As variáveis (DATABASE_URL e outros segredos) vão por arquivo 0600, não por "-e": argumento
+  # de processo aparece no "ps" de qualquer usuário da máquina.
   local args=(-d --name "$name") line
-  while IFS= read -r line; do [ -n "$line" ] && args+=(-e "$line"); done \
-    < <(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id")
+  ENV_FILE=$(umask 077; mktemp)
+  trap 'rm -f "$ENV_FILE"' EXIT
+  while IFS= read -r line; do
+    [ -z "$line" ] && continue
+    if [[ "$line" =~ ^[A-Za-z_][A-Za-z0-9_.-]*= ]]; then
+      printf '%s\n' "$line" >> "$ENV_FILE"
+    else
+      echo "AVISO: uma variável do contêiner tem mais de uma linha; só a primeira foi mantida." >&2
+    fi
+  done < <(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id")
+  args+=(--env-file "$ENV_FILE")
   while IFS= read -r line; do
     [ -z "$line" ] && continue
     args+=(-p "${line#:}")

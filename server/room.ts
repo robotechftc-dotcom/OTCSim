@@ -448,7 +448,7 @@ export class Room {
   /**
    * OTC fork: set by server/index.ts when this room is a tournament match. Seats are the
    * scheduled team accounts on their scheduled alliances; no bots; only a referee starts.
-   * Rooms running on worker threads never get one (fly.otc.toml runs SIM_WORKERS=0).
+   * A room on a worker thread gets it across the thread (`RemoteRoom.otc`, server/roomHost.ts).
    */
   otc: OtcRoomPolicy | null = null;
   /** OTC: each alliance's AUTO points, latched on the first tick after AUTO */
@@ -1776,6 +1776,15 @@ export class Room {
     // reads on screen as a robot that will not move. The room is the authority on this,
     // so it answers with it rather than hoping the client's copy is current.
     send({ t: 'rejoined', ok: true, gen: this.matchGen });
+    /**
+     * AN ACCOUNT RECLAIM MAY BE ANOTHER COMPUTER. The `rejoin` path comes from a browser that
+     * saved its `matchStart`; a `join` that found its seat by account (`trusted`) may hold
+     * nothing, and without this it sat on the lobby screen with its robot undriven to the end.
+     */
+    const robotId = this.robotOf.get(c.id);
+    if (trusted && this.world && this.phase === 'match' && !this.finalized && robotId !== undefined) {
+      send(this.matchStartMsg(robotId));
+    }
     if (this.world) this.sendSnapshotTo(c); // immediate full resync (re-primes)
     if (this.holdUntil) this.sayHold(); // a seat back inside the load hold must hold too
     /**

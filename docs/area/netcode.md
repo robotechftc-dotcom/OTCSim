@@ -47,6 +47,11 @@ The old P2P lockstep/mesh/TURN/Supabase-lobby is DELETED. Full roadmap: `docs/ne
     clone, so `send`/`sendRaw`/`backlog` are its only functions and the worker rebuilds them
     around the SOCKET KEY (`registerSocket`). A worker room's `conn` in `index.ts` is that key
     (spectators get one too, from `addSpectator`); the worker maps it to the room's own stamp.
+  - **TOURNAMENT ROOMS (OTC)** cross too: `RemoteRoom.otc` posts the schedule's sides before the
+    first `add` (and again on a revive), `RoomFacts.otc` mirrors what the referee sees, and
+    `otcStart`/`otcReset` are awaited calls. ⚠️ Their answer is WRAPPED (`OtcAnswer`): the room's
+    "done" is `null`, which is also what a dead worker's call resolves to. Checked by
+    `npm run test:otcworkers`, on both kinds of server.
   - `Client.backlog` crosses as a report, in 16 KB steps, re-read every 50 ms while non-zero —
     a room skipping a backed-up socket writes nothing to it, so nothing else would report it
     drained.

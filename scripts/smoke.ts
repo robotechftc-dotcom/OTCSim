@@ -23672,6 +23672,23 @@ const mkMM = () => {
     /window\.location\.protocol === 'file:' \? SITE_URL : window\.location\.origin/.test(panel),
   );
 }
+// THE SIGN-UP CODE STEP CLAIMS NOTHING IT CANNOT KNOW. Neon Auth answers a sign-up on an address
+// with a confirmed account like a new one and sends no code, and "Enviamos um código" left the
+// owner of that account waiting for it. Saying the account exists would be an enumeration oracle.
+{
+  const panel = readFileSync('src/ui/AuthPanel.tsx', 'utf8');
+  check(
+    'sign-up code step: the wording is conditional after a sign-up, and certain only after a refused sign-in',
+    /setFromSignUp\(true\);\s*setMode\('verify'\)/.test(panel) &&
+      /setFromSignUp\(false\);\s*setMode\('verify'\)/.test(panel) &&
+      /\{fromSignUp\s*\? `Se \$\{email\.trim\(\)\} ainda não tem conta/.test(panel),
+  );
+  check(
+    'sign-up code step: it offers sign-in and password reset, and leaving it drops the unsaved username',
+    /\{fromSignUp && \([\s\S]{0,400}?go\('in'\)[\s\S]{0,200}?go\('forgot'\)/.test(panel) &&
+      /const go = [\s\S]{0,500}?unsaved\.current = \[\];/.test(panel),
+  );
+}
 /**
  * THE DISCORD ACTIVITY'S SEASON DEFAULT — BIOBUZZ in the embed.
  *

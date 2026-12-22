@@ -44,6 +44,10 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
   const [agreed, setAgreed] = useState(false);
   /** what asking for another code answered */
   const [resend, setResend] = useState('');
+  /** the code step was reached from SIGN-UP. Neon Auth answers a sign-up on an address that
+   *  already has a confirmed account exactly like a new one, and sends nothing, so that path
+   *  must not claim a code was sent. Nor may it say the account exists: same rule as `sendReset`. */
+  const [fromSignUp, setFromSignUp] = useState(false);
   /** what the sign-up form could not save yet: with a verified address required there is no
    *  session until the code is accepted. `TermsGate` and `UsernameGate` are the fallback. */
   const unsaved = useRef<(() => Promise<unknown>)[]>([]);
@@ -82,6 +86,10 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
     setMode(m);
     setError('');
     setResetSent(false);
+    setResend('');
+    // leaving the code step may be leaving for ANOTHER account: a username picked for the
+    // abandoned sign-up must not land on it. The gates ask again if this was the same one.
+    unsaved.current = [];
   };
 
   const submit = async (e: FormEvent) => {
@@ -144,6 +152,7 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
         // THE CODE STEP, in this dialog rather than somewhere the player has to find: the
         // email carries a code, and this is the moment they have it open. "Later" closes,
         // and the Profile banner takes the same code.
+        setFromSignUp(true);
         setMode('verify');
         return;
       } else {
@@ -154,6 +163,7 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
       // the password was right and only the address is unconfirmed: send a code and ask for it
       if (mode === 'in' && isEmailNotVerified(err)) {
         void requestEmailVerification(email);
+        setFromSignUp(false);
         setMode('verify');
         return;
       }
@@ -179,7 +189,13 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
     setBusy(true);
     const r = await requestEmailVerification(email);
     setBusy(false);
-    setResend(r.ok ? 'Um novo código está a caminho.' : r.message);
+    setResend(
+      !r.ok
+        ? r.message
+        : fromSignUp
+          ? 'Pedido feito. Se o e-mail ainda não foi confirmado, um novo código está a caminho.'
+          : 'Um novo código está a caminho.',
+    );
   };
 
   /** the code was accepted, so there is a session now: save what the sign-up could not */
@@ -276,7 +292,9 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
         {mode === 'verify' ? (
           <>
             <p className="ds-hint">
-              Enviamos um código para {email.trim()}. Se não chegar em alguns minutos, confira o spam ou peça outro.
+              {fromSignUp
+                ? `Se ${email.trim()} ainda não tem conta, um código chega em alguns minutos. Confira também o spam.`
+                : `Enviamos um código para ${email.trim()}. Se não chegar em alguns minutos, confira o spam ou peça outro.`}
             </p>
             <VerifyCodeForm email={email} onVerified={() => void verified()} id="ds-auth-code" />
             {resend && <p className="ds-hint" role="status">{resend}</p>}
@@ -284,6 +302,13 @@ export function AuthPanel({ onClose }: { onClose: () => void }) {
               <button className="ds-btn ghost" onClick={() => void sendAgain()} disabled={busy}>Enviar outro código</button>
               <button className="ds-btn ghost" onClick={onClose}>Depois</button>
             </div>
+            {fromSignUp && (
+              <div className="ds-form-switch">
+                Já tem conta com este e-mail?
+                <button className="ds-btn ghost" onClick={() => go('in')}>Entrar</button>
+                <button className="ds-btn ghost" onClick={() => go('forgot')}>Redefinir senha</button>
+              </div>
+            )}
           </>
         ) : mode === 'forgot' ? (
           <>

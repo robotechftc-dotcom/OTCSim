@@ -166,12 +166,12 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-form` | src/ui/shell.css:4090 | 44 |
+| `.ds-form` | src/ui/shell.css:4090 | 45 |
 | `.ds-form-alt` | src/ui/shell.css:4139 | 2 |
 | `.ds-form-aside` | src/ui/shell.css:4202 | 1 |
 | `.ds-form-err` | src/ui/shell.css:4124 | 17 |
 | `.ds-form-hint` | src/ui/shell.css:4128 | 14 |
-| `.ds-form-switch` | src/ui/shell.css:4180 | 3 |
+| `.ds-form-switch` | src/ui/shell.css:4180 | 4 |
 
 ## `ds-gauge` — 6
 
@@ -583,7 +583,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-btn` | src/ui/shell.css:718 | 309 |
+| `.ds-btn` | src/ui/shell.css:718 | 311 |
 
 ## `ds-checkline` — 1
 

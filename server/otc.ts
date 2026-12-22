@@ -25,9 +25,11 @@
  * room itself refuses bots, refuses a player's own START, and is started by a referee through
  * `OtcRoomControl` (server/index.ts wires it).
  */
+import { randomInt } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { dbEnabled, q, tx } from './db/pool';
-import { addNotices, ensureProfile, getProfile, getProfileByUsername } from './db/repo';
+import { isErasedId } from './db/otcPrivacy';
+import { addNotices, ensureProfile, getProfile, getProfileByUsername, getSuspension } from './db/repo';
 import { verifyAuthToken } from './auth';
 import { ADMIN_IDS } from './staff';
 import { generateRoomCode } from '../src/net/roomCode';
@@ -35,6 +37,7 @@ import {
   OtcError,
   addTeamDirect,
   approve,
+  bracketOf,
   confirmResult,
   findByCode,
   generateQuals,
@@ -61,11 +64,14 @@ import {
   summaryOf,
   teamOfUser,
   viewOf,
+  winnerOf,
   withdraw,
+  type OtcMatch,
   type OtcMe,
   type OtcPerson,
   type OtcSideResult,
   type OtcTournament,
+  type OtcView,
 } from '../src/net/otcTournament';
 import { cleanAnnouncement, cleanUf, operatorPanel, type OtcAnnouncement, type OtcPanelResponse } from '../src/net/otcPanel';
 import { cleanUfList, operatorStateRefusal, teamStateRefusal, tournamentState } from '../src/net/otcStates';
@@ -93,7 +99,8 @@ export interface OtcRoomState {
 
 export interface OtcRoomControl {
   state(): OtcRoomState;
-  /** referee START; null when started, else the reason in words */
+  /** referee START; null when started, else the reason in words. A room on a worker thread
+   *  answers later (server/roomHost.ts), so callers await both of these. */
   start(): string | null | Promise<string | null>;
   /** referee ABORT / back to the lobby for a replay; nothing is filed */
   reset(): string | null | Promise<string | null>;
@@ -124,24 +131,70 @@ function newTournamentId(): string {
 const isUniqueViolation = (e: unknown): boolean =>
   !!e && typeof e === 'object' && (e as { code?: unknown }).code === '23505';
 
-/**
- * Change one tournament atomically: lock its row, run `fn` on the document, record every room
- * code `fn` minted, write it back. A code collision rolls everything back and retries.
- */
 type Query = Parameters<Parameters<typeof tx>[0]>[0];
 
+/** who is changing a tournament and what goes in its audit trail (0911) */
+interface Change {
+  /** null: a match room filing its own result */
+  by: Caller | null;
+  op: string;
+  /** the power required, checked again under the row lock (it may have been taken away since) */
+  need?: 'admin' | 'operator' | 'referee';
+  /** what it is done to: a match id, an account id, a team number */
+  target?: string | number | null;
+  /** the part of the document this operation is about, read before and after it */
+  snap?: (t: OtcTournament) => unknown;
+}
+
+const roleOf = (t: OtcTournament | null, c: Caller | null): string => {
+  if (!c) return 'sala';
+  if (c.admin) return 'robotech';
+  if (t && isOperator(t, c)) return 'operadora';
+  return t && isReferee(t, c) ? 'arbitro' : 'equipe';
+};
+
+/** one audit row, in the caller's transaction: no change without its row, no row without its change */
+async function audit(
+  query: Query,
+  e: { tid: string | null; by: Caller | null; role: string; op: string; target?: string | number | null; detail?: unknown },
+): Promise<void> {
+  await query(
+    'insert into otc_audit (tournament_id, actor_id, actor_role, op, target, detail) values ($1, $2, $3, $4, $5, $6::jsonb)',
+    [
+      e.tid,
+      e.by?.userId ?? 'sala',
+      e.role,
+      e.op,
+      e.target === undefined || e.target === null ? null : String(e.target).slice(0, 80),
+      JSON.stringify(e.detail ?? {}),
+    ],
+  );
+}
+
+/**
+ * Change one tournament atomically: lock its row, check the caller's power, run `fn` on the
+ * document, record every room code `fn` minted, write it back and log it. A code collision
+ * rolls everything back and retries.
+ */
 async function mutate(
   id: string,
+  how: Change,
   fn: (t: OtcTournament, newCode: () => string) => void,
   /** runs first, in the same transaction (the one-official-regional check takes its lock here) */
   pre?: (query: Query, t: OtcTournament) => Promise<void>,
 ): Promise<OtcTournament> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await tx(async (query) => {
+      const done = await tx(async (query) => {
         const rows = await query<{ doc: OtcTournament }>('select doc from otc_tournaments where id = $1 for update', [id]);
         if (!rows.length) throw new OtcError('Torneio não encontrado.');
         const t = rows[0].doc;
+        if (how.need === 'admin' && !how.by?.admin) deny();
+        if (how.need === 'operator' && !isOperator(t, how.by)) deny();
+        if (how.need === 'referee' && !isReferee(t, how.by)) deny();
+        const role = roleOf(t, how.by);
+        // serialized now: `fn` changes the document in place
+        const before = how.snap ? JSON.stringify(how.snap(t) ?? null) : null;
         if (pre) await pre(query, t);
         const minted: string[] = [];
         fn(t, () => {
@@ -153,8 +206,12 @@ async function mutate(
         syncFinal(t, new Date().toISOString());
         for (const c of minted) await query('insert into otc_codes (code, tournament_id) values ($1, $2)', [c, id]);
         await query('update otc_tournaments set doc = $2, updated_at = now() where id = $1', [id, JSON.stringify(t)]);
+        const detail = before === null ? {} : { before: JSON.parse(before) as unknown, after: how.snap!(t) ?? null };
+        await audit(query, { tid: id, by: how.by, role, op: how.op, target: how.target, detail });
         return t;
       });
+      forget(id);
+      return done;
     } catch (e) {
       if (isUniqueViolation(e) && attempt < 4) continue;
       throw e;
@@ -171,6 +228,45 @@ async function getTournament(id: string): Promise<OtcTournament | null> {
 async function allTournaments(): Promise<OtcTournament[]> {
   const rows = await q<{ doc: OtcTournament }>('select doc from otc_tournaments order by created_at desc limit 300');
   return rows.map((r) => r.doc).filter((t) => t.v === 2);
+}
+
+/**
+ * THE PUBLIC PAGES' READS, held for a moment. An open tournament page asks every 5 s and the list
+ * every 15 s, signed in or not, and each answer reads whole documents: with a school or two
+ * watching, that is hundreds of identical reads a second. One read serves everyone who asks within
+ * the window. Any write through `mutate` drops it, so a change shows at once; operations never use
+ * it (they read the row itself). The documents are shared between requests: READ ONLY.
+ */
+const READ_MS = 2_000;
+const docReads = new Map<string, { at: number; doc: Promise<OtcTournament | null> }>();
+let listRead: { at: number; docs: Promise<OtcTournament[]> } | null = null;
+
+function forget(id: string): void {
+  docReads.delete(id);
+  listRead = null;
+}
+
+function readTournament(id: string): Promise<OtcTournament | null> {
+  const now = Date.now();
+  const hit = docReads.get(id);
+  if (hit && now - hit.at < READ_MS) return hit.doc;
+  if (docReads.size >= 200) docReads.clear(); // made-up ids must not grow it
+  const doc = getTournament(id);
+  const entry = { at: now, doc };
+  docReads.set(id, entry);
+  doc.catch(() => docReads.get(id) === entry && docReads.delete(id));
+  return doc;
+}
+
+function readAll(): Promise<OtcTournament[]> {
+  const now = Date.now();
+  if (listRead && now - listRead.at < READ_MS) return listRead.docs;
+  const entry = { at: now, docs: allTournaments() };
+  listRead = entry;
+  entry.docs.catch(() => {
+    if (listRead === entry) listRead = null;
+  });
+  return entry.docs;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -293,7 +389,7 @@ async function nacionalFor(
   c: Caller | null,
   all?: OtcTournament[],
 ): Promise<OtcNacionalView & { mine: boolean | null }> {
-  const list = all ?? (await allTournaments());
+  const list = all ?? (await readAll());
   const v = nacionalViewOf(season, list, await revealAtOf(season), Date.now(), !!c?.admin);
   const mine = v.qualifiers && c ? v.qualifiers.some((x) => x.userId === c.userId) : null;
   return { ...v, qualifiers: c?.admin ? v.qualifiers : stripIds(v.qualifiers), mine };
@@ -398,6 +494,79 @@ function meOf(t: OtcTournament, c: Caller | null, state?: string | null): OtcMe 
   };
 }
 
+/**
+ * What this caller reads of one tournament. `viewOf` already strips the teams' and applicants'
+ * account ids; the operators' and referees' go here, for the same reason: a visitor needs the
+ * names, and an account id is nobody else's business.
+ */
+function viewFor(t: OtcTournament, c: Caller | null, state: string | null): OtcView {
+  const v = viewOf(t, meOf(t, c, state));
+  if (isOperator(t, c)) return v;
+  const noIds = (ps: OtcPerson[]): OtcPerson[] => ps.map((p) => ({ ...p, userId: '' }));
+  return { ...v, tournament: { ...v.tournament, operators: noIds(t.operators), referees: noIds(t.referees) } };
+}
+
+/**
+ * The name other people see for this caller. Never the token's: a token with no name carries the
+ * account's E-MAIL there (server/auth.ts), and this ends up in public results and in inboxes.
+ */
+async function publicName(c: Caller, fallback: string): Promise<string> {
+  const p = await getProfile(c.userId).catch(() => null);
+  const name = p?.handle && !p.handle.includes('@') ? p.handle : p?.username ? `@${p.username}` : '';
+  return name || fallback;
+}
+
+/** a match's result as the audit trail keeps it: the numbers, no names */
+const matchSnap =
+  (id: string) =>
+  (t: OtcTournament): unknown => {
+    const m = t.matches.find((x) => x.id === id);
+    if (!m) return null;
+    const r = m.result;
+    return { status: m.status, ...(r ? { red: r.red, blue: r.blue, noShow: r.noShow, cards: r.cards, manual: !!r.manual } : {}) };
+  };
+const regSnap =
+  (userId: string) =>
+  (t: OtcTournament): unknown => {
+    const r = t.registrations.find((x) => x.userId === userId);
+    return r ? { number: r.number, status: r.status } : null;
+  };
+const stageSnap = (t: OtcTournament): unknown => ({ status: t.status, teams: t.teams.length, matches: t.matches.length });
+const selSnap = (t: OtcTournament): unknown =>
+  t.selection && { formed: t.selection.formed, declined: t.selection.declined, absent: t.selection.absent, invite: t.selection.invite?.team ?? null };
+
+/**
+ * Does every PLAYED playoff match still have the alliances the bracket puts in it? A correction
+ * that flips an earlier winner would leave later results standing between alliances that should
+ * never have met, and an official champion decided by them.
+ */
+function bracketHolds(t: OtcTournament): boolean {
+  const out = new Map<number, { W: number; L: number }>();
+  const played = t.matches.filter((m) => m.stage === 'playoff' && m.seeds && m.slot !== undefined && m.status !== 'scheduled');
+  for (const m of played) {
+    const w = winnerOf(t, m);
+    if (w !== 'red' && w !== 'blue') continue;
+    const [r, b] = m.seeds!;
+    out.set(m.slot!, w === 'red' ? { W: r, L: b } : { W: b, L: r });
+  }
+  const seedOf = (src: string): number | undefined =>
+    src[0] === 'A' ? Number(src.slice(1)) : out.get(Number(src.slice(1)))?.[src[0] as 'W' | 'L'];
+  const defs = new Map(bracketOf(t).map((d) => [d.n, d]));
+  return played.every((m) => {
+    const d = defs.get(m.slot!);
+    return !!d && seedOf(d.red) === m.seeds![0] && seedOf(d.blue) === m.seeds![1];
+  });
+}
+
+/** in an OFFICIAL tournament a referee does not rule on their own team's match (the operator does) */
+function assertNotOwnMatch(t: OtcTournament, m: OtcMatch | undefined, c: Caller): void {
+  if (!m || !isOfficial(t) || isOperator(t, c)) return;
+  const mine = teamOfUser(t, c.userId)?.number;
+  if (mine !== undefined && (m.red.includes(mine) || m.blue.includes(mine))) {
+    throw new OtcError('Em torneio oficial, o árbitro não decide a partida da própria equipe. Peça à operadora ou a outro árbitro.');
+  }
+}
+
 const deny = (): never => {
   throw new OtcError('Sua conta não tem permissão para isso neste torneio.');
 };
@@ -461,13 +630,16 @@ async function operatorRoster(ownerId: string): Promise<RosterOperator[]> {
 }
 
 /** write one roster entry's states (and the 0904 `state` column, as the first of them) */
-async function setRosterStates(ownerId: string, operatorId: string, states: string[]): Promise<void> {
-  await q('update otc_operator_roster set states = $3, state = $4 where owner_id = $1 and operator_id = $2', [
-    ownerId,
-    operatorId,
-    states,
-    states[0] ?? null,
-  ]);
+async function setRosterStates(c: Caller, op: string, operatorId: string, states: string[]): Promise<void> {
+  await tx(async (query) => {
+    await query('update otc_operator_roster set states = $3, state = $4 where owner_id = $1 and operator_id = $2', [
+      c.userId,
+      operatorId,
+      states,
+      states[0] ?? null,
+    ]);
+    await audit(query, { tid: null, by: c, role: 'robotech', op, target: operatorId, detail: { states } });
+  });
 }
 
 /**
@@ -595,7 +767,8 @@ export async function otcOnMatchEnd(code: string, o: MatchOutcome): Promise<void
       auto: o.otcStats?.[a].auto ?? 0,
       bonusRp: o.otcStats?.[a].bonusRp ?? 0,
     });
-    const t = await mutate(t0.id, (doc) => {
+    const mid = findByCode(t0, code)?.id ?? '';
+    const t = await mutate(t0.id, { by: null, op: 'roomResult', target: mid, snap: matchSnap(mid) }, (doc) => {
       const m = findByCode(doc, code);
       if (!m) return;
       const noShow = [...m.red, ...m.blue].filter((n) => {
@@ -623,6 +796,9 @@ export async function otcOnMatchEnd(code: string, o: MatchOutcome): Promise<void
 // ---------------------------------------------------------------------------------------
 
 type Body = Record<string, unknown>;
+
+/** announcements one operator may send per hour (each one lands in every team's inbox) */
+const ANNOUNCE_PER_HOUR = 20;
 
 async function act(c: Caller, body: Body): Promise<unknown> {
   const op = String(body.op ?? '');
@@ -661,13 +837,16 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       states = [uf];
     }
     await ensureProfile(c.userId, c.name);
-    await q(
-      `insert into otc_operator_roster (owner_id, operator_id, state, states) values ($1, $2, $3, coalesce($4::text[], '{}'))
-       on conflict (owner_id, operator_id) do update
-         set states = coalesce($4::text[], otc_operator_roster.states),
-             state = coalesce($3, otc_operator_roster.state)`,
-      [c.userId, p.userId, states?.[0] ?? null, states?.length ? states : null],
-    );
+    await tx(async (query) => {
+      await query(
+        `insert into otc_operator_roster (owner_id, operator_id, state, states) values ($1, $2, $3, coalesce($4::text[], '{}'))
+         on conflict (owner_id, operator_id) do update
+           set states = coalesce($4::text[], otc_operator_roster.states),
+               state = coalesce($3, otc_operator_roster.state)`,
+        [c.userId, p.userId, states?.[0] ?? null, states?.length ? states : null],
+      );
+      await audit(query, { tid: null, by: c, role: 'robotech', op, target: p.userId, detail: { states } });
+    });
     return { operators: await operatorRoster(c.userId) };
   }
   if (op === 'setRosterStates') {
@@ -675,7 +854,7 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     if (!c.admin) deny();
     const states = cleanUfList(body.states);
     if (!states) throw new OtcError('Estado inválido.');
-    await setRosterStates(c.userId, String(body.userId ?? ''), states);
+    await setRosterStates(c, op, String(body.userId ?? ''), states);
     return { operators: await operatorRoster(c.userId) };
   }
   if (op === 'setRosterState') {
@@ -683,7 +862,7 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     if (!c.admin) deny();
     const state = body.state === '' || body.state === null || body.state === undefined ? null : cleanUf(body.state);
     if (body.state !== '' && body.state !== null && body.state !== undefined && !state) throw new OtcError('Estado inválido.');
-    await setRosterStates(c.userId, String(body.userId ?? ''), state ? [state] : []);
+    await setRosterStates(c, op, String(body.userId ?? ''), state ? [state] : []);
     return { operators: await operatorRoster(c.userId) };
   }
 
@@ -702,19 +881,35 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     for (const t of targets) for (const r of t.registrations) if (r.status !== 'rejected' && r.userId) to.add(r.userId);
     if (!to.size) throw new OtcError('Nenhuma equipe inscrita para receber este comunicado.');
     const tname = tid ? targets[0].name : null;
-    const sent = await addNotices(
-      [...to].map((userId) => ({ userId, kind: 'otc.announce', data: { tournament: tname, from: c.name }, message })),
-    );
     await ensureProfile(c.userId, c.name);
-    await q(
-      'insert into otc_announcements (author_id, tournament_id, tournament_name, message, recipients) values ($1, $2, $3, $4, $5)',
-      [c.userId, tid, tname, message, sent],
-    );
+    if (!c.admin) {
+      const [{ n }] = await q<{ n: number }>(
+        "select count(*)::int as n from otc_announcements where author_id = $1 and created_at > now() - interval '1 hour'",
+        [c.userId],
+      );
+      if (n >= ANNOUNCE_PER_HOUR) throw new OtcError('Muitos comunicados na última hora. Espere um pouco para mandar outro.');
+    }
+    const from = await publicName(c, 'Organização');
+    await tx(async (query) => {
+      const sent = await addNotices(
+        [...to].map((userId) => ({ userId, kind: 'otc.announce', data: { tournament: tname, from }, message })),
+        query,
+      );
+      await query(
+        'insert into otc_announcements (author_id, tournament_id, tournament_name, message, recipients) values ($1, $2, $3, $4, $5)',
+        [c.userId, tid, tname, message, sent],
+      );
+      await audit(query, { tid, by: c, role: c.admin ? 'robotech' : 'operadora', op, detail: { recipients: sent } });
+    });
     return panelOf(c, access);
   }
   if (op === 'removeRosterOperator') {
     if (!c.admin) deny();
-    await q('delete from otc_operator_roster where owner_id = $1 and operator_id = $2', [c.userId, String(body.userId ?? '')]);
+    const target = String(body.userId ?? '');
+    await tx(async (query) => {
+      await query('delete from otc_operator_roster where owner_id = $1 and operator_id = $2', [c.userId, target]);
+      await audit(query, { tid: null, by: c, role: 'robotech', op, target });
+    });
     return { operators: await operatorRoster(c.userId) };
   }
   if (op === 'create') {
@@ -741,8 +936,15 @@ async function act(c: Caller, body: Body): Promise<unknown> {
         setPeople(t, 'operators', people);
       }
       try {
-        await q('insert into otc_tournaments (id, doc) values ($1, $2)', [t.id, JSON.stringify(t)]);
-        return viewOf(t, meOf(t, c, await accountState(c.userId)));
+        await tx(async (query) => {
+          await query('insert into otc_tournaments (id, doc) values ($1, $2)', [t.id, JSON.stringify(t)]);
+          await audit(query, {
+            tid: t.id, by: c, role: 'robotech', op,
+            detail: { name: t.name, kind: t.kind, official: isOfficial(t), season: t.season, state: t.state ?? null, operators: t.operators.map((x) => x.userId) },
+          });
+        });
+        forget(t.id);
+        return viewFor(t, c, await accountState(c.userId));
       } catch (e) {
         if (isUniqueViolation(e) && attempt < 4) continue;
         throw e;
@@ -756,36 +958,44 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     const season = String(body.season ?? '').trim();
     if (!/^\d{4}-\d{2}$/.test(season)) throw new OtcError('Temporada no formato 2026-27.');
     const raw = String(body.revealAt ?? '').trim();
-    if (!raw) {
-      await q('delete from otc_nacional_reveal where season = $1', [season]);
-    } else {
-      const ms = Date.parse(raw);
-      if (!Number.isFinite(ms)) throw new OtcError('Data de revelação inválida.');
-      await q(
+    const ms = raw ? Date.parse(raw) : null;
+    if (ms !== null && !Number.isFinite(ms)) throw new OtcError('Data de revelação inválida.');
+    const old = await revealAtOf(season);
+    await tx(async (query) => {
+      if (ms === null) await query('delete from otc_nacional_reveal where season = $1', [season]);
+      else await query(
         `insert into otc_nacional_reveal (season, reveal_at, set_by) values ($1, $2, $3)
          on conflict (season) do update set reveal_at = excluded.reveal_at, set_by = excluded.set_by, updated_at = now()`,
         [season, new Date(ms).toISOString(), c.userId],
       );
-    }
+      await audit(query, {
+        tid: null, by: c, role: 'robotech', op, target: season,
+        detail: { before: old, after: ms === null ? null : new Date(ms).toISOString() },
+      });
+    });
     return nacionalFor(season, c);
   }
 
   const t0 = await getTournament(id);
   if (!t0) throw new OtcError('Torneio não encontrado.');
   const myState = await accountState(c.userId);
-  const view = (t: OtcTournament): unknown => ({ ...viewOf(t, meOf(t, c, myState)), online: onlineTeams(t.id) });
+  const view = (t: OtcTournament): unknown => ({ ...viewFor(t, c, myState), online: onlineTeams(t.id) });
   const myTeam = teamOfUser(t0, c.userId)?.number ?? null;
 
   switch (op) {
     case 'delete':
       if (!c.admin) deny();
-      await q('delete from otc_tournaments where id = $1', [id]);
+      await tx(async (query) => {
+        await query('delete from otc_tournaments where id = $1', [id]);
+        await audit(query, { tid: id, by: c, role: 'robotech', op, detail: { name: t0.name, official: isOfficial(t0), season: t0.season, stage: stageSnap(t0) } });
+      });
+      forget(id);
       return { ok: true };
     case 'setOperators': {
       if (!c.admin) deny();
       const people = await operatorsFrom(body.userIds, body.usernames);
       await assertOperatorStates(t0, people);
-      return view(await mutate(id, (t) => setPeople(t, 'operators', people)));
+      return view(await mutate(id, { by: c, op, need: 'admin', snap: (t) => t.operators.map((x) => x.userId) }, (t) => setPeople(t, 'operators', people)));
     }
     case 'setState': {
       // Robotech sets (or changes) a REGIONAL's state. Teams already in stay (staff can remove
@@ -796,7 +1006,7 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       if (!uf) throw new OtcError('Escolha o estado do regional.');
       await assertOperatorStates({ kind: t0.kind, state: uf }, t0.operators);
       return view(
-        await mutate(id, (t) => {
+        await mutate(id, { by: c, op, need: 'admin', target: uf, snap: (t) => t.state ?? null }, (t) => {
           t.state = uf;
         }),
       );
@@ -804,6 +1014,7 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     case 'addTeam': {
       if (!c.admin) deny();
       const [p] = await peopleOf([body.username]);
+      if (!p) throw new OtcError('Informe o @usuário da equipe.');
       // the team is the ACCOUNT's (number from creation, name = its @username); a number or
       // name an older client still sends is ignored
       const team = await accountTeam(p.userId);
@@ -811,6 +1022,7 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       return view(
         await mutate(
           id,
+          { by: c, op, need: 'admin', target: p.userId, snap: regSnap(p.userId) },
           (t) => addTeamDirect(t, p.userId, team, now()),
           async (query, t) => {
             await assertTeamState(query, t, p.userId, team);
@@ -827,8 +1039,9 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       if (!nv.revealed) throw new OtcError('A lista de classificados ainda não foi revelada. Defina a data de revelação primeiro.');
       const qs = nacionalViewOf(t0.season, await allTournaments(), nv.revealAt, Date.now(), true).qualifiers ?? [];
       return view(
-        await mutate(id, (t) => {
+        await mutate(id, { by: c, op, need: 'admin', snap: (t) => t.teams.map((x) => x.number) }, (t) => {
           for (const x of qs) {
+            if (isErasedId(x.userId)) continue; // the account is gone: nobody could play it
             if (t.teams.some((y) => y.userId === x.userId || y.number === x.number)) continue;
             addTeamDirect(t, x.userId, { number: x.number, name: x.name }, now());
           }
@@ -840,7 +1053,7 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     case 'options':
       if (!isOperator(t0, c)) deny();
       return view(
-        await mutate(id, (t) =>
+        await mutate(id, { by: c, op, need: 'operator', snap: (t) => ({ name: t.name, matchesPerTeam: t.matchesPerTeam }) }, (t) =>
           setOptions(t, {
             name: c.admin ? (body.name as string | undefined) : undefined,
             matchesPerTeam: body.matchesPerTeam as number | undefined,
@@ -850,17 +1063,18 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     case 'setReferees': {
       if (!isOperator(t0, c)) deny();
       const people = await peopleOf(body.usernames);
-      return view(await mutate(id, (t) => setPeople(t, 'referees', people)));
+      return view(await mutate(id, { by: c, op, need: 'operator', snap: (t) => t.referees.map((x) => x.userId) }, (t) => setPeople(t, 'referees', people)));
     }
     case 'setRegistration':
       if (!isOperator(t0, c)) deny();
-      return view(await mutate(id, (t) => setRegistrationOpen(t, body.open === true)));
+      return view(await mutate(id, { by: c, op, need: 'operator', snap: (t) => t.registrationOpen }, (t) => setRegistrationOpen(t, body.open === true)));
     case 'approve': {
       if (!isOperator(t0, c)) deny();
       const uid = String(body.userId ?? '');
       return view(
         await mutate(
           id,
+          { by: c, op, need: 'operator', target: uid, snap: regSnap(uid) },
           (t) => approve(t, uid),
           async (query, t) => {
             const r = t.registrations.find((x) => x.userId === uid);
@@ -874,13 +1088,19 @@ async function act(c: Caller, body: Body): Promise<unknown> {
     }
     case 'reject':
       if (!isOperator(t0, c)) deny();
-      return view(await mutate(id, (t) => reject(t, String(body.userId ?? ''), body.reason)));
+      return view(
+        await mutate(
+          id,
+          { by: c, op, need: 'operator', target: String(body.userId ?? ''), snap: regSnap(String(body.userId ?? '')) },
+          (t) => reject(t, String(body.userId ?? ''), body.reason),
+        ),
+      );
     case 'removeTeam':
       if (!isOperator(t0, c)) deny();
-      return view(await mutate(id, (t) => removeTeam(t, Number(body.number))));
+      return view(await mutate(id, { by: c, op, need: 'operator', target: Number(body.number), snap: stageSnap }, (t) => removeTeam(t, Number(body.number))));
     case 'generate':
       if (!isOperator(t0, c)) deny();
-      return view(await mutate(id, (t, nc) => generateQuals(t, Math.floor(Math.random() * 2 ** 31), nc)));
+      return view(await mutate(id, { by: c, op, need: 'operator', snap: stageSnap }, (t, nc) => generateQuals(t, randomInt(2 ** 31), nc)));
 
     // ---- live alliance selection ----
     case 'here':
@@ -889,11 +1109,11 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       return { online: onlineTeams(id) };
     case 'selStart':
       if (!isOperator(t0, c)) deny();
-      return view(await mutate(id, (t) => startSelection(t)));
+      return view(await mutate(id, { by: c, op, need: 'operator', snap: stageSnap }, (t) => startSelection(t)));
     case 'selInvite':
       // permission checked again INSIDE the lock: the captain may have changed since t0 was read
       return view(
-        await mutate(id, (t) => {
+        await mutate(id, { by: c, op, target: Number(body.team), snap: selSnap }, (t) => {
           const asCaptain = !!t.selection && myTeam !== null && currentCaptain(t.selection) === myTeam;
           if (!asCaptain && !isOperator(t, c)) deny();
           selInvite(t, body.team, asCaptain ? '' : 'pela operadora');
@@ -901,7 +1121,7 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       );
     case 'selRespond':
       return view(
-        await mutate(id, (t, nc) => {
+        await mutate(id, { by: c, op, target: body.accept === true ? 'aceita' : 'recusa', snap: selSnap }, (t, nc) => {
           const asInvited = !!t.selection?.invite && myTeam !== null && t.selection.invite.team === myTeam;
           if (!asInvited && !isOperator(t, c)) deny();
           selRespond(t, body.accept === true, asInvited ? '' : 'pela operadora', nc);
@@ -909,10 +1129,10 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       );
     case 'selAbsent':
       if (!isOperator(t0, c)) deny();
-      return view(await mutate(id, (t, nc) => selAbsent(t, body.team, nc)));
+      return view(await mutate(id, { by: c, op, need: 'operator', target: Number(body.team), snap: selSnap }, (t, nc) => selAbsent(t, body.team, nc)));
     case 'selUndo':
       if (!isOperator(t0, c)) deny();
-      return view(await mutate(id, (t) => selUndo(t)));
+      return view(await mutate(id, { by: c, op, need: 'operator', snap: selSnap }, (t) => selUndo(t)));
 
     // ---- the referee (or operator, or Robotech) ----
     case 'start':
@@ -921,17 +1141,26 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       const m = t0.matches.find((x) => x.id === match);
       if (!m) throw new OtcError(`Partida ${match} não existe.`);
       if (op === 'start' && m.status !== 'scheduled') throw new OtcError(`A partida ${m.id} já foi jogada.`);
+      // aborting throws a running result away, which is a ruling; starting decides nothing
+      if (op === 'abort') assertNotOwnMatch(t0, m, c);
       const room = roomAccess(m.code);
       if (!room) throw new OtcError('Ninguém entrou na sala dessa partida ainda.');
       const err = await (op === 'start' ? room.start() : room.reset());
       if (err) throw new OtcError(err);
+      // the room is not a transaction: it has already obeyed, so this row is written after it
+      // (and a failure here must not tell the referee to press again)
+      await audit(q, { tid: id, by: c, role: roleOf(t0, c), op, target: m.id }).catch((e: unknown) =>
+        console.error('[otc] could not log', op, m.id, e),
+      );
       return { ok: true };
     }
     case 'confirm': {
       if (!isReferee(t0, c)) deny();
-      const by = (await getProfile(c.userId).catch(() => null))?.handle ?? c.name;
+      const by = await publicName(c, 'Arbitragem');
       return view(
-        await mutate(id, (t, nc) =>
+        await mutate(id, { by: c, op, need: 'referee', target: match, snap: matchSnap(match) }, (t, nc) => {
+          assertNotOwnMatch(t, t.matches.find((x) => x.id === match), c);
+          const held = bracketHolds(t);
           confirmResult(
             t,
             match,
@@ -944,13 +1173,25 @@ async function act(c: Caller, body: Body): Promise<unknown> {
             by,
             now(),
             nc,
-          ),
-        ),
+          );
+          if (held && !bracketHolds(t)) {
+            throw new OtcError('Essa correção muda quem venceu, e as partidas seguintes da chave já foram jogadas. Mande repetir essas primeiro.');
+          }
+        }),
       );
     }
     case 'replay': {
       if (!isReferee(t0, c)) deny();
-      const t = await mutate(id, (doc, nc) => replayMatch(doc, match, nc));
+      const t = await mutate(id, { by: c, op, need: 'referee', target: match, snap: matchSnap(match) }, (doc, nc) => {
+        const m = doc.matches.find((x) => x.id === match);
+        assertNotOwnMatch(doc, m, c);
+        // the selection froze the ranking: a qualification match replayed now would leave the
+        // captains in an order the results no longer give
+        if (m?.stage === 'qual' && doc.selection) {
+          throw new OtcError('A seleção de alianças já começou: as classificatórias não podem mais ser repetidas. Corrija o placar, se preciso.');
+        }
+        replayMatch(doc, match, nc);
+      });
       const m = t.matches.find((x) => x.id === match);
       if (m) await roomAccess(m.code)?.reset();
       return view(t);
@@ -981,13 +1222,14 @@ async function act(c: Caller, body: Body): Promise<unknown> {
           (x) => x.userId === c.userId,
         );
         if (!q) throw new OtcError('O Nacional oficial é das equipes classificadas nos regionais oficiais (as 10% melhores de cada um, no máximo 4).');
-        return view(await mutate(id, (t) => addTeamDirect(t, c.userId, { number: q.number, name: q.name }, now())));
+        return view(await mutate(id, { by: c, op, target: c.userId, snap: regSnap(c.userId) }, (t) => addTeamDirect(t, c.userId, { number: q.number, name: q.name }, now())));
       }
       // the regional's state (0906), then one OFFICIAL regional per season (friendlies are
       // free), both checked inside the transaction (the official one under the season lock)
       return view(
         await mutate(
           id,
+          { by: c, op, target: c.userId, snap: regSnap(c.userId) },
           (t) => register(t, c.userId, mine, now()),
           async (query, t) => {
             await assertTeamState(query, t, c.userId, 'self');
@@ -997,7 +1239,7 @@ async function act(c: Caller, body: Body): Promise<unknown> {
       );
     }
     case 'withdraw':
-      return view(await mutate(id, (t) => withdraw(t, c.userId)));
+      return view(await mutate(id, { by: c, op, target: c.userId, snap: regSnap(c.userId) }, (t) => withdraw(t, c.userId)));
     default:
       throw new OtcError('Operação desconhecida.');
   }
@@ -1025,6 +1267,36 @@ export function otcActForTest(caller: { userId: string; name: string; admin: boo
 
 type Json = (code: number, body: unknown) => void;
 
+/** writes per ACCOUNT per minute (a school shares one address): far above a busy operator's clicks */
+const ACT_PER_MIN = 120;
+const actRate = new Map<string, { n: number; until: number }>();
+function actRateOk(userId: string): boolean {
+  const now = Date.now();
+  if (actRate.size > 2000) for (const [k, v] of actRate) if (v.until <= now) actRate.delete(k);
+  const r = actRate.get(userId);
+  if (!r || r.until <= now) {
+    actRate.set(userId, { n: 1, until: now + 60_000 });
+    return true;
+  }
+  return ++r.n <= ACT_PER_MIN;
+}
+
+/** the audit trail of one tournament, 200 rows a page, people by their current name */
+async function historyOf(tid: string, before: number): Promise<unknown[]> {
+  const rows = await q<{ id: string; at: string | Date; op: string; role: string; actor: string | null; target: string | null; detail: unknown }>(
+    `select a.id::text as id, a.at, a.op, a.actor_role as role, coalesce('@' || p.username, p.handle) as actor,
+            coalesce('@' || pt.username, pt.handle, a.target) as target, a.detail
+       from otc_audit a
+       left join profiles p on p.user_id = a.actor_id
+       left join profiles pt on pt.user_id = a.target
+      where a.tournament_id = $1 and ($2::bigint is null or a.id < $2::bigint)
+      order by a.id desc
+      limit 200`,
+    [tid, Number.isSafeInteger(before) && before > 0 ? before : null],
+  );
+  return rows.map((r) => ({ ...r, at: new Date(r.at).toISOString() }));
+}
+
 /**
  * `/api/otc…` routes. Returns false when the path is not ours.
  *   GET  /api/otc              → { tournaments, me: { signedIn, admin, team }, nacional: per season }
@@ -1032,6 +1304,7 @@ type Json = (code: number, body: unknown) => void;
  *   GET  /api/otc/nacional/<season> → OtcNacionalView (+ `mine`); the list only after the reveal
  *   GET  /api/otc/<id>         → OtcView (with `me`; staff see registrations and account ids)
  *   GET  /api/otc/<id>/live    → referee: { [matchId]: OtcRoomState }
+ *   GET  /api/otc/<id>/historico → operator: the audit trail, newest first (?antes=<id> pages back)
  *   GET  /api/otc/<id>/play    → team: the room code of the team's next open match
  *   POST /api/otc/act          → { op, … } (Authorization: Bearer)
  */
@@ -1050,7 +1323,7 @@ export async function handleOtcApi(
   try {
     const c = await callerOf(req);
     if (req.method === 'GET' && p === '/api/otc') {
-      const all = await allTournaments();
+      const all = await readAll();
       const nacional = [];
       for (const s of await nacionalSeasons(all)) nacional.push(await nacionalFor(s, c, all));
       json(200, {
@@ -1090,12 +1363,22 @@ export async function handleOtcApi(
         json(400, { error: 'Pedido inválido.' });
         return true;
       }
+      if (!actRateOk(c.userId)) {
+        json(429, { error: 'Muitas operações seguidas. Espere alguns segundos.' });
+        return true;
+      }
+      // the same door the rooms have (0043): a suspended account neither enters a tournament nor
+      // runs one. Leaving stays open, and Robotech cannot be locked out of its own events
+      if (!c.admin && body.op !== 'withdraw' && body.op !== 'here' && (await getSuspension(c.userId)).until) {
+        json(403, { error: 'Sua conta está suspensa e não pode agir em torneios.' });
+        return true;
+      }
       json(200, await act(c, body));
       return true;
     }
-    const m = p.match(/^\/api\/otc\/([a-z0-9]{4,16})(\/live|\/play)?$/);
+    const m = p.match(/^\/api\/otc\/([a-z0-9]{4,16})(\/live|\/play|\/historico)?$/);
     if (req.method === 'GET' && m) {
-      const t = await getTournament(m[1]);
+      const t = await readTournament(m[1]);
       if (!t) {
         json(404, { error: 'Torneio não encontrado.' });
         return true;
@@ -1103,6 +1386,11 @@ export async function handleOtcApi(
       if (m[2] === '/live') {
         if (!isReferee(t, c)) json(403, { error: 'Só a arbitragem vê as salas.' });
         else json(200, liveOf(t));
+        return true;
+      }
+      if (m[2] === '/historico') {
+        if (!isOperator(t, c)) json(403, { error: 'Só a operadora do torneio vê o histórico.' });
+        else json(200, { rows: await historyOf(t.id, Number(url.searchParams.get('antes'))) });
         return true;
       }
       if (m[2] === '/play') {
@@ -1115,7 +1403,7 @@ export async function handleOtcApi(
         else json(200, { match: next.id, code: next.code, side: next.red.includes(team.number) ? 'red' : 'blue' });
         return true;
       }
-      json(200, { ...viewOf(t, meOf(t, c, c ? await accountState(c.userId) : null)), online: onlineTeams(t.id) });
+      json(200, { ...viewFor(t, c, c ? await accountState(c.userId) : null), online: onlineTeams(t.id) });
       return true;
     }
     json(404, { error: 'unknown endpoint' });

@@ -735,9 +735,6 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       return await handleAnalytics(req, res, url, json);
     }
 
-    // ---- OTC tournaments (fork-only; server/otc.ts) ---------------------------------------
-    if (await handleOtcApi(req, url, json, (r) => readBody(r, 64 * 1024))) return true;
-
     /* ---- A CLOSED SITE REFUSES EVERY WRITE (0051, scope `site`) -------------------------
        One door in front of every POST below — profile edits, friends, practice and LAN
        uploads, settings, play counts — rather than a check in each, so a route added later
@@ -754,6 +751,10 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
         if (refusal) return json(503, { error: refusal, code: 'site_closed' }), true;
       }
     }
+
+    // ---- OTC tournaments (fork-only; server/otc.ts) ---------------------------------------
+    // Below the closed-site door: a lockdown stops tournament writes too (admins still pass).
+    if (await handleOtcApi(req, url, json, (r) => readBody(r, 64 * 1024))) return true;
 
     // ---- OTC: the player's state (UF) and the home-page video (fork-only, 0906/0907) ----
     if (await handleAccountStateApi(req, url, json, (r) => readBody(r, 4096))) return true;

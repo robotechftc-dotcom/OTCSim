@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Replay } from '../../src/sim/replay';
 import type { AssistConfig, GameId, RobotSpec } from '../../src/types';
 import type { PendingMatch, PendingRosterEntry } from '../matchTypes';
@@ -18,6 +19,8 @@ import {
   STANDING_MAX, HEAL_PER_DAY, HEAL_PER_CLEAN_MATCH, clampScore, type StandingVerdict,
 } from '../../src/standing';
 import { dbEnabled, q, tx, type Tx } from './pool';
+import { eraseAccount, OTC_ERASED_ID, tournamentExportOf } from './otcPrivacy';
+import type { OtcTournament } from '../../src/net/otcTournament';
 import {
   ACCESS_GROUPS,
   BANNER_KINDS,
@@ -3320,6 +3323,8 @@ export async function searchProfiles(
  *  - `kofi_payments.claimed_by` is `on delete set null`, which is correct — the
  *    payment record is financial history and outlives the account — but the payer
  *    EMAIL is personal data, so it is scrubbed here rather than left behind.
+ *  - OTC TOURNAMENTS are JSON documents (0900) no foreign key reaches. The person is taken out
+ *    and the official result is kept (`eraseAccount`); their id leaves the audit trail (0911) too.
  *
  * Returns false if there was no such profile.
  */
@@ -3388,6 +3393,7 @@ export async function deleteAccount(userId: string): Promise<boolean> {
          deleted_at = now()`,
       [userId, STANDING_MAX],
     );
+    await eraseFromTournaments(query, userId);
     await query(`delete from profiles where user_id = $1`, [userId]);
     return true;
   }).then((gone) => {
@@ -3397,6 +3403,50 @@ export async function deleteAccount(userId: string): Promise<boolean> {
   });
 }
 
+/** jsonb containment over every place a tournament document names an account ($1 = its id) */
+const OTC_NAMES_ACCOUNT = `(
+  doc->'teams' @> jsonb_build_array(jsonb_build_object('userId', $1::text))
+  or doc->'registrations' @> jsonb_build_array(jsonb_build_object('userId', $1::text))
+  or doc->'operators' @> jsonb_build_array(jsonb_build_object('userId', $1::text))
+  or doc->'referees' @> jsonb_build_array(jsonb_build_object('userId', $1::text))
+  or doc#>'{final,standings}' @> jsonb_build_array(jsonb_build_object('userId', $1::text)))`;
+
+/**
+ * Take a departing account out of every tournament, inside `deleteAccount`'s transaction. The
+ * rows are locked in id order, so this and a referee's write (which locks one) cannot deadlock.
+ */
+async function eraseFromTournaments(query: Tx, userId: string): Promise<void> {
+  const me = (await query<{ handle: string; username: string | null }>(
+    `select handle, username from profiles where user_id = $1`,
+    [userId],
+  ))[0];
+  const placeholder = OTC_ERASED_ID + randomUUID();
+  const rows = await query<{ id: string; doc: OtcTournament; confirmed: boolean }>(
+    `select t.id, t.doc,
+            exists (select 1 from otc_audit a
+                     where a.actor_id = $1 and a.op = 'confirm' and a.tournament_id = t.id) as confirmed
+       from otc_tournaments t
+      where ${OTC_NAMES_ACCOUNT}
+         or t.id in (select tournament_id from otc_audit where actor_id = $1 and op = 'confirm')
+      order by t.id
+        for update of t`,
+    [userId],
+  );
+  for (const r of rows) {
+    const names = [me?.handle ?? '', me?.username ?? ''];
+    if (!eraseAccount(r.doc, { userId, names, placeholder, confirmed: r.confirmed })) continue;
+    await query(`update otc_tournaments set doc = $2, updated_at = now() where id = $1`, [r.id, JSON.stringify(r.doc)]);
+  }
+  // the trail keeps WHAT was done; the id (as actor, as target, and quoted inside `detail`) goes
+  await query(
+    `update otc_audit
+        set actor_id = case when actor_id = $1 then $2 else actor_id end,
+            target = case when target = $1 then $2 else target end,
+            detail = replace(detail::text, to_json($1::text)::text, to_json($2::text)::text)::jsonb
+      where actor_id = $1 or target = $1 or strpos(detail::text, to_json($1::text)::text) > 0`,
+    [userId, placeholder],
+  );
+}
 
 // ------------------------------------------------------ data portability ----
 /**
@@ -3463,6 +3513,22 @@ export interface AccountExport {
   rewards: Record<string, unknown>[];
   /** access groups (0051) — the group and when; never who granted it (another account's id) */
   accessGroups: Record<string, unknown>[];
+  /** the GitHub/Discord accounts linked for rewards (0047), unlinked ones included */
+  linkedAccounts: Record<string, unknown>[];
+  /** every change to the membership (0019), without who made it (another account's id) */
+  supporterHistory: Record<string, unknown>[];
+  /** what this account reported, in its own words; never whom (another account) */
+  reportsFiled: { players: Record<string, unknown>[]; scores: Record<string, unknown>[] };
+  /** OTC tournaments: this account's own entries, powers, announcements and logged actions */
+  otc: {
+    teamClaim: Record<string, unknown> | null;
+    /** requests to change the account's state (0907), never who decided them */
+    stateRequests: Record<string, unknown>[];
+    tournaments: Record<string, unknown>[];
+    operatorStates: Record<string, unknown>[];
+    announcements: Record<string, unknown>[];
+    actions: Record<string, unknown>[];
+  };
 }
 
 export async function exportAccount(userId: string): Promise<AccountExport | null> {
@@ -3478,9 +3544,15 @@ export async function exportAccount(userId: string): Promise<AccountExport | nul
     replays_public: boolean;
     terms_version: string | null;
     terms_accepted_at: string | null;
+    team_number: number | null;
+    cosmetics: unknown;
+    equipped_badges: unknown;
+    state: string | null;
+    logo_at: string | null;
   }>(
     `select handle, username, created_at, updated_at, role, settings, supporter_until,
-            kofi_email, replays_public, terms_version, terms_accepted_at
+            kofi_email, replays_public, terms_version, terms_accepted_at, team_number,
+            cosmetics, equipped_badges, state, logo_at
        from profiles where user_id = $1`,
     [userId],
   );
@@ -3654,6 +3726,9 @@ export async function exportAccount(userId: string): Promise<AccountExport | nul
     account: {
       handle: p.handle,
       username: p.username,
+      teamNumber: p.team_number,
+      state: p.state,
+      teamLogoSince: p.logo_at,
       createdAt: p.created_at,
       updatedAt: p.updated_at,
       staffRole: p.role,
@@ -3662,6 +3737,9 @@ export async function exportAccount(userId: string): Promise<AccountExport | nul
       replaysPublic: p.replays_public,
       termsVersion: p.terms_version,
       termsAcceptedAt: p.terms_accepted_at,
+      cosmetics: p.cosmetics,
+      equippedBadges: p.equipped_badges,
+      badgesEarned: await badgeCounts(userId),
     },
     settings: p.settings ?? null,
     robotPresets: presets,
@@ -3695,6 +3773,57 @@ export async function exportAccount(userId: string): Promise<AccountExport | nul
       `select grp as "group", granted_at as "grantedAt" from access_members where user_id = $1 order by granted_at`,
       [userId],
     ),
+    linkedAccounts: await q<Record<string, unknown>>(
+      `select provider, provider_user_id, linked_at, unlinked_at from provider_links where user_id = $1 order by linked_at`,
+      [userId],
+    ),
+    // `note` is left out: on an admin's change it is that admin's account id
+    supporterHistory: await q<Record<string, unknown>>(
+      `select source, months, until, created_at from supporter_grants where user_id = $1 order by created_at, id`,
+      [userId],
+    ),
+    reportsFiled: {
+      players: await q<Record<string, unknown>>(
+        `select reason, detail, room_code, game, status, created_at from player_reports where reporter_id = $1 order by created_at`,
+        [userId],
+      ),
+      scores: await q<Record<string, unknown>>(
+        `select match_id, detail, room_code, game, status, created_at from score_reports where reporter_id = $1 order by created_at`,
+        [userId],
+      ),
+    },
+    otc: await exportOtc(userId),
+  };
+}
+
+/** the OTC half of the export: the same tables and documents `eraseFromTournaments` cleans */
+async function exportOtc(userId: string): Promise<AccountExport['otc']> {
+  const [claim, stateRequests, docs, states, announcements, actions] = await Promise.all([
+    q<Record<string, unknown>>(`select number, name, updated_at from otc_team_accounts where user_id = $1`, [userId]),
+    q<Record<string, unknown>>(
+      `select from_state, to_state, reason, status, created_at, decided_at, decision_note
+         from state_change_requests where user_id = $1 order by created_at`,
+      [userId],
+    ),
+    q<{ doc: OtcTournament }>(`select doc from otc_tournaments where ${OTC_NAMES_ACCOUNT} order by created_at`, [userId]),
+    q<Record<string, unknown>>(`select state, states, added_at from otc_operator_roster where operator_id = $1 order by added_at`, [userId]),
+    q<Record<string, unknown>>(
+      `select tournament_name, message, recipients, created_at from otc_announcements where author_id = $1 order by created_at`,
+      [userId],
+    ),
+    // what and when, never the target or the detail: those can be another account's id
+    q<Record<string, unknown>>(
+      `select tournament_id, op, actor_role as role, at from otc_audit where actor_id = $1 order by id`,
+      [userId],
+    ),
+  ]);
+  return {
+    teamClaim: claim[0] ?? null,
+    stateRequests,
+    tournaments: docs.map((r) => tournamentExportOf(r.doc, userId)),
+    operatorStates: states,
+    announcements,
+    actions,
   };
 }
 

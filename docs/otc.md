@@ -173,6 +173,28 @@ pessoas participem apenas dos regionais de seus estados". Regras puras em `src/n
   precisa de um volume para `/data/media`**: ver `docs/deploy.md`, "Home-page video on the VPS".
 - Testes: `scripts/statedbtest.ts` (dentro de `npm run dbtest`).
 
+## Histórico, privacidade e travas (2026-12-22)
+
+- **Histórico (`otc_audit`, 0911):** toda operação que muda um torneio grava uma linha na mesma
+  transação: quem, com que papel (`robotech`, `operadora`, `arbitro`, `equipe`, `sala`), o quê, e o
+  antes e depois (placar, situação da inscrição, seleção, estado do regional). A lista de operadoras,
+  os estados delas e a data do Nacional também entram. Iniciar e encerrar uma sala entram depois da
+  ação, porque a sala não é uma transação. `GET /api/otc/<id>/historico` (operadora ou Robotech;
+  `?antes=<id>` pagina). Ainda não há tela para isso.
+- **Permissão** é checada de novo dentro da trava da linha do torneio.
+- **Travas:** classificatória não pode ser repetida depois que a seleção começou (o placar pode ser
+  corrigido); uma correção na chave que troque o vencedor é recusada se as partidas seguintes já
+  foram jogadas; em torneio **oficial**, um árbitro não confirma, repete nem aborta a partida da
+  própria equipe (a operadora pode). Conta suspensa não age em torneios (pode desistir).
+- **Site fechado** (lockdown) também recusa mudanças em torneios; administradores passam.
+- **Limites:** 120 operações por minuto por conta; 20 comunicados por hora por operadora.
+- **Visitantes** veem nomes de operadoras e árbitros, nunca o ID da conta. As leituras públicas ficam
+  2 s em memória; qualquer mudança as descarta.
+- **Conta apagada:** `deleteAccount` tira a pessoa dos documentos (`server/db/otcPrivacy.ts`): em
+  torneio ainda não sorteado, a inscrição sai; depois do sorteio, ficam o número e os placares, e o
+  nome vira "Equipe <número>". A exportação de dados traz as participações da conta, o estado e os
+  pedidos de troca de estado.
+
 ## Subir o servidor (Fly, região gru)
 
 ```bash
@@ -206,7 +228,7 @@ Neon Auth>`. O `vercel.json` do DSIM só publica as branches `main` e `alpha`.
 |---|---|
 | `src/net/otcTournament.ts` | todas as regras, puras (inscrição, sorteio, cartões, ranking, eliminatórias) |
 | `server/otc.ts` | permissões, banco (um documento JSON por torneio), API `/api/otc…`, admissão na sala, resultado do fim da partida |
-| `server/db/migrations/0900_*.sql` … `0908_*.sql` | torneios, códigos de sala, equipe de cada conta, lista de operadoras do organizador (0902), data de revelação do Nacional (0903), estado e comunicados das operadoras (0904), número da equipe (0905), estado da conta (0906), lista de estados da operadora (0908) |
+| `server/db/migrations/0900_*.sql` … `0911_*.sql` | torneios, códigos de sala, equipe de cada conta, lista de operadoras do organizador (0902), data de revelação do Nacional (0903), estado e comunicados das operadoras (0904), número da equipe (0905), estado da conta (0906), lista de estados da operadora (0908), histórico (0911) |
 | `src/net/otcStates.ts` | regionais por estado: quem entra em qual regional, quem opera qual (puro) |
 | `server/room.ts` | política OTC na sala: aliança fixa, sem bot, só o árbitro inicia/encerra, números do ranking |
 | `server/index.ts` | admissão na entrada da sala e ponte para os controles do árbitro |

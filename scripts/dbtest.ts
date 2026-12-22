@@ -3079,6 +3079,12 @@ async function main(): Promise<void> {
     });
     await repo.claimKofiPayment('exp-me', 'exp-txn');
 
+    await repo.linkProvider('exp-me', 'github', '424242');
+    await repo.submitReport({ reporterId: 'exp-me', reportedId: 'exp-other', reason: 'griefing', detail: 'my own words', roomCode: 'exprm', game: 'decode' } as Parameters<typeof repo.submitReport>[0]);
+    await db.query(`insert into score_reports (reporter_id, room_code, detail) values ('exp-me', 'exprm', 'wrong score, says me')`);
+    await db.query(`insert into supporter_grants (user_id, source, months, note) values ('exp-me', 'admin', 1, 'exp-other')`);
+    await db.query(`update profiles set cosmetics = '["exp-cosmetic"]' where user_id = 'exp-me'`);
+
     const ex = await repo.exportAccount('exp-me');
     check('export: an account with data exports something', !!ex);
     if (!ex) throw new Error('export: exportAccount returned null for a live account');
@@ -3094,6 +3100,7 @@ async function main(): Promise<void> {
       ex.account.handle === 'Exporter' &&
         ex.account.username === 'exporter' &&
         ex.account.replaysPublic === true &&
+        typeof ex.account.teamNumber === 'number' &&
         ex.account.termsVersion === '2026-08-04',
       JSON.stringify(ex.account),
     );
@@ -3101,6 +3108,11 @@ async function main(): Promise<void> {
       'export: the synced settings blob comes back whole',
       !!ex.settings && (ex.settings as { dsimExportProbe?: boolean }).dsimExportProbe === true,
     );
+    check('export: linked accounts, membership history and cosmetics are included',
+      ex.linkedAccounts[0]?.provider_user_id === '424242' && ex.supporterHistory.some((r) => r.source === 'admin') &&
+        JSON.stringify(ex.account.cosmetics) === '["exp-cosmetic"]' && Array.isArray(ex.account.equippedBadges) && !!ex.account.badgesEarned);
+    check('export: reports I filed carry my words, not whom I reported',
+      ex.reportsFiled.players[0]?.detail === 'my own words' && ex.reportsFiled.scores[0]?.detail === 'wrong score, says me');
     check('export: saved robot presets are included', ex.robotPresets.length === 1);
     check(
       'export: records are included, with the replay id behind each score',
@@ -6025,6 +6037,77 @@ async function main(): Promise<void> {
     check('board: ...the season it shipped in and later take the new rule', repo.boardMinGames('1v1', 'decode', 7) === 10 && repo.boardMinGames('2v2', G, 5) === 7);
     const lb = await repo.eloLeaderboard({ mode: '1v1', act, game: G });
     check('board: nobody with under 10 1v1 games is on the board', lb.length === 0, JSON.stringify(lb));
+  }
+
+  // ---- 0910: an e-mail address stops being a public display name ----
+  {
+    const rows: [string, string, string | null, string][] = [
+      ['em-1', 'aluna.silva@escola.com.br', 'aluna07', 'aluna07'],
+      ['em-2', 'someone@example.com', null, 'Player'],
+      ['em-3', '@equipe do sertão', 'sertao07', '@equipe do sertão'],
+      ['em-4', 'Robo v2.0', null, 'Robo v2.0'],
+      ['em-5', 'a@b', null, 'a@b'],
+    ];
+    for (const [id, handle, username] of rows) await db.query('insert into profiles (user_id, handle, username) values ($1, $2, $3)', [id, handle, username]);
+    const sql = readFileSync(join(ROOT, 'server/db/migrations/0910_email_handles.sql'), 'utf8');
+    for (let run = 0; run < 2; run++) await db.exec(sql);
+    const got = new Map((await db.query<{ user_id: string; handle: string }>(`select user_id, handle from profiles where user_id like 'em-%'`)).rows.map((r) => [r.user_id, r.handle]));
+    check('0910: only handles that are e-mails change, to @username or Player', rows.every(([id, , , want]) => got.get(id) === want), JSON.stringify([...got]));
+  }
+
+  // ---- the connection itself (server/db/pool.ts): TLS, time limits, broken connections ----
+  {
+    const poolMod = await import('../server/db/pool');
+    const { default: pg } = await import('pg');
+    const { secureDsn } = poolMod;
+    const neon = 'postgresql://u:p%40ss@ep-x-pooler.sa-east-1.aws.neon.tech/db';
+    for (const [name, tail] of [
+      ['require', '?sslmode=require&channel_binding=require'],
+      ['nothing', '?channel_binding=require'],
+      ['no-verify', '?channel_binding=require&sslmode=no-verify'],
+      ['libpq compat', '?uselibpqcompat=true&sslmode=require&channel_binding=require'],
+    ]) {
+      const got = secureDsn(neon + tail);
+      check(`pool: a Neon DSN saying ${name} still verifies the certificate`,
+        got.dsn === `${neon}?channel_binding=require&sslmode=verify-full` && !got.warning, got.dsn.split('?')[1]);
+    }
+    const c = new pg.Client({ connectionString: secureDsn(`${neon}?sslmode=no-verify`).dsn }) as unknown as { connectionParameters: { ssl: unknown; password: string } };
+    const ssl = c.connectionParameters.ssl as { rejectUnauthorized?: boolean } | false;
+    check('pool: ...as pg itself reads it, password intact', !!ssl && ssl.rejectUnauthorized !== false && c.connectionParameters.password === 'p@ss');
+    check('pool: a database on a private network is left alone, silently',
+      ['postgres://u:p@db:5432/x', 'postgres://u:p@127.0.0.1/x', 'postgres://u:p@10.0.0.4/x?sslmode=disable'].every((d) => secureDsn(d).dsn === d && !secureDsn(d).warning));
+    const remote = 'postgres://u:p@db.example.com/x?sslmode=no-verify';
+    check('pool: another remote host keeps its setting, with a warning', secureDsn(remote).dsn === remote && !!secureDsn(remote).warning);
+    check('pool: the warning never prints the DSN', !secureDsn(remote).warning!.includes('example'));
+
+    const real = adapt(db);
+    // q(): a real pg.Pool gets the per-query limit (never a startup option: PgBouncer refuses those)
+    const fakePool = new pg.Pool();
+    let asked: { text?: string; values?: unknown[]; query_timeout?: number } = {};
+    (fakePool as unknown as { query: unknown }).query = async (x: typeof asked) => ((asked = x), { rows: [] });
+    poolMod.setPoolForTests(fakePool as unknown as DbPool);
+    await poolMod.q('select $1::int', [1]);
+    check('pool: q() bounds how long a statement may take', asked.text === 'select $1::int' && asked.values?.[0] === 1 && asked.query_timeout === 60_000, asked as never);
+
+    const said: string[] = [];
+    const released: unknown[] = [];
+    let dead = false;
+    poolMod.setPoolForTests({
+      query: real.query,
+      connect: async () => ({
+        query: (async (text: string) => {
+          said.push(text);
+          if (dead) throw new Error('connection terminated');
+          return { rows: [] };
+        }) as never,
+        release: (e?: Error | boolean) => void released.push(e),
+      }),
+    });
+    await poolMod.tx(async () => 1);
+    check('pool: a transaction sets its own limits, for itself only', /^begin; set local statement_timeout = 60000; set local idle_in_transaction/.test(said[0]) && released[0] === false, said[0]);
+    await poolMod.tx(async () => ((dead = true), Promise.reject(new Error('x')))).catch(() => {});
+    check('pool: a connection that cannot roll back is discarded', released[1] === true);
+    poolMod.setPoolForTests(real);
   }
 
   await db.close();

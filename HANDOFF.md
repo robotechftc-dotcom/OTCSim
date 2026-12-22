@@ -1,3 +1,15 @@
+# HANDOFF — 2026-12-22d (auditoria e privacidade de torneio, refeitas sobre a `main`)
+
+**State:** branch `deploy/torneio-multinucleo`. Servidor (migração `0911_otc_audit.sql`, só acrescenta) e um texto do cliente. **Precisa de deploy.** Regras em `docs/otc.md`, "Histórico, privacidade e travas".
+
+- **O que é:** histórico `otc_audit` na mesma transação de cada mudança; permissão rechecada sob a trava; árbitro não decide (confirmar, repetir, abortar) a partida da própria equipe em torneio oficial; chave já jogada não pode ser reescrita; IDs de operadora e árbitro fora da visão pública; conta apagada sai dos torneios, como os termos já prometiam; exportação de dados completa.
+- **`UsernameGate`** não sugere mais nome a partir do nome real ou do e-mail.
+- **`/api/otc` desceu para baixo da porta de site fechado** em `server/api.ts`.
+- **Contas apagadas ANTES deste deploy** continuam com nome nos torneios em que estavam: não há rotina para limpar o passado.
+- **Falta:** tela para o histórico (hoje só pela API).
+
+---
+
 # HANDOFF — 2026-12-22c (torneio em vários núcleos: ligado no deploy da VPS)
 
 **State:** branch `deploy/torneio-multinucleo`, em cima da `main` (2d528a2f). Só deploy e docs; nenhum código do jogo ou do servidor mudou. Publicado (6f2a4cb4): `/api/perf` mostra 1 worker, ou seja, a VPS tem 2 núcleos (~5 partidas 2v2). Falta uma partida de torneio real nela.

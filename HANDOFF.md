@@ -1,3 +1,14 @@
+# HANDOFF — 2026-12-22 (mensagem do código no cadastro)
+
+**State:** branch `login/mensagem-cadastro`, em cima da `main` (ad6cc105). Só SITE e dois testes. `build`, `uiaudit` e `docaudit` passam. `npm test`: só falha `fieldDims.gen.ts`, que já falhava na `main` fora do Windows (abaixo).
+
+- **Por quê:** o Neon Auth responde igual ao cadastro de um e-mail que já tem conta confirmada, e não manda código. A tela dizia "Enviamos um código".
+- **O que mudou:** depois do cadastro o texto é condicional, com botões Entrar e Redefinir senha. Não diz que a conta existe, para não revelar quem tem cadastro. No login recusado por e-mail não confirmado, o texto continua certo: ali o código vai mesmo.
+- **`fieldDims.gen.ts`:** o sha256 gravado é o de `field-measurements.json` com CRLF (checkout do Windows). Em Linux o arquivo tem LF e o teste falha. Falta normalizar a quebra de linha.
+- **Menu de perfil sem a tela de login obrigatório** (build sem servidor de jogo): `ProfileMenu` desmonta a janela enquanto a sessão recarrega, e o passo do código some. No site publicado não acontece: `LoginWall` mantém a janela.
+
+---
+
 # HANDOFF — 2026-12-22 (entrar com e-mail não confirmado)
 
 **State:** branch `login/email-verificado`, em cima da `main` (9e19cfa1). Só SITE e um teste. `build`, `npm test`, `uiaudit`, `contrast` e `docaudit` passam.

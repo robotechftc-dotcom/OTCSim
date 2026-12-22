@@ -293,6 +293,15 @@ export function describeAuthError(e: unknown, fallback: string): string {
 }
 
 /**
+ * Did a sign-in fail ONLY because the address was never confirmed? Neon Auth answers this once
+ * the password has matched, when the project requires a verified address, so the way out is the
+ * code step and not "wrong password". Both code vocabularies again (see `classifySdkError`).
+ */
+export function isEmailNotVerified(e: unknown): boolean {
+  return /EMAIL_NOT_(VERIFIED|CONFIRMED)/.test((thrownAsSdkError(e)?.code ?? '').toUpperCase());
+}
+
+/**
  * ⚠️ "THERE IS NO ACCOUNT WITH THAT ADDRESS" IS NOT SOMETHING WE MAY SAY.
  *
  * Better Auth answers the reset request with success whether or not the address is

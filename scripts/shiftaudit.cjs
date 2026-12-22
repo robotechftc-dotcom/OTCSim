@@ -215,7 +215,7 @@ app.whenReady().then(async () => {
 
   for (const theme of THEMES) {
     // stamped by the blocking inline script in index.html, so it must precede the load
-    await js(`localStorage.setItem('decodesim.theme', ${JSON.stringify(theme)}); 'ok'`);
+    await js(`localStorage.setItem('decodesim.theme', ${JSON.stringify(theme)}); sessionStorage.setItem('decodesim.introSeen.v1', '1'); 'ok'`);
     log(`\n############################ THEME: ${theme.toUpperCase()}`);
 
     let chromeDone = false;

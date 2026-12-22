@@ -111,6 +111,312 @@
       })();
     </script>
 
+    <!--
+      THE OPENING (abertura). The OTC intro video plays over the real app, and its last second
+      zooms into the O of the wordmark with the SITE inside it. Rules: docs/area/ui.md, "A
+      abertura". This half is inline because the cover has to exist from the first paint; the
+      ring itself is drawn by src/ui/intro.ts once the app has mounted.
+
+      Everything here is created by script, so a no-JS client gets the page with no trace of it.
+      The <link> is never fetched by a browser (unknown rel): it is how Vite fingerprints the
+      file and writes the right base for the web and for Electron's file://.
+    -->
+    <link rel="otc-intro" href="/src/assets/intro/intro-otc.mp4" />
+    <style>
+      #otc-intro {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483000;
+        overflow: hidden;
+        background: #0d0f0f;
+        touch-action: none;
+      }
+      /* once the canvas draws the backdrop, the element must not: the hole looks through it */
+      #otc-intro.on-canvas {
+        background: none;
+      }
+      #otc-intro.on-canvas video {
+        opacity: 0;
+      }
+      #otc-intro.leaving {
+        opacity: 0;
+        transition: opacity 0.2s ease-out;
+      }
+      /* 1760x720 of the 1920x1080 picture is always on screen (no artwork leaves that box while
+         the logos are at rest), so the video itself overflows most screens. Never narrower than the screen
+         (past 2.67:1), or the zoom would slice the letters at the picture's edge */
+      #otc-intro video {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: max(100vw, min(109.0909vw, 266.6667vh));
+        aspect-ratio: 16 / 9;
+        transform: translate(-50%, -50%);
+      }
+      #otc-intro canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+    <script>
+      /* PURE, and the only place this is decided: src/ui/intro.ts acts on `window.__otcIntro`
+         existing, and scripts/smoke.ts runs this very text. */
+      function otcIntroWanted(e) {
+        // `busy`: a live or staged match is waiting for this browser, and its join grace is 20 s
+        if (e.seen || e.busy || e.reducedMotion || e.saveData || e.framed) return false;
+        if (/\.discordsays\.com$/.test(e.host)) return false;
+        if (/bot|crawl|spider|slurp|mediapartners|lighthouse|facebookexternalhit/i.test(e.ua)) return false;
+        // Electron's offline bundle routes by state, not by URL: it always opens on home
+        if (e.protocol !== 'file:' && !/^\/(?:(?:decode|biobuzz)\/?)?$/.test(e.path)) return false;
+        if (e.hash && e.hash !== '#') return false;
+        // campaign tags are fine; any other parameter (sign-in, Discord, a token) means a task
+        return e.search
+          .replace(/^\?/, '')
+          .split('&')
+          .every(function (p) {
+            return !p || /^(?:utm_\w+|fbclid|gclid|ttclid|igsh|igshid|ref)(?:=|$)/.test(p);
+          });
+      }
+      (function () {
+        var SEEN = 'decodesim.introSeen.v1';
+        // the wordmark is still from 2.7 to 3.2 s: the canvas takes over there, and waits there
+        // for the app when it has not mounted yet
+        var CANVAS_AT = 2.75;
+        var HOLD_AT = 3.05;
+        // RING_ALONE (src/ui/introRing.ts) in seconds, just under its frame
+        var RING_ALONE_AT = 3.88;
+        var link = document.querySelector('link[rel="otc-intro"]');
+        try {
+          var c = navigator.connection;
+          if (
+            !otcIntroWanted({
+              host: location.hostname,
+              path: location.pathname,
+              search: location.search,
+              hash: location.hash,
+              protocol: location.protocol,
+              ua: navigator.userAgent,
+              seen: sessionStorage.getItem(SEEN) !== null,
+              busy:
+                localStorage.getItem('decodesim.stagedMatch.v1') !== null ||
+                localStorage.getItem('decodesim.activeGame.v1') !== null,
+              framed: window.top !== window,
+              saveData: !!(c && c.saveData),
+              reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+            })
+          )
+            return;
+          sessionStorage.setItem(SEEN, '1');
+        } catch (e) {
+          return; // no storage, no way to remember it was shown: open the site
+        }
+
+        // the app's own levels (GameSettings.audio), read raw because no module exists yet
+        var level = 1;
+        try {
+          var au = JSON.parse(localStorage.getItem('decodesim.settings.v1') || '{}').audio || {};
+          var vol = au.volume || {};
+          if (typeof vol.master === 'number') level *= vol.master;
+          else if (au.sounds === false) level = 0;
+          if (typeof vol.game === 'number') level *= vol.game;
+        } catch (e) {}
+        level = Math.max(0, Math.min(1, level || 0)) * 0.6;
+
+        var el = document.createElement('div');
+        el.id = 'otc-intro';
+        el.setAttribute('role', 'img');
+        el.setAttribute('aria-label', 'Abertura da OTC');
+        var v = document.createElement('video');
+        v.playsInline = true;
+        v.setAttribute('playsinline', '');
+        v.setAttribute('aria-hidden', 'true');
+        v.disablePictureInPicture = true;
+        v.preload = 'auto';
+        v.volume = level;
+        v.muted = level <= 0;
+        v.src = link.href;
+        el.appendChild(v);
+
+        var canvas = null;
+        var ctx = null;
+        var box = null; // where the 1920x1080 picture sits, in CSS px
+        var draw = null; // the ring, from src/ui/intro.ts; null until the app has mounted
+        var held = false;
+        var mediaT = -1;
+        var mediaSeen = 0;
+        var painted = -1;
+
+        function size() {
+          var dpr = Math.min(2, window.devicePixelRatio || 1);
+          var r = v.getBoundingClientRect();
+          var o = el.getBoundingClientRect();
+          canvas.width = Math.round(o.width * dpr);
+          canvas.height = Math.round(o.height * dpr);
+          ctx.setTransform(canvas.width / o.width, 0, 0, canvas.height / o.height, 0, 0);
+          box = { x: r.left - o.left, y: r.top - o.top, k: r.width / 1920, w: o.width, h: o.height };
+        }
+        function paint(t) {
+          painted = t;
+          if (draw) return draw(ctx, box, t, v);
+          ctx.fillStyle = '#0d0f0f';
+          ctx.fillRect(0, 0, box.w, box.h);
+          ctx.drawImage(v, box.x, box.y, 1920 * box.k, 1080 * box.k);
+        }
+        function play() {
+          var p = v.play();
+          if (!p) return;
+          p.catch(function (err) {
+            // our own pause() rejects a pending play(): that is not a refusal
+            if (I.done || held || document.hidden || (err && err.name === 'AbortError')) return;
+            if (v.muted) return end(true);
+            v.muted = true; // autoplay with sound refused: go on without it
+            play();
+          });
+        }
+        function onMedia(now, m) {
+          mediaT = m.mediaTime;
+          mediaSeen = performance.now();
+          if (!I.done) v.requestVideoFrameCallback(onMedia);
+        }
+        function loop() {
+          if (I.done) return;
+          requestAnimationFrame(loop);
+          // the exact time of the frame on screen where the browser says, else the clock
+          var t = performance.now() - mediaSeen < 150 ? mediaT : v.currentTime;
+          if (t < CANVAS_AT || v.seeking || (held && canvas)) return;
+          if (!draw && !held && t >= HOLD_AT) {
+            held = true;
+            v.pause();
+            // a busy main thread noticed late: go back to the still wordmark, under the canvas
+            if (t > HOLD_AT + 0.1) {
+              mediaSeen = 0;
+              v.currentTime = HOLD_AT;
+              return;
+            }
+            if (canvas) return;
+          }
+          if (!canvas) {
+            canvas = document.createElement('canvas');
+            canvas.setAttribute('aria-hidden', 'true');
+            ctx = canvas.getContext('2d');
+            size();
+            paint(t);
+            el.appendChild(canvas);
+            el.className = 'on-canvas';
+            // only when the frame on screen is a new one: a repaint in between would draw the ring of
+            // the last reported frame over the picture of a newer one. Past RING_ALONE the ring is
+            // on its own clock and every tick counts
+          } else if (t !== painted || (draw && t >= RING_ALONE_AT)) paint(t);
+        }
+        function onResize() {
+          if (!canvas || I.done) return;
+          size();
+          paint(painted);
+        }
+
+        // ---- input: the opening cannot be skipped, and nothing reaches the app under it ----
+        var down = {}; // keys pressed under the cover, still swallowed until they are released
+        function onKey(e) {
+          var mine = down[e.code] && (e.type === 'keyup' || e.repeat);
+          if (e.type === 'keyup' || !e.repeat) delete down[e.code];
+          if (I.done) {
+            if (!Object.keys(down).length) {
+              window.removeEventListener('keydown', onKey, true);
+              window.removeEventListener('keyup', onKey, true);
+            }
+            if (!mine) return;
+          } else if (e.type === 'keydown') down[e.code] = true;
+          e.stopImmediatePropagation();
+          // reload, close tab, dev tools and the like still belong to the browser
+          if (!e.ctrlKey && !e.metaKey && !e.altKey && !/^F\d/.test(e.key)) e.preventDefault();
+        }
+        window.addEventListener('keydown', onKey, true);
+        window.addEventListener('keyup', onKey, true);
+        window.addEventListener('resize', onResize);
+        ['pointerdown', 'mousedown', 'click', 'touchstart', 'contextmenu', 'wheel'].forEach(function (n) {
+          el.addEventListener(
+            n,
+            function (e) {
+              e.stopPropagation();
+              if (e.cancelable) e.preventDefault();
+            },
+            { passive: false },
+          );
+        });
+
+        // ---- the way out. `failed`: fade out and stop the sound ----
+        function end(failed) {
+          if (I.done) return;
+          I.done = true;
+          clearInterval(watch);
+          window.removeEventListener('resize', onResize);
+          document.removeEventListener('visibilitychange', onVisible);
+          if (failed) {
+            v.pause();
+            el.className += ' leaving';
+            setTimeout(gone, 200);
+          } else {
+            // hidden, not removed: taking a video out of the page pauses it, and the sound has a
+            // fraction of a second left to ring out
+            el.style.display = 'none';
+            setTimeout(gone, 600);
+          }
+        }
+        function gone() {
+          el.remove();
+          // `window.__otcIntro` outlives the opening: do not let it hold the decoded video
+          v.removeAttribute('src');
+          v.load();
+          if (canvas) canvas.width = canvas.height = 0;
+        }
+
+        // ---- the failsafe: whatever stalls, the site opens. Counts visible time only ----
+        var idle = 0;
+        var total = 0;
+        var last = -1;
+        var watch = setInterval(function () {
+          if (document.hidden) return;
+          total += 250;
+          idle = v.currentTime !== last ? 0 : idle + 250;
+          last = v.currentTime;
+          if (total >= 12000 || idle >= (held ? 4000 : last > 0 ? 1500 : 3000)) end(true);
+        }, 250);
+        v.addEventListener('error', function () {
+          end(true);
+        });
+        function onVisible() {
+          if (I.done || held || v.ended) return;
+          if (document.hidden) v.pause();
+          else if (v.paused) play();
+        }
+        document.addEventListener('visibilitychange', onVisible);
+
+        var I = (window.__otcIntro = {
+          done: false,
+          finish: function () {
+            end(false);
+          },
+          // the app is on screen: `fn` may open the ring now
+          open: function (fn) {
+            if (I.done || draw) return;
+            draw = fn;
+            if (!held) return;
+            held = false;
+            idle = 0;
+            play();
+          },
+        });
+        if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(onMedia);
+        // last, so that nothing above can throw with the cover already up
+        document.documentElement.appendChild(el);
+        // a tab opened in the background starts when it is first looked at
+        if (!document.hidden) play();
+        requestAnimationFrame(loop);
+      })();
+    </script>
+
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",

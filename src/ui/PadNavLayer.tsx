@@ -23,6 +23,7 @@ import {
   type PadFamily,
   type PadNavDir,
 } from '../input/padNav';
+import { introPlaying } from './intro';
 
 /**
  * PAD NAVIGATION — the DOM half.
@@ -355,6 +356,13 @@ export function PadNavLayer(): JSX.Element | null {
         return !!b && (b.pressed || b.value > 0.5);
       };
       const rising = (i: number): boolean => btn(i) && !prevButtons[i];
+
+      // the OTC opening covers the app and cannot be skipped: nothing reaches the page under it
+      if (introPlaying()) {
+        held.clear();
+        prevButtons = pad.buttons.map((_, i) => btn(i));
+        return;
+      }
 
       // THE MENU BUTTON is watched even while the layer is suspended for a match — it is the
       // way back out. Its press is MASKED so the drive path never sees it (`padNav.ts`).

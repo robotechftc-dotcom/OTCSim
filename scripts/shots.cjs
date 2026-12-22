@@ -146,7 +146,7 @@ app.whenReady().then(async () => {
   for (const theme of THEMES) {
     // Stamped by the blocking inline script in index.html, so it has to precede the load.
     await win.loadURL(BASE + '/');
-    await js(`localStorage.setItem('decodesim.theme', ${JSON.stringify(theme)}); 'ok'`);
+    await js(`localStorage.setItem('decodesim.theme', ${JSON.stringify(theme)}); sessionStorage.setItem('decodesim.introSeen.v1', '1'); 'ok'`);
     await win.loadURL(BASE + GALLERY);
     if (flag('show')) win.showInactive();
 

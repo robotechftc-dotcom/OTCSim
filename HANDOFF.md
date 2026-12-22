@@ -1,3 +1,18 @@
+# HANDOFF — 2026-12-22 (abertura da OTC: o site dentro do O)
+
+**State:** saiu da branch `claude/bold-noether-eimm5f` para a `main`. Só CLIENTE (mais o tipo `.mp4` em `server/static.ts`, usado pelo servidor LAN).
+`build`, `server:check`, `uiaudit`, `docaudit`, `contrast` e `bundleaudit` passam; `npm test` só com a falha antiga do `fieldDims.gen.ts`, que também falha em cfe222b limpo. Testado no Chromium; falta ver num Safari/iPhone real, com som, no app de desktop e o `shiftaudit` (sem binário do Electron no ambiente).
+
+- **O que é:** o vídeo da abertura toca por cima do app ao entrar na home e, no zoom do O, o miolo é um buraco de verdade que mostra o site montado. Regras em `docs/area/ui.md`, "A abertura"; geometria do anel em `src/ui/introRing.ts`, medida quadro a quadro.
+- **O miolo do O fica vermelho cheio** até o zoom chegar perto e só então vira o site (pedido do dono; no vídeo ele esvazia antes). Os pontos de início e fim são `RED_FROM`/`RED_TO` em `introRing.ts`.
+- **Quando toca:** uma vez por aba, só em `/`, `/decode` e `/biobuzz`. Não toca com movimento reduzido, economia de dados, iframe (Discord), partida em andamento ou ranqueada esperando este navegador, robô de busca, link com hash ou parâmetro que não seja de campanha.
+- **Não dá para pular** (pedido do dono): sem botão, tecla ou toque. Referência: a abertura do frsim.com. Se algo falhar (vídeo, rede, app), ela sai sozinha.
+- **Para rever:** abrir uma aba nova, ou apagar `decodesim.introSeen.v1` do sessionStorage.
+- ⚠️ **Patrocínio:** na primeira visita pela home a abertura cobre a tela de carregamento, que tem a linha da Offset Robotics. A linha continua no HTML e a home (com a marca) aparece dentro do O, e o dono, avisado disso, decidiu não pôr o patrocinador na abertura.
+- O vídeo foi recodificado de 2,2 MB para 0,69 MB, cortado em 4,4 s (o resto era preto e mudo) e teve o miolo do anel pintado de vermelho.
+
+---
+
 # HANDOFF — 2026-12-21c (quadros: 60 Hz cravado e interpolação para 120 Hz, em cima da main)
 
 **State:** branch `publicar/fluidez-120hz`, saída de `origin/main` (1b8ccc49) com 3 commits; sem push. Só CLIENTE, sem deploy de servidor. Verificado nesta pasta limpa: `build`, `server:check`, `docaudit`, `npm test` shared (2662 checks) e lane BIOBUZZ (5182 checks) passam. A lane BIOBUZZ tem um orçamento de tempo (`step3d p95 <= 1.5ms`) que falha com a máquina ocupada (servidor de preview rodando): rodar de novo com a máquina parada.

@@ -1,8 +1,9 @@
-import { StrictMode, useSyncExternalStore } from 'react';
+import { StrictMode, useEffect, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './ui/App';
 import { BannerStack } from './ui/BannerStack';
 import { ClosedScreen } from './ui/ClosedScreen';
+import { openIntro } from './ui/intro';
 import { useShellState } from './ui/shellState';
 import { BOOT_WAIT_MS, BUILD_CLOSED, getSiteState, isClosed, loadSiteStatus, useSiteState } from './net/siteStatus';
 import { NoticePoller } from './ui/NoticePoller';
@@ -103,6 +104,10 @@ function Root() {
   const shell = useShellState();
   const ready = useBootReady();
   const closed = isClosed(site) && !shell.inMatch;
+  // the opening waits on its wordmark until there is a real page to show inside the O
+  useEffect(() => {
+    if (closed || ready) openIntro();
+  }, [closed, ready]);
   return (
     <StrictMode>
       {closed ? (

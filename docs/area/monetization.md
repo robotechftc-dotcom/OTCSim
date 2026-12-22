@@ -197,7 +197,8 @@ Built on branch `feat/privacy-cookies` for roadmap item 8.
   (`necessary` / `preference` / `analytics`) and points at the live table, which
   `src/ui/YourData.tsx` renders off `STORAGE_KEYS`. The `analytics` group is printed EMPTY
   on purpose: "none" is the most reassuring line on the page and it stays true by construction.
-- **ONE LITERAL LIVES OUTSIDE THE REGISTRY**: `index.html`'s blocking theme stamp, which runs
+- **THE ONLY LITERALS OUTSIDE THE REGISTRY ARE IN `index.html`** (the opening's inline script names
+  four keys, pinned in the same smoke block): its blocking theme stamp, which runs
   before any module loads. A smoke check pins it to `THEME_KEY`.
 - ⚠️ **THE FOOTER CONSENT LINK MUST NEVER DELETE ITSELF.** `ConsentLink` used to `return null`
   once `showConsentSettings()` answered false — the NORMAL case outside the EEA/UK/CH — so the

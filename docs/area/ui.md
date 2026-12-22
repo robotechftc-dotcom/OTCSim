@@ -7,6 +7,47 @@ Rebindable controls, assists, persisted settings, HUD product rules, and the UI 
 session and this is not needed by most of them. The `governs:` line above is read by
 `scripts/docaudit.mjs` and by the editor hook, so keep it accurate when paths move.*
 
+## A abertura (the OTC intro video)
+
+`index.html` (inline script) + `src/ui/intro.ts` + `src/ui/introRing.ts` +
+`src/assets/intro/intro-otc.mp4`. Plays over the REAL app on entry at home (`/`, `/decode`,
+`/biobuzz`), and its last second zooms into the O with the live site inside it.
+
+- **The decision is one function, `otcIntroWanted`, in `index.html`.** The module only acts on
+  `window.__otcIntro` existing, so the two cannot disagree; `npm test` runs that very text. It says
+  no to: already seen in this tab (`INTRO_SEEN_KEY`, session), a live or staged match waiting for
+  this browser (its join grace is 20 s), any deeper route, a hash, any query
+  parameter that is not a campaign tag (sign-in, Discord and token links are tasks), reduced
+  motion, data saver, an iframe, a crawler.
+- **The cover is created by script**, so a no-JS client gets the page untouched. ⚠️ It covers the
+  loading screen (`#seo-home`), which carries a contracted sponsor line: see
+  `docs/area/sponsor.md`.
+- **The video plays as a plain `<video>` until the still wordmark (2.75 s)**, because the main
+  thread is busy parsing the bundle then. A canvas takes over under the same picture and waits at
+  3.05 s until `openIntro()` (called by `main.tsx` once the app or the closed screen has
+  rendered). Never open the ring earlier: the hole would show the loading markup.
+- **The ring is redrawn, not masked.** Hole to the middle of the stroke, stroke on top. From
+  `RING_ALONE` the video is not used at all and the ring keeps growing until it clears every
+  corner of THIS screen, on its own clock. ⚠️ Replacing the video means measuring `TABLE`
+  and the two holds again.
+- **The dot in the O stays SOLID red until the zoom is close** (owner, 2026-12-22), and only then
+  fades into the site. `redAt` goes by the dot's size on THIS screen, not by the frame, so a phone
+  and a wide monitor open it at the same closeness. The source video empties its own dot much earlier,
+  over black, so `intro-otc.mp4` had its dot PAINTED SOLID from frame 194 on: with the hollow one
+  under ours, a browser a few frames behind showed two outlines. A new video needs the same.
+- **The canvas repaints only on a new video frame** until `RING_ALONE_AT` (inline script, pinned to
+  `RING_ALONE` by `npm test`), so the ring and the letters stay in step on a slow machine.
+- **It always ends.** The failsafe is in the inline script, not the module, so a bundle that never
+  arrives still uncovers the page: 3 s without a first frame, 1.5 s stalled, 4 s waiting for the
+  app, 12 s in all, or a video error. A hidden tab pauses it and does not count.
+- **It cannot be skipped** (owner, 2026-12-22): no button, no key, no tap. Reduced motion and the
+  failsafe are protections, not a skip.
+- **Nothing reaches the app under it**: the cover swallows the pointer, keys are captured on
+  `window` (one still held when it ends included), and `PadNavLayer` asks `introPlaying()`.
+  ⚠️ Do NOT add `inert` to `#root`: it makes `focus()` a no-op, so a dialog that opens behind the
+  cover loses its `autoFocus` ("Novidades" ended up on a link, and Enter opened it). Browser shortcuts (reload, close) still work.
+- Sound follows `audio.volume.master` x `game`, and falls back to muted where autoplay refuses.
+
 ## Before you add a class, look it up
 
 `docs/ui-components.md` is the generated inventory of every `ds-` class: where it is declared

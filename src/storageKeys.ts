@@ -22,9 +22,12 @@
  * adding an entry publishes it. `PRIVACY_MD` describes the CATEGORIES and points at that
  * table; it names no keys.
  *
- * ⚠️ ONE LITERAL LIVES OUTSIDE THIS FILE, deliberately: `index.html`'s blocking theme stamp,
+ * ⚠️ A FEW LITERALS LIVE OUTSIDE THIS FILE, deliberately: `index.html`'s blocking theme stamp,
  * which runs before any module loads and therefore cannot import anything. The smoke check
- * reads that script and asserts the literal in it still equals `THEME_KEY`.
+ * reads that script and asserts the literal in it still equals `THEME_KEY`. The opening's inline
+ * script, beside it, names `INTRO_SEEN_KEY`, `SETTINGS_KEY`, `STAGED_MATCH_KEY` and
+ * `ACTIVE_GAME_KEY` for the same reason and is pinned
+ * the same way.
  *
  * This module is a LEAF — no imports, no DOM, no React — in the `src/contributors.ts` sense,
  * so sim-adjacent code (`net/practiceRuns.ts`) and the UI can both take it.
@@ -86,6 +89,8 @@ export const PREDICTION_KEY = 'decodesim.prediction';
 export const PREDICTION_OFF_NOTICE_KEY = 'decodesim.prediction.offNotice';
 /** this tab already reloaded once for an out-of-date page file after a deploy (`main.tsx`) */
 export const CHUNK_RELOAD_KEY = 'decodesim.chunkReload';
+/** the OTC opening already played in this tab. Written by `index.html`'s inline script */
+export const INTRO_SEEN_KEY = 'decodesim.introSeen.v1';
 /** usage analytics on/off. Absent means ON — `src/analytics.ts` says why */
 export const ANALYTICS_KEY = 'decodesim.analytics';
 /** which games’ tutorials this device has finished, exited or turned down (comma-separated ids; legacy `1` = all) */
@@ -189,6 +194,13 @@ export const STORAGE_KEYS: readonly StorageKeyEntry[] = [
     category: 'necessary',
     purpose:
       'De qual versão do site esta aba recarregou por último para pegar uma nova, para que um arquivo faltando não faça ela recarregar para sempre.',
+    retention: 'Acaba com esta aba do navegador.',
+  },
+  {
+    key: INTRO_SEEN_KEY,
+    storage: 'session',
+    category: 'necessary',
+    purpose: 'Que a abertura da OTC já passou nesta aba, para ela não tocar de novo a cada recarga.',
     retention: 'Acaba com esta aba do navegador.',
   },
   {

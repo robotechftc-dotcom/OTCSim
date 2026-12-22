@@ -43,6 +43,9 @@ any of this.
   `draw` callback is SYNCHRONOUS, so `ReplayView` must `await loadSponsorMark()` BEFORE
   `recordFast`, and the burn-in falls back to the wordmark in text if the image never decodes
    — a clip missing the placement is a breach, an ugly one is not.
+  ⚠️ On a first visit at home the OTC opening (`docs/area/ui.md`, "A abertura") COVERS the
+  loading screen until the app has mounted; it still shows on every other route, on reloads, and
+  to anyone the opening skips. The home placement is what shows inside the O.
   The LOADING SCREEN is `#seo-home` in `index.html` and carries the line as TEXT: the bundled
   artwork is fingerprinted and an absolute path 404s under Electron's `file://`.
   The DISCORD server logo is not a repo change at all.

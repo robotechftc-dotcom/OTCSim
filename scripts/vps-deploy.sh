@@ -12,6 +12,8 @@
 #   VPS_PM2_NAME     nome do processo no pm2 (padrão: reinicia todos)
 #   VPS_SERVICE      unidade do systemd (padrão: procura uma com "otcsim", "dsim" ou "game")
 #   VPS_SIM_WORKERS  threads de salas: auto (padrão), 0 = desliga, ou um número (só com docker run)
+#   VPS_MAX_ROOMS    limite de salas (padrão: 10, para 2 núcleos; tabela em docs/capacity.md). Só com
+#                    docker run. Torneio e ranqueada entram mesmo com o limite cheio.
 #   VPS_HEALTH_URL   URL de saúde (padrão: http://127.0.0.1:${PORT:-8787}/health)
 set -euo pipefail
 
@@ -116,15 +118,15 @@ restart_docker() {
   trap 'rm -f "$ENV_FILE"' EXIT
   while IFS= read -r line; do
     [ -z "$line" ] && continue
-    # Esta vem do deploy, não do contêiner antigo: copiada, um valor velho nunca mais mudaria.
-    case "$line" in SIM_WORKERS=*) continue ;; esac
+    # Estas vêm do deploy, não do contêiner antigo: copiado, um valor velho nunca mais mudaria.
+    case "$line" in SIM_WORKERS=*|MAX_ROOMS=*) continue ;; esac
     if [[ "$line" =~ ^[A-Za-z_][A-Za-z0-9_.-]*= ]]; then
       printf '%s\n' "$line" >> "$ENV_FILE"
     else
       echo "AVISO: uma variável do contêiner tem mais de uma linha; só a primeira foi mantida." >&2
     fi
   done < <(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id")
-  printf 'SIM_WORKERS=%s\n' "${VPS_SIM_WORKERS:-auto}" >> "$ENV_FILE"
+  printf 'SIM_WORKERS=%s\nMAX_ROOMS=%s\n' "${VPS_SIM_WORKERS:-auto}" "${VPS_MAX_ROOMS:-10}" >> "$ENV_FILE"
   args+=(--env-file "$ENV_FILE")
   while IFS= read -r line; do
     [ -z "$line" ] && continue

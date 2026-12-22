@@ -191,6 +191,10 @@ voltar atrás: variável `VPS_SIM_WORKERS=0` no repositório do GitHub (Settings
 variables → Actions → Variables) e rodar o workflow de deploy. Conferir em `/api/perf`: `workers[]`
 lista as threads; sem esse campo, está tudo em um núcleo (ou a VPS só tem um).
 
+A VPS tem 2 núcleos (2026-12-22): cerca de 5 partidas 2v2 ao mesmo tempo. O deploy limita a 10 salas
+(`VPS_MAX_ROOMS`, também em Variables); torneio e ranqueada entram mesmo com o limite cheio. Ao
+aumentar a VPS, suba esse valor pela tabela de `docs/capacity.md` (4 núcleos: 34).
+
 ## Site (Vercel)
 
 Variáveis de build: `VITE_GAME_SERVER_URL=wss://<app>.fly.dev` e `VITE_NEON_AUTH_URL=<a mesma do

@@ -15,6 +15,7 @@ name: Deploy do servidor de jogo (VPS)
 #   VPS_RESTART_CMD  comando de reinício                         (opcional, senão detecta)
 # Variável do repositório (aba Variables, não é segredo):
 #   VPS_SIM_WORKERS  threads de salas: auto (padrão), 0 = desliga, ou um número
+#   VPS_MAX_ROOMS    limite de salas (padrão 10; suba junto com os núcleos da VPS)
 # Sem os obrigatórios, o job termina avisando e não falha.
 
 on:
@@ -71,6 +72,7 @@ jobs:
           VPS_PORT: ${{ secrets.VPS_PORT }}
           VPS_RESTART_CMD: ${{ secrets.VPS_RESTART_CMD }}
           VPS_SIM_WORKERS: ${{ vars.VPS_SIM_WORKERS }}
+          VPS_MAX_ROOMS: ${{ vars.VPS_MAX_ROOMS }}
         run: |
           umask 077
           mkdir -p ~/.ssh
@@ -82,7 +84,7 @@ jobs:
             echo "::warning::VPS_KNOWN_HOSTS não definido; a identidade da VPS não está sendo conferida (docs/seguranca.md)."
             ssh-keyscan -p "$port" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           fi
-          remote="VPS_PATH=$(printf %q "$VPS_PATH") VPS_RESTART_CMD=$(printf %q "$VPS_RESTART_CMD") VPS_SIM_WORKERS=$(printf %q "$VPS_SIM_WORKERS") bash -s"
+          remote="VPS_PATH=$(printf %q "$VPS_PATH") VPS_RESTART_CMD=$(printf %q "$VPS_RESTART_CMD") VPS_SIM_WORKERS=$(printf %q "$VPS_SIM_WORKERS") VPS_MAX_ROOMS=$(printf %q "$VPS_MAX_ROOMS") bash -s"
           # O script vai pelo stdin, então a VPS não precisa tê-lo antes do primeiro deploy.
           if [ -n "$VPS_SSH_KEY" ]; then
             printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy

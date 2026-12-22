@@ -77,9 +77,9 @@ Unset, a server with a database and no region (the VPS) stops at 300 rooms. That
 and protects nobody's frame rate. The boot log prints the cap in force and a recommendation for the
 machine (`[server] room cap: …`). It is twice the number of matches because waiting lobbies count too.
 
-It is an environment variable of the CONTAINER. `scripts/vps-deploy.sh` copies the variables of the
-running container into the new one, so it has to be added once by recreating the container with
-`-e MAX_ROOMS=<n>` (or in the compose file); every later deploy keeps it. At the cap a new room is
+On the VPS `scripts/vps-deploy.sh` sets it on every deploy: 10 by default (2 vCPU), or the GitHub
+Actions variable `VPS_MAX_ROOMS`. Raise it when the VPS gets more cores. A value typed into the
+container by hand is replaced at the next deploy (a compose file keeps its own). At the cap a new room is
 refused with "O servidor está cheio agora. Espere uma partida terminar…"; joining an existing room, a
 ranked match already staged and a tournament's own rooms still work.
 

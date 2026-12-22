@@ -41,6 +41,10 @@ ENV PORT=8080
 # OTC: liga a apresentação de LAN (hospedar sala na aba e entrar por código, WebRTC).
 # Só troca SDP entre navegadores; a partida roda na rede local. Ver docs/lan-webrtc.md.
 ENV LAN_SIGNALLING=1
+# Salas (as de torneio também) em uma thread por núcleo além do primeiro. '0' = todas no processo
+# principal. A variável do contêiner/compose vence esta; na VPS quem manda é VPS_SIM_WORKERS
+# (scripts/vps-deploy.sh).
+ENV SIM_WORKERS=auto
 # OTC: o vídeo da página inicial (server/homeVideo.ts) fica em disco, nesta pasta. VOLUME faz o
 # Docker criar um volume para ela, que o scripts/vps-deploy.sh reaproveita ao recriar o
 # contêiner (ele copia os volumes do antigo); sem isso, cada deploy apagaria o vídeo.

@@ -50,12 +50,12 @@ a core per client was measured at 30 Hz, and 0.6% at 60 Hz is an assumption (twi
 
 | `SIM_WORKERS` | matches | drivers | `MAX_ROOMS` to set |
 |---|---|---|---|
-| `0` (the VPS today) | ~4 | ~16 | 8 |
+| `0` | ~4 | ~16 | 8 |
 | `1` (2 vCPU) | ~5 | ~20 | 10 |
 | `3` (4 vCPU) | ~17 | ~68 | 34 |
 | `5` or more (6+ vCPU) | ~27, the socket thread's limit | ~108 | 54 |
 
-With `SIM_WORKERS=0` extra vCPUs add nothing. Tournament rooms run on workers like any other room
+The VPS deploys with `auto` (`scripts/vps-deploy.sh`). With `SIM_WORKERS=0` extra vCPUs add nothing. Tournament rooms run on workers like any other room
 since 2026-12-22 (`npm run test:otcworkers`).
 
 **Three different "1,000 people":**

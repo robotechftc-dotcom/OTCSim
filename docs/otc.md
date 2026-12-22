@@ -183,8 +183,13 @@ fly machine list -a otcsim           # deve haver UMA máquina, em gru
 ```
 
 Troque `otcsim` pelo nome do app de vocês em `fly.otc.toml` (ou `FLY_OTC_APP=…`).
-`fly.otc.toml` define `DEPLOY_REGIONS=gru` (todas as partidas em São Paulo) e `SIM_WORKERS=0`
-(as salas ficam no processo principal, que é por onde o árbitro as controla).
+`fly.otc.toml` define `DEPLOY_REGIONS=gru` (todas as partidas em São Paulo) e `SIM_WORKERS=auto`
+(uma thread de salas por núcleo além do primeiro; as salas de torneio rodam nelas).
+
+Na VPS, que é a produção, `scripts/vps-deploy.sh` define `SIM_WORKERS=auto` a cada deploy. Para
+voltar atrás: variável `VPS_SIM_WORKERS=0` no repositório do GitHub (Settings → Secrets and
+variables → Actions → Variables) e rodar o workflow de deploy. Conferir em `/api/perf`: `workers[]`
+lista as threads; sem esse campo, está tudo em um núcleo (ou a VPS só tem um).
 
 ## Site (Vercel)
 
@@ -207,7 +212,7 @@ Neon Auth>`. O `vercel.json` do DSIM só publica as branches `main` e `alpha`.
 
 ## Limites conhecidos
 
-- Uma sala de torneio só funciona com `SIM_WORKERS=0` (já configurado no `fly.otc.toml`).
+- Se uma thread de salas cair, as partidas dela caem junto; as equipes entram de novo e o árbitro reinicia a partida.
 - Não testado ainda com 4 pessoas reais conectadas: testar antes do primeiro evento.
 
 ## Regulamento para baixar na página inicial (2026-12-20)

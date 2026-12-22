@@ -1,3 +1,14 @@
+# HANDOFF — 2026-12-22c (torneio em vários núcleos: ligado no deploy da VPS)
+
+**State:** branch `deploy/torneio-multinucleo`, em cima da `main` (2d528a2f). Só deploy e docs; nenhum código do jogo ou do servidor mudou. **Só vale depois do merge na `main`**, que publica e reinicia o servidor.
+
+- **Por quê:** a `main` já roda salas de torneio em workers, mas o contêiner da VPS não tinha `SIM_WORKERS`, e o deploy só copiava as variáveis antigas.
+- **O que mudou:** `Dockerfile` traz `SIM_WORKERS=auto`; `scripts/vps-deploy.sh` ignora o valor do contêiner antigo e usa `VPS_SIM_WORKERS` (padrão `auto`; variável do GitHub, `0` desliga).
+- **Conferir depois do deploy:** `/api/perf` com `workers[]`. Sem ele, a VPS tem 1 núcleo só, ou `VPS_RESTART_CMD`/compose define outro valor. O log do deploy mostra núcleos e threads.
+- **MAX_ROOMS** continua 24; a tabela de `docs/capacity.md` diz quanto usar por núcleo.
+
+---
+
 # HANDOFF — 2026-12-22b (abertura: vídeo novo, começa do início no celular, contorno como na referência)
 
 **State:** branch `claude/bold-noether-eimm5f`, em cima da `main` (0f18d08). Só CLIENTE.

@@ -11,6 +11,7 @@
 #   VPS_RESTART_CMD  comando de reinício; se vazio, o script detecta docker compose, pm2 ou systemd
 #   VPS_PM2_NAME     nome do processo no pm2 (padrão: reinicia todos)
 #   VPS_SERVICE      unidade do systemd (padrão: procura uma com "otcsim", "dsim" ou "game")
+#   VPS_SIM_WORKERS  threads de salas: auto (padrão), 0 = desliga, ou um número (só com docker run)
 #   VPS_HEALTH_URL   URL de saúde (padrão: http://127.0.0.1:${PORT:-8787}/health)
 set -euo pipefail
 
@@ -115,12 +116,15 @@ restart_docker() {
   trap 'rm -f "$ENV_FILE"' EXIT
   while IFS= read -r line; do
     [ -z "$line" ] && continue
+    # Esta vem do deploy, não do contêiner antigo: copiada, um valor velho nunca mais mudaria.
+    case "$line" in SIM_WORKERS=*) continue ;; esac
     if [[ "$line" =~ ^[A-Za-z_][A-Za-z0-9_.-]*= ]]; then
       printf '%s\n' "$line" >> "$ENV_FILE"
     else
       echo "AVISO: uma variável do contêiner tem mais de uma linha; só a primeira foi mantida." >&2
     fi
   done < <(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id")
+  printf 'SIM_WORKERS=%s\n' "${VPS_SIM_WORKERS:-auto}" >> "$ENV_FILE"
   args+=(--env-file "$ENV_FILE")
   while IFS= read -r line; do
     [ -z "$line" ] && continue
@@ -160,6 +164,8 @@ restart_docker() {
     docker rm "$old" >/dev/null
     docker image prune -f >/dev/null 2>&1 || true
     echo "    contêiner $name recriado"
+    # Quantos núcleos e threads de salas ficaram de fato (com 1 núcleo, auto = nenhuma).
+    docker logs "$name" 2>&1 | grep -E 'room worker thread|room cap:' || true
   else
     echo "ERRO: o contêiner novo não subiu; voltando ao anterior." >&2
     docker logs --tail 40 "$name" >&2 2>&1 || true

@@ -27,12 +27,12 @@
 /**
  * Last substantive revision — shown on both pages.
  *
- * September 25, 2026 (owner): first-party analytics, the host's count removed, browser Do Not
- * Track / GPC no longer gating that analytics, and the site-lockdown and tester-group text.
+ * December 22, 2026 (owner): the OTC's own controller, contact and data-protection officer; what
+ * each kind of data is for; the login deleted with the account; no ads.
  * Moving this asks EVERY signed-in account to accept the terms again, once — move it for a
  * material change, never for a typo.
  */
-export const LEGAL_UPDATED = 'September 25, 2026';
+export const LEGAL_UPDATED = 'December 22, 2026';
 
 /**
  * THE SAME REVISION, AS A SORTABLE KEY — what an acceptance is recorded against.
@@ -123,30 +123,17 @@ export function termsGateState(
 export const termsGateBlocks = (s: TermsGateState): boolean => s === 'never' || s === 'stale';
 
 /** where privacy / data-deletion requests go */
-export const LEGAL_CONTACT = 'genius0412.tech@gmail.com';
+export const LEGAL_CONTACT = 'robotechftc@gmail.com';
 
 /**
- * WHO the terms are with, and WHOSE LAW governs them.
- *
- * These are load-bearing, not boilerplate. A contract has to name a party — "the
- * operator of DSIM" is not someone anyone can be in a dispute with — and two
- * concrete things depend on it:
- *
- *  - AdSense requires an identifiable publisher; a policy that identifies nobody
- *    is a known rejection reason.
- *  - UK/EU consumer law requires a trader selling to consumers to give a name
- *    and a geographic contact, and a recurring membership is a consumer sale.
- *    That applies to European supporters regardless of where the operator is.
- *
- * DSIM is run by an individual, which is a perfectly lawful answer — there is no
- * requirement to incorporate before accepting support. If that ever changes (an
- * LLC, a different state), update BOTH of these and the date above: the governing
- * law clause in TERMS_MD reads from them.
+ * WHO the terms are with (the LGPD's "controlador"), who answers for personal data (its
+ * "encarregado") and WHOSE LAW governs. From the owner, 2026-12-22: never guess or change them.
+ * An operator starting with '[' puts the "incomplete terms" warning back on the Terms page.
  */
-// OTC: a Robotech precisa preencher quem opera ESTA instalação. Enquanto começar com '[', a
-// página de Termos mostra o aviso de "termos incompletos" (LEGAL_IDENTIFIED abaixo).
-export const LEGAL_OPERATOR = '[operador a definir pela Robotech]';
-export const LEGAL_JURISDICTION = '[lei aplicável a definir]';
+export const LEGAL_OPERATOR = 'COESI';
+export const LEGAL_CNPJ = '15.596.497/0001-20';
+export const LEGAL_DPO = 'Carlos Silva';
+export const LEGAL_JURISDICTION = 'Brasil';
 
 /** true once the placeholders above have been filled in. The Terms page shows a
  *  visible warning while this is false, so an unfinished contract cannot quietly
@@ -158,6 +145,11 @@ export const PRIVACY_MD = `
 O OTC é um simulador gratuito de treino de pilotagem para FTC, baseado no DSIM. Esta
 política explica o que o app coleta, por quê, e o que você pode fazer a respeito. Ela foi
 escrita para ser lida, não para ser pulada — é curta porque o app de fato coleta muito pouco.
+
+## Quem responde pelos seus dados
+
+O responsável (controlador) é **${LEGAL_OPERATOR}**, CNPJ ${LEGAL_CNPJ}. O encarregado pelos dados
+pessoais é **${LEGAL_DPO}**. Fale com ele em [${LEGAL_CONTACT}](mailto:${LEGAL_CONTACT}).
 
 ## A versão curta
 
@@ -195,7 +187,14 @@ Só se você criar uma conta:
 - **Identidade**: seu e-mail e nome de exibição, tratados pelo nosso provedor de
   autenticação. Se você entrar com o Google, recebemos seu e-mail e nome do Google; nunca
   vemos sua senha do Google.
-- **Perfil**: o nome de usuário que você escolheu e seu identificador público.
+- **Sessões de login**: o endereço IP e o navegador usados em cada login, guardados pelo mesmo
+  provedor para proteger a conta.
+- **Perfil**: o nome de usuário que você escolheu, seu identificador público, o número da equipe,
+  a logo que você enviar e o estado (UF) que você escolher, com os pedidos de mudança. O perfil
+  é público.
+- **Contas ligadas**: se você ligar o GitHub ou o Discord, o identificador dessa conta.
+- **Moderação**: denúncias que você faz ou recebe, avisos, punições, sua reputação e anotações
+  dos administradores, para manter o jogo seguro.
 - **Configurações**: o mesmo conjunto de configurações descrito acima, para que sua
   preparação acompanhe você entre dispositivos.
 - **Registros de jogo**: placares, modo de jogo, tração e horários de corridas de recorde,
@@ -206,13 +205,24 @@ Só se você criar uma conta:
 - **Ranking**: seu rating Glicko-2, desvio e histórico de partidas.
 - **Social**: pedidos de amizade, amizades, bloqueios, convites para salas e um status
   on-line ou de visto por último, se você usar esses recursos.
-- **Torneios**: inscrições da sua equipe, súmulas das partidas, cartões e a seleção de
-  alianças.
+- **Torneios**: inscrições da sua equipe, súmulas das partidas, cartões, a seleção de
+  alianças e o histórico de quem fez cada mudança.
 - **Robôs salvos**: os nomes e especificações que você salva.
 
 Nossos servidores de jogo também processam seu endereço IP para rotear sua conexão, como
-qualquer serviço de rede precisa. Ele não é guardado no banco de dados nem usado para montar
-um perfil.
+qualquer serviço de rede precisa. Eles não o guardam no banco de dados. Fora das sessões de
+login descritas acima, ele não fica ligado à sua conta, e nunca é usado para montar um perfil.
+
+## Para que usamos, e com que base
+
+- **Conta, partidas, rankings e torneios**: para prestar o serviço que você pediu ao criar a
+  conta (execução de contrato).
+- **Segurança, moderação e contagem de uso**: para manter o jogo justo e funcionando (legítimo
+  interesse), com o mínimo de dados possível.
+- **Registros de pagamento**: para cumprir obrigações legais e fiscais.
+
+Não usamos seus dados para publicidade nem para decisões automáticas sobre você fora do jogo.
+Os dados de crianças e adolescentes são tratados sempre no melhor interesse deles.
 
 ## Medição de uso, e por que ela não consegue identificar você
 
@@ -309,35 +319,10 @@ A medição de uso descrita acima não usa cookies e também não guarda nada no
 nenhum identificador é definido, então não há nada para uma visita futura ler; há uma chave
 para ela em “Seus dados”.
 
-Onde a versão web mostra anúncios, o **Google AdSense** e seus parceiros podem definir
-cookies ou ler identificadores do dispositivo para exibir e medir anúncios e limitar quantas
-vezes você vê o mesmo. Esse é o único uso de cookies de terceiros no site.
-
 ## Anúncios
 
-A versão web pode mostrar anúncios exibidos pelo **Google AdSense**.
-
-**Os anúncios não são personalizados por padrão.** O simulador é feito para uma competição
-escolar de robótica, então boa parte dos jogadores são adolescentes e a maioria nem está
-logada — por isso não deixamos que os anúncios sejam direcionados pelo histórico de
-navegação, a menos que tenhamos motivo para pensar diferente. Os pedidos de anúncio também
-são marcados como sendo de usuários abaixo da idade de consentimento para fins de
-publicidade.
-
-Se você está no Reino Unido, no EEE ou na Suíça, suas escolhas de publicidade serão
-perguntadas por uma ferramenta de consentimento certificada pelo Google antes de qualquer
-anúncio ser personalizado, e você pode reabrir essa escolha a qualquer momento pelo link
-“Dados” no rodapé do site ou em “Seus dados” abaixo. Fora dessas regiões a ferramenta não tem
-consentimento a retirar, então não abre; a página diz isso em vez de deixar você clicando à
-toa.
-
-Você também pode ver e mudar as configurações de anúncios do Google em
-[Configurações de anúncios do Google](https://adssettings.google.com) e ler como o Google usa
-dados de sites que usam seus serviços em
-[policies.google.com/technologies/partner-sites](https://policies.google.com/technologies/partner-sites).
-
-Os anúncios **não** aparecem no app para computador, **não** aparecem em dispositivos de
-toque e **não** aparecem para apoiadores.
+O OTC **não mostra anúncios** de redes de publicidade. Se isso mudar, esta política muda antes e
+você será chamado a aceitá-la.
 
 ## Pagamentos
 
@@ -361,21 +346,27 @@ Usamos poucos provedores de infraestrutura, cada um agindo em nosso nome:
   contada. É nosso próprio software nos nossos próprios servidores; nenhuma empresa de
   estatísticas recebe esses dados.
 - **Vercel**: hospedagem do site.
-- **Google AdSense**, e o **Google Funding Choices** como ferramenta de consentimento:
-  anúncios na versão web.
+- **Google**: login, se você escolher entrar com o Google.
+- **GitHub** e **Discord**: só se você ligar uma dessas contas.
+- **OpenAI**: o nome que você escolhe pode ser enviado ao serviço de moderação dela, para barrar
+  ofensas. Seu e-mail e o ID da conta não vão junto.
 - **Ko-fi** e **PayPal**: pagamentos.
 - **Poly Haven**: a rede de conteúdo que serve os ambientes de iluminação 3D opcionais. Um
   deles só é baixado se você escolher nas configurações de gráficos, e esse pedido revela
   seu endereço IP à rede deles, como qualquer pedido a qualquer servidor. O padrão gerado
   pelo próprio app não baixa nada.
 
+O banco de dados e o servidor de jogo ficam em São Paulo. Os outros provedores podem tratar
+dados fora do Brasil, principalmente nos Estados Unidos.
+
 Não vendemos seus dados e não os compartilhamos com mais ninguém.
 
 ## Por quanto tempo é guardado
 
 Os dados da conta ficam guardados enquanto a conta existir. Replays e recordes podem ser
-removidos no fim de uma temporada competitiva. Exclua sua conta e o perfil, recordes,
-replays, ratings, robôs salvos e dados sociais ligados a ela são apagados junto.
+removidos no fim de uma temporada competitiva. Exclua sua conta e o login, perfil, recordes,
+replays, ratings, robôs salvos e dados sociais ligados a ela são apagados junto. Cópias de
+segurança do banco podem conter esses dados até serem substituídas.
 
 O **retrato de status ao vivo** descrito acima não é guardado: cada atualização substitui a
 anterior, e o registro de um servidor some segundos depois de ele parar. Os IDs de conexão
@@ -399,13 +390,12 @@ pedido — a essa altura não sobra nada que se refira a você.
   aparecem por ID, porque um registro de entradas tem dezenas de kilobytes e cada um já pode
   ser baixado separadamente. Os outros jogadores ficam de fora de propósito.
 - **Apagar tudo**: há um botão **Excluir conta** na sua página de Perfil, e o mesmo em “Seus
-  dados” abaixo. Ele remove seu perfil, nome de usuário, configurações, robôs salvos,
+  dados” abaixo. Ele remove seu login (e-mail e senha), perfil, nome de usuário, configurações, robôs salvos,
   recordes e seus replays, rating e histórico de rating, e todas as amizades, bloqueios e
   convites, na hora e para sempre. Se esse botão estiver indisponível por qualquer motivo,
   mande um e-mail e faremos exatamente a mesma coisa à mão.
 - **Desligar as estatísticas**: uma chave em “Seus dados” abaixo. Ela interrompe todos os
   envios deste navegador assim que você a muda.
-- **Escolhas de anúncios**: veja a seção Anúncios acima.
 - **Jogar anonimamente**: não entre numa conta.
 
 Algumas coisas sobrevivem à exclusão da conta, e é mais justo dizer isso do que prometer o
@@ -414,17 +404,21 @@ contrário:
 - as partidas que você jogou continuam no histórico dos outros jogadores (sem o seu nome),
   porque também são o registro das partidas deles;
 - os registros de pagamento são mantidos, sem o seu e-mail, porque são registros financeiros;
-- seu **login** (e-mail e senha) fica com o provedor de autenticação, e o botão não o apaga:
-  mande um e-mail para que ele também seja apagado;
-- se a conta tinha uma suspensão ou punição, ela fica guardada com o ID da conta, para que
-  excluir e entrar de novo não a apague;
+- se a conta tinha uma suspensão ou punição, ela fica guardada com o ID da conta. Enquanto a
+  conta estiver suspensa ou bloqueada no ranqueado, o **login** também fica, para que excluir e
+  criar outra não apague a punição. Quando ela acabar, entre e exclua de novo, ou mande um e-mail;
+- o registro das ações dos administradores, incluindo o nome da conta quando foi um deles que a
+  excluiu;
 - os resultados de **torneios** já disputados continuam no registro do torneio, com o número da
   equipe e sem o nome, porque também são o resultado das outras equipes.
 
-Você tem direito de acesso, correção, exclusão e portabilidade dos seus dados, inclusive
-pela Lei Geral de Proteção de Dados (LGPD). O botão de excluir cobre a exclusão e o de
+A Lei Geral de Proteção de Dados (LGPD) garante a você confirmar se tratamos seus dados,
+acessá-los, corrigi-los, excluí-los e levá-los para outro serviço, saber com quem foram
+compartilhados e se opor a um uso. Um responsável pode pedir isso por um menor de idade. O botão de excluir cobre a exclusão e o de
 exportar cobre o acesso e a portabilidade, os dois sem precisar pedir a ninguém; para
-correção ou qualquer outra coisa, mande um e-mail e atenderemos o pedido.
+correção ou qualquer outra coisa, mande um e-mail e atenderemos o pedido. Se a resposta não
+resolver, você pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD), em
+[gov.br/anpd](https://www.gov.br/anpd).
 
 ## Idade
 
@@ -448,7 +442,7 @@ computador. Usar qualquer um deles significa aceitar o que vem a seguir.
 
 ## Com quem você está concordando
 
-O OTC é operado por **${LEGAL_OPERATOR}**, e você pode falar com uma pessoa em
+O OTC é operado por **${LEGAL_OPERATOR}**, CNPJ ${LEGAL_CNPJ}, e você pode falar com uma pessoa em
 [${LEGAL_CONTACT}](mailto:${LEGAL_CONTACT}). É um projeto independente, baseado no DSIM, de
 Dohun Kim.
 
@@ -527,7 +521,7 @@ assinatura.
 
 ## Lei aplicável
 
-Estes termos são regidos pela lei de **${LEGAL_JURISDICTION}**, e os tribunais de lá têm
+Estes termos são regidos pela lei do **${LEGAL_JURISDICTION}**, e os tribunais de lá têm
 competência sobre qualquer disputa. Se você é consumidor, isso não tira as proteções da lei
 do lugar onde você mora — você sempre pode entrar com uma reclamação lá.
 

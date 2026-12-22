@@ -62,9 +62,9 @@ Not yet deployed. `HANDOFF.md` has the full write-up; the load-bearing rules:
   signed-in account to accept again, once** (`termsGateState`, `src/ui/TermsGate.tsx`) — that is
   the point of it, so move it for a material change and not for a typo. It is a CLIENT change AND
   a SERVER change (the accept route records the server’s own constant), so deploy both.
-- ⚠️ **`LEGAL_OPERATOR`/`LEGAL_JURISDICTION` in `src/legalText.ts` are PLACEHOLDERS.**
-  Until filled, the Terms page shows a visible warning to every visitor. Fill them
-  before taking a payment; do not guess them from a timezone or an email domain.
+- **`LEGAL_OPERATOR`/`LEGAL_CNPJ`/`LEGAL_DPO`/`LEGAL_CONTACT` in `src/legalText.ts` came from the
+  owner (2026-12-22).** Never guess or change them. An operator starting with `[` puts the
+  "incomplete terms" warning back on the Terms page.
 - **FIRST-PARTY ANALYTICS — the admin console's Analytics tab.** DSIM measures itself now
   (`server/analytics.ts`, migration `0042`, `src/pageviews.ts`, `src/ui/AdminAnalytics.tsx`),
   and since September 2026 ONLY itself: the host's analytics script was dropped once the tab

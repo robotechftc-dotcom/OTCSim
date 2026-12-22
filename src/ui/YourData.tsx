@@ -217,6 +217,7 @@ export const CONSENT_UNAVAILABLE =
 function AdsRow() {
   const [tried, setTried] = useState(false);
   const cmp = cmpEnabled();
+  const ads = adsConfigured() || cmp;
 
   return (
     <section className="ds-panel">
@@ -224,15 +225,15 @@ function AdsRow() {
         <h3 className="ds-panel-title">Anúncios e cookies</h3>
       </div>
       <div className="ds-panel-body stack start">
-        <p className="ds-hint">
+        {ads && <p className="ds-hint">
           O simulador não define cookies próprios. Onde a versão web mostra anúncios, o Google AdSense e seus parceiros podem definir cookies ou ler um identificador do dispositivo para exibir e medir anúncios. Os anúncios são <strong>não personalizados por padrão</strong>
           {AD_TFUAC ? ', e todo pedido é marcado como sendo de um usuário abaixo da idade de consentimento'
             : ''}
           , porque este é um simulador para uma competição escolar e a maioria de quem pilota não está logada. Nenhum anúncio aparece no app para computador, em dispositivos de toque ou para apoiadores.
-        </p>
-        {!adsConfigured() && !cmp && (
+        </p>}
+        {!ads && (
           <p className="ds-hint">
-            Esta versão não mostra anúncios, então não há nada aqui para consentir.
+            O simulador não define cookies próprios. Esta versão não mostra anúncios, então não há nada aqui para consentir.
           </p>
         )}
         {cmp && (
@@ -250,13 +251,13 @@ function AdsRow() {
             {CONSENT_UNAVAILABLE}
           </p>
         )}
-        <p className="ds-hint">
+        {ads && <p className="ds-hint">
           Você pode ver as configurações de anúncios do próprio Google em{' '}
           <a href="https://adssettings.google.com" target="_blank" rel="noreferrer">
             adssettings.google.com
           </a>
           .
-        </p>
+        </p>}
       </div>
     </section>
   );
@@ -371,7 +372,7 @@ function DeleteUnavailable() {
       </div>
       <div className="ds-panel-body stack start">
         <p className="ds-hint">
-          Entre para excluir sua conta. Isso remove seu perfil, nome de usuário, configurações, robôs, recordes e corridas de treino com seus replays, rating e histórico de rating, e todas as amizades, bloqueios e convites, na hora e para sempre. Mande um e-mail para{' '}
+          Entre para excluir sua conta. Isso remove seu login (e-mail e senha), perfil, nome de usuário, configurações, robôs, recordes e corridas de treino com seus replays, rating e histórico de rating, e todas as amizades, bloqueios e convites, na hora e para sempre. Mande um e-mail para{' '}
           {LEGAL_CONTACT} se não conseguir entrar, e será feito à mão.
         </p>
       </div>

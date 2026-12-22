@@ -369,7 +369,9 @@ export function DeleteAccount() {
       trackEvent('account_deleted');
       // Sign out AFTER the server confirms: signing out first would drop the very
       // token the delete request needs.
-      await authClient!.signOut();
+      // The server may have deleted the login too, and then there is no session left to end:
+      // a sign-out that fails must not read as a deletion that failed.
+      await authClient!.signOut().catch(() => {});
       location.href = '/';
     } catch (e) {
       // The route can be MISSING rather than broken: one Fly app serves every
@@ -381,7 +383,9 @@ export function DeleteAccount() {
       const msg = e instanceof Error ? e.message : '';
       console.warn('[account] delete failed:', msg);
       setErr(
-        /404|not found|unavailable/i.test(msg)
+        /staff account/i.test(msg)
+          ? 'Contas de administrador não podem ser excluídas por aqui. Tire a conta da lista de administradores do servidor primeiro.'
+          : /404|not found|unavailable/i.test(msg)
           ? `A exclusão pela própria conta ainda não está disponível neste servidor. Mande um e-mail para ${LEGAL_CONTACT} e sua conta será excluída.`
           : `Não foi possível excluir a conta. Tente de novo, ou mande um e-mail para ${LEGAL_CONTACT} e ela será excluída para você.`,
       );
@@ -401,10 +405,10 @@ export function DeleteAccount() {
           <strong>Isso não pode ser desfeito.</strong>
         </p>
         <p className="ds-hint">
-          Exclui para sempre seu perfil, nome de usuário, configurações salvas e robôs, recordes e corridas de treino com seus replays, rating e histórico do ranqueado, seu tempo de jogo e reputação da conta, e todas as amizades, bloqueios e convites.
+          Exclui para sempre seu login (e-mail e senha), perfil, nome de usuário, configurações salvas e robôs, recordes e corridas de treino com seus replays, rating e histórico do ranqueado, seu tempo de jogo e reputação da conta, e todas as amizades, bloqueios e convites.
         </p>
         <p className="ds-hint">
-          As partidas que você jogou continuam no histórico dos outros jogadores sem o seu nome, e os registros de pagamento são mantidos (sem o seu e-mail) porque são registros financeiros. Seu login (e-mail e senha) fica com nosso provedor de autenticação e este botão não o apaga. Para apagar também o login, mande um e-mail para {LEGAL_CONTACT}.
+          As partidas que você jogou continuam no histórico dos outros jogadores sem o seu nome, e os registros de pagamento são mantidos (sem o seu e-mail) porque são registros financeiros. Se a conta estiver suspensa ou bloqueada no ranqueado, o login fica até a punição acabar; depois, entre e exclua de novo para apagá-lo.
         </p>
         <div className="ds-claim-row">
           <input

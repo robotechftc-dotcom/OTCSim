@@ -122,6 +122,7 @@
       file and writes the right base for the web and for Electron's file://.
     -->
     <link rel="otc-intro" href="/src/assets/intro/intro-otc.mp4" />
+    <link rel="otc-intro-720" href="/src/assets/intro/intro-otc-720.mp4" />
     <style>
       #otc-intro {
         position: fixed;
@@ -187,7 +188,9 @@
         var HOLD_AT = 3.05;
         // RING_ALONE (src/ui/introRing.ts) in seconds, just under its frame
         var RING_ALONE_AT = 3.88;
-        var link = document.querySelector('link[rel="otc-intro"]');
+        // a phone gets the 720p file: as sharp there, half the download and half the decoding
+        var phone = Math.min(window.innerWidth, window.innerHeight) <= 500;
+        var link = document.querySelector('link[rel="otc-intro' + (phone ? '-720' : '') + '"]');
         try {
           var c = navigator.connection;
           if (
@@ -236,7 +239,6 @@
         v.preload = 'auto';
         v.volume = level;
         v.muted = level <= 0;
-        v.src = link.href;
         el.appendChild(v);
 
         var canvas = null;
@@ -275,7 +277,59 @@
             play();
           });
         }
+
+        // ---- the start. Playing at once lost the beginning on phones: the video's clock ran while
+        // the stylesheet still blocked the first paint and the app was hogging the processor. So
+        // it waits for the whole file, a page that paints, and the app mounted and quiet ----
+        var ready = false; // the whole file is here
+        var started = false;
+        var waited = 0; // ms of visible time before the start, and the part of it since the app mounted
+        var mounted = 0;
+        var calm = 0; // animation frames in a row that came on time
+        var lastTick = 0;
+        var blobUrl = '';
+        function load() {
+          function use(src) {
+            if (I.done) return;
+            v.src = src;
+            ready = true;
+          }
+          // a blob, not `preload`: iOS ignores that one until play()
+          fetch(link.href)
+            .then(function (r) {
+              if (!r.ok) throw r;
+              return r.arrayBuffer();
+            })
+            .then(function (b) {
+              if (!I.done) use((blobUrl = URL.createObjectURL(new Blob([b], { type: 'video/mp4' }))));
+            })
+            .catch(function () {
+              use(link.href); // file:// (Electron) cannot fetch; a real failure errors on the element
+            });
+        }
+        function tryStart() {
+          var now = performance.now();
+          calm = now - lastTick < 40 ? calm + 1 : 0;
+          lastTick = now;
+          if (!ready || document.hidden) return;
+          if (draw ? calm < 6 && mounted < 1000 : waited < 4000) return;
+          started = true;
+          play();
+        }
+        var shown = null; // the last frame reported, while the start can still be lost
         function onMedia(now, m) {
+          // the decoder woke up late and skipped the beginning: once, go back to it
+          if (shown && started) {
+            var gap = m.mediaTime - shown.mediaTime;
+            if (shown.mediaTime < 0.1 && gap > 0.15 && m.presentedFrames - shown.presentedFrames < gap * 20) {
+              shown = null;
+              v.currentTime = 0;
+              v.requestVideoFrameCallback(onMedia);
+              return;
+            }
+            if (m.mediaTime > 0.1) shown = null;
+            else shown = m;
+          } else if (!started) shown = m;
           mediaT = m.mediaTime;
           mediaSeen = performance.now();
           if (!I.done) v.requestVideoFrameCallback(onMedia);
@@ -283,6 +337,7 @@
         function loop() {
           if (I.done) return;
           requestAnimationFrame(loop);
+          if (!started) return tryStart();
           // the exact time of the frame on screen where the browser says, else the clock
           var t = performance.now() - mediaSeen < 150 ? mediaT : v.currentTime;
           if (t < CANVAS_AT || v.seeking || (held && canvas)) return;
@@ -353,6 +408,7 @@
           clearInterval(watch);
           window.removeEventListener('resize', onResize);
           document.removeEventListener('visibilitychange', onVisible);
+          window.removeEventListener('error', onScriptError, true);
           if (failed) {
             v.pause();
             el.className += ' leaving';
@@ -369,6 +425,7 @@
           // `window.__otcIntro` outlives the opening: do not let it hold the decoded video
           v.removeAttribute('src');
           v.load();
+          if (blobUrl) URL.revokeObjectURL(blobUrl);
           if (canvas) canvas.width = canvas.height = 0;
         }
 
@@ -378,6 +435,13 @@
         var last = -1;
         var watch = setInterval(function () {
           if (document.hidden) return;
+          if (!started) {
+            waited += 250;
+            if (draw) mounted += 250;
+            // the site is usable and only the video is missing: do not keep it covered for long
+            if (mounted >= 3000 || waited >= 8000) end(true);
+            return;
+          }
           total += 250;
           idle = v.currentTime !== last ? 0 : idle + 250;
           last = v.currentTime;
@@ -386,8 +450,13 @@
         v.addEventListener('error', function () {
           end(true);
         });
+        // the app's own bundle did not arrive: nothing will ever open the ring
+        function onScriptError(e) {
+          if (e.target && e.target.tagName === 'SCRIPT' && e.target.type === 'module') end(true);
+        }
+        window.addEventListener('error', onScriptError, true);
         function onVisible() {
-          if (I.done || held || v.ended) return;
+          if (I.done || held || !started || v.ended) return;
           if (document.hidden) v.pause();
           else if (v.paused) play();
         }
@@ -411,8 +480,7 @@
         if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(onMedia);
         // last, so that nothing above can throw with the cover already up
         document.documentElement.appendChild(el);
-        // a tab opened in the background starts when it is first looked at
-        if (!document.hidden) play();
+        load();
         requestAnimationFrame(loop);
       })();
     </script>

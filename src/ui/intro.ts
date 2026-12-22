@@ -8,7 +8,7 @@
  * MIDDLE of the stroke and the stroke covers its edge, so neither a black interior nor a seam
  * can show, whatever frame the browser had ready. See docs/area/ui.md, "A abertura".
  */
-import { RING_ALONE, RING_CY, RING_FIRST, frameAt, redAt, ringAt, ringCleared, ringStroke } from './introRing';
+import { RING_ALONE, RING_CY, frameAt, redAt, ringAt, ringCleared, ringStroke } from './introRing';
 import type { IntroBox } from './introRing';
 
 interface OtcIntro {
@@ -44,7 +44,6 @@ export function openIntro(): void {
     ctx.fillStyle = BACKDROP;
     ctx.fillRect(0, 0, box.w, box.h);
     if (!alone) ctx.drawImage(video, box.x, box.y, 1920 * box.k, 1080 * box.k);
-    if (frame < RING_FIRST) return;
 
     const ring = ringAt(frame);
     if (alone && ringCleared(ring, box)) return intro.finish();
@@ -62,9 +61,9 @@ export function openIntro(): void {
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
-    // solid red until the zoom is close, then it fades over the SITE
+    // the dot empties over the SITE. It is ours from the first frame: the file has none past 194
     ctx.fillStyle = RED;
-    ctx.globalAlpha = redAt(ring, box);
+    ctx.globalAlpha = redAt(frame);
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.strokeStyle = RED;

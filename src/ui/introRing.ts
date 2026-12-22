@@ -28,7 +28,7 @@ const ASPECT = 1.1037;
 /** stroke width / outer rx */
 const STROKE = 0.1907;
 
-/** first measured frame: the video's red dot is still whole, one frame later it starts to fade */
+/** first measured frame: the dot is still whole, one frame later it starts to empty */
 export const RING_FIRST = 194;
 /** the last trace of the letters is gone: from here the ring is drawn without the video */
 export const RING_ALONE = 233;
@@ -50,12 +50,13 @@ const TABLE: readonly (readonly [number, number])[] = [
 const GROWTH = 1.0947;
 
 /**
- * The dot stays SOLID red until the camera is close, then turns into the site as it comes nearer
- * (the owner's call; the video itself empties it much earlier). Its size on screen, as a fraction
- * of the shorter side, where that starts and where only the ring is left.
+ * How much of the dot's red is left inside the ring, per frame from `RING_FIRST`; then none. It
+ * empties at once, with the wordmark still small, and the zoom goes through the outline alone (the
+ * owner's call, after trying a dot that stayed solid until the camera was close).
  */
-const RED_FROM = 0.2;
-const RED_TO = 0.65;
+const RED: readonly number[] = [
+  1, 0.98, 0.94, 0.88, 0.83, 0.74, 0.65, 0.56, 0.46, 0.36, 0.28, 0.19, 0.12, 0.06, 0.01,
+];
 
 /** seconds to frames, fractional */
 export const frameAt = (seconds: number): number => seconds * FPS;
@@ -70,14 +71,8 @@ export function ringAt(frame: number): Ring {
   return { cx: a[0] + (b[0] - a[0]) * f, rx: a[1] + (b[1] - a[1]) * f };
 }
 
-/** how much of the dot's red still covers the site: 1 solid, 0 gone */
-export function redAt(r: Ring, box: IntroBox): number {
-  // the picture is already large on an ultrawide, where the shorter side alone would start the fade
-  // before the zoom does: never measure against less than 900 of the picture's own pixels
-  const size = (2 * r.rx * box.k) / Math.max(Math.min(box.w, box.h), 900 * box.k);
-  const x = Math.max(0, Math.min(1, (size - RED_FROM) / (RED_TO - RED_FROM)));
-  return 1 - x * x * (3 - 2 * x);
-}
+export const redAt = (frame: number): number =>
+  frame < RING_FIRST ? 1 : (RED[Math.floor(frame - RING_FIRST)] ?? 0);
 
 /** radii of the stroke's centre line, and its width: what a canvas `ellipse` + `stroke` takes */
 export function ringStroke(r: Ring): { rx: number; ry: number; width: number } {

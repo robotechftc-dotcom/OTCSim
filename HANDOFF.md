@@ -1,3 +1,14 @@
+# HANDOFF — 2026-12-22b (abertura: vídeo novo, começa do início no celular, contorno como na referência)
+
+**State:** branch `claude/bold-noether-eimm5f`, em cima da `main` (0f18d08). Só CLIENTE.
+`build`, `server:check`, `uiaudit`, `docaudit`, `contrast` e `bundleaudit` passam; `npm test` só com a falha antiga do `fieldDims.gen.ts`. Não visto num celular real.
+
+- **Vídeo novo** ("ROBOTECH FTC" no lugar de "BRASIL"); o zoom do O é idêntico ao anterior, então a tabela do anel não mudou. Dois arquivos: 1080p (0,63 MB) e 720p para celular (0,38 MB), os dois com o ponto e o anel apagados a partir do quadro 194 (quem desenha é a página).
+- **Celular começava no meio:** o `play()` saía antes da primeira pintura (a folha de estilo ainda bloqueava a tela). Agora espera vídeo inteiro, página pintando, app montado e calmo. Custo: um instante de tela escura antes, em rede lenta.
+- **Miolo do O:** o dono testou o vermelho cheio até perto e preferiu a referência (frsim.com): esvazia logo e fica só o contorno. O item abaixo que diz o contrário está superado.
+
+---
+
 # HANDOFF — 2026-12-22 (abertura da OTC: o site dentro do O)
 
 **State:** saiu da branch `claude/bold-noether-eimm5f` para a `main`. Só CLIENTE (mais o tipo `.mp4` em `server/static.ts`, usado pelo servidor LAN).

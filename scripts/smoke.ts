@@ -26639,24 +26639,23 @@ const scoreScreenCharged = (x: { dodges: DodgeReport[]; behaviour: ScoreScreenBe
   check('opening: the ring matches the video at frame 240 (outer 308.4 x 340.4, stroke 58.8)',
     Math.abs(s.rx + s.width / 2 - 308.4) < 1 && Math.abs(s.ry + s.width / 2 - 340.4) < 1 && Math.abs(s.width - 58.8) < 1, JSON.stringify(s));
 
+  let falls = redAt(RING_FIRST - 20) === 1 && redAt(RING_FIRST) === 1 && redAt(RING_FIRST + 15) === 0;
+  for (let f = RING_FIRST; f < RING_ALONE; f++) if (redAt(f + 1) > redAt(f)) falls = false;
+  check('opening: the dot empties at once, before the zoom, and stays an outline', falls);
+  check('opening: it never plays before the file and the page are ready', /if \(!ready \|\| document\.hidden\) return;/.test(html) && !/if \(!document\.hidden\) play\(\)/.test(html));
+
   const screens: [number, number][] = [[1440, 900], [390, 844], [844, 390], [3440, 1440], [3840, 1080], [320, 1200]];
   const slow: string[] = [];
-  const dot: string[] = [];
   for (const [w, h] of screens) {
     // the inline CSS: width max(100vw, min(109.0909vw, 266.6667vh)), centred
     const k = Math.max(w / 1920, Math.min(w / 1760, h / 720));
     const box: IntroBox = { x: w / 2 - 960 * k, y: h / 2 - RING_CY * k, k, w, h };
     let f = RING_ALONE;
     while (!ringCleared(ringAt(f), box) && f < 400) f++;
-    // solid through the video's own fade (14 frames) and the start of the zoom, gone before the end
-    let falls = redAt(ringAt(RING_FIRST + 20), box) === 1 && redAt(ringAt(f), box) === 0;
-    for (let i = RING_FIRST + 8; i < f; i++) if (redAt(ringAt(i + 1), box) > redAt(ringAt(i), box)) falls = false;
-    if (!falls) dot.push(`${w}x${h}`);
     const r = ringStroke(ringAt(f));
     const inner = Math.hypot(w / 2 / ((r.rx - r.width / 2) * k), h / 2 / ((r.ry - r.width / 2) * k));
     if (f > 60 * 4.7 || inner > 1 || ringCleared(ringAt(RING_ALONE), box)) slow.push(`${w}x${h}@${f}`);
   }
-  check('opening: the dot stays solid red until the zoom is close, then fades to the site', dot.length === 0, dot.join(', '));
   check('opening: the ring clears every corner of any screen shape, by 4.7 s', slow.length === 0, slow.join(', '));
 }
 

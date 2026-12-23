@@ -3,7 +3,8 @@
 #
 # Roda NA VPS, enviada por SSH pelo workflow .github/workflows/vps-conferencia.yml, que cifra a
 # saída (o registro do GitHub é público). Não instala, não reinicia e não grava arquivo. Nunca
-# imprime senha, chave, endereço de visitante nem VALOR de variável: das variáveis, só os nomes.
+# imprime senha, chave nem VALOR de variável (só os nomes), nem endereço de visitante do site. Das
+# entradas ACEITAS por SSH mostra hora e endereço: é como se separa um deploy de um invasor.
 set -uo pipefail
 export LC_ALL=C
 
@@ -43,7 +44,12 @@ if have journalctl; then
   echo "enderecos_que_entraram_por_senha: $(sed -n 's/^Accepted password for .* from \([^ ]*\) port.*/\1/p' <<<"$log" | sort -u | grep -c .)"
   echo "recusadas: $(grep -cE '^(Failed password|Invalid user|Connection (closed|reset) by (invalid|authenticating))' <<<"$log")"
   echo "enderecos_recusados: $(sed -nE 's/^Failed password for .* from ([^ ]+) port.*/\1/p' <<<"$log" | sort -u | grep -c .)"
-  echo "registro_mais_antigo: $(journalctl -q --no-pager -o short-iso -n 1 --reverse --until now 2>/dev/null | cut -c1-19)"
+  echo "primeira_linha_do_ssh: $(journalctl -q --since '-30 days' -t sshd -t sshd-session --no-pager -o short-iso --utc 2>/dev/null | head -1 | cut -c1-25)"
+  h entradas_aceitas_30_dias_utc
+  journalctl -q --since '-30 days' -t sshd -t sshd-session --no-pager -o short-iso --utc 2>/dev/null |
+    sed -nE 's/^([^ ]+) .*Accepted (password|publickey) for ([^ ]+) from ([^ ]+) port.*/\1 \2 \3 \4/p'
+  h sessoes_registradas
+  last -F -w -n 40 2>/dev/null | grep -vE '^(reboot|wtmp|$)' | head -40
 fi
 echo "fail2ban: $(systemctl is-active fail2ban 2>/dev/null || true)"
 
@@ -51,6 +57,14 @@ h contas
 echo "com_uid_0: $(awk -F: '$3==0' /etc/passwd | wc -l)"
 echo "com_terminal: $(awk -F: '$7 !~ /(nologin|false|sync|halt|shutdown)$/' /etc/passwd | wc -l)"
 echo "com_senha_definida: $(awk -F: '$2 ~ /^\$/' /etc/shadow 2>/dev/null | wc -l)"
+
+h agendamentos_e_servicos_instalados
+for f in /var/spool/cron/crontabs/* /etc/crontab /etc/cron.d/*; do
+  [ -f "$f" ] && echo "$f: $(grep -cvE '^[[:space:]]*(#|$|[A-Z_]+=)' "$f") linha(s), alterado $(stat -c %y "$f" | cut -d. -f1)"
+done
+find /etc/systemd/system -maxdepth 1 -type f -printf '%f %TY-%Tm-%Td\n' 2>/dev/null
+echo "processos que mais usam CPU:"
+ps -eo pcpu,user,comm --sort=-pcpu 2>/dev/null | sed -n 2,7p
 
 h firewall
 have ufw && ufw status verbose 2>/dev/null | sed -n 1,30p

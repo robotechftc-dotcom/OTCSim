@@ -142,6 +142,12 @@ async function main(): Promise<void> {
   check('torneio público: nomes da equipe e da arbitragem continuam', pub.text.includes('mariazinha') && pub.text.includes('@arbitro'));
   check('torneio para a operadora: IDs presentes (a tela precisa deles)', (await call('/api/otc/torneioa', await token('operadora-id'))).text.includes('arbitro-id'));
   const prof = await call('/api/profile/mariazinha');
+  check('perfil por nome não traz o ID da conta', prof.status === 200 && !prof.text.includes('vitima-id'), prof.text);
+  const found = await call('/api/users/search?q=mari');
+  check('busca não traz o ID da conta', found.json?.users?.length === 1 && !found.text.includes('vitima-id'), found.text);
+  let states = 0;
+  for (let i = 0; i < 21; i++) states = (await call('/api/user/state/request', outra, { state: 'RJ' })).status;
+  check('pedidos de estado têm limite por conta', states === 429, states);
   check('perfil público não traz e-mail nem configurações', !/@[a-z0-9-]+\.[a-z]{2,}|email|settings/i.test(prof.text), prof.text);
 
   // ---- portability: the export says what is held ----------------------------------------------

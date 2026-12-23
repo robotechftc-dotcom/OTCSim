@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   adminAddNote,
+  adminClearLogo,
   adminClearUserRecords,
   adminClearUsername,
   adminDeleteNote,
@@ -14,7 +15,9 @@ import {
   adminRevokeSupporter,
   adminSuspendUser,
   type AdminUserDetail,
+  teamLogoUrl,
 } from '../net/api';
+import { logoPath } from '../net/protocol';
 import { REPORT_LABELS, type ReportReason } from '../report';
 import { SEASONS } from '../seasons';
 import { STANDING_MAX, tierOf, lockRemaining } from '../standing';
@@ -92,6 +95,7 @@ export function AdminUser({
   if (!u) return <ListState loading="Loading account…" />;
 
   const name = u.handle?.trim() || u.username || userId;
+  const logo = u.logoV ? teamLogoUrl(logoPath(userId, u.logoV)) : null;
   // `suspension` is absent on an older server (one Fly app serves every client version), which
   // is "we were not told", not "not suspended" — but both render the same, and the panel must
   // not assert a state it was not sent.
@@ -214,6 +218,11 @@ export function AdminUser({
       'Nome de usuário limpo. Ele escolhe um novo na próxima vez que carregar.',
       'limpar o nome de usuário',
     );
+  };
+
+  const doClearLogo = (): void => {
+    if (!confirmed('Remover a logo da equipe de', name, 'Ele pode enviar outra. A remoção fica registrada na auditoria.')) return;
+    void act(async () => (await adminClearLogo(userId, why)) !== null, 'Logo removida.', 'remover a logo');
   };
 
   /**
@@ -416,6 +425,14 @@ export function AdminUser({
         <button className="ds-btn danger small" disabled={busy || !u.username} onClick={doClearUsername}>
           {u.username ? `Limpar @${u.username}` : 'Sem nome de usuário para limpar'}
         </button>
+        {logo && (
+          <>
+            <img className="ds-team-logo lg" src={logo} alt="Logo da equipe" />
+            <button className="ds-btn danger small" disabled={busy} onClick={doClearLogo}>
+              Remover logo
+            </button>
+          </>
+        )}
         {suspendedUntil === null ? (
           <>
             <label className="admin-field">

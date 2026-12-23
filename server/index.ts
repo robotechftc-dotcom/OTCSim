@@ -32,6 +32,7 @@ import {
   coerceAccessMs,
   coerceRoomConfig,
   recommendedRooms,
+  restrictCors,
   costlyKind,
   envLimit,
   isQueueMode,
@@ -62,6 +63,7 @@ import {
   ADMIN_SECRET_MIN,
   AdminGate,
   OncePer,
+  adminSecretMatches,
   adminSecretState,
   gateAddr,
   isFormBody,
@@ -116,6 +118,8 @@ import {
   refundKofiPayment,
   listSupporterGrants,
   clearUsername,
+  getTeamLogo,
+  setTeamLogo,
   setSuspension,
   getSuspension,
   deleteAccount,
@@ -1081,6 +1085,8 @@ function unionLive(local: LiveRoom[], global: unknown[]): unknown[] {
 }
 
 const httpServer = createServer((req, res) => {
+  // a self-hosted LAN server answers pages on whatever address its host has
+  if (!LAN_MODE) restrictCors(req, res, ALLOWED_ORIGINS);
   // what woke / is keeping this satellite up (see wakeLog.ts). The platform's own health
   // check (a `/health` with no Origin) and the operator's `/api/perf` are not callers.
   if (AUTO_STOPS && req.url) {
@@ -2157,6 +2163,7 @@ const httpServer = createServer((req, res) => {
         u.pathname === '/api/admin/users' ||
         u.pathname === '/api/admin/user/rename' ||
         u.pathname === '/api/admin/user/username' ||
+        u.pathname === '/api/admin/user/logo' ||
         u.pathname === '/api/admin/user/suspend' ||
         u.pathname === '/api/admin/user/delete' ||
         u.pathname === '/api/admin/supporter/grant' ||
@@ -2319,6 +2326,30 @@ const httpServer = createServer((req, res) => {
             });
           }
           jsonOut(200, { ok: true, userId: uid, cleared: was });
+          return;
+        }
+
+        // POST /api/admin/user/logo {userId, note}: take an improper TEAM LOGO down. Players may
+        // upload another one, so a repeat offender is suspended, not chased image by image.
+        if (req.method === 'POST' && u.pathname === '/api/admin/user/logo') {
+          const uid = u.searchParams.get('userId') ?? '';
+          if (!uid) {
+            jsonOut(400, { ok: false, error: 'missing userId' });
+            return;
+          }
+          const was = await getTeamLogo(uid);
+          if (was) {
+            await setTeamLogo(uid, null);
+            await writeAudit({
+              adminId: actor,
+              action: 'user.logo.clear',
+              targetUser: uid,
+              // what it was, never the image: the log must not keep what was taken down
+              detail: { type: was.type, size: was.bytes.length },
+              note: u.searchParams.get('note') ?? undefined,
+            });
+          }
+          jsonOut(200, { ok: true, userId: uid, cleared: !!was });
           return;
         }
 
@@ -2709,18 +2740,26 @@ const httpServer = createServer((req, res) => {
     res.end(JSON.stringify({ region: REGION, lobbies }));
     return;
   }
-  // machine-sizing evidence for THIS machine (see the perf probe above). Public and
-  // read-only: counts and timings, no player or account data. `?reset=1` zeroes the
-  // lag histogram so a sample can be scoped to one match instead of since boot.
+  // machine-sizing evidence for THIS machine (see the perf probe above): counts and timings, no
+  // player or account data. OPERATOR ONLY on a real deployment, because memory, load and the room
+  // cap tell a stranger how close it is to falling over: `x-perf-key` (PERF_KEY) or the admin
+  // secret's header. `?reset=1` zeroes the lag histogram so a sample can be scoped to one match.
   if (req.method === 'GET' && req.url?.startsWith('/api/perf')) {
+    const perfKey = process.env.PERF_KEY ?? '';
+    const secret = req.headers[ADMIN_SECRET_HEADER];
+    const operator =
+      !dbEnabled ||
+      (perfKey !== '' && req.headers['x-perf-key'] === perfKey) ||
+      adminSecretMatches(typeof secret === 'string' ? secret : undefined, process.env.ADMIN_SECRET);
+    if (!operator) {
+      res.writeHead(401, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ error: 'operator only' }));
+      return;
+    }
     const live = localLive();
     // read once, up front: `snapSendGap` DRAINS each room's accumulator when asked to, and it
     // runs while the body is being built, i.e. before the `?reset=1` branch below
-    // The windows are shared by everyone who reads this, so on a real deployment a stranger must
-    // not be able to clear them: `?reset=1` needs PERF_KEY there (header `x-perf-key`).
-    const perfKey = process.env.PERF_KEY ?? '';
-    const mayReset = !dbEnabled || (perfKey !== '' && req.headers['x-perf-key'] === perfKey);
-    const gapReset = mayReset && !!new URL(req.url, 'http://x').searchParams.get('reset');
+    const gapReset = !!new URL(req.url, 'http://x').searchParams.get('reset');
     const ms = (n: number): number => Math.round((n / 1e6) * 100) / 100; // ns → ms
     const heap = v8.getHeapStatistics();
     const mb = (n: number): number => Math.round(n / 1048576);

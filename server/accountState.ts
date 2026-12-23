@@ -17,6 +17,7 @@
 import type { IncomingMessage } from 'node:http';
 import { verifyAuthToken } from './auth';
 import { ADMIN_IDS } from './staff';
+import { STATE_WRITES, TOO_FAST, uploadRateOk } from './limits';
 import { dbEnabled } from './db/pool';
 import {
   cancelStateRequest,
@@ -61,6 +62,11 @@ export async function handleAccountStateApi(req: IncomingMessage, url: URL, json
   if (!dbEnabled) return json(503, { error: 'Este servidor não tem banco de dados.' }), true;
   const user = await verifyAuthToken(bearer(req));
   if (!user) return json(401, { error: 'Entre na sua conta.' }), true;
+
+  // the player's three writes share one budget; the admin's queue is not the player's
+  if (req.method === 'POST' && url.pathname.startsWith('/api/user/') && !uploadRateOk('state', user.userId, STATE_WRITES)) {
+    return json(429, { error: TOO_FAST }), true;
+  }
 
   // ---- the player's own ------------------------------------------------------------------
   if (url.pathname === '/api/user/state' && req.method === 'GET') {

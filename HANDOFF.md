@@ -1,3 +1,18 @@
+# HANDOFF — 2026-12-23 (correções da auditoria)
+
+**State:** branch `seguranca/auditoria-correcoes`, em cima da `main` (cab8b0b2). Muda SITE e SERVIDOR, sem migração. Suítes de segurança, banco, torneio e auditorias passam. `npm test` só falha `fieldDims.gen.ts` (quebra de linha do Windows, ver 22/12).
+
+- **CORS:** `restrictCors` (`server/limits.ts`) troca todo `access-control-allow-origin: *` pela origem de quem pede, se estiver na lista. ⚠️ Domínio novo do site: acrescente em `SITE_ORIGINS` ou em `ALLOWED_ORIGINS`, senão a API não abre nele. A cópia offline do app de computador (origem `null`) fica de fora; não há instalador da OTC publicado. Servidor LAN continua com `*`.
+- **`/api/perf`** agora pede `x-perf-key` (`PERF_KEY`) ou o `ADMIN_SECRET` no cabeçalho.
+- **Limites:** logo e pedidos de estado, 20 por minuto por conta. `uploadRateOk` mudou para `server/limits.ts`.
+- **Logo imprópria:** botão "Remover logo" no painel (`/api/admin/user/logo`, auditado). Continua sem aprovação prévia.
+- **ID da conta** saiu da busca e do perfil por nome. Ainda aparece nos rankings, nas estatísticas e no endereço das logos: tirar de lá exige um ID público separado.
+- **Política:** agora cita o cookie de login. `LEGAL_UPDATED` não andou: ninguém precisa aceitar de novo.
+- **`@neondatabase/auth` NÃO foi atualizado:** a 0.7.0-beta traz better-auth 1.7.6, e o alerta crítico cobre até a 1.7.15. Rever quando o Neon publicar outra.
+- **Deploy:** limite de 30 minutos.
+
+---
+
 # HANDOFF — 2026-12-23 (deploy da VPS por chave SSH)
 
 **State:** branch `vps/chave-ssh`, em cima da `main` (80144821). Só workflows, um script e docs; site e servidor não mudam. Passos testados contra um sshd local.

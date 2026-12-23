@@ -40,7 +40,8 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # um deploy normal leva de 9 a 12 min, quase tudo no docker build; 15 já cortou um no meio
+    timeout-minutes: 30
     steps:
       # preso ao commit: uma tag pode ser movida para outro código, um SHA não
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

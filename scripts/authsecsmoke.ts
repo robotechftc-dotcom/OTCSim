@@ -132,6 +132,29 @@ async function main(): Promise<void> {
   check('public search is bounded per address', search === 429, search);
   check('another address is not', (await call('GET', '/api/users/search?q=ab', { ip: '203.0.113.8' })).status === 200);
 
+  // the logo and the state request had no limit (audit 2026-12-23): 150 in a row were all taken
+  const looper = await sign({ sub: 'looper' });
+  for (let i = 0; i < 21; i++) last = (await post('/api/user/logo', looper, { logo: null })).status;
+  check('logo uploads are bounded per account', last === 429, last);
+  check('...and another account is not', (await post('/api/user/logo', me, { logo: null })).status !== 429);
+
+  // ---- which pages may read the API ----
+  const { corsOrigin, restrictCors } = await import('../server/limits');
+  for (const o of ['https://onlinetechchallenge.com.br', 'https://otcsim.vercel.app', 'https://otcsim-git-main-robo-tech5.vercel.app', 'https://123.discordsays.com', 'http://localhost:5173', 'http://192.168.0.7:8787'])
+    check(`cors: ${o} may read`, corsOrigin(o) === o);
+  for (const o of ['https://evil.example', 'http://onlinetechchallenge.com.br', 'https://onlinetechchallenge.com.br.evil.example', 'https://xonlinetechchallenge.com.br', 'https://otcsim-a-robo-tech5.vercel.app.evil.example', 'https://evil.example/.discordsays.com', 'https://192.168.0.7.evil.example', 'http://8.8.8.8', 'http://10.evil.example', 'null'])
+    check(`cors: ${o} may not`, corsOrigin(o) === null);
+  check('cors: ALLOWED_ORIGINS adds a page', corsOrigin('https://novo.example', ['https://novo.example']) === 'https://novo.example');
+  const answered = (origin: string | undefined): Record<string, string> => {
+    let seen: Record<string, string> = {};
+    const res = { writeHead: (_c: number, h: Record<string, string>) => { seen = h; return res; } } as unknown as ServerResponse;
+    restrictCors({ headers: { origin } } as unknown as IncomingMessage, res, []);
+    res.writeHead(200, { 'content-type': 'x', 'access-control-allow-origin': '*' });
+    return seen;
+  };
+  check('cors: our page is echoed, and the cache keyed by it', answered('https://otcsim.vercel.app')['access-control-allow-origin'] === 'https://otcsim.vercel.app' && answered('https://otcsim.vercel.app').vary === 'origin');
+  check('cors: a stranger gets no header, and the rest of the answer', !('access-control-allow-origin' in answered('https://evil.example')) && answered('https://evil.example')['content-type'] === 'x');
+
   // ---- the webhook ----
   process.env.KOFI_VERIFICATION_TOKEN = 'fixture-token';
   check('the webhook refuses a wrong token', (await post('/api/kofi/webhook', undefined, { verification_token: 'nope' })).status === 401);

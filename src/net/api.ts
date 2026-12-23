@@ -487,6 +487,10 @@ export interface PublicProfile extends BadgeFields {
   logoV?: number | null;
 }
 
+/** a public lookup by NAME (search, `/api/profile/<username>`): the server leaves the account id
+ *  out, so key on the username. An older server still sends it. */
+export type NamedProfile = Omit<PublicProfile, 'userId'>;
+
 export { teamLogoUrl } from './env';
 
 /** set (a `data:image/…;base64,` URL) or remove (`null`) the signed-in account's team logo.
@@ -512,7 +516,7 @@ export function fetchProfile(userId: string): Promise<PublicProfile> {
 }
 
 /** a public profile by its username (the /profile/<username> page). Rejects on 404. */
-export function fetchProfileByUsername(username: string): Promise<PublicProfile> {
+export function fetchProfileByUsername(username: string): Promise<NamedProfile> {
   return getJson(`/api/profile/${encodeURIComponent(username)}`);
 }
 
@@ -1920,6 +1924,11 @@ export async function adminClearUsername(
   return adminPost('/api/admin/user/username', { userId, note });
 }
 
+/** take a player's team logo down. Null when the call failed. */
+export async function adminClearLogo(userId: string, note = ''): Promise<{ cleared: boolean } | null> {
+  return adminPost('/api/admin/user/logo', { userId, note });
+}
+
 /** the shape both suspension calls answer with. `until` is ms epoch, null ⇒ not suspended. */
 export interface AdminSuspension {
   until: number | null;
@@ -2200,11 +2209,11 @@ export function cancelRoomInvite(id: string): Promise<unknown> {
 
 /** public player search — matches the @username or the DISPLAY NAME (min 2 chars).
  *  Feeds both the Records look-up bar and the add-a-friend box. */
-export async function searchUsers(query: string): Promise<PublicProfile[]> {
+export async function searchUsers(query: string): Promise<NamedProfile[]> {
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
   try {
-    const r = await getJson<{ users: PublicProfile[] }>(
+    const r = await getJson<{ users: NamedProfile[] }>(
       `/api/users/search?q=${encodeURIComponent(q)}`,
     );
     return r.users ?? [];
@@ -2518,6 +2527,8 @@ export interface AdminUserDetail {
   known: boolean;
   handle: string | null;
   username: string | null;
+  /** the team logo's version; absent on an older server */
+  logoV?: number | null;
   role: StaffRole | null;
   supporter: boolean;
   supporterUntil: string | null;

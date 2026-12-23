@@ -23,7 +23,7 @@ most important thing this exercise produces.
 | who can deploy | the owner, via `./scripts/fly-deploy.sh` |
 | roll back | `WS_COMPRESS=0` (compression), `MAX_ROOMS=0` (admission cap) — both env, no code change. ⚠️ On a SATELLITE `MAX_ROOMS` is re-written by `fly-deploy.sh` on the next deploy; set `SATELLITE_MAX_ROOMS=0` there for a durable one |
 | harness | `npx tsx scripts/loadtest.ts` from this branch |
-| watch | `curl https://<app>/api/perf` |
+| watch | `curl -H "x-perf-key: $PERF_KEY" https://<app>/api/perf` |
 
 Run the harness from a **Linux or Mac** box if you possibly can. On Windows it still measures
 CPU and bytes correctly, but its own event-loop floor is ~15.6 ms, so it cannot distinguish a

@@ -36,7 +36,7 @@ export function UserSearchBar({ onOpenProfile }: { onOpenProfile: (username: str
             <p className="fr-empty">{searching ? 'Buscando…' : 'Nenhum jogador encontrado.'}</p>
           ) : (
             results.map((p) => (
-              <PersonRow key={p.userId} p={p} onOpenProfile={pick} />
+              <PersonRow key={p.username ?? p.handle} p={p} onOpenProfile={pick} />
             ))
           )}
         </div>

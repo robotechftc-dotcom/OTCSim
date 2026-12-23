@@ -73,7 +73,7 @@ function StorageInventory() {
       </div>
       <div className="ds-panel-body stack">
         <p className="ds-hint">
-          O simulador não usa cookies. Estas são as chaves que ele grava no armazenamento do seu próprio navegador. Limpar os dados do navegador para este site remove todas elas; nada aqui é transmitido, a menos que a linha diga.
+          O único cookie é o de login, para quem entra numa conta. Estas são as chaves que ele grava no armazenamento do seu próprio navegador. Limpar os dados do navegador para este site remove todas elas; nada aqui é transmitido, a menos que a linha diga.
         </p>
       </div>
       {STORAGE_CATEGORY_ORDER.map((cat) => (
@@ -226,14 +226,14 @@ function AdsRow() {
       </div>
       <div className="ds-panel-body stack start">
         {ads && <p className="ds-hint">
-          O simulador não define cookies próprios. Onde a versão web mostra anúncios, o Google AdSense e seus parceiros podem definir cookies ou ler um identificador do dispositivo para exibir e medir anúncios. Os anúncios são <strong>não personalizados por padrão</strong>
+          O simulador só usa o cookie de login. Onde a versão web mostra anúncios, o Google AdSense e seus parceiros podem definir cookies ou ler um identificador do dispositivo para exibir e medir anúncios. Os anúncios são <strong>não personalizados por padrão</strong>
           {AD_TFUAC ? ', e todo pedido é marcado como sendo de um usuário abaixo da idade de consentimento'
             : ''}
           , porque este é um simulador para uma competição escolar e a maioria de quem pilota não está logada. Nenhum anúncio aparece no app para computador, em dispositivos de toque ou para apoiadores.
         </p>}
         {!ads && (
           <p className="ds-hint">
-            O simulador não define cookies próprios. Esta versão não mostra anúncios, então não há nada aqui para consentir.
+            O único cookie é o de login, necessário para quem entra numa conta. Esta versão não mostra anúncios, então não há nada aqui para consentir.
           </p>
         )}
         {cmp && (

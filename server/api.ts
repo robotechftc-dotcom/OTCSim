@@ -89,6 +89,7 @@ import {
   setTeamLogo,
   getTeamLogo,
   type LogoType,
+  type PublicProfile,
   setUsername,
   userMatchHistory,
   usernameAvailable,
@@ -121,7 +122,7 @@ import {
 } from './analytics';
 import { containsEmail, emailGateRefusal, revokeUserTokens, verifyAuthToken } from './auth';
 import { ADMIN_IDS } from './staff';
-import { clientKey } from './limits';
+import { LOGO_WRITES, TOO_FAST, clientKey, uploadRateOk } from './limits';
 import { lockdownRefusal, refreshLockdown } from './siteState';
 import { LEGAL_VERSION } from '../src/legalText';
 import { DEPLOY_REGIONS, interRegionMs } from './regions';
@@ -311,13 +312,11 @@ async function jsonBody(req: IncomingMessage, limit = 16 * 1024): Promise<Record
  * whole venue shares one NAT address, and rate-limiting the venue because one host is chatty
  * would break the feature for the room.
  */
-const LAN_WINDOW_MS = 60_000;
 const LAN_MAX_PER_WINDOW = 30;
 /** BUCKETED, so `/api/practice` can share the implementation without sharing the budget —
  * a player draining a practice backlog must not spend a LAN host's allowance, or vice versa. */
 const LAN_MAX_IN_FLIGHT = 4;
 let lanInFlight = 0;
-const lanRate = new Map<string, { n: number; until: number }>();
 
 /** writes per minute per ACCOUNT, by bucket. Far above what a person does by hand; they stop a
  *  loop from billing the hosted name check or filling strangers' request lists. */
@@ -333,25 +332,6 @@ const PUBLIC_LOOKUPS = 1200;
 function addressRateOk(bucket: string, req: IncomingMessage, max: number): boolean {
   const key = clientKey(req.socket.remoteAddress, req.headers['x-forwarded-for']);
   return !key || uploadRateOk(bucket, createHash('sha256').update(key).digest('hex').slice(0, 16), max);
-}
-
-function uploadRateOk(bucket: string, userId: string, max = LAN_MAX_PER_WINDOW): boolean {
-  const key = `${bucket}:${userId}`;
-  const now = Date.now();
-  // Sweep on the way past, so an idle server does not keep a map of everyone who ever posted.
-  // UNCONDITIONAL, and that is the point: gating the sweep on `size > 1000` made the map grow
-  // to 1000 before anything was ever collected, and 1001 DISTINCT accounts inside one window is
-  // exactly the case where no entry is expired yet and the sweep frees nothing anyway. Sweeping
-  // every call keeps the map to "accounts seen in the last minute", which is small enough that
-  // the O(n) walk is cheaper than the branch was worth.
-  for (const [k, v] of lanRate) if (v.until <= now) lanRate.delete(k);
-  const hit = lanRate.get(key);
-  if (!hit || hit.until <= now) {
-    lanRate.set(key, { n: 1, until: now + LAN_WINDOW_MS });
-    return true;
-  }
-  hit.n++;
-  return hit.n <= max;
 }
 
 /**
@@ -405,7 +385,8 @@ function playedRateOk(ip: string): boolean {
   return hit.n <= PLAYED_MAX_PER_WINDOW;
 }
 
-const TOO_FAST = 'Muitas ações seguidas. Espere um minuto e tente de novo.';
+/** a public row looked up by NAME, without the account id that names it everywhere else */
+const withoutId = ({ userId: _id, ...rest }: PublicProfile): Omit<PublicProfile, 'userId'> => rest;
 
 /** the Bearer token from an Authorization header, if it looks like one */
 function bearer(req: IncomingMessage): string | undefined {
@@ -800,6 +781,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     if (req.method === 'POST' && url.pathname === '/api/user/logo') {
       const user = await verifyAuthToken(bearer(req));
       if (!user) return json(401, { error: 'sign in required' }), true;
+      if (!uploadRateOk('logo', user.userId, LOGO_WRITES)) return json(429, { error: TOO_FAST }), true;
       if (!dbEnabled) return json(503, { error: 'Salvar a logo precisa do banco de dados.' }), true;
       let raw: unknown;
       try {
@@ -1330,7 +1312,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       // sibling has carried this limiter from the start for exactly the same reason; practice
       // only joined the moderated paths in Sept 2026 and inherited no throttle with it.
       // Its own budget, not LAN's: draining a practice backlog must not lock out a LAN host.
-      if (!uploadRateOk('practice', user.userId)) {
+      if (!uploadRateOk('practice', user.userId, LAN_MAX_PER_WINDOW)) {
         return json(429, { error: 'too many practice uploads — try again in a minute' }), true;
       }
 
@@ -1430,7 +1412,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       const user = await verifyAuthToken(bearer(req));
       if (!user) return json(401, { error: 'sign in required' }), true;
       if (!dbEnabled) return json(503, { error: 'saving LAN matches needs the database' }), true;
-      if (!uploadRateOk('lan', user.userId)) {
+      if (!uploadRateOk('lan', user.userId, LAN_MAX_PER_WINDOW)) {
         return json(429, { error: 'too many LAN uploads — try again in a minute' }), true;
       }
       // THE ALLOWLIST, not a two-valued ternary. This read `=== 'chain' ? 'chain' : 'decode'`,
@@ -1885,7 +1867,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       const raw = (url.searchParams.get('q') ?? '').trim().toLowerCase();
       if (raw.length < 2 || raw.length > 40) return json(200, { users: [] }), true;
       if (!addressRateOk('search', req, PUBLIC_LOOKUPS)) return json(429, { error: TOO_FAST }), true;
-      const users = dbEnabled ? await searchUsersByName(raw, 20) : [];
+      // no account id: nothing on this screen uses it, and usernames are what the wire carries
+      const users = dbEnabled ? (await searchUsersByName(raw, 20)).map(withoutId) : [];
       return json(200, { users }), true;
     }
 
@@ -2081,7 +2064,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       const username = decodeURIComponent(profMatch[1]).toLowerCase();
       const profile = dbEnabled ? await getProfileByUsername(username) : null;
       if (!profile) return json(404, { error: 'no such user' }), true;
-      return json(200, profile), true;
+      return json(200, withoutId(profile)), true;
     }
 
     const matchesMatch = url.pathname.match(/^\/api\/user\/([^/]+)\/matches$/);

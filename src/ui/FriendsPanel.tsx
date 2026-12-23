@@ -5,6 +5,7 @@ import {
   type FriendRow,
   type MatchHistoryEntry,
   type PresenceStatus,
+  type NamedProfile,
   type PublicProfile,
   type RoomInvite,
 } from '../net/api';
@@ -602,7 +603,7 @@ export function PersonRow({
   onOpenProfile,
   children,
 }: {
-  p: PublicProfile | FriendRow;
+  p: NamedProfile | FriendRow;
   sub?: string;
   /** a status indicator pinned to the START of the row, before the name */
   lead?: React.ReactNode;
@@ -748,8 +749,8 @@ function StatusPicker({
  * ponytail: no error state — `searchUsers` answers [] on a failure by design (api.ts), so an
  * outage still reads as no matches; give it a distinct rejection if that ever matters.
  */
-export function useUserSearch(query: string): { results: PublicProfile[]; searching: boolean } {
-  const [results, setResults] = useState<PublicProfile[]>([]);
+export function useUserSearch(query: string): { results: NamedProfile[]; searching: boolean } {
+  const [results, setResults] = useState<NamedProfile[]>([]);
   const [searching, setSearching] = useState(false);
   const seq = useRef(0);
 
@@ -805,7 +806,7 @@ function AddFriend({
       />
       {note && <p className="fr-note">{note}</p>}
       {results.map((p) => (
-        <PersonRow key={p.userId} p={p}>
+        <PersonRow key={p.username ?? p.handle} p={p}>
           <button
             className="ds-btn small"
             disabled={already(p.username)}

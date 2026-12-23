@@ -1,0 +1,83 @@
+name: Conferência da VPS
+
+# Só olha: configuração de SSH, firewall, portas e atualizações (scripts/vps-check.sh). Não muda
+# nada e não reinicia nada. O resultado pode citar pontos fracos e o registro daqui é público, então
+# ele sai CIFRADO para o certificado abaixo; a chave que abre não está no GitHub. Para usar de novo
+# depois, gere outro par (openssl req -x509 -newkey rsa:3072 -nodes …) e troque o certificado.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/vps-conferencia.yml'
+      - 'scripts/vps-check.sh'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  conferir:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CERT: |
+        -----BEGIN CERTIFICATE-----
+        MIIEFTCCAn2gAwIBAgIUbdGAUBnyWXqpS6RGG9fYgzLjRpAwDQYJKoZIhvcNAQEL
+        BQAwGjEYMBYGA1UEAwwPY29uZmVyZW5jaWEtdnBzMB4XDTI2MTIyMzIyNDI0MloX
+        DTI3MDEyMjIyNDI0MlowGjEYMBYGA1UEAwwPY29uZmVyZW5jaWEtdnBzMIIBojAN
+        BgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAv3Y2duO9H2NWwg98GmZDNiNI7DPx
+        VlcUHssEJo6wSX+UR9bx3tYz+cO3Cn+8QGOtYlJkVShaKDwboeL0NGCOVa3MooBI
+        AJBb/DXBnetz6JCrHOKtQu0cTF4i68HhZ03hvNVYsB36vJ6BGhGejqgLlHo2UOjc
+        TJAoQqNXDVqdw0BOLfyOKx4T2oF7gunHheGdy+VttsBMW5KSFXb8JZz4L0kCS4yr
+        JRemXtBiZeb/ERs5R6Ywo7NyGkfwpAFA+yLy1d362LnaalOaEaoSO1VElHba0Jbr
+        CimhRWinBKtN1PiW4Q70fKmiTQelMFBLp+vhoeJT2XIWiCoBIIXipB3HXjSde1Zl
+        ftpZdN4i6SkqcA1P4fuAUZz/clHft2Z/8rQa/SKu5Gu5rjP90xjDYhD6LExeb/iV
+        oDYhiwVVrhlSE6xwwEooPKBUlM3O/NI0EiVLmthxu1nWMn6zb2Z6uw4RiAuEIqkA
+        ExwEzPro2f7OZ4vNpe7MLnvsy7pnOJRXydMlAgMBAAGjUzBRMB0GA1UdDgQWBBQy
+        BYHSAAOm4yzmFMZ+HR80W4RCjzAfBgNVHSMEGDAWgBQyBYHSAAOm4yzmFMZ+HR80
+        W4RCjzAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQCkaPxvaa+C
+        Neuh/SNL0p07oQIk2//UoAusrF9e3oLO0rQWn3SFXiHnp43LlyqJ6/muPxPSbRjM
+        vlek3Uejqm7iXIqj1W83NBV5dAWxhnbkZz2W+/HC2sqw/24xMNAbd0jtnbluxYVG
+        ID0olikQld7LLdta6b9uDYrG3o6UcldyFbbK7kgGnp0PF4K/b885BeWCLByNT7I7
+        +LmF5bzvfMqArAGWhaQIFuCaakpu202gesob9avFp5jqKr2ArAkFqztVKUuZzpGM
+        cBTcbtw1zDorlt0B1eQkyAGn4KLGw/5TP7uQtkBQd6aDTCHr7daagBT8tXxdpnZF
+        o0psNPFXu0thLmSuTusFEBIDCEFITdIvn11PATKAApzgb3AsAjDoMBk9B3xSAlXm
+        pEAWcn7DnA7d57meBwDq0xE4mTlTfvI6EGWqL57vhSJN0b+ioiTpWoHXrjOnkUuQ
+        LyociI5PftYyyLF6z7RwxtxmcWUReg7y07Q9XG3feNOp4X0xg6FD4YI=
+        -----END CERTIFICATE-----
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Conferir
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$VPS_SSH_KEY" ] || [ -z "$VPS_KNOWN_HOSTS" ]; then echo "::error::Faltam VPS_SSH_KEY e VPS_KNOWN_HOSTS."; exit 1; fi
+          umask 077
+          mkdir -p ~/.ssh
+          trap 'rm -f ~/.ssh/id_deploy "$RUNNER_TEMP/saida"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          printf '%s' "$CERT" > "$RUNNER_TEMP/cert.pem"
+          # tudo, erros inclusive, vai para o arquivo: nada em claro no registro
+          rc=0
+          ssh -i ~/.ssh/id_deploy -p "${VPS_PORT:-22}" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" 'bash -s' < scripts/vps-check.sh > "$RUNNER_TEMP/saida" 2>&1 || rc=$?
+          # a mesma pergunta de fora: quais portas comuns a internet alcança
+          printf '\n## de_fora\n' >> "$RUNNER_TEMP/saida"
+          for p in 21 22 80 443 2375 3306 5432 6379 8080 8787; do
+            if timeout 4 bash -c "exec 3<>/dev/tcp/$VPS_HOST/$p" 2>/dev/null; then echo "$p aberta"; else echo "$p fechada"; fi
+          done >> "$RUNNER_TEMP/saida"
+          # um ponto entre as letras: a máscara do GitHub trocaria por *** qualquer trecho igual a um secret
+          echo "-----INICIO-----"
+          openssl cms -encrypt -aes-256-cbc -binary -outform DER -in "$RUNNER_TEMP/saida" "$RUNNER_TEMP/cert.pem" | base64 -w 120 | sed 's/./&./g'
+          echo "-----FIM-----"
+          exit "$rc"

@@ -1,3 +1,13 @@
+# HANDOFF — 2026-12-24 (conferência da VPS)
+
+**State:** branch `vps/conferencia`, em cima da `main`. Só um workflow e um script; site e servidor não mudam.
+
+- **`scripts/vps-check.sh`** só lê (SSH, firewall, portas, atualizações, Docker). A saída vai cifrada para o registro, que é público; a chave ficou na sessão que a criou. Perdeu a chave? Troque o certificado do workflow.
+- **`main` protegida (23/12):** só por PR, sem apagar nem reescrever. Dependabot alerts ligado, atualizações automáticas desligadas de propósito.
+- **Backup diário** funcionando desde 23/12; a cópia manual do Neon foi apagada. Medição do uso do banco: 28/12.
+
+---
+
 # HANDOFF — 2026-12-23 (painel de analytics: sem "Taxa de rejeição")
 
 **State:** já está na `main`, pelo PR #4 (merge `a2c9f54`). Só o SITE mudou, o servidor não, e não há migração. `build` e `uiaudit` passaram. Não vi a tela no app rodando.

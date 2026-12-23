@@ -210,7 +210,7 @@ Troque `otcsim` pelo nome do app de vocês em `fly.otc.toml` (ou `FLY_OTC_APP=�
 
 Na VPS, que é a produção, `scripts/vps-deploy.sh` define `SIM_WORKERS=auto` a cada deploy. Para
 voltar atrás: variável `VPS_SIM_WORKERS=0` no repositório do GitHub (Settings → Secrets and
-variables → Actions → Variables) e rodar o workflow de deploy. Conferir em `/api/perf`: `workers[]`
+variables → Actions → Variables) e rodar o workflow de deploy. Conferir em `/api/perf` (só com `PERF_KEY` ou o `ADMIN_SECRET` no cabeçalho): `workers[]`
 lista as threads; sem esse campo, está tudo em um núcleo (ou a VPS só tem um).
 
 A VPS tem 2 núcleos (2026-12-22): cerca de 5 partidas 2v2 ao mesmo tempo. O deploy limita a 10 salas

@@ -8055,6 +8055,8 @@ export interface AdminUserDetail {
   known: boolean;
   handle: string | null;
   username: string | null;
+  /** the team logo's version (see `logoPath`), null for none */
+  logoV: number | null;
   role: StaffRole | null;
   /** the PAID membership, deliberately — see `searchProfiles` for why the admin console
    *  never shows staff as supporters on a row where months get granted */
@@ -8108,12 +8110,12 @@ export async function adminUserDetail(userId: string): Promise<AdminUserDetail> 
   ] =
     await Promise.all([
       q<{
-        handle: string; username: string | null; role: string | null; supporter: boolean;
+        handle: string; username: string | null; logo_v: string | null; role: string | null; supporter: boolean;
         supporter_until: string | null; auto_renews: boolean; replays_public: boolean;
         terms_version: string | null; terms_accepted_at: string | null; created_at: string | null;
         suspended_until: string | null; suspended_reason: string | null;
       }>(
-        `select handle, username, role,
+        `select handle, username, role, ${LOGO_V_COL},
                 (supporter_until is not null and supporter_until > now()) as supporter,
                 supporter_until, (kofi_email is not null) as auto_renews,
                 coalesce(replays_public, false) as replays_public,
@@ -8174,6 +8176,7 @@ export async function adminUserDetail(userId: string): Promise<AdminUserDetail> 
     replaysPublic: !!p?.replays_public,
     termsVersion: p?.terms_version ?? null,
     termsAcceptedAt: p?.terms_accepted_at ?? null,
+    logoV: logoVOf(p?.logo_v),
     createdAt: p?.created_at ?? null,
     standing: standings[userId] ?? null,
     standingEvents: events,

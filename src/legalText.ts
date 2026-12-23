@@ -159,7 +159,8 @@ entrar, nada do que está abaixo sobre contas se aplica a você.
 
 ## O que fica guardado no seu dispositivo
 
-O simulador não usa cookies. No lugar deles, usa o armazenamento do próprio navegador, e nada
+Sem entrar numa conta, o simulador não usa cookies. Quem entra recebe um **cookie de login**, que
+só mantém a sessão aberta. O resto fica no armazenamento do próprio navegador, e nada
 disso é transmitido, a menos que você entre e suas configurações sincronizem com sua conta.
 Há três tipos:
 
@@ -312,9 +313,10 @@ qualquer um, então isso muda quem fica *visível*, não o que fica.
 
 ## Cookies e tecnologias parecidas
 
-O simulador **não usa cookies próprios**. Suas configurações ficam no armazenamento do seu
-navegador (cada chave está listada em “Seus dados” abaixo), e o login usa um token mantido
-pelo nosso provedor de autenticação. Nenhum dos dois é usado para rastrear você entre sites.
+O único cookie é o de **login**, criado pelo nosso provedor de autenticação (Neon) quando você
+entra numa conta. Ele é necessário para manter você conectado e some quando você sai ou a sessão
+vence. Suas configurações ficam no armazenamento do seu navegador (cada chave está listada em
+“Seus dados” abaixo). Nenhum dos dois é usado para rastrear você entre sites.
 A medição de uso descrita acima não usa cookies e também não guarda nada no seu dispositivo —
 nenhum identificador é definido, então não há nada para uma visita futura ler; há uma chave
 para ela em “Seus dados”.

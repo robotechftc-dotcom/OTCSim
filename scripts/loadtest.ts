@@ -508,7 +508,9 @@ interface PerfSample {
 
 async function perf(http: string, reset = false): Promise<PerfSample | null> {
   try {
-    const res = await fetch(`${http}/api/perf${reset ? '?reset=1' : ''}`);
+    const res = await fetch(`${http}/api/perf${reset ? '?reset=1' : ''}`, {
+      headers: process.env.PERF_KEY ? { 'x-perf-key': process.env.PERF_KEY } : {},
+    });
     if (!res.ok) return null;
     return (await res.json()) as PerfSample;
   } catch {

@@ -1,4 +1,4 @@
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isGameId } from '../src/games/types';
 import type { ClientMsg, QueueMode, RoomConfig } from '../src/net/protocol';
 
@@ -71,6 +71,53 @@ export const parseOrigins = (raw: string | undefined): string[] =>
     .map((s) => s.trim().replace(/\/$/, '').toLowerCase())
     .filter(Boolean);
 
+/**
+ * WHICH PAGES MAY READ THE HTTP API. No credential is a cookie, so `*` never let another site act
+ * as a player; this stops somebody else's page from reading the API through its visitors.
+ * Built in, so a deploy that sets no variable is still closed; `ALLOWED_ORIGINS` adds to it.
+ */
+const SITE_ORIGINS = new Set([
+  'https://onlinetechchallenge.com.br',
+  'https://www.onlinetechchallenge.com.br',
+  'https://otcsim.vercel.app',
+  'https://otc-site-mu.vercel.app',
+]);
+
+/** the origin to echo in `access-control-allow-origin`, or null for a page that may not read us */
+export function corsOrigin(origin: string | undefined, extra: readonly string[] = []): string | null {
+  if (!origin) return null;
+  const o = origin.toLowerCase();
+  if (SITE_ORIGINS.has(o) || extra.includes(o)) return origin;
+  // this project's own Vercel deployments, and the Discord activity's proxy
+  if (/^https:\/\/otcsim-[a-z0-9-]+-robo-tech5\.vercel\.app$/.test(o) || /^https:\/\/[a-z0-9-]+\.discordsays\.com$/.test(o)) return origin;
+  // development, and a page served by a LAN host: no public site can have such an address
+  const m = /^https?:\/\/(\[[0-9a-f:]+\]|[a-z0-9.-]+)(:\d+)?$/.exec(o);
+  const host = m ? m[1].replace(/^\[|\]$/g, '') : '';
+  if (host === 'localhost' || host === '::1' || (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) && isPrivateAddress(host))) return origin;
+  return null;
+}
+
+/**
+ * Apply `corsOrigin` to every answer that says `access-control-allow-origin: *`, in the one place
+ * all of them pass through, so a route added later is covered without anyone remembering to.
+ * `vary: origin` because logos are cached for a year and must not be reused for another page.
+ */
+export function restrictCors(req: IncomingMessage, res: ServerResponse, extra: readonly string[]): void {
+  const allow = corsOrigin(req.headers.origin, extra);
+  const write = res.writeHead.bind(res) as (...a: unknown[]) => ServerResponse;
+  res.writeHead = ((...args: unknown[]) => {
+    const at = args.findIndex((x) => typeof x === 'object' && x !== null && !Array.isArray(x));
+    const head = at < 0 ? null : (args[at] as Record<string, unknown>);
+    if (head && head['access-control-allow-origin'] === '*') {
+      const next: Record<string, unknown> = { ...head, vary: 'origin' };
+      if (allow) next['access-control-allow-origin'] = allow;
+      else delete next['access-control-allow-origin'];
+      args[at] = next;
+    }
+    return write(...args);
+  }) as typeof res.writeHead;
+}
+
 /** a non-negative integer from the environment; `0` means "no limit", nonsense means the default */
 export function envLimit(raw: string | undefined, dflt: number): number {
   if (raw === undefined || raw.trim() === '') return dflt;
@@ -100,6 +147,34 @@ export class KeyedCount {
   get size(): number {
     return this.n.size;
   }
+}
+
+const ACCOUNT_WINDOW_MS = 60_000;
+const accountRate = new Map<string, { n: number; until: number }>();
+
+/** a player's logo and state requests: a person changes these a few times, a loop never stops */
+export const LOGO_WRITES = 20;
+export const STATE_WRITES = 20;
+export const TOO_FAST = 'Muitas ações seguidas. Espere um minuto e tente de novo.';
+
+/** at most `max` a minute per account and per bucket (or per address hash, for a public route) */
+export function uploadRateOk(bucket: string, userId: string, max: number): boolean {
+  const key = `${bucket}:${userId}`;
+  const now = Date.now();
+  // Sweep on the way past, so an idle server does not keep a map of everyone who ever posted.
+  // UNCONDITIONAL, and that is the point: gating the sweep on `size > 1000` made the map grow
+  // to 1000 before anything was ever collected, and 1001 DISTINCT accounts inside one window is
+  // exactly the case where no entry is expired yet and the sweep frees nothing anyway. Sweeping
+  // every call keeps the map to "accounts seen in the last minute", which is small enough that
+  // the O(n) walk is cheaper than the branch was worth.
+  for (const [k, v] of accountRate) if (v.until <= now) accountRate.delete(k);
+  const hit = accountRate.get(key);
+  if (!hit || hit.until <= now) {
+    accountRate.set(key, { n: 1, until: now + ACCOUNT_WINDOW_MS });
+    return true;
+  }
+  hit.n++;
+  return hit.n <= max;
 }
 
 /** a token bucket: `burst` at once, then `perSec` sustained */

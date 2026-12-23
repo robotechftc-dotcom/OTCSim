@@ -62,6 +62,7 @@ export const ADMIN_ROUTES: ReadonlyMap<string, AdminRoute> = new Map<string, Adm
   ['/api/admin/users', { methods: GET }],
   ['/api/admin/user/rename', { methods: POST, form: true }],
   ['/api/admin/user/username', { methods: POST, form: true }],
+  ['/api/admin/user/logo', { methods: POST, form: true }],
   ['/api/admin/user/suspend', { methods: POST, form: true }],
   ['/api/admin/user/delete', { methods: POST, form: true, budget: true }],
   ['/api/admin/supporter/grant', { methods: POST, form: true }],

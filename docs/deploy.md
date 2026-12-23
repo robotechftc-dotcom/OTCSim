@@ -26,6 +26,24 @@ key written in the workflow (`scripts/vps-install-key.sh`, idempotent) and print
 `DEPLOY_PUBKEY`, delete the `VPS_SSH_KEY` secret (`VPS_PASSWORD` must exist), merge, save the new one,
 then remove the old line from `~/.ssh/authorized_keys` on the VPS.
 
+### Backup do banco
+
+The Neon free plan reaches back 6 hours and allows one manual snapshot, so the workflow
+`backup-banco.yml` runs `scripts/vps-backup.sh` on the VPS every day at 04:23 (Brasília): `pg_dump`
+in a `postgres:18-alpine` container, a test restore into a throwaway one with no network, then
+`/opt/otc-backups/otc-YYYY-MM-DD.dump` (0600, the last 14). Nothing but the command leaves GitHub,
+and a failure e-mails the owner. When Neon moves to another major version, change `BACKUP_IMAGE`.
+
+To restore for real: **never into the live database.** Create an empty database, `pg_restore
+--no-owner --no-privileges` the file into it from the VPS, look at it, and only then point
+`DATABASE_URL` at it. The `neon_auth` tables are in the dump, but the login service only reads the
+ones in its own project.
+
+**Keeping the database asleep.** The free plan is 100 compute hours a month, and the compute sleeps
+after 5 minutes without a query. With one server (`SOLO` in `server/index.ts`: no `FLY_MACHINE_ID`)
+presence, lockdown and banners are answered from memory; `npm run test:idle` fails if an idle
+connection queries again.
+
 ### Home-page video on the VPS (OTC, migration 0907)
 
 The admin uploads the presentation video from the console (Painel de controle › OTC). The game

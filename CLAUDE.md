@@ -162,6 +162,7 @@ future session read it.
   `World` field** — a one-line field ships 30 times a second to every client, and EGRESS, not
   compute, is ~90% of this bill. A measurement, not a test: nothing fails, and the published
   rates it prices against are stamped at the top of the file — re-check them before quoting.
+- `npm run test:idle` — an idle connection must send the database nothing (Neon free plan).
 - `npm run server` / `server:start` — the authoritative game server locally.
 - `npm run electron` / `npm run dist` — desktop shell / installers (`release/`).
   **Desktop builds MUST be built with `ELECTRON=1`** (relative asset base — see Gotchas).

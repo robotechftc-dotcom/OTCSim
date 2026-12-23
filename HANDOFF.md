@@ -1,3 +1,15 @@
+# HANDOFF — 2026-12-23 (uso do banco e backup diário)
+
+**State:** branch `banco/menos-uso-e-backup`, em cima da `main` (1bada806). Muda SITE e SERVIDOR, sem migração. O dono decidiu ficar no plano grátis do Neon.
+
+- **Por quê:** 20,8 das 100 horas de banco do mês gastas em 6,8 dias. No limite, o Neon desliga o banco (e o login) até o mês virar. Backup: só 6 horas de histórico.
+- **Um servidor só (`SOLO`):** presença, bloqueio do site e avisos saem da memória. Antes, uma gravação a cada 5 s com alguém conectado. Mudou `maintenance` ou `banners` à mão no SQL? O servidor só vê em até 1 hora; pelo painel é na hora.
+- **Tela de jogo parada** (5 min sem mouse, tecla ou controle) para de avisar presença, como as outras páginas.
+- **Falta medir:** comparar `compute_time_seconds` do Neon alguns dias depois do deploy. Se ainda for muito, o próximo é a consulta de amigos (`/api/friends`, a cada 20 s por jogador ativo).
+- **Backup:** ver `docs/deploy.md`. A branch `backup-pre-deploy-20261222` do Neon não tem prazo; apagar com o dono depois da primeira cópia boa.
+
+---
+
 # HANDOFF — 2026-12-23 (correções da auditoria)
 
 **State:** branch `seguranca/auditoria-correcoes`, em cima da `main` (cab8b0b2). Muda SITE e SERVIDOR, sem migração. Suítes de segurança, banco, torneio e auditorias passam. `npm test` só falha `fieldDims.gen.ts` (quebra de linha do Windows, ver 22/12).

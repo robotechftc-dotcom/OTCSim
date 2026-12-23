@@ -6480,6 +6480,39 @@ export interface PresenceAnon {
   idle: number;
 }
 
+/**
+ * ONE SERVER, NO TABLE. The `presence` table exists so several machines can add themselves up.
+ * With one process (the OTC's VPS) the only row is our own, and writing it every 5 s kept the
+ * database awake for as long as anybody was connected: 32,000 writes in the first week, on a
+ * plan that allows 100 compute hours a month. So the row stays in memory, and every reader
+ * below asks `soloFresh` first. `null` = several machines, use the table.
+ */
+interface SoloRow {
+  machine: string;
+  region: string;
+  online: number;
+  authed: string[];
+  q1v1: number;
+  q2v2: number;
+  rooms: unknown[];
+  players: PresencePlayer[];
+  anon: PresenceAnon | null;
+  game_queues: Record<string, { '1v1': number; '2v2': number }>;
+  guests: PresenceGuest[];
+  at: number;
+}
+let solo = false;
+let soloRow: SoloRow | null = null;
+export function setSoloPresence(on: boolean): void {
+  solo = on;
+  soloRow = null;
+}
+/** our own row if it is at most `seconds` old, as the list the query would give; null = ask SQL */
+export function soloFresh(seconds: number, now = Date.now()): SoloRow[] | null {
+  if (!solo) return null;
+  return soloRow && now - soloRow.at <= seconds * 1000 ? [soloRow] : [];
+}
+
 /** heartbeat THIS machine's live counts (upsert keyed by machine id). SNAPSHOT
  * only: every field is replaced by the next beat, so nothing accumulates here. */
 export async function upsertPresence(
@@ -6495,6 +6528,13 @@ export async function upsertPresence(
   gameQueues: Record<string, { '1v1': number; '2v2': number }> = {},
   guests: PresenceGuest[] = [],
 ): Promise<void> {
+  if (solo) {
+    soloRow = {
+      machine, region, online, authed: authedUserIds, q1v1, q2v2, rooms, players, anon,
+      game_queues: gameQueues, guests, at: Date.now(),
+    };
+    return;
+  }
   await q(
     `insert into presence (machine, region, online, authed, q1v1, q2v2, rooms, players, anon, game_queues, guests, updated_at)
        values ($1, $2, $3, $4::jsonb, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb, now())
@@ -6543,7 +6583,7 @@ let userRoomCache: { at: number; val: Map<string, UserLiveRoom> } | null = null;
 export async function liveRoomsByUser(freshSeconds = 15): Promise<Map<string, UserLiveRoom>> {
   const now = Date.now();
   if (userRoomCache && now - userRoomCache.at < USER_ROOM_TTL_MS) return userRoomCache.val;
-  const rows = await q<{ region: string; rooms: unknown[] | null; players: PresencePlayer[] | null }>(
+  const rows = soloFresh(freshSeconds) ?? await q<{ region: string; rooms: unknown[] | null; players: PresencePlayer[] | null }>(
     `select region, rooms, players from presence
       where updated_at > now() - $1::interval and jsonb_array_length(players) > 0`,
     [`${Math.max(1, Math.floor(freshSeconds))} seconds`],
@@ -6569,7 +6609,7 @@ export async function liveRoomsByUser(freshSeconds = 15): Promise<Map<string, Us
 /** every live room across EVERY region with a fresh heartbeat. This is what makes
  *  "Watch Live" show the whole service instead of whichever region anycast picked. */
 export async function globalLiveRooms(freshSeconds = 15): Promise<unknown[]> {
-  const rows = await q<{ rooms: unknown[] }>(
+  const rows = soloFresh(freshSeconds) ?? await q<{ rooms: unknown[] }>(
     `select rooms from presence
       where updated_at > now() - $1::interval and jsonb_array_length(rooms) > 0
       order by region`,
@@ -6598,7 +6638,8 @@ export interface AdminPresenceRow {
   anon: PresenceAnon;
 }
 export async function adminPresence(freshSeconds = 20): Promise<AdminPresenceRow[]> {
-  const rows = await q<{
+  const own = soloFresh(freshSeconds)?.map((r) => ({ ...r, updated_at: new Date(r.at).toISOString() }));
+  const rows = own ?? await q<{
     machine: string; region: string; online: number; updated_at: string;
     players: PresencePlayer[] | null; anon: PresenceAnon | null; guests: PresenceGuest[] | null;
   }>(
@@ -6963,6 +7004,18 @@ export async function endRestartBanners(): Promise<number> {
  * missed beats). Sums sockets + ranked queues; de-dups signed-in users across regions
  * (a user connected from two regions counts once). */
 export async function globalPresence(freshSeconds = 15): Promise<GlobalPresence> {
+  const own = soloFresh(freshSeconds);
+  if (own) {
+    const r = own[0];
+    const mine: Record<string, { '1v1': number; '2v2': number }> = {};
+    if (r) addGameQueues(mine, r.game_queues);
+    return {
+      online: r?.online ?? 0,
+      signedIn: new Set(r?.authed ?? []).size,
+      queues: { '1v1': r?.q1v1 ?? 0, '2v2': r?.q2v2 ?? 0 },
+      gameQueues: mine,
+    };
+  }
   const win = `${Math.max(1, Math.floor(freshSeconds))} seconds`;
   // ONE round trip, not two. This is the most-called query on the service and every
   // refresh used to cost a pair of statements — the sum, then a separate

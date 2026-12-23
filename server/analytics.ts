@@ -1,3 +1,4 @@
+import { soloFresh } from './db/repo';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomBytes } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
@@ -684,6 +685,20 @@ export async function sweepAnalytics(): Promise<void> {
  * Returns how many rows it wrote, which is what arms and disarms the job below.
  */
 export async function sampleConcurrency(): Promise<number> {
+  const own = soloFresh(30);
+  if (own) {
+    const r = own[0];
+    if (!r || r.online <= 0) return 0;
+    await q(
+      `insert into analytics_concurrency (at, region, online, authed, rooms, q1v1, q2v2)
+       values (date_trunc('minute', now()), $1, $2, $3, $4, $5, $6)
+       on conflict (at, region) do update set
+         online = excluded.online, authed = excluded.authed, rooms = excluded.rooms,
+         q1v1 = excluded.q1v1, q2v2 = excluded.q2v2`,
+      [r.region, r.online, r.authed.length, r.rooms.length, r.q1v1, r.q2v2],
+    );
+    return 1;
+  }
   const rows = await q<{ n: string }>(
     `insert into analytics_concurrency (at, region, online, authed, rooms, q1v1, q2v2)
      select date_trunc('minute', now()), region,
@@ -1606,6 +1621,8 @@ async function eventPropsFor(qy: RangeQuery, tier: 'raw' | 'aggregate', p: Impor
 
 /** live sockets across every region with a fresh heartbeat — the "online now" tile */
 async function onlineNow(): Promise<number> {
+  const own = soloFresh(30);
+  if (own) return own[0]?.online ?? 0;
   const rows = await rq<{ n: string }>(
     `select coalesce(sum(online), 0) as n from presence where updated_at > now() - interval '30 seconds'`,
   );

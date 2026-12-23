@@ -77,6 +77,7 @@ import { Donate } from './Donate';
 import { Changelog } from './Changelog';
 import { Profile } from './Profile';
 import { TermsGate } from './TermsGate';
+import { padActivity, userIdle } from './userActivity';
 import { UsernameGate } from './UsernameGate';
 import { StateGate } from './StateGate';
 import { LoginWall, useLoginWall } from './LoginWall';
@@ -1901,8 +1902,14 @@ export function App() {
     const full = screen === 'game' || screen === 'record' || screen === 'matchmaking';
     if (!full) return;
     const act: Activity = screen === 'matchmaking' ? 'lobby' : 'match';
+    // A game left open with nobody driving must go quiet like every other page: this beat kept the
+    // database awake all night. A pad moves no pointer and presses no key, so it is asked itself.
+    let pads = padActivity();
     const beat = (): void => {
-      if (document.visibilityState === 'visible') void fetchFriends(act, settingsRef.current.game).catch(() => {});
+      const now = padActivity();
+      const driving = now !== pads;
+      pads = now;
+      if (document.visibilityState === 'visible' && (driving || !userIdle())) void fetchFriends(act, settingsRef.current.game).catch(() => {});
     };
     beat();
     const iv = window.setInterval(beat, 30_000);

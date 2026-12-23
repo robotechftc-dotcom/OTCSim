@@ -1,0 +1,54 @@
+name: Backup do banco
+
+# Todo dia, de madrugada: a VPS copia o banco do Neon para o disco dela, restaura a cópia num
+# Postgres temporário para provar que presta, e guarda as últimas 14 (scripts/vps-backup.sh).
+# Os dados nunca passam pelo GitHub: daqui sai só o comando. Se falhar, o GitHub avisa por e-mail.
+#
+# ⚠️ O GitHub desliga agendamentos de um repositório público parado há 60 dias, e avisa antes.
+
+on:
+  schedule:
+    - cron: '23 7 * * *' # 04:23 em Brasília
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/backup-banco.yml'
+      - 'scripts/vps-backup.sh'
+
+# a mesma fila do deploy: ele recria o contêiner de onde o endereço do banco é lido
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Copiar e testar na VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          # um fork do repositório não tem os secrets: não há o que copiar
+          if [ -z "$VPS_HOST" ]; then echo "::warning::Sem VPS_HOST: backup pulado."; exit 0; fi
+          if [ -z "$VPS_SSH_KEY" ] || [ -z "$VPS_KNOWN_HOSTS" ]; then echo "::error::Faltam VPS_SSH_KEY e VPS_KNOWN_HOSTS."; exit 1; fi
+          umask 077
+          mkdir -p ~/.ssh
+          trap 'rm -f ~/.ssh/id_deploy' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_deploy -p "${VPS_PORT:-22}" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "$VPS_USER@$VPS_HOST" 'bash -s' < scripts/vps-backup.sh

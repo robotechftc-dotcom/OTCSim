@@ -33,6 +33,13 @@ import type { ServerMsg, SiteAccess, SiteBanner, SiteLockdown, SiteStatus } from
  */
 
 const TTL_MS = 10_000;
+/** with ONE server nobody else can change these rows behind its back (every write here refreshes
+ *  at once), so the timed read is only a safety net for a row edited by hand */
+const SOLO_TTL_MS = 60 * 60_000;
+let ttlMs = TTL_MS;
+export const setSoloSite = (on: boolean): void => {
+  ttlMs = on ? SOLO_TTL_MS : TTL_MS;
+};
 
 // ---------------------------------------------------------------- lockdown ----
 
@@ -51,7 +58,7 @@ let lockAt = 0;
 
 export async function refreshLockdown(force = false): Promise<MaintenanceWindow> {
   if (!dbEnabled) return lock;
-  if (!force && Date.now() - lockAt < TTL_MS) return lock;
+  if (!force && Date.now() - lockAt < ttlMs) return lock;
   try {
     lock = await getMaintenance();
     lockAt = Date.now();
@@ -161,7 +168,7 @@ export async function refreshBanners(force = false): Promise<BannerRow[]> {
     banners = banners.filter((b) => !b.endsAt || b.endsAt + RESTART_GRACE_MS > now);
     return banners;
   }
-  if (!force && Date.now() - bannersAt < TTL_MS) return banners;
+  if (!force && Date.now() - bannersAt < ttlMs) return banners;
   try {
     banners = await listOpenBanners();
     bannersAt = Date.now();

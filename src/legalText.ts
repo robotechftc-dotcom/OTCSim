@@ -345,8 +345,8 @@ Usamos poucos provedores de infraestrutura, cada um agindo em nosso nome:
 
 - **Neon**: banco de dados e autenticação.
 - **EletricHost**: o servidor de jogo multijogador, que é também onde a medição de uso acima é
-  contada. É nosso próprio software nos nossos próprios servidores; nenhuma empresa de
-  estatísticas recebe esses dados.
+  contada e onde ficam as cópias de segurança diárias do banco. É nosso próprio software nos
+  nossos próprios servidores; nenhuma empresa de estatísticas recebe esses dados.
 - **Vercel**: hospedagem do site.
 - **Google**: login, se você escolher entrar com o Google.
 - **GitHub** e **Discord**: só se você ligar uma dessas contas.
@@ -368,7 +368,8 @@ Não vendemos seus dados e não os compartilhamos com mais ninguém.
 Os dados da conta ficam guardados enquanto a conta existir. Replays e recordes podem ser
 removidos no fim de uma temporada competitiva. Exclua sua conta e o login, perfil, recordes,
 replays, ratings, robôs salvos e dados sociais ligados a ela são apagados junto. Cópias de
-segurança do banco podem conter esses dados até serem substituídas.
+segurança do banco são feitas todo dia, guardamos só as 14 mais recentes, e elas podem conter
+esses dados até serem substituídas.
 
 O **retrato de status ao vivo** descrito acima não é guardado: cada atualização substitui a
 anterior, e o registro de um servidor some segundos depois de ele parar. Os IDs de conexão

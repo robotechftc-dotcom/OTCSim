@@ -46,6 +46,7 @@
     "test:authsec": "tsx scripts/authsecsmoke.ts",
     "test:wssec": "tsx scripts/wssecsmoke.ts",
     "test:lgpd": "tsx scripts/lgpdsmoke.ts",
+    "test:idle": "tsx scripts/idlesmoke.ts",
     "test:otcworkers": "tsx scripts/otcworkertest.ts",
     "webaudit": "node scripts/webaudit.mjs",
     "adminharness": "tsx scripts/adminharness.ts",

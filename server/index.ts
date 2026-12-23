@@ -87,6 +87,7 @@ import {
   removeBanner,
   announceRestart,
   cancelRestart,
+  setSoloSite,
 } from './siteState';
 import { serveClient, servingClient } from './static';
 import { Matchmaker } from './matchmaking';
@@ -126,6 +127,7 @@ import {
   createAnnouncement,
   deleteAnnouncement,
   upsertPresence,
+  setSoloPresence,
   globalPresence,
   globalLiveRooms,
   adminPresence,
@@ -678,6 +680,11 @@ function loopBusy(): number {
 }
 // stable per-machine id for the shared presence table (unique per Fly machine)
 const MACHINE = process.env.FLY_MACHINE_ID || REGION || 'local';
+/** Only Fly runs several machines of one app. Anywhere else (the OTC's VPS) this process is the
+ *  whole service: what it holds in memory is the answer, and the database may sleep. */
+const SOLO = !process.env.FLY_MACHINE_ID;
+setSoloPresence(SOLO);
+setSoloSite(SOLO);
 
 /**
  * WHICH BUILD IS THIS MACHINE RUNNING? — reported as `x-build` on `GET /health`.

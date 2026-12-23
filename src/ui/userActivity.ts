@@ -69,3 +69,11 @@ export function onUserActive(cb: () => void): () => void {
   wakers.add(cb);
   return () => wakers.delete(cb);
 }
+
+/** changes whenever a gamepad reports anything new: the input `userIdle` cannot see */
+export function padActivity(): number {
+  if (typeof navigator === 'undefined' || !navigator.getGamepads) return 0;
+  let t = 0;
+  for (const p of navigator.getGamepads()) if (p) t += p.timestamp;
+  return t;
+}

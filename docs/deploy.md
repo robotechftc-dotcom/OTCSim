@@ -19,6 +19,13 @@ set `VPS_RESTART_CMD` if none of those match. Manual run, on the VPS:
 `VPS_PATH=/path/to/OTCSim bash scripts/vps-deploy.sh`. Run it by hand from the Actions tab
 with **Run workflow**.
 
+**Deploy key.** `.github/workflows/vps-chave-ssh.yml` moves that login from password to key without
+touching the game server. With no `VPS_SSH_KEY` secret it logs in by password, authorizes the public
+key written in the workflow (`scripts/vps-install-key.sh`, idempotent) and prints the
+`VPS_KNOWN_HOSTS` line; with the secret it only tests the key login. To rotate: new pair, change
+`DEPLOY_PUBKEY`, delete the `VPS_SSH_KEY` secret (`VPS_PASSWORD` must exist), merge, save the new one,
+then remove the old line from `~/.ssh/authorized_keys` on the VPS.
+
 ### Home-page video on the VPS (OTC, migration 0907)
 
 The admin uploads the presentation video from the console (Painel de controle › OTC). The game

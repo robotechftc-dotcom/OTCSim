@@ -78,7 +78,7 @@ jobs:
           mkdir -p ~/.ssh
           port="${VPS_PORT:-22}"
           if [ -n "$VPS_KNOWN_HOSTS" ]; then
-            printf '%s\n' "$VPS_KNOWN_HOSTS" >> ~/.ssh/known_hosts
+            printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' >> ~/.ssh/known_hosts
           else
             # Aceita a chave que responder agora: quem estiver no meio do caminho passaria por VPS.
             echo "::warning::VPS_KNOWN_HOSTS não definido; a identidade da VPS não está sendo conferida (docs/seguranca.md)."
@@ -87,7 +87,8 @@ jobs:
           remote="VPS_PATH=$(printf %q "$VPS_PATH") VPS_RESTART_CMD=$(printf %q "$VPS_RESTART_CMD") VPS_SIM_WORKERS=$(printf %q "$VPS_SIM_WORKERS") VPS_MAX_ROOMS=$(printf %q "$VPS_MAX_ROOMS") bash -s"
           # O script vai pelo stdin, então a VPS não precisa tê-lo antes do primeiro deploy.
           if [ -n "$VPS_SSH_KEY" ]; then
-            printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+            # colado do Windows, o texto vem com CR, e o ssh recusa a chave
+            printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy
             chmod 600 ~/.ssh/id_deploy
             trap 'rm -f ~/.ssh/id_deploy' EXIT
             ssh -i ~/.ssh/id_deploy -p "$port" -o BatchMode=yes -o StrictHostKeyChecking=yes \

@@ -1,0 +1,74 @@
+name: Chave SSH da VPS
+
+# Troca a entrada do deploy na VPS de senha para chave. Não reinicia o servidor de jogo.
+#   - Sem o secret VPS_SSH_KEY: entra com a senha, autoriza a chave pública abaixo e mostra a
+#     linha do VPS_KNOWN_HOSTS.
+#   - Com VPS_SSH_KEY: só testa se a chave entra, conferindo a identidade da VPS.
+# Roda sozinho quando este arquivo ou o script muda no `main`, e à mão em Actions → Run workflow.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/vps-chave-ssh.yml'
+      - 'scripts/vps-install-key.sh'
+  workflow_dispatch: {}
+
+# a mesma fila do deploy: nunca os dois ao mesmo tempo
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  chave:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Chave PÚBLICA do deploy: não é segredo. A privada existe só com o dono e em VPS_SSH_KEY.
+      DEPLOY_PUBKEY: AAAAC3NzaC1lZDI1NTE5AAAAINJq2nnQgmgGNj8aICeBs+Yg6WFOluBQ5WjHPAYfX1rL
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_PORT: ${{ secrets.VPS_PORT }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Autorizar a chave na VPS
+        env:
+          HAS_KEY: ${{ secrets.VPS_SSH_KEY != '' }}
+          VPS_PASSWORD: ${{ secrets.VPS_PASSWORD }}
+        run: |
+          if [ "$HAS_KEY" = "true" ]; then echo "VPS_SSH_KEY já existe: só o teste."; exit 0; fi
+          umask 077
+          mkdir -p ~/.ssh
+          port="${VPS_PORT:-22}"
+          sudo apt-get install -y -qq sshpass >/dev/null
+          ssh-keyscan -p "$port" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          SSHPASS="$VPS_PASSWORD" sshpass -e ssh -p "$port" -o PubkeyAuthentication=no -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" "DEPLOY_PUBKEY=$(printf %q "$DEPLOY_PUBKEY") bash -s" < scripts/vps-install-key.sh
+
+      - name: Testar a entrada por chave
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$VPS_SSH_KEY" ]; then echo "Ainda sem VPS_SSH_KEY: nada a testar."; exit 0; fi
+          if [ -z "$VPS_KNOWN_HOSTS" ]; then echo "::error::Falta o secret VPS_KNOWN_HOSTS."; exit 1; fi
+          umask 077
+          mkdir -p ~/.ssh
+          trap 'rm -f ~/.ssh/id_deploy' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          if ! got=$(ssh-keygen -y -P '' -f ~/.ssh/id_deploy 2>/dev/null); then
+            echo "::error::VPS_SSH_KEY não é uma chave privada válida e sem senha. Copie o arquivo otc_deploy inteiro."; exit 1
+          fi
+          if [ "$(awk '{print $2}' <<<"$got")" != "$DEPLOY_PUBKEY" ]; then
+            echo "::error::VPS_SSH_KEY não é o par da chave pública deste workflow."; exit 1
+          fi
+          ssh -i ~/.ssh/id_deploy -p "${VPS_PORT:-22}" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" 'echo "OK: entrou na VPS com a chave"'

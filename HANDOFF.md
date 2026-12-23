@@ -8,6 +8,14 @@
 
 ---
 
+# HANDOFF — 2026-12-23 (painel de analytics: sem "Taxa de rejeição")
+
+**State:** já está na `main`, pelo PR #4 (merge `a2c9f54`). Só o SITE mudou, o servidor não, e não há migração. `build` e `uiaudit` passaram. Não vi a tela no app rodando.
+
+- **O que saiu:** o card "Taxa de rejeição" do painel de analytics do admin (`src/ui/AdminAnalytics.tsx`) e os dois cálculos que só ele usava (`bounceRate`, `prevBounce`). Sobram cinco cards na fileira, e o grid `auto-fit` de `.an-tiles` se ajusta sozinho. O comentário em `src/ui/shell.css` agora diz "five tiles".
+- **O que NÃO saiu, de propósito:** o servidor continua contando `bounces` (`server/analytics.ts`, tabelas `analytics_daily`/importadas) e o relatório ainda manda `totals.bounces`/`previous.bounces`, só que nenhuma tela lê mais. Para voltar com o card, basta reverter `44e279e`. Para apagar o dado de vez, a mudança é no servidor e precisa de deploy.
+- **Próximos passos:** nenhum.
+
 # HANDOFF — 2026-12-23 (uso do banco e backup diário)
 
 **State:** branch `banco/menos-uso-e-backup`, em cima da `main` (1bada806). Muda SITE e SERVIDOR, sem migração. O dono decidiu ficar no plano grátis do Neon.

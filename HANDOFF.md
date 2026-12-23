@@ -1,3 +1,13 @@
+# HANDOFF — 2026-12-23 (deploy da VPS por chave SSH)
+
+**State:** branch `vps/chave-ssh`, em cima da `main` (80144821). Só workflows, um script e docs; site e servidor não mudam. Passos testados contra um sshd local.
+
+- **Ordem:** merge (autoriza a chave na VPS e mostra a linha do `VPS_KNOWN_HOSTS` em Actions → "Chave SSH da VPS") → o dono salva `VPS_KNOWN_HOSTS` e `VPS_SSH_KEY` → Run workflow (testa a chave) → um deploy real → só então apagar `VPS_PASSWORD`.
+- **Voltar atrás:** apagar o secret `VPS_SSH_KEY`; o deploy usa a senha de novo, enquanto `VPS_PASSWORD` existir.
+- **Deploy "cancelado" de 22/12** (run 51139342372): passou do limite de 15 min. Os normais levam de 9 a 12. Falta decidir se o limite sobe.
+
+---
+
 # HANDOFF — 2026-12-22 (mensagem do código no cadastro)
 
 **State:** branch `login/mensagem-cadastro`, em cima da `main` (ad6cc105). Só SITE e dois testes. `build`, `uiaudit` e `docaudit` passam. `npm test`: só falha `fieldDims.gen.ts`, que já falhava na `main` fora do Windows (abaixo).

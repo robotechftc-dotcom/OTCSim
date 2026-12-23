@@ -7811,7 +7811,7 @@ a.ds-cta {
 /* ---- the headline tiles ---- */
 .an-tiles {
   display: grid;
-  /* 140, so the six tiles share one row in the console's 940px column */
+  /* 140, so the five tiles share one row in the console's 940px column */
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: var(--ds-s-3);
 }

@@ -1,3 +1,15 @@
+# HANDOFF — 2026-12-24 (amigos na memória do servidor)
+
+**State:** branch `banco/amigos-na-memoria`, em cima da `main` (a6dea4c3). Só SERVIDOR, sem migração.
+
+- **Por quê:** a consulta de amigos (a cada 20 s por jogador) era o que ainda mantinha o Neon ligado com gente no site.
+- **Com um servidor só (`SOLO`):** o "visto por último" fica em `soloSeen` e a lista de amigos em `friendsCache` (`server/db/repo.ts`). A lista vale até alguém escrever em `profiles`, `friend*` ou `room_invites`: `q`/`tx` (`server/db/pool.ts`) leem isso do próprio SQL e mudam `peopleVersion`. ⚠️ Tabela nova na consulta de amigos? Acrescente em `PEOPLE_WRITE`. Mudança à mão no SQL aparece em até 1 hora.
+- **O "visto por último" vai ao banco** quando a pessoa sai e o banco já está acordado, ou no desligamento. Uma queda brusca perde só esse horário.
+- **`npm run test:idle`** cobre isso, e `IDLE_FLY=1` roda o modo de vários servidores.
+- **O que ainda acorda o banco:** login e renovação do token (o Neon Auth usa o mesmo banco), medição de visitas, partidas salvas, abrir rankings e torneios. Medição em 28/12.
+
+---
+
 # HANDOFF — 2026-12-24 (conferência da VPS)
 
 **State:** branch `vps/conferencia`, em cima da `main`. Só um workflow e um script; site e servidor não mudam.

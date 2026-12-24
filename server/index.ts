@@ -128,6 +128,7 @@ import {
   deleteAnnouncement,
   upsertPresence,
   setSoloPresence,
+  flushSeen,
   globalPresence,
   globalLiveRooms,
   adminPresence,
@@ -4761,6 +4762,8 @@ if (dbEnabled) {
   beatNow = beat;
   const hb = setInterval(beat, 5_000);
   hb.unref();
+  // when people left, written while the database is awake anyway (one server only: `flushSeen`)
+  setInterval(() => void flushSeen().catch((e) => console.error('[presence] flush failed:', e)), 30_000).unref();
 }
 
 /**
@@ -4874,6 +4877,7 @@ const shutdown = (signal: string): void => {
   console.log(`[server] ${signal}: closing ${wss.clients.size} socket(s)`);
   httpServer.close();
   for (const ws of wss.clients) ws.close(1012, 'restart');
+  if (dbEnabled) void flushSeen(true).catch((e) => console.error('[presence] last write failed:', e));
   setTimeout(() => process.exit(0), dbEnabled ? 4000 : 250);
 };
 process.on('SIGTERM', () => shutdown('SIGTERM'));

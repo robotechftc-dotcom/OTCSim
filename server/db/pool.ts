@@ -169,6 +169,21 @@ export function setPoolForTests(p: DbPool | null): void {
   dbEnabled = !!p;
 }
 
+/**
+ * WHAT CHANGED, for the one server that keeps answers in memory (`setSoloPresence`, repo.ts).
+ * `peopleVersion` moves whenever a statement writes a table the friends list is read from. It is
+ * read off the SQL, in the one place every statement passes, so a write added later cannot forget
+ * to say so. A new profile has no friends yet and does not count.
+ */
+let version = 0;
+let lastQueryAt = 0;
+const PEOPLE_WRITE =
+  /\b(?:(?:update|delete\s+from)\s+(?:profiles|friendships|friend_requests|friend_blocks|room_invites)|insert\s+into\s+(?:friendships|friend_requests|friend_blocks|room_invites))\b/i;
+export const peopleVersion = (): number => version;
+export const bumpPeople = (): void => void version++;
+/** ms since the database last heard from us: under five minutes it is still awake */
+export const sinceLastQuery = (): number => Date.now() - lastQueryAt;
+
 /** parameterized query → rows. Throws if the DB is disabled; callers use the
  * repo helpers (which guard on `dbEnabled`) rather than calling this directly. */
 export async function q<T extends pg.QueryResultRow = pg.QueryResultRow>(
@@ -176,12 +191,17 @@ export async function q<T extends pg.QueryResultRow = pg.QueryResultRow>(
   params: unknown[] = [],
 ): Promise<T[]> {
   if (!pool) throw new Error('DB disabled (DATABASE_URL unset)');
-  if (STATEMENT_MS && pool instanceof pg.Pool) {
-    // on a timeout pg-pool discards the connection, so a stuck one never goes back in the pool
-    return (await pool.query<T>({ text, values: params, query_timeout: STATEMENT_MS } as pg.QueryConfig)).rows;
+  lastQueryAt = Date.now();
+  try {
+    if (STATEMENT_MS && pool instanceof pg.Pool) {
+      // on a timeout pg-pool discards the connection, so a stuck one never goes back in the pool
+      return (await pool.query<T>({ text, values: params, query_timeout: STATEMENT_MS } as pg.QueryConfig)).rows;
+    }
+    return (await pool.query<T>(text, params)).rows;
+  } finally {
+    // even when it failed: a statement that timed out here may still have landed there
+    if (PEOPLE_WRITE.test(text)) version++;
   }
-  const res = await pool.query<T>(text, params);
-  return res.rows;
 }
 
 /**
@@ -218,6 +238,8 @@ export async function tx<T>(fn: (query: Tx) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   const unguard = guardClient(client);
   let broken = false;
+  let wrotePeople = false;
+  lastQueryAt = Date.now();
   try {
     // one round trip; `set local` ends with the transaction, which is what a pooler needs
     await client.query(
@@ -225,8 +247,10 @@ export async function tx<T>(fn: (query: Tx) => Promise<T>): Promise<T> {
         ? `begin; set local statement_timeout = ${STATEMENT_MS}; set local idle_in_transaction_session_timeout = ${IDLE_TX_MS}`
         : 'begin',
     );
-    const query: Tx = async <R extends pg.QueryResultRow>(text: string, params: unknown[] = []) =>
-      (await client.query<R>(text, params)).rows;
+    const query: Tx = async <R extends pg.QueryResultRow>(text: string, params: unknown[] = []) => {
+      wrotePeople ||= PEOPLE_WRITE.test(text);
+      return (await client.query<R>(text, params)).rows;
+    };
     const out = await fn(query);
     await client.query('commit');
     return out;
@@ -235,6 +259,8 @@ export async function tx<T>(fn: (query: Tx) => Promise<T>): Promise<T> {
     await client.query('rollback').catch(() => (broken = true));
     throw e;
   } finally {
+    // after the commit: before it, a reader would cache the old rows under the new version
+    if (wrotePeople) version++;
     unguard();
     client.release(broken);
   }

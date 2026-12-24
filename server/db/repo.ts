@@ -18,7 +18,7 @@ import { COSMETIC_AXES } from '../../src/cosmetics';
 import {
   STANDING_MAX, HEAL_PER_DAY, HEAL_PER_CLEAN_MATCH, clampScore, type StandingVerdict,
 } from '../../src/standing';
-import { dbEnabled, q, tx, type Tx } from './pool';
+import { bumpPeople, dbEnabled, peopleVersion, q, sinceLastQuery, tx, type Tx } from './pool';
 import { eraseAccount, OTC_ERASED_ID, tournamentExportOf } from './otcPrivacy';
 import type { OtcTournament } from '../../src/net/otcTournament';
 import {
@@ -442,6 +442,8 @@ const profileEnsured = new Map<string, number>();
  * to one insert per ten minutes.
  */
 const PROFILE_MEMO_MS = 10 * 60_000;
+/** one server: only we delete a profile, and that drops the memo, so it need not expire often */
+const PROFILE_MEMO_SOLO_MS = 12 * 3600_000;
 
 /** every team number 00001…99999 has been given out (0905); a new account cannot be created */
 export class TeamNumbersExhaustedError extends Error {
@@ -459,7 +461,7 @@ export class TeamNumbersExhaustedError extends Error {
  */
 export async function ensureProfile(userId: string, handle: string, fresh = false): Promise<void> {
   const at = profileEnsured.get(userId);
-  if (!fresh && at !== undefined && Date.now() - at < PROFILE_MEMO_MS) return;
+  if (!fresh && at !== undefined && Date.now() - at < (solo ? PROFILE_MEMO_SOLO_MS : PROFILE_MEMO_MS)) return;
   let made: { user_id: string }[];
   try {
     made = await q<{ user_id: string }>(
@@ -3403,6 +3405,8 @@ export async function deleteAccount(userId: string): Promise<boolean> {
   }).then((gone) => {
     // this machine's memo would otherwise skip re-creating the row (see `PROFILE_MEMO_MS`)
     profileEnsured.delete(userId);
+    soloSeen.delete(userId);
+    friendsCache.delete(userId);
     return gone;
   });
 }
@@ -6503,9 +6507,60 @@ interface SoloRow {
 }
 let solo = false;
 let soloRow: SoloRow | null = null;
+
+/**
+ * WHO WAS SEEN WHEN, AND WHO THEIR FRIENDS ARE, for the one server (same reason as `soloRow`).
+ * The friends poll runs every 20 s per player and is also their heartbeat, so it wrote and read
+ * the database for as long as anybody had the site open. The heartbeat now lives here, and the
+ * rest of the answer is kept until a write to one of its tables moves `peopleVersion`.
+ */
+interface Seen {
+  at: number;
+  activity: Activity | null;
+  game: Game | null;
+  /** newer than what the database has */
+  dirty: boolean;
+}
+const soloSeen = new Map<string, Seen>();
+const friendsCache = new Map<string, { version: number; at: number; row: FriendsSqlRow | undefined }>();
+/** a supporter badge can lapse with nothing written, so an answer is not kept for ever */
+const FRIENDS_CACHE_MS = 60 * 60_000;
+/** forgotten only once no cached answer can still hold an older "last seen" for the account */
+const SEEN_KEEP_MS = 2 * FRIENDS_CACHE_MS;
+
+/**
+ * Write down when people left, so "offline há 2 h" survives a restart. Only for somebody who has
+ * gone quiet, and only while the database is awake anyway (or an hour has passed): waking it just
+ * for this would cost the five minutes the memory exists to save. `all`: the process is stopping.
+ */
+export async function flushSeen(all = false, now = Date.now()): Promise<number> {
+  if (!solo) return 0;
+  const due: [string, Seen][] = [];
+  for (const [id, s] of soloSeen) {
+    const quiet = now - s.at;
+    if (s.dirty && (all || (quiet > (ONLINE_WINDOW_S + 15) * 1000 && (sinceLastQuery() < 4 * 60_000 || quiet > 3600_000)))) due.push([id, s]);
+    else if (!s.dirty && quiet > SEEN_KEEP_MS) soloSeen.delete(id);
+  }
+  if (!due.length) return 0;
+  // the join: an account deleted meanwhile has no profile to hang this on
+  await q(
+    `insert into user_presence (user_id, last_seen_at, activity, activity_game)
+     select p.user_id, to_timestamp(x.at / 1000.0), x.activity, x.game
+       from unnest($1::text[], $2::float8[], $3::text[], $4::text[]) as x(user_id, at, activity, game)
+       join profiles p on p.user_id = x.user_id
+     on conflict (user_id) do update
+       set last_seen_at = excluded.last_seen_at, activity = excluded.activity, activity_game = excluded.activity_game`,
+    [due.map(([id]) => id), due.map(([, s]) => s.at), due.map(([, s]) => s.activity), due.map(([, s]) => s.game)],
+  );
+  // somebody who came back during the write has a new entry, which is still unsaved
+  for (const [id, s] of due) if (soloSeen.get(id) === s) s.dirty = false;
+  return due.length;
+}
 export function setSoloPresence(on: boolean): void {
   solo = on;
   soloRow = null;
+  soloSeen.clear();
+  friendsCache.clear();
 }
 /** our own row if it is at most `seconds` old, as the list the query would give; null = ask SQL */
 export function soloFresh(seconds: number, now = Date.now()): SoloRow[] | null {
@@ -7134,6 +7189,10 @@ export async function touchPresence(
   activity: Activity | null = null,
   game: Game | null = null,
 ): Promise<void> {
+  if (solo) {
+    soloSeen.set(userId, { at: Date.now(), activity, game, dirty: true });
+    return;
+  }
   await q(
     `insert into user_presence (user_id, last_seen_at, activity, activity_game)
        values ($1, now(), $2, $3)
@@ -7152,6 +7211,7 @@ export async function setPresenceStatus(
      on conflict (user_id) do update set last_seen_at = now(), status = $2`,
     [userId, status],
   );
+  bumpPeople(); // going invisible must reach every friend's kept answer at once
 }
 
 /**
@@ -7171,10 +7231,11 @@ export async function setPresenceStatus(
  * guaranteed to survive aggregation, so the sort has to be attached to the
  * aggregate itself, not to the subquery feeding it.
  */
-export async function listFriends(userId: string): Promise<FriendsPayload> {
-  const rows = await q<{
+interface FriendsSqlRow {
     friends: {
       user_id: string;
+      /** invisible: never leaves this file, and no memory may answer for such a friend */
+      hidden: boolean;
       handle: string;
       username: string | null;
       status: string | null;
@@ -7190,7 +7251,76 @@ export async function listFriends(userId: string): Promise<FriendsPayload> {
     invites: InviteCols[];
     sent: SentCols[];
     own_status: string | null;
-  }>(
+}
+export async function listFriends(userId: string): Promise<FriendsPayload> {
+  const now = Date.now();
+  const kept = solo ? friendsCache.get(userId) : undefined;
+  let row: FriendsSqlRow | undefined;
+  let age = 0;
+  if (kept && kept.version === peopleVersion() && now - kept.at < FRIENDS_CACHE_MS) {
+    row = kept.row;
+    age = (now - kept.at) / 1000;
+  } else {
+    // read BEFORE the query: a write that lands during it leaves this answer already out of date
+    const version = peopleVersion();
+    row = await friendsSql(userId);
+    // a challenge runs out by the clock, with nothing written, so an answer holding one is not kept
+    if (solo && !row?.invites.length && !row?.sent.length) {
+      if (friendsCache.size >= 2000) friendsCache.clear();
+      friendsCache.set(userId, { version, at: now, row });
+    }
+  }
+  // where each friend is playing, for the Watch button. Resolved from the
+  // heartbeat rather than from the friend's own activity beat: a client can claim
+  // 'match' but cannot conjure a running room, and this is also the only source of
+  // the hosting region. Never fatal — a failed lookup just costs the Watch buttons.
+  const watchable = await liveRoomsByUser().catch((e) => {
+    console.error('[friends] live-room lookup failed:', e);
+    return new Map<string, UserLiveRoom>();
+  });
+  const friends: FriendRow[] = (row?.friends ?? []).map((r) => {
+    // memory is newer than the row whenever it has the friend at all; the row's age has grown
+    const seen = r.hidden ? undefined : soloSeen.get(r.user_id);
+    const since = seen ? (now - seen.at) / 1000 : r.since === null ? null : Number(r.since) + age;
+    const doing = seen ? seen.activity : r.activity;
+    const online = since !== null && since <= ONLINE_WINDOW_S;
+    // activity is meaningful only while online — an offline friend's LAST activity
+    // is not something to report (they aren't doing it anymore)
+    const activity =
+      online && (doing === 'menu' || doing === 'lobby' || doing === 'match')
+        ? doing
+        : null;
+    return {
+      userId: r.user_id,
+      handle: r.handle,
+      username: r.username,
+      online,
+      status: r.status === 'dnd' ? 'dnd' : null,
+      offlineSeconds: online ? null : coarsen(since),
+      activity,
+      game: activity ? coerceGameId(seen ? seen.game : r.activity_game) : null,
+      // `online` gates this so an invisible friend is never watchable: invisibility
+      // nulls their last-seen, which is what `online` is computed from.
+      watch: online ? watchable.get(r.user_id) : undefined,
+      supporter: !!r.supporter,
+      role: asRole(r.role),
+    };
+  });
+
+  const st = row?.own_status ?? null;
+  return {
+    friends,
+    incoming: (row?.incoming ?? []).map(shapeProfile),
+    outgoing: (row?.outgoing ?? []).map(shapeProfile),
+    blocked: (row?.blocked ?? []).map(shapeProfile),
+    invites: (row?.invites ?? []).map(shapeInvite),
+    sent: (row?.sent ?? []).map(shapeSent),
+    status: st === 'online' || st === 'dnd' || st === 'invisible' ? st : null,
+  };
+}
+
+async function friendsSql(userId: string): Promise<FriendsSqlRow | undefined> {
+  const rows = await q<FriendsSqlRow>(
     `with pairs as (
        select case when user_low = $1 then user_high else user_low end as friend_id
          from friendships
@@ -7198,6 +7328,7 @@ export async function listFriends(userId: string): Promise<FriendsPayload> {
      ),
      f as (
        select p.user_id, p.handle, p.username, ${badgeCols('p.')},
+              coalesce(up.status = 'invisible', false) as hidden,
               case when up.status = 'invisible' then null else up.status end as status,
               case when up.status = 'invisible' then null
                    else extract(epoch from (now() - up.last_seen_at)) end as since,
@@ -7273,52 +7404,7 @@ export async function listFriends(userId: string): Promise<FriendsPayload> {
        (select status from user_presence where user_id = $1) as own_status`,
     [userId, `${INVITE_TTL_S} seconds`],
   );
-
-  const row = rows[0];
-  // where each friend is playing, for the Watch button. Resolved from the
-  // heartbeat rather than from the friend's own activity beat: a client can claim
-  // 'match' but cannot conjure a running room, and this is also the only source of
-  // the hosting region. Never fatal — a failed lookup just costs the Watch buttons.
-  const watchable = await liveRoomsByUser().catch((e) => {
-    console.error('[friends] live-room lookup failed:', e);
-    return new Map<string, UserLiveRoom>();
-  });
-  const friends: FriendRow[] = (row?.friends ?? []).map((r) => {
-    const since = r.since === null ? null : Number(r.since);
-    const online = since !== null && since <= ONLINE_WINDOW_S;
-    // activity is meaningful only while online — an offline friend's LAST activity
-    // is not something to report (they aren't doing it anymore)
-    const activity =
-      online && (r.activity === 'menu' || r.activity === 'lobby' || r.activity === 'match')
-        ? (r.activity as Activity)
-        : null;
-    return {
-      userId: r.user_id,
-      handle: r.handle,
-      username: r.username,
-      online,
-      status: r.status === 'dnd' ? 'dnd' : null,
-      offlineSeconds: online ? null : coarsen(since),
-      activity,
-      game: activity ? coerceGameId(r.activity_game) : null,
-      // `online` gates this so an invisible friend is never watchable: invisibility
-      // nulls their last-seen, which is what `online` is computed from.
-      watch: online ? watchable.get(r.user_id) : undefined,
-      supporter: !!r.supporter,
-      role: asRole(r.role),
-    };
-  });
-
-  const st = row?.own_status ?? null;
-  return {
-    friends,
-    incoming: (row?.incoming ?? []).map(shapeProfile),
-    outgoing: (row?.outgoing ?? []).map(shapeProfile),
-    blocked: (row?.blocked ?? []).map(shapeProfile),
-    invites: (row?.invites ?? []).map(shapeInvite),
-    sent: (row?.sent ?? []).map(shapeSent),
-    status: st === 'online' || st === 'dnd' || st === 'invisible' ? st : null,
-  };
+  return rows[0];
 }
 
 /** the exact profile columns every friends query selects — an allowlist, never

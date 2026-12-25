@@ -77,7 +77,7 @@ button {
   align-items: center;
   justify-content: center;
   /* Must match the canvas letterbox or a seam appears at the column edge.
-     `COLORS.backdrop` / `backdropDark` in config.ts are #f4f5f8 / #181a22, which
+     `COLORS.backdrop` / `backdropDark` in config.ts are #eef1f7 / #080a12, which
      are exactly the light/dark values of --ds-bg — keep the three in sync. */
   background: var(--ds-bg);
 }
@@ -250,6 +250,7 @@ button {
   --ds-ink-dim: var(--ds-on-field-dim);
   --ds-mut: var(--ds-on-field-dim);
   --ds-accent: var(--ds-on-field-accent);
+  --ds-fill: var(--ds-on-field-accent);
   --ds-accent-ink: var(--ds-on-field-accent-ink);
   --ds-warn: #e0a437;
   --ds-red-ink: #ff9d96;
@@ -1240,10 +1241,6 @@ button {
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.5px;
-  /* the keycap mechanics are shell.css's shared KEYCAP block. `--ds-hud-line`, not `--ds-line`:
-     this cap floats on the field, and `--ds-line` is tuned against the shell panel (CLAUDE.md
-     THEMING) */
-  --cap-edge: var(--ds-hud-line);
 }
 
 @media (hover: hover) {
@@ -1266,12 +1263,11 @@ button {
    so the ink is its `-ink` sibling in every state — `:hover`'s `--ds-ink` would fail on it. */
 .game-btn.primary,
 .game-btn.primary:hover {
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   border-color: var(--ds-accent);
   color: var(--ds-accent-ink);
 }
 .game-btn.primary {
-  --cap-edge: var(--ds-accent-edge);
 }
 
 /* A TOGGLE THAT IS ON (the co-op REMATCH vote; `aria-pressed` carries it for AT): filled like
@@ -1280,12 +1276,10 @@ button {
    the hover sink cannot lift a held cap back up. */
 .game-btn.on,
 .game-btn.on:hover {
-  --cap-edge: var(--ds-accent-edge);
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   border-color: var(--ds-accent);
   color: var(--ds-accent-ink);
-  transform: translateY(3px);
-  box-shadow: 0 0 0 var(--cap-edge);
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1662,12 +1656,11 @@ button {
   padding: 10px 22px;
   border-radius: var(--ds-round);
   border: 1px solid var(--ds-line);
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   color: var(--ds-accent-ink);
   font-weight: 700;
   letter-spacing: 1.5px;
   border-color: transparent;
-  --cap-edge: var(--ds-accent-edge); /* the press itself is shell.css's shared KEYCAP block */
 }
 
 
@@ -1684,9 +1677,8 @@ button {
 
 /* secondary action in an overlay (e.g. "NOT NOW") — a neutral cap */
 /* secondary action in an overlay (e.g. "NOT NOW") — a neutral cap. `.secondary`, not
-   `.ghost`: ghost is the flat text action (shell.css KEYCAP block), and this has a cap. */
+   `.ghost`: ghost is the flat text action (shell.css PRESSABLE block), and this has a cap. */
 .overlay-buttons button.secondary {
-  --cap-edge: var(--ds-line);
   background: var(--ds-tile);
   color: var(--ds-ink);
   border-color: var(--ds-line);
@@ -1783,16 +1775,13 @@ button {
    row) and ~1.1:1 in dark (gone), so the row's hierarchy flipped with the theme. Here both
    ranks are category 3: the ONE `.primary` (Results.tsx `primaryAction`) is the on-field mint
    with its fixed ink (6.6:1); every other button is a `.secondary` outline in on-field ink.
-   `--cap-edge` is each rank's keycap edge, mixed toward the stage so it stays fixed too; the
-   sink and press that read it are shell.css's shared KEYCAP block. */
+   */
 .resx-stage .overlay-buttons button.primary {
-  --cap-edge: color-mix(in srgb, var(--ds-on-field-accent) 50%, var(--ds-stage-bg));
   background: var(--ds-on-field-accent);
   color: var(--ds-on-field-accent-ink);
   border-color: transparent;
 }
 .resx-stage .overlay-buttons button.secondary {
-  --cap-edge: color-mix(in srgb, var(--ds-on-field-dim) 35%, var(--ds-stage-bg));
   background: transparent;
   color: var(--ds-on-field);
   border-color: var(--ds-on-field-dim);
@@ -2702,7 +2691,7 @@ button {
   font-weight: 800;
   letter-spacing: 1.5px;
   color: var(--ds-accent-ink);
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   border-radius: var(--ds-round-sm);
   padding: 1px 6px;
 }
@@ -3678,11 +3667,10 @@ button {
   inset: 0 30%;
   background: var(--cin);
 }
-/* a KEYCAP (shell.css's shared block): the season's colour with its own ink and a darker edge.
+/* a button (shell.css's shared PRESSABLE block): the season's colour with its own ink.
    It fades in on OPACITY alone — an entrance that animates `transform` with `both` fill would
    hold `transform: none` over the cap's sink and press for as long as the screen is up. */
 .ann-cinema-btn {
-  --cap-edge: color-mix(in srgb, var(--cin) 50%, var(--ds-stage-bg));
   font-family: var(--ds-font-mono);
   font-size: 13px;
   font-weight: 800;
@@ -3743,7 +3731,6 @@ button {
   background: var(--ds-hud);
   border: 1px solid var(--ds-hud-line);
   pointer-events: auto;
-  --cap-edge: var(--ds-hud-line); /* a HUD cap: see `.game-btn` */
 }
 @media (hover: hover) {
   .sponsor-chip:hover {

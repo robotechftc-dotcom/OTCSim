@@ -66,7 +66,7 @@ export class SceneUnsupportedError extends Error {
 /** literal fallback for the letterbox backdrop colour — `COLORS.backdropDark` (`src/config.ts`),
  * copied rather than imported so this file's imports stay renderer plumbing; the CSS token is
  * read at creation instead (see below). */
-const BACKDROP_FALLBACK = 0x181a22;
+const BACKDROP_FALLBACK = 0x080a12;
 
 /** the letterbox backdrop's current CSS value, read via `--ds-bg` (the token
  * `COLORS.backdrop`/`backdropDark` tracks — `src/config.ts`'s own comment on `backdrop`).

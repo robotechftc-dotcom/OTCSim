@@ -119,7 +119,7 @@
     "@dimforge/rapier2d-compat": "0.19.3",
     "@dimforge/rapier3d-deterministic-compat": "0.20.0",
     "@discord/embedded-app-sdk": "^2.5.0",
-    "@fontsource/anton": "^5.3.1",
+    "@fontsource-variable/archivo": "^5.3.1",
     "@neondatabase/auth": "0.4.2-beta",
     "jose": "^6.1.2",
     "pg": "^8.22.0",
@@ -130,8 +130,6 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.4",
-    "@fontsource-variable/plus-jakarta-sans": "^5.2.8",
-    "@fontsource-variable/space-grotesk": "^5.2.10",
     "@types/node": "^22.10.0",
     "@types/pg": "^8.20.0",
     "@types/react": "^18.3.12",

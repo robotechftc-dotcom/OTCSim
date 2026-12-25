@@ -21,8 +21,8 @@ export type ResolvedTheme = 'light' | 'dark';
 
 /** keep in sync with `--ds-bg` in shell.css (light `:root` / dark `[data-theme]`) */
 export const THEME_BG: Record<ResolvedTheme, string> = {
-  light: '#f4f5f8',
-  dark: '#181a22',
+  light: '#eef1f7',
+  dark: '#080a12',
 };
 
 const isPref = (v: unknown): v is ThemePref => v === 'system' || v === 'light' || v === 'dark';
@@ -33,9 +33,9 @@ const darkQuery = (): MediaQueryList | null =>
 export function loadThemePref(): ThemePref {
   try {
     const v = localStorage.getItem(THEME_KEY);
-    return isPref(v) ? v : 'system';
+    return isPref(v) ? v : 'dark'; // OTC's identity is the dark one; light is a choice
   } catch {
-    return 'system'; // private mode / storage disabled
+    return 'dark'; // private mode / storage disabled
   }
 }
 

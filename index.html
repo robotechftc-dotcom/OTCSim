@@ -16,8 +16,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="OTC" />
     <!-- keep in sync with --ds-bg (shell.css) and THEME_BG (src/theme.ts) -->
-    <meta name="theme-color" content="#f4f5f8" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#181a22" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef1f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#080a12" media="(prefers-color-scheme: dark)" />
 
     <!--
       SEO + link previews. This file is ALL a crawler or a social scraper gets:
@@ -98,9 +98,9 @@
     -->
     <script>
       (function () {
-        var p = 'system';
+        var p = 'dark';
         try {
-          p = localStorage.getItem('decodesim.theme') || 'system';
+          p = localStorage.getItem('decodesim.theme') || 'dark';
         } catch (e) {}
         if (p !== 'light' && p !== 'dark') {
           p = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches
@@ -515,14 +515,13 @@
     -->
     <style>
       #seo-home {
-        --sh-bg: #f4f5f8;
+        --sh-bg: #eef1f7;
         --sh-panel: #ffffff;
         --sh-ink: #12131a;
-        --sh-mut: #545a6d;
-        --sh-line: #c6c9d4;
+        --sh-mut: #50586c;
+        --sh-line: #d3d8e4;
         --sh-accent: #003296;
         --sh-accent-ink: #ffffff;
-        --sh-accent-edge: #00205e;
         min-height: 100vh;
         min-height: 100dvh;
         display: flex;
@@ -535,23 +534,26 @@
         background: var(--sh-bg);
         color: var(--sh-ink);
         text-align: center;
-        font-family: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system,
+        font-family: 'Archivo Variable', ui-sans-serif, system-ui, -apple-system,
           'Segoe UI', Roboto, sans-serif;
       }
       :root[data-theme='dark'] #seo-home {
-        --sh-bg: #181a22;
-        --sh-panel: #22252f;
-        --sh-ink: #f2f3f7;
-        --sh-mut: #a0a6b8;
-        --sh-line: #3a3f4d;
-        --sh-accent: #8db0ff;
-        --sh-accent-ink: #0f1214;
-        --sh-accent-edge: #3d74ff;
+        --sh-bg: #080a12;
+        --sh-panel: #121724;
+        --sh-ink: #f3f5fa;
+        --sh-mut: #98a1b8;
+        --sh-line: #283043;
+        --sh-accent: #2b62ee;
+        --sh-accent-ink: #ffffff;
       }
       #seo-home h1 {
+        max-width: 520px;
         margin: 2px 0 14px;
-        font-size: clamp(44px, 7vw, 64px);
-        font-weight: 800;
+        font-size: clamp(36px, 7vw, 60px);
+        font-weight: 900;
+        font-style: italic;
+        font-stretch: 112%;
+        text-transform: uppercase;
         letter-spacing: -0.02em;
         line-height: 1.05;
       }
@@ -563,7 +565,7 @@
          mark a beat later (src/ui/Sponsor.tsx). */
       #seo-home .sh-presents {
         margin: 0 0 22px;
-        font-family: 'Space Grotesk Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
         font-size: 11px;
         font-weight: 700;
         letter-spacing: 0.12em;
@@ -588,25 +590,23 @@
         gap: 2px;
         padding: 15px 18px;
         border: 1px solid var(--sh-line);
-        border-radius: 9999px;
+        border-radius: 12px;
         background: var(--sh-panel);
         color: var(--sh-ink);
         text-decoration: none;
-        box-shadow: 0 3px 0 var(--sh-line);
       }
       #seo-home .sh-btn.primary {
         background: var(--sh-accent);
         color: var(--sh-accent-ink);
         border-color: transparent;
-        box-shadow: 0 3px 0 var(--sh-accent-edge);
       }
       #seo-home .sh-btn b {
         font-size: 19px;
         font-weight: 800;
-        letter-spacing: 0.04em;
+        letter-spacing: 0;
       }
       #seo-home .sh-btn span {
-        font-family: 'Space Grotesk Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
         font-size: 11.5px;
         letter-spacing: 0.06em;
         opacity: 0.75;

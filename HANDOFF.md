@@ -1,3 +1,16 @@
+# HANDOFF — 2026-12-25c (visual próprio da OTC)
+
+**State:** branch `claude/focused-turing-jmrsix`, em cima da `main` (7fdf75fa). Só o SITE muda; sem migração, protocolo ou física. O deploy da VPS roda no merge mesmo assim.
+
+- **O que mudou:** a ESTRUTURA, não só as cores (regras em `DESIGN.md`). Sem menu lateral: barra no topo, abas embaixo no celular. Início com o campo em tela cheia e quatro entradas diretas para jogar; Jogar em mosaico de cenas; Configurar com o robô fixo à esquerda; amigos em gaveta.
+- **As imagens são partidas reais** jogadas pelos robôs de IA (`scripts/hero-art/README.md`).
+- **Tema escuro é o padrão** para quem abre o site pela primeira vez. Quem já visitou tem a preferência salva e continua como estava. O script do tema em `index.html` mudou, então o hash dele em `vercel.json` também.
+- **Fora de propósito:** desenho do campo, física, abertura em vídeo, `public/og.png` e ícones.
+- **Falha que já existia:** `npm test` acusa `fieldDims.gen.ts` (o sha gravado não bate com `field-measurements.json`). Nenhum dos dois mudou aqui.
+- **Não rodei:** `npm run shiftaudit` (precisa do Electron, que não está neste ambiente) e as telas com login ou partida on-line de verdade.
+
+---
+
 # HANDOFF — 2026-12-25b (2v2 online: menos cálculo no navegador)
 
 **State:** branch `claude/fervent-hawking-949b7w`, em cima da `main` (68b31808). Muda o SITE; o servidor não muda de comportamento, mas o deploy da VPS roda no merge. Sem migração nem mudança de protocolo ou de física.

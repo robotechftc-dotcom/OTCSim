@@ -7,12 +7,26 @@
   box-sizing: border-box;
   min-height: 100vh;
   min-height: 100dvh;
+  position: relative;
+  isolation: isolate;
   display: grid;
-  place-items: center;
-  padding: var(--ds-s-7) var(--ds-s-4);
+  align-items: center;
+  justify-items: start;
+  padding: var(--ds-s-7) clamp(16px, 7vw, 120px);
   background: var(--ds-bg);
   color: var(--ds-ink);
   font-family: var(--ds-font-ui);
+}
+
+/* the field behind the card, the same picture the home page opens on */
+.otc-login-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 40%;
 }
 
 .otc-login-card {
@@ -24,7 +38,8 @@
   padding: var(--ds-s-6) var(--ds-s-5);
   background: var(--ds-panel);
   border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round-lg);
+  border-radius: var(--ds-cut-lg);
+  corner-shape: bevel;
   box-shadow: var(--ds-block);
 }
 
@@ -35,15 +50,19 @@
 }
 
 .otc-login-word {
-  font-size: var(--ds-t-xl);
-  font-weight: 800;
-  letter-spacing: var(--ds-track-tight);
+  font-size: var(--ds-t-2xl);
+  font-weight: 900;
+  font-style: italic;
+  font-stretch: var(--ds-stretch-display);
+  line-height: var(--ds-lh-tight);
 }
 
 .otc-login-title {
   margin: 0;
-  font-size: var(--ds-t-h1);
-  font-weight: 800;
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 900;
+  font-style: italic;
+  font-stretch: 108%;
   line-height: var(--ds-lh-heading);
   letter-spacing: var(--ds-track-tight);
 }
@@ -123,8 +142,7 @@
 
 /* ---- the home-page video window ---- */
 .otc-video {
-  width: 100%;
-  margin-top: var(--ds-s-5);
+  min-width: 0;
 }
 
 .otc-video-player {
@@ -132,8 +150,6 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   background: var(--ds-tile);
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round-lg);
 }
 
 .otc-video-empty {
@@ -142,8 +158,6 @@
   align-items: center;
   justify-content: center;
   gap: var(--ds-s-2);
-  width: 100%;
-  margin-top: var(--ds-s-5);
   padding: var(--ds-s-4);
   border: 1px dashed var(--ds-line);
   border-radius: var(--ds-round-lg);
@@ -165,60 +179,32 @@
   flex: 1 1 auto;
 }
 
-/* Home: the menu (`.ds-home`) on the left, the video on the right. The side column is
-   `:empty` when HomeVideo renders nothing, and then it takes no room, so the menu centres. */
-.otc-home-split {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 1200px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ds-s-7);
-}
-.otc-home-split > .ds-home {
-  flex: 0 1 460px;
-}
-.otc-home-side {
-  flex: 1 1 0;
-  min-width: 0;
-}
-.otc-home-side:empty {
-  display: none;
-}
-.otc-home-side > :first-child {
-  margin-top: 0;
-}
-@media (max-width: 900px) {
-  .otc-home-split {
-    flex-direction: column;
-    gap: 0;
-  }
-  .otc-home-side {
-    width: 100%;
-    max-width: 460px;
-  }
-  .otc-home-side > :first-child {
-    margin-top: var(--ds-s-5);
-  }
-}
-
-/* the rules download under the video (HomeRules) */
+/* the rules download beside the video (HomeRules) */
 .otc-rules {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: center;
   gap: var(--ds-s-3);
-  margin-top: var(--ds-s-5);
-  text-align: center;
+  padding: var(--ds-s-5);
+  border-radius: var(--ds-cut-lg);
+  corner-shape: bevel;
+  background: var(--ds-panel);
+}
+.otc-rules > .ds-icon {
+  color: var(--ds-accent);
 }
 .otc-rules-title {
   margin: 0;
-  font-family: var(--ds-font-ui);
-  font-size: var(--ds-t-lg);
+  font-size: var(--ds-t-xl);
   font-weight: 700;
-  color: var(--ds-ink);
+  line-height: var(--ds-lh-heading);
 }
-.otc-home-side > .otc-video-empty + .otc-video-empty {
-  margin-top: var(--ds-s-3);
+
+@media (max-width: 900px) {
+  .otc-login {
+    align-items: end;
+    justify-items: center;
+    padding: var(--ds-s-4);
+  }
 }

@@ -34,8 +34,7 @@ const THIRD_PARTY_VERSIONS = (() => {
     rapier3d: versionOf('@dimforge/rapier3d-deterministic-compat'),
     three: versionOf('three'),
     react: versionOf('react'),
-    plusJakartaSans: versionOf('@fontsource-variable/plus-jakarta-sans'),
-    spaceGrotesk: versionOf('@fontsource-variable/space-grotesk'),
+    archivo: versionOf('@fontsource-variable/archivo'),
   };
 })();
 

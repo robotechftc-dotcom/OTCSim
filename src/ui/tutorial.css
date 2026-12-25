@@ -121,7 +121,7 @@
 
 .ds-tut-pips > span.on {
   border-color: var(--ds-accent);
-  background: var(--ds-accent);
+  background: var(--ds-fill);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -92,7 +92,7 @@ const TILE3D = '#454545';
 /* `TILE_LINE`, the seam's light lip — LIGHTER than the mat, so it is the tighter cap of the
    two and it is measured on its own. #565656 read 3.89 here and was backed out for it. */
 const TILE3D_LIP = '#4c4c4c';
-const BACKDROP = '#f4f5f8'; // COLORS.backdrop — the LIGHT letterbox a far-wall robot's label lands on
+const BACKDROP = '#eef1f7'; // COLORS.backdrop — the LIGHT letterbox a far-wall robot's label lands on
 // the driver-name labels over remote robots (src/render/renderer.ts, COLORS.*Label)
 const LABEL_RED = '#f87171';
 const LABEL_BLUE = '#60a5fa';
@@ -163,7 +163,7 @@ const themedPairs = (t) => {
     ['--ds-purple-ink on bg', t('--ds-purple-ink'), bg, AA],
 
     // the accent's ink inverts WITH its fill (white on light mint is 2.46:1)
-    ['--ds-accent-ink on --ds-accent', t('--ds-accent-ink'), t('--ds-accent'), AA],
+    ['--ds-accent-ink on --ds-fill', t('--ds-accent-ink'), t('--ds-fill'), AA],
     ['--ds-accent-soft-ink on --ds-accent-soft', t('--ds-accent-soft-ink'), t('--ds-accent-soft'), AA],
     ['--ds-ink on --ds-accent-soft', t('--ds-ink'), t('--ds-accent-soft'), AA],
 
@@ -188,7 +188,7 @@ const themedPairs = (t) => {
     ['qcount number on --ds-tile', t('--ds-accent'), t('--ds-tile'), AA],
     ['qcount label on --ds-panel (menu button)', t('--ds-mut'), t('--ds-panel'), AA],
     ['qcount number on --ds-panel (menu button)', t('--ds-accent'), t('--ds-panel'), AA],
-    ['qcount on --ds-accent (PLAY primary)', t('--ds-accent-ink'), t('--ds-accent'), AA],
+    ['qcount on --ds-accent (PLAY primary)', t('--ds-accent-ink'), t('--ds-fill'), AA],
     ['qcount label on --ds-accent-soft (rail selected)', t('--ds-accent-soft-mut'), t('--ds-accent-soft'), AA],
     ['qcount number on --ds-accent-soft (rail selected)', t('--ds-accent-soft-ink'), t('--ds-accent-soft'), AA],
 
@@ -380,7 +380,7 @@ const serverPairs = (t) => {
     // ...and the staff variants of the same badge. Unlike gold, both of these
     // fills INVERT between themes, so checking them in each theme is the whole
     // point: the assertion is that the PAIR stays legible, not that the hex does.
-    ['SupporterBadge owner glyph', t('--ds-accent-ink'), t('--ds-accent'), AA],
+    ['SupporterBadge owner glyph', t('--ds-accent-ink'), t('--ds-fill'), AA],
     ['SupporterBadge admin glyph', t('--ds-staff-ink'), t('--ds-staff'), AA],
     // a 12px disc is a meaningful graphic: each badge FILL has to read against the panel
     ['SupporterBadge admin disc on the panel (1.4.11)', t('--ds-staff'), panel, NON_TEXT],
@@ -480,10 +480,10 @@ const reviewW3Pairs = (t) => {
     // .ds-input / .ds-username-input: the border IS the control, now on a panel fill
     ['.ds-input / .ds-username-input border on the panel (1.4.11)', t('--ds-line-strong'), panel, NON_TEXT],
     ['.ds-input text on its panel fill', t('--ds-ink'), panel, AA],
-    // home primary keycap sub-line: solid accent-ink (was a 74% alpha mix, 4.40:1 in light)
-    ['.ds-menu-btn.primary .mh', t('--ds-accent-ink'), t('--ds-accent'), AA],
-    // the recommended tile's kicker, on the ordinary tile fill
-    ['.ds-tile.primary .k on the tile', t('--ds-accent'), tile, AA],
+    ['.otc-hero-play label', t('--ds-accent-ink'), t('--ds-fill'), AA],
+    // a mode tile's icon, on the plain card and on the recommended one
+    ['.ds-tile icon on the panel', t('--ds-accent'), panel, NON_TEXT],
+    ['.ds-tile.primary icon on the soft fill', t('--ds-accent'), t('--ds-accent-soft'), NON_TEXT],
     // .ds-field readouts: ink (was accent), and the muted channel's value
     ['.ds-field .cap .val readout', t('--ds-ink'), panel, AA],
     ['.ds-field .cap .val.muted', t('--ds-mut'), panel, AA],
@@ -558,7 +558,7 @@ const reviewW3HudPairs = (t) => {
     ['3D scrim .ds-tut-step counter', s('--ds-accent'), card, AA],
     ['3D scrim .ds-tut-nudge', s('--ds-warn'), card, AA],
     ['3D scrim tutorial focus ring (1.4.11)', s('--ds-accent'), card, NON_TEXT],
-    ['3D scrim .game-btn.primary (tutorial card, layout editor)', s('--ds-accent-ink'), s('--ds-accent'), AA],
+    ['3D scrim .game-btn.primary (tutorial card, layout editor)', s('--ds-accent-ink'), s('--ds-fill'), AA],
     ['3D scrim over a light backdrop: accent', s('--ds-accent'), cardLit, AA],
     ['3D scrim over a light backdrop: warn', s('--ds-warn'), cardLit, AA],
     ['3D scrim over a light backdrop: ok-ink', s('--ds-ok-ink'), cardLit, AA],
@@ -584,7 +584,7 @@ const reviewW3HudPairs = (t) => {
     ['.mobile-btn.idle label (ghosted fill over the 3D mat)', t('--ds-on-field-dim'), padIdle, AA],
     ['.mobile-btn ring on the 3D mat (1.4.11)', t('--ds-on-field-dim'), TILE3D, NON_TEXT],
     // DONE is a .game-btn.primary on the themed HUD card (it was a fixed mint pill once)
-    ['.mobile-edit-bar primary (.game-btn.primary)', t('--ds-accent-ink'), t('--ds-accent'), AA],
+    ['.mobile-edit-bar primary (.game-btn.primary)', t('--ds-accent-ink'), t('--ds-fill'), AA],
 
     // the live score bar: flat chip fills, children inherit the chip ink at full strength
     ['.score-panel.red .bb-tip / .you-tag', t('--ds-red-chip-ink'), t('--ds-red-chip'), AA],

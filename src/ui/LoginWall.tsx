@@ -3,6 +3,9 @@ import { authClient, authEnabled } from '../lib/authClient';
 import { gameServerConfigured, lanServerUrl } from '../net/env';
 import { inDiscordActivity } from '../net/discordActivity';
 import { APP_NAME } from '../seasons';
+import { BrandBars } from './Icon';
+import arte from '../assets/brand/arremesso.webp';
+import arteCelular from '../assets/brand/arremesso-celular.webp';
 import { AuthPanel } from './AuthPanel';
 
 /**
@@ -45,8 +48,13 @@ export function LoginWall({ checking, onPrivacy, onTerms }: { checking: boolean;
 
   return (
     <main className="otc-login" aria-labelledby="otc-login-title">
+      <picture>
+        <source media="(max-width: 640px)" srcSet={arteCelular} />
+        <img className="otc-login-art" src={arte} alt="" />
+      </picture>
       <div className="otc-login-card">
         <div className="otc-login-brand">
+          <BrandBars />
           <span className="otc-login-word">{APP_NAME}</span>
         </div>
         <h1 id="otc-login-title" className="otc-login-title">

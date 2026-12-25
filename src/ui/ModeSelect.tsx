@@ -1,5 +1,13 @@
 import { useMemo, useState } from 'react';
 import { APP_NAME } from '../seasons';
+import arremesso from '../assets/brand/arremesso.webp';
+import robo from '../assets/brand/robo.webp';
+import campo from '../assets/brand/campo.webp';
+import hive from '../assets/brand/hive.webp';
+import hiveDupla from '../assets/brand/hive-dupla.webp';
+import alto from '../assets/brand/alto.webp';
+import flor from '../assets/brand/flor.webp';
+import doisRobos from '../assets/brand/dois-robos.webp';
 import { QueueCounts } from './QueueCounts';
 import { useLanEnabled } from './useLanEnabled';
 import { discordInstanceId, inDiscordActivity, roomCodeForInstance } from '../net/discordActivity';
@@ -170,7 +178,7 @@ export function ModeSelect({
       {/* Offline, always available — the safe default (Solo Practice is primary).
           A TILE IS ITS TITLE: the mono kicker over each one (SOLO, RECORDS, LIVE …) repeated the
           title or the set's own label, so it is gone. */}
-      <section className="ds-tileset">
+      <section className="ds-tileset otc-scenes solo">
         <p className="ds-tileset-label">Treino · off-line</p>
         <div className="ds-tiles">
           <button
@@ -178,12 +186,14 @@ export function ModeSelect({
             onClick={picker ? () => setTreinoOpen((o) => !o) : onSoloMatch}
             aria-expanded={picker ? treinoOpen : undefined}
           >
+            <img className="otc-scene-art" src={robo} alt="" width={900} height={576} loading="lazy" />
             <span>
               <span className="t">Treino</span>
             </span>
           </button>
 
           <button className="ds-tile" onClick={onFreeDrive}>
+            <img className="otc-scene-art" src={flor} alt="" width={900} height={576} loading="lazy" />
             <span>
               <span className="t">Pilotagem livre</span>
             </span>
@@ -202,10 +212,11 @@ export function ModeSelect({
 
       {/* Online — ranked + score-attack records (need the game server / sign-in) */}
       {compete && (
-      <section className="ds-tileset">
+      <section className="ds-tileset otc-scenes compete">
         <p className="ds-tileset-label">Competir · on-line</p>
         <div className="ds-tiles">
           <button className="ds-tile" onClick={onRanked} disabled={!multiplayer || !signedIn}>
+            <img className="otc-scene-art" src={campo} alt="" width={900} height={576} loading="lazy" />
             <span>
               <span className="t">
                 Buscar partida
@@ -229,12 +240,14 @@ export function ModeSelect({
           </button>
 
           <button className="ds-tile" onClick={onRecordRun} disabled={!multiplayer}>
+            <img className="otc-scene-art" src={hive} alt="" width={900} height={576} loading="lazy" />
             <span>
               <span className="t">Corrida de recorde solo</span>
             </span>
           </button>
 
           <button className="ds-tile" onClick={onDuoRecord} disabled={!multiplayer}>
+            <img className="otc-scene-art" src={hiveDupla} alt="" width={900} height={576} loading="lazy" />
             <span>
               <span className="t">Corrida de recorde em dupla</span>
             </span>
@@ -244,22 +257,25 @@ export function ModeSelect({
       )}
 
       {/* Custom room */}
-      <section className="ds-tileset">
+      <section className="ds-tileset otc-scenes rooms">
         <p className="ds-tileset-label">Personalizado · on-line</p>
         <div className="ds-tiles">
           {onTournament && (
             <button className="ds-tile primary" onClick={onTournament} disabled={!multiplayer}>
+              <img className="otc-scene-art" src={arremesso} alt="" width={900} height={576} loading="lazy" />
               <span>
                 <span className="t">Torneio OTC</span>
               </span>
             </button>
           )}
           <button className="ds-tile" onClick={onCustomRoom} disabled={!rooms}>
+            <img className="otc-scene-art" src={doisRobos} alt="" width={900} height={576} loading="lazy" />
             <span>
               <span className="t">Sala personalizada</span>
             </span>
           </button>
           <button className="ds-tile" onClick={onWatch} disabled={!multiplayer}>
+            <img className="otc-scene-art" src={alto} alt="" width={900} height={576} loading="lazy" />
             <span>
               <span className="t">Assistir ao vivo</span>
               {/* ⚠️ THE LIST BEHIND THIS TILE CAN NEVER HOLD THIS ACTIVITY'S OWN MATCH.

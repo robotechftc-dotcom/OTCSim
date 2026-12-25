@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Icon } from './Icon';
 import { fetchHomeRules, fetchHomeVideo, type HomeVideo as HomeVideoData } from '../net/accountState';
 
 /**
@@ -49,7 +50,7 @@ export function HomeVideo({ isAdmin, onConsole }: { isAdmin: boolean; onConsole?
 }
 
 /**
- * OTC: THE RULES DOWNLOAD under the video — "Acesse o regulamento da OTC!!!" and a button that
+ * OTC: THE RULES DOWNLOAD under the video — a title and a button that
  * downloads the PDF the admin uploads on the same console tab (`/api/home-rules`, 0909). The
  * server sends it as an attachment, so the plain link downloads even cross-origin (where the
  * `download` attribute is ignored). Nothing at all when there is no file, except the admin's hint.
@@ -86,8 +87,9 @@ export function HomeRules({ isAdmin, onConsole }: { isAdmin: boolean; onConsole?
   }
   return (
     <section className="otc-rules" aria-label="Regulamento">
-      <p className="otc-rules-title">Acesse o regulamento da OTC!!!</p>
-      <a className="ds-btn primary" href={rules.url} download={rules.origName ?? 'regulamento-otc.pdf'}>
+      <Icon name="document" size={28} />
+      <h2 className="otc-rules-title">Regulamento da OTC</h2>
+      <a className="ds-btn" href={rules.url} download={rules.origName ?? 'regulamento-otc.pdf'}>
         Baixar regulamento
       </a>
     </section>

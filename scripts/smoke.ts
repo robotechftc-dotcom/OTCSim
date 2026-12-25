@@ -25140,8 +25140,9 @@ const mkMM = () => {
 /**
  * THE LAST TWO SIGN-IN DEAD ENDS, which are the two that are reachable FIRST.
  *
- * The rail dropped Profile in the embed, but the HOME MENU renders its own keycaps off the
- * same list and kept it — and the home menu is the first screen a participant sees. Behind
+ * The rail dropped Profile in the embed, but the home menu once rendered the same list unfiltered
+ * and kept it — and home is the first screen a participant sees. (Home lists the ways into a match
+ * now, not the destinations, so the rule is on what it may not offer.) Behind
  * it, Appearance still offered a live Sign in button that Discord's frame can only refuse.
  * Both now say what is true instead of asking for something impossible.
  */
@@ -25150,9 +25151,9 @@ const mkMM = () => {
   const appear = readFileSync('src/ui/Appearance.tsx', 'utf8').replace(/\r\n/g, '\n');
 
   check(
-    '⚠️ embed: the HOME keycaps use the same filter as the rail, so the two cannot drift',
-    /railItems\(inDiscordActivity\(\)\)\.map\(/.test(home) && !/\bRAIL_ITEMS\.map\(/.test(home),
-    'the rail hid Profile and the home menu kept it, which is the screen you actually land on',
+    '⚠️ embed: the HOME page offers nothing that ends in a sign-in the frame refuses',
+    /\{!inDiscordActivity\(\) && \(\s*<button className="otc-lane" onClick=\{onRanked\}/.test(home) && !/onNav|railItems|RAIL_ITEMS|profile/i.test(home),
+    'the home page is the first screen a participant lands on: no Profile entry, and no ranked lane inside the activity',
   );
   const noUser = appear.slice(appear.indexOf('if (!user) {'), appear.indexOf('if (!user) {') + 1600);
   check('appearance: the signed-out branch is still found (anchors the checks below)', noUser.length > 100);

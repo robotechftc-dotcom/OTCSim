@@ -97,8 +97,6 @@ export const ANALYTICS_KEY = 'decodesim.analytics';
 export const TUTORIAL_SEEN_KEY = 'decodesim.tutorial.v1';
 /** which in-app announcements have been read (the last 200 ids) */
 export const SEEN_ANNOUNCEMENTS_KEY = 'decodesim.seenAnnouncements.v1';
-/** the friends rail was left expanded */
-export const FRIENDS_PANEL_OPEN_KEY = 'decodesim.friendsPanelOpen';
 /** the address of the self-hosted (LAN) server this browser last joined */
 export const LAN_SERVER_KEY = 'decodesim.lanServer.v1';
 /** the multiplayer room this browser is in, so a reload rejoins instead of losing the match */
@@ -239,13 +237,6 @@ export const STORAGE_KEYS: readonly StorageKeyEntry[] = [
     storage: 'local',
     category: 'preference',
     purpose: 'Qual layout de botões do mouse a câmera 3D livre usa, e para que lado a rodinha dá zoom.',
-    retention: 'Até você limpar os dados do navegador.',
-  },
-  {
-    key: FRIENDS_PANEL_OPEN_KEY,
-    storage: 'local',
-    category: 'preference',
-    purpose: 'Se a barra de amigos está aberta.',
     retention: 'Até você limpar os dados do navegador.',
   },
   {

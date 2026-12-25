@@ -530,145 +530,177 @@
   font-size: var(--ds-t-sm);
 }
 
-/* ---- home (src/ui/HomeMenu.tsx) ---- */
-.otc-home {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-s-4);
+/* the scene behind a page's title: it scrolls with the page and dies into the ground */
+.otc-band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 420px;
+  object-fit: cover;
+  object-position: 50% 42%;
+  opacity: 0.4;
+  mask-image: linear-gradient(to bottom, black 20%, transparent);
+  pointer-events: none;
 }
 
-/* THE HERO: a picture, dark in both themes, so its inks are the fixed on-field ones and its
-   button takes the dark theme's fill. */
-.otc-hero {
-  --ds-fill: #2b62ee;
-  --otc-hero-ground: #080a12;
+/* on the light theme a dark picture fading to white is mud, so the page keeps its plain ground */
+:root[data-theme='light'] .otc-band {
+  display: none;
+}
+
+/* ---- home (src/ui/HomeMenu.tsx) ---- */
+.otc-field {
+  --otc-ground: #070a14;
+  --otc-go: #f2bb14;
+  --otc-go-ink: #12131a;
   position: relative;
   isolation: isolate;
   overflow: hidden;
   display: flex;
-  align-items: center;
-  min-height: clamp(340px, 50dvh, 480px);
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round-lg);
-  background: var(--otc-hero-ground);
+  flex-direction: column;
+  min-height: max(600px, calc(100dvh - var(--ds-bar-h)));
+  background: var(--otc-ground);
   color: var(--ds-on-field);
-  box-shadow: var(--ds-block);
 }
 
-.otc-hero-art {
+.otc-field-art {
   position: absolute;
   inset: 0;
   z-index: -1;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 82% 50%;
+  object-position: 62% 80%;
 }
 
-.otc-hero-copy {
+.otc-field-copy {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--ds-s-4);
-  max-width: 560px;
-  padding: var(--ds-s-6);
+  gap: var(--ds-s-5);
+  max-width: 620px;
+  padding: clamp(32px, 7dvh, 88px) var(--ds-s-6) var(--ds-s-6);
 }
 
-.otc-hero-season {
+.otc-field-title {
   margin: 0;
-  font-size: var(--ds-t-lg);
-  font-weight: 600;
-  color: var(--ds-on-field-dim);
-}
-
-.otc-hero-title {
-  margin: 0;
-  /* the one display size in the app, off the type scale on purpose */
-  font-size: clamp(34px, 4vw, 54px);
+  /* one word a line: the poster size, off the type scale on purpose */
+  max-width: 5ch;
+  font-size: clamp(48px, 6.3vw, 112px);
   font-weight: 900;
   font-style: italic;
-  font-stretch: var(--ds-stretch-display);
-  line-height: var(--ds-lh-tight);
+  font-stretch: 118%;
+  line-height: var(--ds-lh-poster);
   letter-spacing: var(--ds-track-tight);
   text-transform: uppercase;
 }
 
-.otc-hero-acts {
+.otc-field-season {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 17px;
+  line-height: var(--ds-lh-prose);
+}
+
+.otc-field .ds-home-presents {
+  margin: 0;
+}
+
+.otc-field .sponsor-pre {
+  color: var(--ds-on-field-dim);
+}
+
+/* THE LANES: the ways into a match, one leaning strip across the bottom of the field */
+.otc-lanes {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--ds-s-3);
-  margin-top: var(--ds-s-2);
+  margin: 0 var(--ds-s-6) var(--ds-s-6);
+  gap: var(--ds-s-1);
 }
 
-.otc-hero-play,
-.otc-hero-alt {
+.otc-lane {
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 0;
+  min-width: 0;
   font: inherit;
-  font-size: var(--ds-t-lg);
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ds-s-2);
-  min-height: 48px;
-  padding: 0 var(--ds-s-5);
-  border: 1px solid transparent;
-  border-radius: var(--ds-round);
-  cursor: pointer;
-  transition:
-    transform var(--ds-dur-press) var(--ds-ease),
-    background var(--ds-dur-fade),
-    border-color var(--ds-dur-fade);
-}
-
-.otc-hero-play {
-  background: var(--ds-fill);
-  color: var(--ds-red-chip-ink);
-}
-
-.otc-hero-alt {
-  background: var(--ds-scrim-strong);
-  border-color: color-mix(in srgb, var(--ds-on-field) 28%, transparent);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--ds-s-1);
+  min-height: 104px;
+  padding: var(--ds-s-4) var(--ds-s-6);
+  border: 0;
+  background: none;
   color: var(--ds-on-field);
+  cursor: pointer;
 }
 
-.otc-hero-play:active,
-.otc-hero-alt:active {
-  transform: scale(0.98);
+.otc-lane::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ds-scrim-strong);
+  transform: skewX(var(--ds-lean));
+  transition: background var(--ds-dur-fade);
 }
 
-.otc-hero-play:focus-visible,
-.otc-hero-alt:focus-visible {
+.otc-lane.go {
+  flex-grow: 1.35;
+  color: var(--otc-go-ink);
+}
+
+.otc-lane.go::before {
+  background: var(--otc-go);
+}
+
+.otc-lane .t {
+  font-size: clamp(17px, 1.7vw, 24px);
+  font-weight: 800;
+  font-style: italic;
+  font-stretch: 106%;
+  line-height: var(--ds-lh-heading);
+}
+
+.otc-lane .d {
+  font-size: var(--ds-t-control);
+}
+
+.otc-lane:disabled {
+  cursor: not-allowed;
+  color: var(--ds-on-field-dim);
+}
+
+.otc-lane:active:not(:disabled) .t {
+  transform: translateX(2px);
+}
+
+.otc-lane:focus-visible {
   outline-color: var(--ds-on-field);
 }
 
 @media (hover: hover) {
-  .otc-hero-play:hover {
-    background: color-mix(in srgb, var(--ds-fill) 86%, white);
+  .otc-lane:hover:not(:disabled)::before {
+    background: var(--ds-blue-chip);
   }
 
-  .otc-hero-alt:hover {
-    border-color: var(--ds-on-field);
+  .otc-lane.go:hover::before {
+    background: color-mix(in srgb, var(--otc-go) 82%, white);
   }
-}
-
-/* the presenting sponsor, bottom right on the picture */
-.otc-hero .ds-home-presents {
-  position: absolute;
-  right: var(--ds-s-4);
-  bottom: var(--ds-s-4);
-  margin: 0;
-  padding: var(--ds-s-2) var(--ds-s-3);
-  border-radius: var(--ds-round);
-  background: var(--ds-scrim-strong);
-}
-
-.otc-hero .sponsor-pre {
-  color: var(--ds-on-field-dim);
 }
 
 .otc-home-media {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--ds-s-7) 22px 0;
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: var(--ds-s-4);
+  gap: var(--ds-s-6);
 }
 
 .otc-home-media:empty {
@@ -679,83 +711,36 @@
   grid-column: 1 / -1;
 }
 
-.otc-shortcuts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--ds-s-4);
-}
-
-.otc-shortcut {
-  font: inherit;
-  text-align: left;
-  display: flex;
-  align-items: center;
-  gap: var(--ds-s-4);
-  padding: var(--ds-s-4);
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round-md);
-  background: var(--ds-panel);
-  color: var(--ds-ink);
-  box-shadow: var(--ds-lift);
-  cursor: pointer;
-  transition:
-    transform var(--ds-dur-press) var(--ds-ease),
-    border-color var(--ds-dur-fade);
-}
-
-.otc-shortcut > .ds-icon {
-  color: var(--ds-accent);
-}
-
-.otc-shortcut > .ds-icon:last-child {
-  color: var(--ds-mut);
-}
-
-.otc-shortcut:active {
-  transform: scale(0.98);
-}
-
-@media (hover: hover) {
-  .otc-shortcut:hover {
-    border-color: color-mix(in srgb, var(--ds-accent) 45%, var(--ds-line));
-  }
-}
-
-.otc-shortcut-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-s-0);
-}
-
-.otc-shortcut-text .t {
-  font-size: var(--ds-t-lg);
-  font-weight: 700;
-}
-
-.otc-shortcut-text .d {
-  font-size: var(--ds-t-md);
-  color: var(--ds-mut);
-}
-
 .otc-homestats {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--ds-s-6) 22px var(--ds-s-7);
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ds-s-4) var(--ds-s-6);
-  padding: var(--ds-s-4) var(--ds-s-5);
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round-lg);
-  background: var(--ds-panel);
+  align-items: end;
+  gap: var(--ds-s-4) var(--ds-s-7);
 }
 
-/* the numbers sit straight on the strip, not in tiles of their own */
+/* the numbers are the picture here: set in the display style, with no box round them */
 .otc-homestats .ds-stat {
   padding: 0;
   border: 0;
   background: none;
   box-shadow: none;
+}
+
+.otc-homestats .ds-stat .sv {
+  font-size: clamp(36px, 5vw, 60px);
+  font-weight: 900;
+  font-style: italic;
+  font-stretch: var(--ds-stretch-display);
+  line-height: var(--ds-lh-tight);
+}
+
+.otc-homestats .ds-stat .sl {
+  font-size: var(--ds-t-lg);
 }
 
 .otc-homestats-break {
@@ -777,45 +762,226 @@
   color: var(--ds-ink);
 }
 
+/* ---- play (src/ui/ModeSelect.tsx): each mode is a scene from the field ---- */
+.otc-scenes .ds-tiles {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--ds-s-3);
+}
+
+.otc-scenes .ds-tile {
+  grid-column: span 4;
+  isolation: isolate;
+  min-height: 210px;
+  align-items: flex-end;
+  padding: var(--ds-s-5);
+  border-color: transparent;
+  background: var(--ds-stage-bg);
+  color: var(--ds-on-field);
+}
+
+.otc-scenes.solo .ds-tile {
+  grid-column: span 5;
+  min-height: 300px;
+}
+
+.otc-scenes.solo .ds-tile:first-child,
+.otc-scenes.rooms .ds-tile:first-child {
+  grid-column: span 7;
+}
+
+/* the shot, whole: the robot that fires, the arc and the HIVE it goes into */
+.otc-scenes.rooms .ds-tile:nth-child(-n + 2) {
+  min-height: 330px;
+}
+
+.otc-scenes.rooms .ds-tile:first-child .otc-scene-art {
+  object-position: 50% 45%;
+}
+
+.otc-scenes.compete .ds-tile:first-child {
+  grid-column: span 6;
+}
+
+.otc-scenes.compete .ds-tile {
+  grid-column: span 3;
+}
+
+.otc-scenes.compete .ds-tile:not(:first-child) .t {
+  font-size: var(--ds-t-xl);
+}
+
+.otc-scenes.rooms .ds-tile {
+  grid-column: span 5;
+}
+
+.otc-scenes.rooms .ds-tile:nth-child(3) {
+  grid-column: 1 / -1;
+  min-height: 150px;
+}
+
+.otc-scene-art {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* the words' own ground: the picture darkens toward them */
+.otc-scenes .ds-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to top, var(--ds-scrim-strong) 12%, transparent 62%);
+}
+
+.otc-scenes .ds-tile .t {
+  color: inherit;
+  font-size: clamp(20px, 2vw, 28px);
+  font-weight: 900;
+  font-style: italic;
+  font-stretch: 108%;
+  line-height: var(--ds-lh-tight);
+}
+
+.otc-scenes.solo .ds-tile .t {
+  font-size: clamp(26px, 3.4vw, 44px);
+}
+
+.otc-scenes .ds-tile .d {
+  color: var(--ds-on-field-dim);
+}
+
 @media (max-width: 900px) {
+  .otc-field {
+    min-height: calc(100dvh - var(--ds-bar-h) - 60px);
+  }
+
+  /* the whole scene, robot to HIVE, between the title and the lanes: a tall crop would hide the
+     robot behind them */
+  .otc-field-art {
+    inset: auto 0 180px;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    mask-image: linear-gradient(to top, black 70%, transparent);
+  }
+
+  .otc-field-title {
+    font-size: min(11vw, 72px);
+  }
+
+  .otc-lanes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin: 0 var(--ds-s-5) var(--ds-s-5);
+  }
+
+  .otc-lane.go {
+    grid-column: 1 / -1;
+  }
+
+  .otc-lane {
+    min-height: 76px;
+    padding: var(--ds-s-3) var(--ds-s-5);
+  }
+
   .otc-home-media {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 640px) {
-  /* the field on top, the words under it: side by side they would sit on each other */
-  .otc-hero {
-    flex-direction: column;
-    align-items: stretch;
-    min-height: 0;
+  .otc-field-art {
+    inset: 0;
+    height: 100%;
+    aspect-ratio: auto;
+    object-position: 50% 0;
+    mask-image: none;
   }
 
-  .otc-hero-art {
-    position: static;
-    height: 200px;
-    object-position: 85% 50%;
+  .otc-field-copy {
+    gap: var(--ds-s-3);
+    padding: var(--ds-s-5) var(--ds-s-5) 0;
   }
 
-  .otc-hero-copy {
-    padding: var(--ds-s-4) var(--ds-s-5) var(--ds-s-5);
+  .otc-field-season {
+    font-size: var(--ds-t-lg);
   }
 
-  .otc-hero .ds-home-presents {
-    position: static;
-    padding: var(--ds-s-3) var(--ds-s-5) var(--ds-s-4);
-    background: none;
+  /* three across: the names alone, the Jogar page has the details */
+  .otc-lanes {
+    margin: 0 var(--ds-s-4) var(--ds-s-4);
   }
 
-  .otc-shortcuts {
-    gap: var(--ds-s-2);
+  .otc-lane {
+    min-height: 64px;
+    padding: var(--ds-s-2) var(--ds-s-4);
+  }
+
+  .otc-lane .t {
+    font-size: var(--ds-t-control);
+  }
+
+  .otc-lane.go .t {
+    font-size: var(--ds-t-xl);
+  }
+
+  .otc-lane:not(.go) .d {
+    display: none;
+  }
+
+  .otc-scenes .ds-tiles .ds-tile:nth-child(n) {
+    grid-column: 1 / -1;
+    min-height: 150px;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .otc-hero-play:active,
-  .otc-hero-alt:active,
-  .otc-shortcut:active {
-    transform: none;
+/* a short phone: the sentence goes before the robot does, and the field keeps its height */
+@media (max-width: 640px) and (max-height: 720px) {
+  .otc-field {
+    min-height: 620px;
+  }
+
+  .otc-field-season {
+    display: none;
+  }
+}
+
+/* a phone on its side: everything on one short strip */
+@media (max-width: 900px) and (max-height: 500px) {
+  .otc-field {
+    min-height: 300px;
+  }
+
+  .otc-field-art {
+    inset: 0;
+    height: 100%;
+    aspect-ratio: auto;
+    object-position: 62% 60%;
+    mask-image: none;
+  }
+
+  .otc-field-copy {
+    padding-top: var(--ds-s-4);
+  }
+
+  .otc-field-title {
+    font-size: var(--ds-t-h1);
+  }
+
+  .otc-field-season,
+  .otc-field .ds-home-presents,
+  .otc-lane .d {
+    display: none;
+  }
+
+  .otc-lanes {
+    display: flex;
+  }
+
+  .otc-lane {
+    min-height: 56px;
   }
 }

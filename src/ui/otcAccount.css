@@ -7,12 +7,26 @@
   box-sizing: border-box;
   min-height: 100vh;
   min-height: 100dvh;
+  position: relative;
+  isolation: isolate;
   display: grid;
-  place-items: center;
-  padding: var(--ds-s-7) var(--ds-s-4);
-  background: var(--ds-page);
+  align-items: center;
+  justify-items: start;
+  padding: var(--ds-s-7) clamp(16px, 7vw, 120px);
+  background: var(--ds-bg);
   color: var(--ds-ink);
   font-family: var(--ds-font-ui);
+}
+
+/* the field behind the card, the same picture the home page opens on */
+.otc-login-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 40%;
 }
 
 .otc-login-card {
@@ -24,7 +38,8 @@
   padding: var(--ds-s-6) var(--ds-s-5);
   background: var(--ds-panel);
   border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round-lg);
+  border-radius: var(--ds-cut-lg);
+  corner-shape: bevel;
   box-shadow: var(--ds-block);
 }
 
@@ -44,8 +59,10 @@
 
 .otc-login-title {
   margin: 0;
-  font-size: var(--ds-t-h1);
-  font-weight: 800;
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 900;
+  font-style: italic;
+  font-stretch: 108%;
   line-height: var(--ds-lh-heading);
   letter-spacing: var(--ds-track-tight);
 }
@@ -133,8 +150,6 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   background: var(--ds-tile);
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round-lg);
 }
 
 .otc-video-empty {
@@ -172,8 +187,8 @@
   justify-content: center;
   gap: var(--ds-s-3);
   padding: var(--ds-s-5);
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round-lg);
+  border-radius: var(--ds-cut-lg);
+  corner-shape: bevel;
   background: var(--ds-panel);
 }
 .otc-rules > .ds-icon {
@@ -184,4 +199,12 @@
   font-size: var(--ds-t-xl);
   font-weight: 700;
   line-height: var(--ds-lh-heading);
+}
+
+@media (max-width: 900px) {
+  .otc-login {
+    align-items: end;
+    justify-items: center;
+    padding: var(--ds-s-4);
+  }
 }

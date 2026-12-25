@@ -4,19 +4,16 @@ import type { GameId } from '../types';
 import { HOME_TITLE, seasonFor } from '../seasons';
 import { visibleGames } from '../seasonVisibility';
 import { fetchGlobalStats, type GlobalStats } from '../net/api';
-import { railItems } from './NavRail';
-import { Icon } from './Icon';
 import { QueueCounts } from './QueueCounts';
 import { SponsorPresents } from './Sponsor';
 import { HomeRules, HomeVideo } from './HomeVideo';
-import type { ShellNav } from './AppShell';
 import { discordAvatarUrl, discordDisplayName, inDiscordActivity, type DiscordParticipant } from '../net/discordActivity';
-import arte from '../assets/brand/campo-biobuzz.webp';
+import arte from '../assets/brand/arremesso.webp';
+import arteCelular from '../assets/brand/arremesso-celular.webp';
 
 /**
- * The main menu. The four top-level destinations sit CENTERED as chunky keycaps
- * — on every other screen the same four live in the left rail (`NavRail`), and
- * both read from `RAIL_ITEMS` so they can never drift apart.
+ * The first screen: the field edge to edge and the ways into a match across the bottom. The
+ * site's destinations are in the bar (`NavRail`), so nothing here repeats them.
  *
  * It is also the site's landing page — a first-time visitor and a crawler both
  * arrive here with no other context — so the season, the app name, the
@@ -28,7 +25,11 @@ export function HomeMenu({
   settings,
   multiplayer,
   discord,
-  onNav,
+  signedIn,
+  rooms,
+  onSoloMatch,
+  onRanked,
+  onCustomRoom,
   onTournament,
   onGame,
   isAdmin = false,
@@ -40,7 +41,14 @@ export function HomeMenu({
   /** running as a Discord Activity: the shared-lobby join button (top-left) with
    * the activity's current participants (empty until the SDK reports them) */
   discord: { people: DiscordParticipant[]; onJoin: () => void } | null;
-  onNav: (n: ShellNav) => void;
+  /** ranked needs an account; signed out, the button says so instead of failing */
+  signedIn: boolean;
+  /** a custom room can be opened (the cloud server or a LAN one) */
+  rooms: boolean;
+  /** the four ways into a match, straight from the first screen */
+  onSoloMatch: () => void;
+  onRanked: () => void;
+  onCustomRoom: () => void;
   /** OTC: the tournament list */
   onTournament: () => void;
   /** switch the selected game (DECODE / Chain Reaction) */
@@ -101,12 +109,18 @@ export function HomeMenu({
           )}
         </button>
       )}
-      {/* THE HERO: the game itself. The picture is rendered from the simulator's own field model
-          (`scripts/hero-art/`), so it is dark in both themes and everything on it takes the
-          on-field inks. */}
-      <section className="otc-hero" aria-labelledby="otc-hero-title">
-        <img className="otc-hero-art" src={arte} alt="" width={2000} height={800} />
-        <div className="otc-hero-copy">
+      {/* THE FIRST SCREEN IS THE FIELD, edge to edge: one instant of a match the simulator played
+          with its own AI drivers (`scripts/hero-art/`), so the robot, the arc and the tipped HIVE
+          are where the physics put them. Dark in both themes, so it takes the on-field inks. */}
+      <section className="otc-field" aria-labelledby="otc-field-title">
+        <picture>
+          <source media="(max-width: 640px)" srcSet={arteCelular} />
+          <img className="otc-field-art" src={arte} alt="" />
+        </picture>
+        <div className="otc-field-copy">
+          <h1 id="otc-field-title" className="otc-field-title">
+            {HOME_TITLE}
+          </h1>
           {games.length > 1 ? (
             // Toggle buttons, not a tablist: there is no tabpanel, and a tablist owes roving
             // tabindex + arrow keys — half that pattern is worse than none (OptRow's ruling).
@@ -123,27 +137,37 @@ export function HomeMenu({
               ))}
             </div>
           ) : (
-            <p className="otc-hero-season">Temporada {seasonFor(settings.game).name}</p>
+            <p className="otc-field-season">
+              O campo da temporada {seasonFor(settings.game).name}, no navegador. Treine sozinho ou dispute com outras equipes.
+            </p>
           )}
-          <h1 id="otc-hero-title" className="otc-hero-title">
-            {HOME_TITLE}
-          </h1>
-          <div className="otc-hero-acts">
-            <button className="otc-hero-play" onClick={() => onNav('play')}>
-              <Icon name="play" size={22} />
-              Jogar
-              <QueueCounts className="menu" />
-            </button>
-            {multiplayer && (
-              <button className="otc-hero-alt" onClick={onTournament}>
-                Ver torneios
-              </button>
-            )}
-          </div>
+          {/* The APP's presenting sponsor. The SEASON also has its own presenter (RTX presents
+              BIOBUZZ; that is FIRST's, not ours to sell) — this mark is the app's own. */}
+          <SponsorPresents />
         </div>
-        {/* The APP's presenting sponsor. The SEASON also has its own presenter (RTX presents
-            BIOBUZZ; that is FIRST's, not ours to sell) — this mark is the app's own. */}
-        <SponsorPresents />
+        <div className="otc-lanes">
+          <button className="otc-lane go" onClick={onSoloMatch}>
+            <span className="t">Treinar agora</span>
+            <span className="d">Partida completa, só você</span>
+          </button>
+          {!inDiscordActivity() && (
+            <button className="otc-lane" onClick={onRanked} disabled={!multiplayer || !signedIn}>
+              <span className="t">
+                Buscar partida
+                <QueueCounts className="menu" />
+              </span>
+              <span className="d">{signedIn ? 'Ranqueada, 1v1 ou 2v2' : 'Entre na conta para jogar'}</span>
+            </button>
+          )}
+          <button className="otc-lane" onClick={onTournament} disabled={!multiplayer}>
+            <span className="t">Torneio OTC</span>
+            <span className="d">Inscrição, partidas e chaves</span>
+          </button>
+          <button className="otc-lane" onClick={onCustomRoom} disabled={!rooms}>
+            <span className="t">Criar sala</span>
+            <span className="d">Jogue com quem você chamar</span>
+          </button>
+        </div>
       </section>
 
       {/* the video and the rules PDF the admin uploads (Painel de controle › OTC). Both render
@@ -152,22 +176,6 @@ export function HomeMenu({
         <HomeVideo isAdmin={isAdmin} onConsole={onAdminVideo} />
         <HomeRules isAdmin={isAdmin} onConsole={onAdminVideo} />
       </div>
-
-      <nav className="otc-shortcuts" aria-label="Atalhos">
-        {/* the SAME filter the rail uses, so the two can never drift */}
-        {railItems(inDiscordActivity())
-          .filter((it) => it.id !== 'play')
-          .map((it) => (
-            <button key={it.id} className="otc-shortcut" onClick={() => onNav(it.id)}>
-              <Icon name={it.id} size={24} />
-              <span className="otc-shortcut-text">
-                <span className="t">{it.label}</span>
-                <span className="d">{it.hint}</span>
-              </span>
-              <Icon name="arrow" size={18} />
-            </button>
-          ))}
-      </nav>
 
       {stats && (
         <section className="otc-homestats" aria-label="Números da OTC">

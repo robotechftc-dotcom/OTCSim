@@ -2,7 +2,8 @@
 
 **State:** branch `claude/focused-turing-jmrsix`, em cima da `main` (7fdf75fa). Só o SITE muda; sem migração, protocolo ou física. O deploy da VPS roda no merge mesmo assim.
 
-- **O que mudou:** o visual do DSIM saiu. Regras novas em `DESIGN.md`: barra, menu lateral e amigos flutuantes, tela inicial com destaque, Archivo, sombras suaves, `--ds-fill` (botão cheio) separado de `--ds-accent` (texto).
+- **O que mudou:** a ESTRUTURA, não só as cores (regras em `DESIGN.md`). Sem menu lateral: barra no topo, abas embaixo no celular. Início com o campo em tela cheia e quatro entradas diretas para jogar; Jogar em mosaico de cenas; Configurar com o robô fixo à esquerda; amigos em gaveta.
+- **As imagens são partidas reais** jogadas pelos robôs de IA (`scripts/hero-art/README.md`).
 - **Tema escuro é o padrão** para quem abre o site pela primeira vez. Quem já visitou tem a preferência salva e continua como estava. O script do tema em `index.html` mudou, então o hash dele em `vercel.json` também.
 - **Fora de propósito:** desenho do campo, física, abertura em vídeo, `public/og.png` e ícones.
 - **Falha que já existia:** `npm test` acusa `fieldDims.gen.ts` (o sha gravado não bate com `field-measurements.json`). Nenhum dos dois mudou aqui.

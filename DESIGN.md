@@ -50,8 +50,6 @@ colors:
   brand-red: "#be0000"
   brand-blue: "#003296"
   shade: "rgba(16, 28, 64, 0.2)"
-  glow-blue: "rgba(0, 50, 150, 0.1)"
-  glow-red: "rgba(190, 0, 0, 0.05)"
 # [data-theme='dark'] overrides from src/ui/shell.css; only the inverting tokens appear
 colorsDark:
   bg: "#080a12"
@@ -84,8 +82,6 @@ colorsDark:
   brand-red: "#ff2330"
   brand-blue: "#3d74ff"
   shade: "rgba(0, 0, 0, 0.7)"
-  glow-blue: "rgba(0, 62, 190, 0.34)"
-  glow-red: "rgba(190, 0, 0, 0.16)"
 typography:
   ui:
     fontFamily: "Archivo Variable, system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
@@ -123,83 +119,74 @@ components:
 
 # Design System: OTC
 
-Replaces the DSIM system on 2026-12-25 (owner: "desvincular o design da OTC ao design do DSIM"),
-from a game-launcher reference and the Robotech identity. The old look (keycap buttons with a
-hard bottom edge, offset block shadows, Plus Jakarta + Space Grotesk, a full-width top bar and a
-centred home menu) is what NOT to go back to.
+Second pass of 2026-12-25. The first one changed DSIM's colours and kept its bones (a rail of
+destinations at the left, a column of identical rounded cards), and the owner said it still looked
+like DSIM. So the rule now is about STRUCTURE: if a screen is a list of cards beside a rail, it is
+wrong, whatever its colours. Sources: the owner's game-launcher reference, the Robotech identity,
+and the `frontend-design` skill (github.com/anthropics/skills).
 
-## Overview
+## The idea: you are at the field
 
-**The launcher around the match.** A near-black page lit by two soft brand lights, blue on the
-right and red at the bottom left; the app bar, the navigation and the friends list are floating
-rounded panels over it; the home page opens on the game itself. The brand says calm: one blue for
-action, red only in the mark and for the red alliance, yellow only for the pollen in the picture.
+The pictures are the product. Every scene on the site is one instant of a real match, played by the
+simulator's own AI drivers and drawn with the game's own 3D models (`scripts/hero-art/`). Nothing in
+them is posed: a robot is firing, the POLLEN are on the arc the physics gave them, and the HIVE is
+tipped because it is. **Never ship a scene that could not happen in a match**, and never show the
+team's own robot.
 
-- **Dark is the default** for a new visitor (`src/theme.ts`, mirrored inline in `index.html`).
-  Light and "follow the system" stay as choices in Configurar.
-- **The slanted bars** (`BrandBars`, `src/ui/Icon.tsx`), red then blue, are the house motif:
-  beside the OTC wordmark, and one of them alone marks the current item in the rail. Nowhere else.
-- **The word ROBOTECH** is always set in its own lettering (`--ds-font-robotech`).
-- **The hero picture** is a render of the simulator's own field model, made by
-  `scripts/hero-art/`. Never put a robot of the team's in it.
+- **Home** (`.otc-field`): the field edge to edge, the name at poster size on the dark side of the
+  picture, and the ways into a match as four LANES across the bottom. One press starts a match.
+- **Jogar** (`.otc-scenes`): a mosaic of unequal scenes, one per mode.
+- **Configurar**: the garage. The robot stands large on the left and stays while the build scrolls.
+- **Other pages** (`.otc-band`): a scene behind the title that dies into the ground. Dark theme only.
+- **Login**: the home picture with the card on its dark side.
 
-## Colors
+## Navigation
 
-- **Fill and accent are two tokens.** `--ds-fill` is a solid button, a segmented pick, a slider;
-  `--ds-accent` is links, icons, focus rings and selected edges. On dark the accent is a pale blue
-  tuned as text, and a button painted in it looks washed out.
-- **Alliance red/blue** (`red-chip`, `blue-chip`) are fixed fills that mean the alliance. As text,
-  use `red-ink`/`blue-ink`.
-- Gold = supporter, podium metals = placed, award violet = earned, cyan = staff, green = ok.
+One bar across the top: wordmark, four destinations in wide italic, friends, account. The current one
+sits on a solid leaning slab. Up to 900px the destinations become a tab bar at the bottom of the
+window, icon over label. Friends is a drawer over the page's right edge; it closes on Escape or a
+press outside and never opens by itself. A page's own sections (Configurar) are leaning tabs under
+its title.
 
-**The Three-Zone Rule.** Every colour token is *inverting* (reads against a themed surface),
-*fixed-ink* (a filled chip whose hue must mean the same in both themes) or *canvas-only*
-(`on-field*`, `stage-bg`, `scrim*`: the field and the hero picture are dark in both themes).
-**The Fill-Is-Not-Text Rule.** A colour that works as a fill and one that works as text are two
-tokens (`ok`/`ok-ink`, `fill`/`accent`).
+## Shape
 
-## Typography
+- **The cut.** Panels, buttons and scenes lose two opposite corners (`--ds-cut-*`), like the HIVE's
+  cells. `corner-shape: bevel` makes them straight; browsers without it round the same two corners.
+  One list at the end of `shell.css` applies it.
+- **The lean.** Anything slanted leans `--ds-lean` (-12deg): lanes, nav slab, section tabs. The
+  wordmark's bars keep the identity's own -24deg.
+- Panels have a fill and no outline. No glows, no gradients except the scrim under a scene's title.
 
-One family, **Archivo**, variable in weight and width. Page titles (`.ds-h1`, `.ds-title h1`) and
-the wordmark are the display style: 900, italic, 112% wide, uppercase. Everything else is upright
-and in sentence case, panel titles and field labels included; the uppercase mono label is gone.
-Archivo's digits all have one width, so numbers line up without a second face (`--ds-font-mono`
-still names their role). Sizes and weights: `docs/ui-standard.md` section 3.
+## Colour
 
-## Depth and shape
+Near-black ground (`bg`), one solid blue for action and selection (`fill`), pale blue for text links
+and focus (`accent`). **Yellow appears once**: the lane that starts a match on the home page
+(`--otc-go`), the POLLEN's colour. Red is the mark and the red alliance. Dark is the default theme;
+light and "follow the system" stay in Configurar.
 
-- Three soft shadows, always offset, never a halo: `--ds-lift` (buttons and small cards),
-  `--ds-block-sm` (popovers, hover), `--ds-block` (panels, bar, rail). On dark the 1px `line`
-  does most of the work.
-- Inputs are recessed (`--ds-inset`).
-- Radii 8 / 12 / 14 / 20. Panels, bar, rail and hero take 20; controls 12; small ones 8. Full
-  pills are for chips and badges.
-- **Press by transform only.** `.ds-btn` and its family tint on hover and shrink 2% on press; cards
-  also rise 2px on hover. Nothing reflows (`npm run shiftaudit`).
+**The Three-Zone Rule.** Every token is *inverting* (reads against a themed surface), *fixed-ink* (a
+filled chip whose hue means the same in both themes) or *canvas-only* (`on-field*`, `stage-bg`,
+`scrim*`: the field and every scene are dark in both themes).
+**The Fill-Is-Not-Text Rule.** A fill and a text colour are two tokens (`ok`/`ok-ink`,
+`fill`/`accent`).
 
-## Layout
+## Type
 
-- `--ds-gutter` is the space round the floating chrome, and `--ds-under-bar` is where the rail, the
-  friends panel and Configurar's pinned robot card stick.
-- Up to 900px the rail is a row under the bar; up to 640px it is icons over labels, like a tab bar.
-- **Home** (`HomeMenu.tsx`, `.otc-home*` in `otc.css`): hero, then the video beside the rules
-  download, then shortcuts, then the site's numbers. The media row collapses when both are empty.
-- The footer carries the credit "Baseado no DSIM, de Dohun Kim" on every shell page. The licence
-  requires it: do not remove it.
+Archivo only, variable in weight and width. Titles are 900, italic, 112% wide, uppercase, up to 64px;
+the home title goes to 112px. Mode and lane names are the same voice in sentence case. Labels, body
+and numbers are upright. The word ROBOTECH uses its own lettering (`--ds-font-robotech`).
 
-## Selected states
+## Depth and motion
 
-Written down above `.ds-rail-btn.on` in `shell.css`: latched nav is a soft fill (plus the slanted
-bar in the rail), an option card adds an accent edge, segmented is the solid fill, a tab is accent
-ink with an underline. `.ds-tile.primary` means recommended, not selected.
+`--ds-lift`, `--ds-block-sm`, `--ds-block`: soft, offset, never a halo. Hover tints; press shrinks
+2%; nothing reflows (`npm run shiftaudit`).
 
 ## HUD
 
-Semi-opaque `hud` cards edged with `hud-line`, never `line`. Red | timer | blue pinned to the
-bottom. No popup toasts over the live field. A ghosted touch control fades its fill, ring and
-glyph, never its label.
+Semi-opaque `hud` cards edged with `hud-line`. Red | timer | blue pinned to the bottom. No popup
+toasts over the live field. A ghosted touch control fades its fill, ring and glyph, never its label.
 
-## Before finishing
+## Always
 
-`npm run contrast`, `npm run uiaudit`, `npm run build`, and `npm run shiftaudit` after touching any
-hover or press state.
+The footer's "Baseado no DSIM, de Dohun Kim" is a licence requirement. Before finishing: `npm run
+contrast`, `npm run uiaudit`, `npm run build`, and `npm run shiftaudit` after any hover or press change.

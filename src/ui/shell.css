@@ -1,8 +1,8 @@
 /* =====================================================================
    OTC — the shell design system (see DESIGN.md at the repo root)
-   Robotech's identity on a game launcher: near-black surfaces lit by a
-   blue and a red glow, floating rounded panels, one solid blue for action,
-   Archivo set wide and italic for titles. Screens use the `ds-` classes.
+   Robotech's identity on a game: the field itself runs edge to edge behind
+   the page, two opposite corners are cut off every solid, every slanted edge
+   leans the same way, Archivo is set wide and italic. Screens use the `ds-` classes.
 
    The FIELD CANVAS stays dark (src/render/ is untouched). The HUD floats
    CARDS over it, and those cards DO follow the theme — see `--ds-hud*` below.
@@ -95,10 +95,11 @@
   --ds-t-xl: 20px;
   --ds-t-2xl: 28px;
   --ds-t-h2: clamp(19px, 2.4vw, 24px);
-  --ds-t-h1: clamp(26px, 4vw, 38px);
+  --ds-t-h1: clamp(34px, 5.4vw, 64px);
   /* LINE HEIGHT — tight for single-line UI, heading for wrapped display type, prose for
      paragraphs, long for legal/Markdown reading at a 68ch measure. */
   --ds-lh-tight: 1;
+  --ds-lh-poster: 0.86; /* the home title only: three stacked words at poster size */
   --ds-lh-heading: 1.2;
   --ds-lh-prose: 1.45;
   --ds-lh-long: 1.65;
@@ -111,15 +112,20 @@
   --ds-round-md: 14px;
   --ds-round-lg: 20px;
   --ds-round-full: 9999px;
+  /* THE CUT. Panels, buttons and scenes take two opposite corners off, the way the HIVE's cells
+     and the slanted bars are cut. `corner-shape: bevel` (one list, end of this file) makes them
+     straight; a browser without it draws the same two corners rounded. */
+  --ds-cut-lg: 0 24px 0 24px;
+  --ds-cut: 0 12px 0 12px;
+  --ds-cut-sm: 0 8px 0 8px;
+  /* every slanted edge in the interface leans the same way */
+  --ds-lean: -12deg;
 
   /* ---- elevation: one soft shadow under a surface, always offset, never a halo ---- */
   --ds-shade: rgba(16, 28, 64, 0.2);
   --ds-block: 0 16px 32px -20px var(--ds-shade);
   --ds-block-sm: 0 6px 16px -10px var(--ds-shade);
   --ds-lift: 0 1px 2px var(--ds-shade);
-  /* the page's two brand lights: blue from the top right, red from the bottom left */
-  --ds-glow-blue: rgba(0, 50, 150, 0.1);
-  --ds-glow-red: rgba(190, 0, 0, 0.05);
 
   /* ---- motion: ONE press speed, ONE fade speed, ONE curve (design review 21-09/16) ----
      press = a cap's transform + edge; fade = a fill or edge tint. Colour-only states (rail,
@@ -330,8 +336,6 @@
   --ds-line: #283043;
   --ds-line-soft: #1b2131;
   --ds-shade: rgba(0, 0, 0, 0.7);
-  --ds-glow-blue: rgba(0, 62, 190, 0.34);
-  --ds-glow-red: rgba(190, 0, 0, 0.16);
   /* Interactive borders. The plan proposed #6b7680 (3.29 vs --ds-bg), but an input's
      border is measured against the CARD BEHIND IT, not the floor — and #6b7680 is only
      2.96 on --ds-panel, failing 1.4.11 by 0.04. Light mode tunes to panel too (3.06). */
@@ -388,17 +392,12 @@
 /* Recessed-input inner shadow. Light mode's 7%-black is the historical value; dark
    needs far more to carve a well into an already-dark tile. */
 :root {
-  /* THE FLOATING CHROME. The app bar is a panel `--ds-gutter` in from the window; the rail, the
-     friends panel and `.ds-hero` all pin at `--ds-under-bar`. A CONTRACT, not a measurement. */
+  /* THE CHROME. One bar across the top holds the wordmark, the four destinations and the account;
+     what pins under it (the robot stage, the friends drawer) uses `--ds-under-bar`. */
   --ds-gutter: 16px;
   --ds-bar-h: 64px;
-  --ds-under-bar: calc(var(--ds-bar-h) + 2 * var(--ds-gutter));
+  --ds-under-bar: calc(var(--ds-bar-h) + var(--ds-gutter));
   --ds-inset: rgba(25, 28, 27, 0.07);
-  /* the page ground, shared by the shell, the consoles and the login wall. On the scroll
-     container itself, so the lights stay put while the page moves. */
-  --ds-page:
-    radial-gradient(28% 60% at 100% 46%, var(--ds-glow-blue), transparent 70%),
-    radial-gradient(50% 60% at 0% 100%, var(--ds-glow-red), transparent 70%), var(--ds-bg);
 }
 
 /* ---- app surface + top bar ------------------------------------------- */
@@ -418,22 +417,11 @@
      the bar/rail/footer visibly stop short of. On macOS's overlay scrollbars this
      reserves nothing, so nothing changes there either way.) */
   overflow-y: scroll;
-  background: var(--ds-page);
+  background: var(--ds-bg);
   color: var(--ds-ink);
   font-family: var(--ds-font-ui);
   display: flex;
   flex-direction: column;
-}
-/* the strip above the pinned bar: without it, scrolled content shows between the bar and the
-   top of the window */
-.ds-app::before {
-  content: '';
-  position: sticky;
-  top: 0;
-  z-index: 9;
-  flex: none;
-  height: var(--ds-gutter);
-  background: var(--ds-bg);
 }
 .ds-app *,
 .ds-app *::before,
@@ -448,43 +436,27 @@
    then grew to 63, dragging the whole page down with it. */
 .ds-bar {
   display: flex;
-  align-items: center;
-  gap: 20px;
+  align-items: stretch;
+  gap: var(--ds-s-6);
   flex: none;
-  margin: 0 var(--ds-gutter);
-  padding: 0 var(--ds-s-5);
-  min-height: var(--ds-bar-h);
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round-lg);
-  background: var(--ds-bar);
-  box-shadow: var(--ds-block);
+  padding: 0 var(--ds-s-6);
+  height: var(--ds-bar-h);
+  background: var(--ds-bg);
   position: sticky;
-  top: var(--ds-gutter);
+  top: 0;
   z-index: 10;
-}
-/* the loaded SEASON beside the app mark — muted, so DSIM stays the brand and the season reads
-   as its state. The separator is its own span so the name alone is what a reader hears.
-   PLAIN TEXT, and styled as such (design review 22-07): at 700 with tracking, beside the brand
-   where a context switcher conventionally sits, it read as a control that did nothing. Body
-   weight, no tracking — a caption, not a button. */
-.ds-bar-season {
-  padding-left: 20px;
-  border-left: 1px solid var(--ds-line);
-  font-size: var(--ds-t-md);
-  font-weight: 500;
-  color: var(--ds-mut);
-  white-space: nowrap;
 }
 .ds-mark {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: none;
   padding: 0;
   font-family: var(--ds-font-ui);
   font-weight: 900;
   font-style: italic;
   font-stretch: var(--ds-stretch-display);
-  font-size: 22px;
+  font-size: var(--ds-t-2xl);
   line-height: var(--ds-lh-tight);
   background: none;
   border: 0;
@@ -536,7 +508,7 @@
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--ds-s-4);
 }
 
 /* region picker in the top bar: the Select plus its on-demand Ping button read as
@@ -721,83 +693,71 @@
 .ds-main {
   flex: 1;
   width: 100%;
-  max-width: 1080px;
+  max-width: 1180px;
   margin: 0 auto;
-  /* the top edge lines up with the rail beside it */
-  padding: var(--ds-gutter) 22px 48px;
+  position: relative; /* over the scene behind the title (`.otc-band`) */
+  padding: 44px 22px 72px;
   min-width: 0; /* let long tables shrink instead of stretching the flex row */
 }
 
-/* ---- rail layout ------------------------------------------------------
-   `.ds-app` is the ONLY scroll container (html/body/#root are overflow:hidden
-   for the full-screen game canvas), so the rail is a flex SIBLING of the content
-   column, never `position: fixed` — a fixed rail would scroll independently and
-   fight `.ds-app`. It sticks below the top bar instead. */
-/* FULL-BLEED: no max-width here, so the rail sits flush against the viewport's
-   left edge. `.ds-main` keeps its own max-width + auto margins, so the content
-   stays centered in whatever space the rail leaves. */
+/* ---- the page and its navigation ----------------------------------------
+   `.ds-app` is the ONLY scroll container (html/body/#root are overflow:hidden for the full-screen
+   game canvas). It fills the window, so a `position: fixed` child (the phone's tab bar, the
+   friends drawer) sits still against it. */
 .ds-body {
   flex: 1;
-  /* the floating panels' gutter; the content keeps its own page padding */
-  padding: 0 var(--ds-gutter);
-  display: flex;
-  align-items: stretch;
   width: 100%;
 }
 .ds-rail {
-  flex: none;
-  width: 216px;
-  /* a floating panel as tall as the window under the bar, pinned there while the page moves */
-  align-self: flex-start;
-  position: sticky;
-  top: var(--ds-under-bar);
-  min-height: calc(100dvh - var(--ds-under-bar) - var(--ds-gutter));
-  margin: var(--ds-gutter) 0;
-  padding: var(--ds-s-4) var(--ds-s-3);
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round-lg);
-  background: var(--ds-bar);
-  box-shadow: var(--ds-block);
   display: flex;
-  flex-direction: column;
-  gap: var(--ds-s-4);
 }
 .ds-rail-items {
   display: flex;
-  flex-direction: column;
-  gap: var(--ds-s-1);
+  align-items: stretch;
 }
 .ds-rail-btn {
   position: relative;
+  isolation: isolate;
   font: inherit;
-  text-align: left;
   display: flex;
   align-items: center;
-  gap: var(--ds-s-3);
-  min-height: 48px;
-  padding: var(--ds-s-2) var(--ds-s-4);
-  border-radius: var(--ds-round);
-  border: 1px solid transparent;
+  gap: var(--ds-s-2);
+  padding: 0 var(--ds-s-5);
+  border: 0;
   background: none;
-  color: var(--ds-ink-dim);
+  color: var(--ds-mut);
   cursor: pointer;
-  transition: background var(--ds-dur-fade), border-color var(--ds-dur-fade);
 }
 .ds-rail-btn .rl {
-  font-size: var(--ds-t-lg);
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 800;
+  font-style: italic;
+  font-stretch: 106%;
 }
 .ds-icon {
   flex: none;
 }
+/* the words lead on a wide screen; the icons belong to the phone's tab bar */
+.ds-rail-btn > .ds-icon,
+.ds-rail-btn.home {
+  display: none;
+}
+/* the slab behind the label, leaning like the wordmark's bars */
+.ds-rail-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0 var(--ds-s-1);
+  z-index: -1;
+  transform: skewX(var(--ds-lean));
+  transition: background var(--ds-dur-fade);
+}
 .ds-rail-btn:hover {
   color: var(--ds-ink);
-  background: var(--ds-panel);
 }
 /* SELECTED, the whole vocabulary (one place, so a new control picks from it instead of
    inventing a sixth):
-   - LATCHED NAV — "you are here": soft fill, flat. `.ds-rail-btn.on` adds the slanted bar,
-     `.ds-subnav-btn.on` is the fill alone, so the page's own rail leads.
+   - LATCHED NAV — "you are here": the leaning slab. Solid `--ds-fill` in the top navigation,
+     a panel-coloured one for a page's own sections (`.ds-subnav-btn.on`).
    - OPTION CARD — a pick in a grid of cards (`.ds-opt.on`, OptRow): the same soft fill +
      edge.
    - SEGMENTED — one of N inline (`.ds-seg.on`, which the export menu and the start-position
@@ -810,23 +770,10 @@
    "Recommended" (`.ds-tile.primary`) is NOT a selection and so takes none of these: an
    accent edge and kicker on the ordinary tile fill. */
 .ds-rail-btn.on {
-  background: var(--ds-accent-soft);
-  color: var(--ds-accent-soft-ink);
+  color: var(--ds-accent-ink);
 }
-/* the slanted bar: one of the wordmark's two, marking where you are */
 .ds-rail-btn.on::before {
-  content: '';
-  position: absolute;
-  left: var(--ds-s-1);
-  top: 50%;
-  width: 3px;
-  height: 20px;
-  border-radius: var(--ds-s-0);
-  background: var(--ds-accent);
-  transform: translateY(-50%) skewX(-12deg);
-}
-.ds-subnav-btn.on .sh {
-  color: var(--ds-accent-soft-mut);
+  background: var(--ds-fill);
 }
 
 /* ---- friends panel ----------------------------------------------------
@@ -836,46 +783,41 @@
    Every hover/active state below moves via colour, background, or transform
    only; nothing gains a border or margin on hover, so `npm run shiftaudit`
    can't trip on these. */
+/* a DRAWER off the bar's Amigos button: it covers the page's right edge instead of taking a
+   column from it, and it scrolls on its own */
 .ds-friends {
-  flex: none;
-  width: 268px;
-  margin: var(--ds-gutter) 0;
-  padding: var(--ds-s-4);
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round-lg);
-  background: var(--ds-bar);
+  position: fixed;
+  top: var(--ds-bar-h);
+  right: 0;
+  bottom: 0;
+  z-index: 12;
+  width: min(320px, 100%);
+  padding: var(--ds-s-5);
+  background: var(--ds-panel);
+  border-left: 1px solid var(--ds-line);
   box-shadow: var(--ds-block);
   display: flex;
   flex-direction: column;
   gap: var(--ds-s-4);
-  min-width: 0;
-  /* ITS OWN SCROLL, bounded by the window under the bar: a long friends list neither scrolls
-     the whole page nor runs off the bottom of it. The rail opposite has the same box. */
-  align-self: flex-start;
-  position: sticky;
-  top: var(--ds-under-bar);
-  min-height: calc(100dvh - var(--ds-under-bar) - var(--ds-gutter));
-  max-height: calc(100dvh - var(--ds-under-bar) - var(--ds-gutter));
   overflow-y: auto;
-  /* do not hand the scroll back to the page when this list hits its end */
   overscroll-behavior: contain;
 }
-/* COLLAPSED IS A CARD, NOT A COLUMN STUB: the content is one button, so the panel shrinks to it.
-   The surface stays `--ds-bar`: `.fr-toggle` hovers TO `--ds-panel`, and a panel-coloured card
-   would swallow its only hover state. */
+/* collapsed it is just that button, in the bar's row */
 .ds-friends.collapsed {
-  width: 72px;
-  min-height: 0;
-  padding: var(--ds-s-2);
-  align-items: center;
+  position: static;
+  width: auto;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
 }
 
 /* Full-screen room flows bypass `.ds-app`, so their own two-column shell gives
    the same friends panel a stable viewport and leaves the console as the room
    UI's independent scroller. */
 .ds-room-layout {
-  /* the row owns the page ground, so its lights are not cut at the console's edge */
-  background: var(--ds-page);
+  position: relative;
   display: flex;
   width: 100%;
   height: 100vh;
@@ -888,45 +830,44 @@
   min-width: 0;
   min-height: 0;
 }
+/* a room has no bar, so the button floats in the corner and the drawer runs the full height */
 .ds-room-layout > .ds-friends {
-  top: var(--ds-gutter);
-  margin-right: var(--ds-gutter);
-  max-height: calc(100dvh - 2 * var(--ds-gutter));
-  min-height: 0;
+  top: 0;
+}
+.ds-room-layout > .ds-friends.collapsed {
+  position: absolute;
+  top: var(--ds-s-4);
+  right: var(--ds-s-4);
+  bottom: auto;
 }
 /* the whole collapsed rail IS the button — glyph over label, so the hit area is the
    width of the strip rather than a 38px square adrift in it */
 .fr-toggle {
   font: inherit;
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: var(--ds-s-1);
-  width: 100%;
-  padding: var(--ds-s-2) 0;
-  border-radius: var(--ds-round);
-  border: 1px solid transparent;
+  min-height: 40px;
+  padding: 0 var(--ds-s-2);
+  border: 0;
   background: none;
   color: var(--ds-ink-dim);
   cursor: pointer;
-  transition: background var(--ds-dur-fade), color var(--ds-dur-fade);
 }
 /* the badge anchors to the GLYPH, not to the taller button */
 .fr-toggle-icon {
   position: relative;
   display: grid;
   place-items: center;
-  width: 38px;
+  width: 32px;
   height: 24px;
 }
 .fr-toggle-label {
-  font-size: var(--ds-t-xs);
-  font-weight: 700;
-  line-height: var(--ds-lh-tight);
+  font-size: var(--ds-t-control);
+  font-weight: 600;
 }
 .fr-toggle:hover {
   color: var(--ds-ink);
-  background: var(--ds-panel);
 }
 /* the collapsed rail's only signal that a request is waiting — without it an
    incoming request is invisible until someone happens to expand the panel. The dot
@@ -1358,50 +1299,46 @@
 }
 /* ---- section sub-nav (Configure) + tab strip (Records) ---------------- */
 .ds-subnav-layout {
-  display: grid;
-  grid-template-columns: 190px 1fr;
-  gap: 22px;
-  align-items: start;
-  margin-top: 20px;
+  margin-top: var(--ds-s-4);
 }
 .ds-subnav {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  position: sticky;
-  top: calc(var(--ds-under-bar) + var(--ds-s-3));
+  flex-wrap: wrap;
+  gap: var(--ds-s-1);
+  margin-bottom: var(--ds-s-5);
 }
 .ds-subnav-btn {
-  font: inherit;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 8px 12px;
-  border-radius: var(--ds-round);
-  border: 1px solid transparent;
-  background: none;
+  position: relative;
+  isolation: isolate;
+  padding: var(--ds-s-3) var(--ds-s-5);
   color: var(--ds-ink-dim);
   text-decoration: none; /* an <a> since 04-16 (a real route); it must not read as body link */
   cursor: pointer;
-  transition: background var(--ds-dur-fade), border-color var(--ds-dur-fade);
+}
+.ds-subnav-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0 var(--ds-s-1);
+  z-index: -1;
+  background: var(--ds-tile);
+  transform: skewX(var(--ds-lean));
+}
+.ds-subnav-btn.on::before {
+  background: var(--ds-accent-soft);
+  box-shadow: inset 0 -3px 0 var(--ds-accent);
 }
 .ds-subnav-btn .sl {
-  font-size: var(--ds-t-control);
+  font-size: var(--ds-t-lg);
   font-weight: 700;
 }
 .ds-subnav-btn .sh {
-  font-size: var(--ds-t-xs);
-  color: var(--ds-mut);
+  display: none; /* across the top the label is enough */
 }
 .ds-subnav-btn:hover {
-  background: var(--ds-panel);
-  border-color: var(--ds-line);
   color: var(--ds-ink);
 }
 .ds-subnav-btn.on {
-  background: var(--ds-accent-soft);
-  color: var(--ds-accent-soft-ink);
+  color: var(--ds-ink);
 }
 /* Owns the vertical rhythm for whatever section is routed into it. A section may render
    SEVERAL top-level cards (Audio = Audio + Visual), and cards carry a hard 4px offset
@@ -1464,14 +1401,14 @@
 }
 /* ---- footer ---------------------------------------------------------- */
 .ds-foot {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--ds-s-4);
   flex-wrap: wrap;
-  margin: 0 var(--ds-gutter);
-  padding: var(--ds-s-4) var(--ds-s-2) var(--ds-s-5);
-  border-top: 1px solid var(--ds-line);
+  padding: var(--ds-s-5) var(--ds-s-6);
+  background: var(--ds-bar);
   font-size: var(--ds-t-md);
   color: var(--ds-mut);
 }
@@ -1714,7 +1651,7 @@ button.ds-key:where(:not(:disabled)):active,
   font-weight: 900;
   font-style: italic;
   font-stretch: var(--ds-stretch-display);
-  line-height: var(--ds-lh-heading);
+  line-height: var(--ds-lh-tight);
   text-transform: uppercase;
   letter-spacing: var(--ds-track-tight);
   margin: 0 0 8px;
@@ -1908,8 +1845,8 @@ button.ds-key:where(:not(:disabled)):active,
    The rest of the old <details>/<summary> collapse rules went with the panel. */
 /* ---- panels + tables ------------------------------------------------- */
 .ds-panel {
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round-lg);
+  border: 1px solid transparent;
+  border-radius: var(--ds-cut-lg);
   background: var(--ds-panel);
   overflow: hidden;
   box-shadow: var(--ds-block);
@@ -4120,7 +4057,7 @@ tr.lb-detail td {
   /* same reason as `.ds-app`: its centered `.ds-console-in` must not slide when a
      lobby/queue screen grows past the viewport */
   overflow-y: scroll;
-  background: var(--ds-page);
+  background: var(--ds-bg);
   color: var(--ds-ink);
   font-family: var(--ds-font-ui);
 }
@@ -4228,7 +4165,7 @@ tr.lb-detail td {
   min-height: 1lh;
 }
 .ds-title h1 {
-  font-size: var(--ds-t-h1);
+  font-size: clamp(26px, 3.4vw, 40px);
   font-weight: 900;
   font-style: italic;
   font-stretch: var(--ds-stretch-display);
@@ -5580,216 +5517,131 @@ button.bb-cell:where(:not(:disabled)):active {
   color: var(--ds-mut);
 }
 
-/* PINNED, but only with height to spare. Under 860px tall the card simply scrolls away: at about
-   178px it would be a quarter of a 720px viewport, which is affordable to LOOK at and not to give
-   up permanently. 860 keeps it near a fifth.
-   1100px wide is where the Configure page has both nav columns and the card has 535px, which the
-   container rules above still fit on one row.
-
-   FLUSH UNDER THE BAR, unlike `.ds-subnav`'s 84px. The sub-nav is a list of transparent
-   buttons, so the 21px of page showing above it is page; an opaque card pinned there instead
-   leaves a 21px window with the panel behind it scrolling through, which reads as a bug. */
-@media (min-width: 1100px) and (min-height: 860px) {
-  .ds-hero {
+/* THE GARAGE. From 1100px the robot stands on its own stage at the left, large, with its numbers
+   under it, and stays there while the build runs down the right. Below that it is the card on top. */
+@media (min-width: 1100px) {
+  .ds-robot {
+    display: grid;
+    grid-template-columns: 400px minmax(0, 1fr);
+    align-items: start;
+  }
+  .ds-robot > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .ds-robot > .ds-hero {
+    grid-column: 1;
+    grid-row: 1 / span 40;
     position: sticky;
     top: var(--ds-under-bar);
-    /* over the panels it covers, under the app bar (10) */
-    z-index: 5;
+    padding: var(--ds-s-5);
   }
-  /* covers the gap between the bar and the pinned card, where the page would show through */
-  .ds-hero::before {
-    content: '';
-    position: absolute;
-    inset: calc(-1 * var(--ds-gutter) - 1px) -1px 100%;
-    background: var(--ds-bg);
+  .ds-robot .ds-hero-in {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'view' 'info' 'stats';
+    gap: var(--ds-s-5);
   }
-}
-/* ---- narrow viewports -------------------------------------------------
-   The rail and the Configure sub-nav are vertical columns beside the content;
-   below ~900px there isn't room, so both become horizontal strips above it.
-   `.ds-app` stays the only vertical scroll container throughout.
-
-   ONE NAV ROW, NOT TWO. `.ds-body` WRAPS here: the rail and the collapsed friends
-   chip share the first line and the content takes a full line of its own. Stacked,
-   they were two strips (rail ~72px with its scrollbar, friends ~52px for one chip)
-   and the first control of a page sat at ~355px on a 375px phone (design review
-   18-04).
-
-   NOT A SCROLLER. Both strips WRAP rather than scroll, for the reason `.ds-segs.even`
-   gives: a strip that hides some of its items hides how many there are. At 375px the
-   scrolling rail cut "Profile" off and the sub-nav cut "Audio and…" mid-word, with
-   nothing but a scrollbar to say there was more (01-07, 04-05). */
-@media (max-width: 900px) {
-  :root {
-    --ds-gutter: 12px;
+  .ds-robot .ds-hero-view {
+    height: min(320px, 40dvh);
   }
-  .ds-body {
-    flex-wrap: wrap;
-    align-items: stretch;
-  }
-  .ds-rail {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 0;
-    width: auto;
-    align-self: auto;
-    position: static;
-    margin: var(--ds-s-3) 0 0;
-    padding: var(--ds-s-2);
-  }
-  .ds-rail-items {
-    flex-direction: row;
-  }
-  .ds-rail-btn {
-    flex: 1 1 auto;
-    justify-content: center;
-    padding: var(--ds-s-2) var(--ds-s-3);
-  }
-  /* the row is too short for the slanted bar; the fill says it */
-  .ds-rail-btn.on::before,
-  .ds-subnav-btn .sh {
-    display: none;
-  }
-  /* Order the friends panel directly after the rail: collapsed it is a square at the right end
-     of the rail's row, expanded it is a full-width panel above the content. */
-  .ds-body > .ds-rail {
-    order: 1;
-  }
-  .ds-friends {
-    order: 2;
+  .ds-robot .ds-hero-view svg,
+  .ds-robot .ds-hero-view canvas {
+    max-height: min(300px, 38dvh);
     width: 100%;
-    align-self: auto;
-    margin: var(--ds-s-3) 0 0;
-    /* UNDO the desktop pin: above the content, a pinned panel is just a second header. */
-    position: static;
-    min-height: 0;
-    max-height: none;
-    overflow-y: visible;
+    height: 100%;
   }
-  .ds-friends.collapsed {
-    width: auto;
-    align-self: stretch;
-    justify-content: center;
-    margin-left: var(--ds-s-2);
+  .ds-robot .bb-prev-host {
+    height: min(310px, 38dvh);
   }
-  .ds-friends.collapsed .fr-toggle {
-    width: auto;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--ds-s-2);
-    padding: var(--ds-s-1) var(--ds-s-3);
-    /* a thumb target, not just a label: this is the only way back into friends on a phone */
-    min-height: 36px;
+  .ds-robot .ds-hero-name {
+    font-size: var(--ds-t-2xl);
   }
-  .ds-friends.collapsed .fr-toggle-icon {
-    width: 20px;
-    height: 20px;
+  .ds-robot .ds-hero-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--ds-s-4);
   }
-
-  /* A room has its own scrolling console rather than `.ds-app` beneath this
-     panel. The panel goes BELOW that console on narrow screens — a room screen has
-     no app bar, so its `← Back` is the way out and has to be the first control on
-     it, not the second under an unrelated social strip (design review 02-10) — and
-     its expanded list is capped, so a long friends list cannot squeeze the room
-     itself away. */
-  .ds-room-layout {
-    flex-direction: column;
-  }
-  .ds-room-layout > .ds-console {
-    order: 1;
-    flex: 1 1 0;
-  }
-  .ds-room-layout > .ds-friends {
-    order: 2;
-    flex: none;
-    max-height: min(42dvh, 360px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    margin: 0 var(--ds-gutter) var(--ds-gutter);
-  }
-  /* the content is a line of its own under the nav row (see the note on this block) */
-  .ds-body > .ds-main {
-    order: 3;
-    flex-basis: 100%;
-    padding-top: var(--ds-s-4);
-  }
-
-  .ds-subnav-layout {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .ds-subnav {
-    position: static;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .ds-subnav-btn {
-    flex: none;
+  .ds-robot .ds-hero-stats dd {
+    font-size: var(--ds-t-xl);
   }
 }
-
-@media (max-width: 640px) {
-  /* HOME IS THE MARK. The bar's OTC mark already routes home (`AppShell`), so the rail's
-     own Home item is the one to give up for the other four to fit ONE row at 375px. */
-  .ds-rail-btn.home {
-    display: none;
-  }
-  .ds-rail {
-    padding: var(--ds-s-1);
-  }
-  /* ICON OVER LABEL, equal widths: the tab bar a phone player already knows */
-  .ds-rail-btn {
-    flex: 1 1 0;
-    min-width: 0;
-    flex-direction: column;
-    gap: var(--ds-s-1);
-    padding: var(--ds-s-2) var(--ds-s-1);
-  }
-  .ds-rail-btn .rl {
-    font-size: var(--ds-t-xs);
-  }
+/* ---- narrow viewports: the destinations move to a TAB BAR at the bottom of the window, icon over
+   label, where a thumb is. The top bar keeps the wordmark, friends and the account. ---- */
+@media (max-width: 900px) {
   .ds-bar {
     padding: 0 var(--ds-s-4);
     gap: var(--ds-s-3);
   }
-  .ds-bar-season {
-    padding-left: var(--ds-s-3);
+  .ds-rail {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 11;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--ds-bar);
+    border-top: 1px solid var(--ds-line);
+  }
+  .ds-rail-items {
+    flex: 1;
+    height: 60px;
+  }
+  .ds-rail-btn,
+  .ds-rail-btn.home {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--ds-s-1);
+    padding: 0;
+  }
+  .ds-rail-btn > .ds-icon {
+    display: block;
+  }
+  .ds-rail-btn .rl {
+    font-size: var(--ds-t-xs);
+    font-style: normal;
+    font-weight: 700;
+    font-stretch: 100%;
   }
   .ds-presence-sub {
     display: none;
   }
-  .ds-main {
-    padding-inline: 0;
+  /* the page's end clears the tab bar */
+  .ds-foot {
+    padding-bottom: calc(60px + var(--ds-s-5) + env(safe-area-inset-bottom));
   }
-  /* the Configure sub-nav as a GRID, the `.ds-segs.even` shape: its six sections wrapped as a
-     ragged 4 + 2 (or 3 + 2 + 1), and a grid reads as a deliberate 3 + 3 */
+  .ds-main {
+    padding: var(--ds-s-5) var(--ds-s-4) var(--ds-s-6);
+  }
+  .ds-friends {
+    bottom: calc(60px + env(safe-area-inset-bottom));
+  }
+
+  /* a room screen has no tab bar */
+  .ds-room-layout > .ds-friends {
+    bottom: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  /* the Configure sections as a GRID: six wrapped as a ragged 4 + 2 read as an accident */
   .ds-subnav {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
   }
   .ds-subnav-btn {
-    align-items: center;
-    justify-content: center;
+    padding: var(--ds-s-3) var(--ds-s-2);
     text-align: center;
   }
-  /* the collapsed friends chip at the end of the rail's row goes ICON-ONLY: its label is
-     visually hidden (the `.ds-sr` technique), not removed, so it stays the button's name.
-     `.ds-body >` only: in a room it is a strip of its own under the console, with room to
-     say what it is. */
-  .ds-body > .ds-friends.collapsed .fr-toggle-label {
+  /* the friends button goes icon-only; its label is hidden the `.ds-sr` way, so it keeps its name */
+  .ds-bar .fr-toggle-label {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-  .ds-body > .ds-friends.collapsed {
-    padding: var(--ds-s-1);
-  }
-  .ds-body > .ds-friends.collapsed .fr-toggle {
-    padding: var(--ds-s-1) var(--ds-s-2);
   }
   /* THREE ROWS, BY GROUP: the brand, the product links, then Privacy · Data · Terms.
      Left to wrap on its own, the link row broke wherever the width ran out, so a legal
@@ -6698,15 +6550,15 @@ a.ds-cta {
    exactly this for its own sub-label), so use those rather than inventing a colour.
    The label/number distinction is carried by WEIGHT on these surfaces, since a
    second tinted ink would be another pair to keep above AA for no real gain. */
-.otc-hero-play .ds-qcount,
-.otc-hero-play .ds-qcount b {
-  color: var(--ds-accent-ink);
+.otc-lane .ds-qcount,
+.otc-lane .ds-qcount b {
+  color: var(--ds-on-field);
 }
 .ds-rail-btn.on .ds-qcount {
-  color: var(--ds-accent-soft-mut);
+  color: var(--ds-accent-ink);
 }
 .ds-rail-btn.on .ds-qcount b {
-  color: var(--ds-accent-soft-ink);
+  color: var(--ds-accent-ink);
 }
 .ds-qcount-sep {
   opacity: 0.55;
@@ -7421,11 +7273,11 @@ a.ds-cta {
    `.game-root.view-3d …`) the in-game chip's plate is dark in BOTH themes, so the
    light-theme rule above put the dark cut on a dark chip beside light "PRESENTED BY"
    text. Display only, like the swap itself: the reserved box never changes. */
-.otc-hero .sponsor-logo-swap .on-light,
+.otc-field .sponsor-logo-swap .on-light,
 .game-root.view-3d [data-hud-band] .sponsor-logo-swap .on-light {
   display: none;
 }
-.otc-hero .sponsor-logo-swap .on-dark,
+.otc-field .sponsor-logo-swap .on-dark,
 .game-root.view-3d [data-hud-band] .sponsor-logo-swap .on-dark {
   display: block;
 }
@@ -9319,4 +9171,48 @@ input.admin-months {
   background: var(--ds-tile);
   border: 1px solid var(--ds-line);
   border-radius: var(--ds-round-md);
+}
+
+/* ---- HOME: the bar and the page around `.otc-field` (otc.css) ---- */
+/* edge to edge: the picture starts under the bar and the page has no column of its own */
+.ds-app.home .ds-main {
+  max-width: none;
+  padding: 0;
+}
+
+.ds-app.home .ds-bar {
+  --ds-ink: var(--ds-on-field);
+  --ds-ink-dim: var(--ds-on-field);
+  --ds-mut: var(--ds-on-field-dim);
+  --otc-bar: #080a12;
+  --ds-brand-red: #ff2330;
+  --ds-brand-blue: #3d74ff;
+  --ds-fill: #2b62ee;
+  background: var(--otc-bar);
+  color: var(--ds-on-field);
+}
+
+/* ---- THE CUT, one list (see --ds-cut) ---- */
+.ds-btn,
+.ds-cta,
+.ds-back,
+.ds-opt,
+button.bb-cell,
+.ds-lobby-row,
+.ds-dl-opt {
+  border-radius: var(--ds-cut);
+  corner-shape: bevel;
+}
+.ds-btn.small,
+.ds-seg {
+  border-radius: var(--ds-cut-sm);
+  corner-shape: bevel;
+}
+.ds-panel,
+.ds-hero,
+.ds-modal,
+.ds-tile,
+.ds-tut-offer {
+  border-radius: var(--ds-cut-lg);
+  corner-shape: bevel;
 }

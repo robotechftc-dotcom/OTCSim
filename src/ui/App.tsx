@@ -2191,6 +2191,7 @@ export function App() {
       <QueueBar onOpen={openParkedQueue} />
       <AppShell
         active={navFor(screen)}
+        screen={screen}
         onNav={goNav}
         right={right}
         showAdmin={isAdmin}
@@ -2248,8 +2249,17 @@ export function App() {
           settings={settings}
           multiplayer={multiplayer}
           discord={inActivity ? { people: discordPeople, onJoin: joinDiscordLobby } : null}
-          onNav={goNav}
-          onTournament={() => navigate('torneio')}
+          signedIn={signedIn}
+          rooms={roomServerConfigured()}
+          onSoloMatch={() =>
+            guardStart(() => {
+              update({ ...settings, mode: 'match' });
+              navigate('game');
+            })
+          }
+          onRanked={() => guardStart(() => navigate('matchmaking'))}
+          onCustomRoom={() => guardStart(() => navigate('lobby'))}
+          onTournament={() => navigate('torneio', { sub: null })}
           isAdmin={isAdmin}
           onAdminVideo={() => {
             navigate('admin');

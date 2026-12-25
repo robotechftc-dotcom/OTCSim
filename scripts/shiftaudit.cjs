@@ -64,7 +64,7 @@ const PAGES = process.env.DSIM_PAGES
 // PAGE selectors — the controls that differ from route to route.
 const SELECTORS = [
   '.ds-btn', '.ds-cta', '.ds-tile', '.ds-opt', '.ds-opt-add', '.ds-opt-del',
-  '.ds-key', '.ds-seg', '.ds-tab', '.otc-shortcut',
+  '.ds-key', '.ds-seg', '.ds-tab', '.otc-lane',
   '.ds-subnav-btn', '.ds-chip', '.ds-select', '.ds-input', 'input[type=range]',
 ];
 // SHELL chrome — the rail, wordmark and footer are the SAME markup on all ten routes, so

@@ -1,3 +1,14 @@
+# HANDOFF — 2026-12-25 (lag no online: snapshots de volta a 30 Hz)
+
+**State:** branch `claude/fervent-hawking-949b7w`, em cima da `main` (45d246d7). A correção é do SERVIDOR: só vale depois do deploy. Sem migração, sem mudança de protocolo.
+
+- **Causa:** o commit `95bb4c4b` (21/12) passou os snapshots de 30 para 60 Hz. O cliente salva o motor 3D a cada 2 ticks, então a maior parte dos replays ficou sem estado salvo, e eles quase dobraram. O peso caiu na CPU do jogador, não no servidor.
+- **30 Hz não limita o FPS:** o cliente prevê a 60 Hz e desenha na taxa da tela.
+- **Travas:** teste "snapshot rate:" (sala e cliente no mesmo número) e a medição `scripts/zz-net-rate.ts`.
+- **Falta:** confirmar jogando no site depois do deploy. Não foi medido no navegador nem na VPS.
+
+---
+
 # HANDOFF — 2026-12-24 (amigos na memória do servidor)
 
 **State:** branch `banco/amigos-na-memoria`, em cima da `main` (a6dea4c3). Só SERVIDOR, sem migração.

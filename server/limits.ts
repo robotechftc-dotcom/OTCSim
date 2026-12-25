@@ -290,7 +290,8 @@ export const wireTag = (x: unknown, max: number): string | undefined =>
 /**
  * MEASURED, not derived (docs/capacity.md, "60 Hz snapshots"): `npm run costprobe` on 2026-12-22,
  * the BIOBUZZ 3D 2v2 room, which is the dearest room a tournament runs. The socket figure is an
- * ESTIMATE: 0.3% of a core per client was measured at 30 Hz, and 60 Hz sends twice the frames.
+ * ESTIMATE made for 60 Hz snapshots. The rooms are back at 30 Hz (2026-12-25), where 0.3% of a core
+ * per client was measured, so both figures are on the safe side.
  */
 const SIM_CORES_PER_ROOM = 0.11;
 const SOCKET_CORES_PER_CLIENT = 0.006;

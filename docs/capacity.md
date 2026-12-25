@@ -31,6 +31,9 @@ and its `MAX_ROOMS` has to rise with it.
 
 ## 60 Hz SNAPSHOTS, ONE VPS, 1,000 PEOPLE (2026-12-22)
 
+**The rooms went back to 30 Hz on 2026-12-25** (`docs/area/netcode.md`), so the wire and socket
+figures in this section are about twice what a room costs now.
+
 `SNAPSHOT_INTERVAL` went from 2 to 1 on 2026-12-21, so every figure below this section that depends
 on frames sent (egress, socket thread) was taken at HALF today's rate. Re-measured with
 `npm run costprobe` on the Windows dev box; the VPS's cores, RAM and link are not documented anywhere,

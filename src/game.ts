@@ -3192,7 +3192,8 @@ export class GameController {
   /**
    * FULL (world tier): save the engine on the ticks the room sends snapshots for, so reconciling
    * onto one is a rollback rather than moving each body back (`saveEngineState`, which has the
-   * measurement). The room snapshots every other tick; the parity is read off the last snapshot.
+   * measurement). The room snapshots every other tick (`SNAPSHOT_INTERVAL`, server/room.ts: the two
+   * must change together, smoke "snapshot rate:"); the parity is read off the last snapshot.
    */
   private saveForRollback(): void {
     if ((this.world.tick - this.lastServerTick) % 2 !== 0) return;

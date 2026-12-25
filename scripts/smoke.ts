@@ -15708,6 +15708,29 @@ function pinScene(
       /this\.lastRafAt = performance\.now\(\);\s*try \{\s*this\.netTick\(true\);/.test(game));
 }
 
+// ---- the room's snapshot rate and the client's rollback saves are ONE number ---------------------
+// The client saves its engine every other tick (`saveForRollback`), so a room that snapshots every
+// tick lands ~70% of its replays on a tick with no save and doubles how many it runs. That shipped
+// on 2026-12-21 ("everything online is very laggy"): measured by `scripts/zz-net-rate.ts`.
+{
+  const ticks: number[] = [];
+  const c: Client = {
+    id: 'rate-1',
+    send: (m) => { if (m.t === 'snapshot') ticks.push(m.serverTick); },
+    player: { clientId: 'rate-1', name: 'rate', teamName: 'T', teamNumber: 1, alliance: 'blue', startIndex: 0, ready: true, spec: { ...DEFAULT_SPEC }, assists: { ...DEFAULT_ASSISTS } },
+    connected: true,
+    disconnectAt: 0,
+  };
+  const room = new Room('smoke-rate', () => {}, { kind: 'record', record: 'solo' });
+  room.add(c);
+  room.onMessage('rate-1', { t: 'start' });
+  room.advanceForTest(60);
+  const every = Number(/this\.world\.tick - this\.lastServerTick\) % (\d+) !== 0\) return;/.exec(readFileSync('src/game.ts', 'utf8'))?.[1]);
+  const gaps = ticks.slice(1).map((t, i) => t - ticks[i]);
+  check('snapshot rate: the room snapshots on exactly the ticks the client saves its engine for (saveForRollback)',
+    every > 1 && gaps.length > 20 && gaps.every((g) => g === every), `client saves every ${every}, room gaps ${[...new Set(gaps)].join('/')} over ${gaps.length}`);
+}
+
 // ---- WIRE CLOCKS: a snapshot's rounded clocks come back exactly (src/net/wireClocks.ts) ---------
 // The server rounds every non-integer to 3 decimals and the prediction compares clocks tick by
 // tick, so a client stepping on from rounded ones fired shots a tick off the room's and re-cued

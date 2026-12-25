@@ -15,14 +15,17 @@ The old P2P lockstep/mesh/TURN/Supabase-lobby is DELETED. Full roadmap: `docs/ne
 
 - **`server/`** (Node + `ws`, run via `tsx`) imports the SHARED sim (no fork) and runs a
   fixed-`SIM_DT` authoritative loop per room: ingest each client's latest `RobotCommand` by
-  robot id, `step(world, SIM_DT, inputs)`, broadcast a **delta snapshot every tick (60 Hz,
-  `SNAPSHOT_INTERVAL` = 1)**. `server/room.ts` = lobby + match + host lifecycle + deterministic drop.
-  ⚠️ `SNAPSHOT_INTERVAL` was 2 (30 Hz) before 2026-12-21: it was dropped from 60 Hz after
-  profiling (the lag was NETWORK, not CPU; halving snapshot bandwidth + `setNoDelay(true)` to
-  kill Nagle was the fix). The owner asked for the 30 fps cap to be removed on 2026-12-21, which
-  doubles snapshot egress and changes the 60 Hz lag picture — re-measure snapshot gap and
-  `npm run costprobe` before judging it. `SNAP_HISTORY_FRAMES` is 256 to cover the same
-  `ACK_STALE_TICKS` (240) window at 60 Hz.
+  robot id, `step(world, SIM_DT, inputs)`, broadcast a **delta snapshot every 2 ticks
+  (30 Hz, `SNAPSHOT_INTERVAL`)**. `server/room.ts` = lobby + match + host lifecycle + deterministic
+  drop. `setNoDelay(true)` kills Nagle.
+  ⚠️ **30 Hz IS NOT A FRAME RATE CAP, AND 60 HZ SNAPSHOTS MADE ONLINE LAG** (2026-12-21 to
+  2026-12-25; owner: "everything online is very laggy"). The client predicts at 60 Hz and draws at
+  the display's rate whatever the room sends; a snapshot only CHECKS the prediction. The FULL client
+  saves its engine every other tick (`saveForRollback`), so at 60 Hz ~70-80% of its replays had no
+  save for their tick (captures shown and then undone: 1-21 per run against 0-1) and it ran
+  25-32 replays a second instead of 14-15: 7-47% more CPU, on the player's machine. The server was
+  fine at either rate (5 BIOBUZZ 2v2 rooms on 2 cores: loop p99 ~4 ms). Measured by
+  `scripts/zz-net-rate.ts`; smoke "snapshot rate:" holds the room and the client to one number.
 - ⚠️ **ROOMS CAN RUN ON WORKER THREADS (`SIM_WORKERS`, 2026-09-27).** One Node process is one JS
   thread, so every room on a machine used to share one core. `server/roomHost.ts` (socket
   thread), `server/roomWorker.ts` (a worker) and `server/roomThreads.ts` (the messages between

@@ -15725,7 +15725,7 @@ function pinScene(
   const room = new Room('smoke-rate', () => {}, { kind: 'record', record: 'solo' });
   room.add(c);
   room.onMessage('rate-1', { t: 'start' });
-  room.advanceForTest(60);
+  room.advanceForTest(150);
   const gaps = ticks.slice(1).map((t, i) => t - ticks[i]);
   check('snapshot rate: the room snapshots on exactly the ticks a small-room client saves its engine for (rollbackPace)',
     gaps.length > 20 && gaps.every((g) => g === ROLLBACK_EVERY) && ticks.every((t) => savesTick(t, 1) && savesTick(t, 2)),

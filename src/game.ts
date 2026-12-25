@@ -54,6 +54,7 @@ import { localizeCommand } from './net/protocol';
 import { LeadController } from './net/leadControl';
 import { FramePacer, interpPose, lerpNum, shouldInterpolate, INTERP_SNAP_IN } from './framePacing';
 import { REMOTE_SMOOTH_HALFLIFE, blendPose, followDrawn, nearDrawWeight, type Pose } from './net/contactDraw';
+import { rollbackEvery, savesTick, waitsForSave } from './net/rollbackPace';
 import { FULL_RESYNC_EVERY, cmdsAgree, digestsAgree, worldDigest, type WorldDigest } from './net/worldDigest';
 import { clamp } from './math';
 import type { RecordRankInfo } from './net/protocol';
@@ -2180,15 +2181,18 @@ export class GameController {
     const snap = s.takeSnapshot();
     if (snap) {
       this.bufferSnapshot(snap); // capture authoritative poses BEFORE reconcile mutates them
-      this.prevRemoteCmds = this.remoteCmds;
-      this.remoteCmds = snap.cmds; // hold each robot's command to predict it forward
       // the LEAD, read against this snapshot BEFORE the reconcile moves the clock. A spectator
       // sends nothing, so it has no lead to keep.
       if (!this.spectator) {
         const clock = this.usesPredictor() ? this.predictTick : this.world.tick;
         this.lead.sample(clock, snap.serverTick, snap.ackInputTick, performance.now());
       }
-      this.reconcile(snap);
+      if (this.skipsCheck(snap)) this.collectNetEvents(false, snap.world.events);
+      else {
+        this.prevRemoteCmds = this.remoteCmds;
+        this.remoteCmds = snap.cmds; // hold each robot's command to predict it forward
+        this.reconcile(snap);
+      }
     }
 
     // THE ROOM IS HOLDING THE MATCH AT TICK 0 while a seat loads. Predicting now would run the
@@ -2711,12 +2715,12 @@ export class GameController {
     const t0 = performance.now();
     for (let i = 0; i < WORLD_PROBE_TICKS; i++) this.mod.step(w, C.SIM_DT, cmds);
     const perTick = (performance.now() - t0) / WORLD_PROBE_TICKS;
-    // a reconcile also restores one save and saves every other tick it replays (`saveForRollback`)
+    // a reconcile also restores one save and saves some of the ticks it replays (`saveForRollback`)
     const s0 = performance.now();
     physics3dImpl().saveEngineState(w, w.tick);
     const save = performance.now() - s0;
     const span = Math.max(WORLD_PROBE_MIN_WINDOW, (this.lead.target ?? 0) + 2);
-    return perTick * span + save * (span / 2 + 1);
+    return perTick * span + save * (span / rollbackEvery(w.robots.length) + 1);
   }
 
   private disposeProbeWorld(): void {
@@ -3190,14 +3194,25 @@ export class GameController {
   }
 
   /**
-   * FULL (world tier): save the engine on the ticks the room sends snapshots for, so reconciling
+   * FULL (world tier): save the engine on the ticks a snapshot will be checked on, so reconciling
    * onto one is a rollback rather than moving each body back (`saveEngineState`, which has the
-   * measurement). The room snapshots every other tick (`SNAPSHOT_INTERVAL`, server/room.ts: the two
-   * must change together, smoke "snapshot rate:"); the parity is read off the last snapshot.
+   * measurement). How often is `src/net/rollbackPace.ts`, tied to the room's `SNAPSHOT_INTERVAL`
+   * (server/room.ts) by smoke "snapshot rate:".
    */
   private saveForRollback(): void {
-    if ((this.world.tick - this.lastServerTick) % 2 !== 0) return;
+    if (!savesTick(this.world.tick, this.world.robots.length)) return;
     physics3dImpl().saveEngineState(this.world, this.lastServerTick + 1);
+  }
+
+  /**
+   * FULL (world tier), MATCH RUNNING: is this a snapshot the client keeps no save for, with a
+   * better one coming (`waitsForSave`)? Never outside a running phase, where the room may be about
+   * to stop sending: the last snapshot of a match must always be adopted.
+   */
+  private skipsCheck(snap: Snapshot): boolean {
+    if (!this.worldPredicted() || !this.gotSnapshot || snap.world.match.phase !== this.world.match.phase) return false;
+    if (!robotsEnabled(snap.world)) return false;
+    return waitsForSave(snap.serverTick, this.lastServerTick, snap.world.robots.length);
   }
 
   /** does this snapshot say exactly what the prediction already said for its tick? */

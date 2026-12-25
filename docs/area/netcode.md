@@ -202,6 +202,19 @@ The old P2P lockstep/mesh/TURN/Supabase-lobby is DELETED. Full roadmap: `docs/ne
   step first (a settled throwaway copy, warm runs, against `PREDICT_WORLD_BUDGET_MS`), then
   Balanced; the slip rule steps Full → Balanced → Light, one level at a time, and never back up.
   Measured on one match and seed: Light ~2 ms of CPU per second of play, Balanced ~40, Full ~80.
+- ⚠️ **WITH MORE THAN TWO ROBOTS, FULL CHECKS EVERY SECOND SNAPSHOT** (`src/net/rollbackPace.ts`,
+  2026-12-25; owner: can the 2v2 need less computing?). In a 2v2 about half the snapshots force a
+  replay, nearly always because another driver moved a stick, and every tick that may be checked
+  costs an engine save (~1 ms). So the client saves and reconciles on multiples of 4 ticks there, and
+  `skipsCheck` leaves the snapshot between to the interpolation buffer, the lead controller and the
+  event log. It does NOT take that snapshot's commands: the next check has to compare against the
+  ones the prediction ran on. Nothing is skipped when drivers are disabled or the phase differs (the
+  last snapshot of a match must be adopted), nor past `ROLLBACK_MAX_WAIT`. `restoreSaved` also keeps
+  the fixed-collider list (`FIT_STATICS`) across a rollback instead of rebuilding it each time.
+  Measured, four seeds (`scripts/zz-net-rate.ts 20 <seed> short`): 24-32% less CPU at lead 4, 15-31%
+  at lead 8; other robots p95 0.2-0.4 in further from the room. In Chromium, 2v2 with three bots, 2D
+  view, four matches each: 43-48 fps and 454-498 ms of sim per second before, 57-59 and 288-328
+  after. One replay still costs what it did, so a slow machine can still drop the frame it lands on.
 - ⚠️ **AUTO PREDICTION JUDGES WARM RUNS, AND DEFAULTS TO FULL** (`maybeProbeAuto`, 2026-09-27; owner:
   "even with great machines, prediction seems to default to light"). Its one probe used to be
   the COLD first run of the Full predictor — 35–37 ms on a fast desktop whose warm runs cost 4–7

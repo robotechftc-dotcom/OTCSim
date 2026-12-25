@@ -64,7 +64,7 @@ const PAGES = process.env.DSIM_PAGES
 // PAGE selectors — the controls that differ from route to route.
 const SELECTORS = [
   '.ds-btn', '.ds-cta', '.ds-tile', '.ds-opt', '.ds-opt-add', '.ds-opt-del',
-  '.ds-key', '.ds-seg', '.ds-tab', '.ds-menu-btn',
+  '.ds-key', '.ds-seg', '.ds-tab', '.otc-shortcut',
   '.ds-subnav-btn', '.ds-chip', '.ds-select', '.ds-input', 'input[type=range]',
 ];
 // SHELL chrome — the rail, wordmark and footer are the SAME markup on all ten routes, so
@@ -74,7 +74,7 @@ const CHROME = ['.ds-rail-btn', '.ds-mark', '.ds-foot-link'];
 const TOGGLE_CLASSES = [
   ['.ds-seg', 'on'], ['.ds-tab', 'on'], ['.ds-opt', 'on'], ['.ds-rail-btn', 'on'],
   ['.ds-subnav-btn', 'on'], ['.ds-key', 'on'], ['.ds-key', 'selected'],
-  ['.ds-tile', 'primary'], ['.ds-btn', 'primary'], ['.ds-menu-btn', 'primary'],
+  ['.ds-tile', 'primary'], ['.ds-btn', 'primary'],
   // the two held states the keycap/card block added: a key waiting for input, a button mid-request
   ['.ds-opt', 'capturing'], ['.ds-btn', 'busy'],
 ];
@@ -265,7 +265,7 @@ app.whenReady().then(async () => {
 
     // ---- in-game HUD: the one surface not reachable by URL ----
     // Post-Phase-5 the console screens are plain <button>s, so match on TEXT rather than
-    // the old `.ds-menu-btn` / `.ds-tile` classes, and click one per eval (React batches).
+    // the old menu / `.ds-tile` classes, and click one per eval (React batches).
     await win.loadURL(BASE + '/');
     await sleep(1500);
     const clickText = async (txt) => js(`(() => {

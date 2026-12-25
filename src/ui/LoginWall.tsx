@@ -3,6 +3,7 @@ import { authClient, authEnabled } from '../lib/authClient';
 import { gameServerConfigured, lanServerUrl } from '../net/env';
 import { inDiscordActivity } from '../net/discordActivity';
 import { APP_NAME } from '../seasons';
+import { BrandBars } from './Icon';
 import { AuthPanel } from './AuthPanel';
 
 /**
@@ -47,6 +48,7 @@ export function LoginWall({ checking, onPrivacy, onTerms }: { checking: boolean;
     <main className="otc-login" aria-labelledby="otc-login-title">
       <div className="otc-login-card">
         <div className="otc-login-brand">
+          <BrandBars />
           <span className="otc-login-word">{APP_NAME}</span>
         </div>
         <h1 id="otc-login-title" className="otc-login-title">

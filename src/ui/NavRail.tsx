@@ -1,15 +1,17 @@
 import { inDiscordActivity } from '../net/discordActivity';
 import type { ShellNav } from './AppShell';
+import { Icon } from './Icon';
 import { QueueCounts } from './QueueCounts';
 
 /** the four top-level destinations, in the order they appear on the home menu.
  *
- * A hint NAMES WHAT IS BEHIND THE LABEL; it never restates it. "Play → Pick a
- * game mode" said nothing the word Play did not. It renders twice: under the home
- * keycap (`.mh`) and under the rail label (`.rh`, hidden once the rail turns
- * horizontal). The rail's hints were cut on 2026-09-22 and restored on 2026-09-23
- * (owner). */
-export const RAIL_ITEMS: ReadonlyArray<{ id: ShellNav; label: string; hint: string }> = [
+ * A hint NAMES WHAT IS BEHIND THE LABEL; it never restates it. Only the home page's
+ * shortcut cards print it: in the rail an icon does that job (OTC redesign, 2026-12-25). */
+export const RAIL_ITEMS: ReadonlyArray<{
+  id: Exclude<ShellNav, 'home' | 'admin'>;
+  label: string;
+  hint: string;
+}> = [
   { id: 'play', label: 'Jogar', hint: 'Treinar e competir' },
   { id: 'configure', label: 'Configurar', hint: 'Robô e partida' },
   { id: 'records', label: 'Recordes', hint: 'Ranking e carreira' },
@@ -39,8 +41,8 @@ export function railItems(inActivity: boolean): typeof RAIL_ITEMS {
 }
 
 /**
- * Persistent left navigation for every screen EXCEPT home (where the same
- * destinations sit centered as the main menu). Renders as a flex sibling of the
+ * Persistent left navigation, home included: a floating panel of icon + label rows,
+ * the current one carrying a slanted bar. Renders as a flex sibling of the
  * content column INSIDE `.ds-app` — never `position: fixed`, because `.ds-app`
  * is the app's only scroll container (`html, body, #root` are `overflow:hidden`
  * for the full-screen game canvas) and a fixed rail would fight it.
@@ -57,11 +59,13 @@ export function NavRail({
   return (
     <nav className="ds-rail" aria-label="Principal">
       <div className="ds-rail-items">
-        {/* a PEER item, not a breadcrumb: the arrow-glyph "← Home" at 13px sat above 15px
-            items like a second component (design review 01-22) */}
-        <button className="ds-rail-btn home" onClick={() => onNav('home')}>
+        <button
+          className={`ds-rail-btn home${active === 'home' ? ' on' : ''}`}
+          aria-current={active === 'home' ? 'page' : undefined}
+          onClick={() => onNav('home')}
+        >
+          <Icon name="home" />
           <span className="rl">Início</span>
-          <span className="rh">Menu principal</span>
         </button>
         {railItems(inDiscordActivity()).map((it) => (
           <button
@@ -70,11 +74,11 @@ export function NavRail({
             aria-current={active === it.id ? 'page' : undefined}
             onClick={() => onNav(it.id)}
           >
+            <Icon name={it.id} />
             <span className="rl">
               {it.label}
               {it.id === 'play' && <QueueCounts className="rail" />}
             </span>
-            <span className="rh">{it.hint}</span>
           </button>
         ))}
         {showAdmin && (
@@ -83,8 +87,8 @@ export function NavRail({
             aria-current={active === 'admin' ? 'page' : undefined}
             onClick={() => onNav('admin')}
           >
+            <Icon name="admin" />
             <span className="rl">Admin</span>
-            <span className="rh">Controle do servidor</span>
           </button>
         )}
       </div>

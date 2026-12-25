@@ -2194,7 +2194,6 @@ export function App() {
         onNav={goNav}
         right={right}
         showAdmin={isAdmin}
-        showRail={screen !== 'home'}
         onContributors={() => navigate('contributors')}
         onChangelog={() => navigate('changelogs')}
         onPrivacy={() => navigate('privacy')}
@@ -2250,6 +2249,7 @@ export function App() {
           multiplayer={multiplayer}
           discord={inActivity ? { people: discordPeople, onJoin: joinDiscordLobby } : null}
           onNav={goNav}
+          onTournament={() => navigate('torneio')}
           isAdmin={isAdmin}
           onAdminVideo={() => {
             navigate('admin');

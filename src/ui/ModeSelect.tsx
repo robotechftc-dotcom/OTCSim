@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { APP_NAME } from '../seasons';
+import { Icon } from './Icon';
 import { QueueCounts } from './QueueCounts';
 import { useLanEnabled } from './useLanEnabled';
 import { discordInstanceId, inDiscordActivity, roomCodeForInstance } from '../net/discordActivity';
@@ -178,12 +179,14 @@ export function ModeSelect({
             onClick={picker ? () => setTreinoOpen((o) => !o) : onSoloMatch}
             aria-expanded={picker ? treinoOpen : undefined}
           >
+            <Icon name="target" size={24} />
             <span>
               <span className="t">Treino</span>
             </span>
           </button>
 
           <button className="ds-tile" onClick={onFreeDrive}>
+            <Icon name="wheel" size={24} />
             <span>
               <span className="t">Pilotagem livre</span>
             </span>
@@ -206,6 +209,7 @@ export function ModeSelect({
         <p className="ds-tileset-label">Competir · on-line</p>
         <div className="ds-tiles">
           <button className="ds-tile" onClick={onRanked} disabled={!multiplayer || !signedIn}>
+            <Icon name="versus" size={24} />
             <span>
               <span className="t">
                 Buscar partida
@@ -229,12 +233,14 @@ export function ModeSelect({
           </button>
 
           <button className="ds-tile" onClick={onRecordRun} disabled={!multiplayer}>
+            <Icon name="timer" size={24} />
             <span>
               <span className="t">Corrida de recorde solo</span>
             </span>
           </button>
 
           <button className="ds-tile" onClick={onDuoRecord} disabled={!multiplayer}>
+            <Icon name="duo" size={24} />
             <span>
               <span className="t">Corrida de recorde em dupla</span>
             </span>
@@ -249,17 +255,20 @@ export function ModeSelect({
         <div className="ds-tiles">
           {onTournament && (
             <button className="ds-tile primary" onClick={onTournament} disabled={!multiplayer}>
+              <Icon name="tournament" size={24} />
               <span>
                 <span className="t">Torneio OTC</span>
               </span>
             </button>
           )}
           <button className="ds-tile" onClick={onCustomRoom} disabled={!rooms}>
+            <Icon name="room" size={24} />
             <span>
               <span className="t">Sala personalizada</span>
             </span>
           </button>
           <button className="ds-tile" onClick={onWatch} disabled={!multiplayer}>
+            <Icon name="watch" size={24} />
             <span>
               <span className="t">Assistir ao vivo</span>
               {/* ⚠️ THE LIST BEHIND THIS TILE CAN NEVER HOLD THIS ACTIVITY'S OWN MATCH.
@@ -305,6 +314,7 @@ export function ModeSelect({
           <p className="ds-tileset-label">LAN · mesma rede</p>
           <div className="ds-tiles">
             <button className="ds-tile" onClick={onLan}>
+              <Icon name="lan" size={24} />
               <span>
                 <span className="t">Jogar em LAN</span>
                 <span className="d">Crie ou entre numa sala com computadores da mesma rede. Não conta para o ranking.</span>

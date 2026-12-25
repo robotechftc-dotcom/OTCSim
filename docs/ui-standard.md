@@ -71,10 +71,9 @@ uses most and drops the near-duplicates around it.
   8` when it separates things inside one component, `10 → 12` when it separates components.
 - **The one sanctioned exception: the chrome's 14/18/22 layout rhythm** (owner ruling on the
   2026-09-22 design review, G1). It is the page gutters and the gaps between layout blocks,
-  and only these: `.ds-bar` (`14px 22px`), `.ds-main` (`28px 22px 48px`), `.ds-rail`
-  (`24px 14px 40px`), `.ds-foot` (`16px 22px`), `.ds-subnav-layout` and `.ds-console-in`
+  and only these: `.ds-main` (22px a side), `.ds-subnav-layout` and `.ds-console-in`
   (gap 22), `.ds-fields` (gap 18), `.ds-tiles`/`.ds-tile` (gap 14, `16px 18px`),
-  `.ds-menu-btn` (`16px 18px`) and `.overlay-panel` (gap 14). It is kept because it is the
+  and `.overlay-panel` (gap 14). It is kept because it is the
   most visible spacing in the app and it is consistent. Inside a component, the grid binds.
   A new layout shell may join the list only by being added to it here.
 - **Padding is symmetric or it is on the grid.** `13px 15px` and `9px 11px` are banned. A
@@ -160,12 +159,9 @@ variant.
 **Page** — `ds-eyebrow` → `ds-h1` → optional `ds-sub` → panels, `--ds-s-5` between panels.
 
 **Panel** — `.ds-panel` > `.ds-panel-h` (title + optional action) > body at `--ds-s-4`.
-The title is a **short noun phrase**, no trailing period, no full sentences. `.ds-panel-title`
-RENDERS in ALL-CAPS mono (`text-transform: uppercase`, `--ds-mut`, 0.12em tracking), and that
-is a sanctioned exception to sentence case (G3), the fifth beside the four in
-`docs/area/ui.md`'s copy rules. Write the SOURCE text in sentence case ("Touch controls") so
-it reads correctly to a screen reader and anywhere the transform does not apply. It may be an
-`<h2>`: the class resets the margin and the heading weight.
+The title is a **short noun phrase**, no trailing period, no full sentences, in sentence case
+(`.ds-panel-title`, 15px bold; the ALL-CAPS mono title went with the 2026-12-25 redesign). It may
+be an `<h2>`: the class resets the margin.
 
 **Row** — label left, value right, both vertically centred, `--ds-s-3` between rows. Values
 in one column share an alignment and a format.

@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import type { GameSettings } from '../game';
 import type { GameId } from '../types';
-import { APP_CREDIT, HOME_TITLE, seasonFor } from '../seasons';
+import { HOME_TITLE, seasonFor } from '../seasons';
 import { visibleGames } from '../seasonVisibility';
 import { fetchGlobalStats, type GlobalStats } from '../net/api';
 import { railItems } from './NavRail';
+import { Icon } from './Icon';
 import { QueueCounts } from './QueueCounts';
 import { SponsorPresents } from './Sponsor';
 import { HomeRules, HomeVideo } from './HomeVideo';
 import type { ShellNav } from './AppShell';
 import { discordAvatarUrl, discordDisplayName, inDiscordActivity, type DiscordParticipant } from '../net/discordActivity';
+import arte from '../assets/brand/campo-biobuzz.webp';
 
 /**
  * The main menu. The four top-level destinations sit CENTERED as chunky keycaps
@@ -27,6 +29,7 @@ export function HomeMenu({
   multiplayer,
   discord,
   onNav,
+  onTournament,
   onGame,
   isAdmin = false,
   onAdminVideo,
@@ -38,6 +41,8 @@ export function HomeMenu({
    * the activity's current participants (empty until the SDK reports them) */
   discord: { people: DiscordParticipant[]; onJoin: () => void } | null;
   onNav: (n: ShellNav) => void;
+  /** OTC: the tournament list */
+  onTournament: () => void;
   /** switch the selected game (DECODE / Chain Reaction) */
   onGame: (g: GameId) => void;
   /** OTC: an admin sees the video window's empty state, with a way to the upload */
@@ -63,131 +68,145 @@ export function HomeMenu({
   }, [multiplayer]);
 
   return (
-    // OTC: menu on the left, the presentation video (and the rules download under it) on the
-    // right (owner, 2026-12-20). The side column collapses when both render nothing (`:empty`),
-    // so with neither the menu stays centred exactly as before. Narrow screens stack it under.
-    <div className="otc-home-split">
-      <div className="ds-home">
-        {discord && (
-          <button
-            className="ds-discord-join"
-            onClick={discord.onJoin}
-            title={
-              discord.people.length
-                ? `Nesta atividade: ${discord.people.map(discordDisplayName).join(', ')}`
-                : 'Todos nesta atividade caem no mesmo lobby'
-            }
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor">
-              <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
-            </svg>
-            <span className="dj-label">Entrar no lobby do Discord</span>
-            {discord.people.length > 0 && (
-              <span className="dj-avs" aria-hidden="true">
-                {discord.people.slice(0, 4).map((p) => (
-                  <img
-                    key={p.id}
-                    className="dj-av"
-                    src={discordAvatarUrl(p)}
-                    alt=""
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = 'none';
-                    }}
-                  />
-                ))}
-                {discord.people.length > 4 && <span className="dj-more">+{discord.people.length - 4}</span>}
-              </span>
-            )}
-          </button>
-        )}
-        <h1 className="ds-home-title">{HOME_TITLE}</h1>
-
-        {/* The APP's presenting sponsor, directly under the app's name. The SEASON
-            also has its own presenter (RTX presents BIOBUZZ; that is FIRST's, not
-            ours to sell) — this mark is the app's own and a different fact. */}
-        <SponsorPresents />
-
-        {games.length > 1 && (
-          // Toggle buttons, not a tablist: there is no tabpanel, and a tablist owes roving
-          // tabindex + arrow keys — half that pattern is worse than none (OptRow's ruling).
-          <div className="ds-segs ds-home-games" role="group" aria-label="Jogo">
-            {games.map((g) => (
-              <button
-                key={g.id}
-                aria-pressed={settings.game === g.id}
-                className={`ds-seg${settings.game === g.id ? ' on' : ''}`}
-                onClick={() => onGame(g.id)}
-              >
-                {seasonFor(g.id).name}
-              </button>
-            ))}
-          </div>
-        )}
-        <p className="otc-credit">{APP_CREDIT}</p>
-
-        <nav className="ds-menu" aria-label="Principal">
-          {/* the SAME filter the rail uses, so the two can never drift — and the home keycaps
-              are the FIRST thing a participant sees, so an entry that only ever reaches a
-              sign-in the embed cannot perform is the worst place to leave one */}
-          {railItems(inDiscordActivity()).map((it, i) => (
-            <button
-              key={it.id}
-              className={`ds-menu-btn${i === 0 ? ' primary' : ''}`}
-              onClick={() => onNav(it.id)}
-            >
-              <span className="ml">
-                {it.label}
-                {it.id === 'play' && <QueueCounts className="menu" />}
-              </span>
-              <span className="mh">{it.hint}</span>
-            </button>
-          ))}
-        </nav>
-
-        {stats && (
-          <div className="ds-homestats">
-            <div className="ds-stat">
-              <span className="sv">{stats.users.toLocaleString()}</span>
-              <span className="sl">Jogadores</span>
-            </div>
-            <div className="ds-stat">
-              <span className="sv">{stats.games.toLocaleString()}</span>
-              <span className="sl">Partidas jogadas</span>
-            </div>
-            {/* two lines: the runs with no opponent, then the versus formats. Sentence case,
-                digits in the mono utility (01-21) */}
-            <div className="ds-homestats-break">
-              {(
-                [
-                  [
-                    ['Solo', stats.byCategory.solo],
-                    ['Dupla', stats.byCategory.duo],
-                  ],
-                  [
-                    ['1v1', stats.byCategory['1v1']],
-                    ['2v2', stats.byCategory['2v2']],
-                    // custom rooms + Discord rooms + LAN; absent from an older server
-                    ...(stats.byCategory.custom != null ? [['Personalizado', stats.byCategory.custom]] : []),
-                  ],
-                ] as [string, number][][]
-              ).map((line, i) => (
-                <span key={i} className="hb-line">
-                  {line.map(([label, n]) => (
-                    <span key={label}>
-                      {label} <span className="ds-num">{n.toLocaleString()}</span>
-                    </span>
-                  ))}
-                </span>
+    <div className="otc-home">
+      {discord && (
+        <button
+          className="ds-discord-join"
+          onClick={discord.onJoin}
+          title={
+            discord.people.length
+              ? `Nesta atividade: ${discord.people.map(discordDisplayName).join(', ')}`
+              : 'Todos nesta atividade caem no mesmo lobby'
+          }
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor">
+            <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" />
+          </svg>
+          <span className="dj-label">Entrar no lobby do Discord</span>
+          {discord.people.length > 0 && (
+            <span className="dj-avs" aria-hidden="true">
+              {discord.people.slice(0, 4).map((p) => (
+                <img
+                  key={p.id}
+                  className="dj-av"
+                  src={discordAvatarUrl(p)}
+                  alt=""
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = 'none';
+                  }}
+                />
+              ))}
+              {discord.people.length > 4 && <span className="dj-more">+{discord.people.length - 4}</span>}
+            </span>
+          )}
+        </button>
+      )}
+      {/* THE HERO: the game itself. The picture is rendered from the simulator's own field model
+          (`scripts/hero-art/`), so it is dark in both themes and everything on it takes the
+          on-field inks. */}
+      <section className="otc-hero" aria-labelledby="otc-hero-title">
+        <img className="otc-hero-art" src={arte} alt="" width={2000} height={800} />
+        <div className="otc-hero-copy">
+          {games.length > 1 ? (
+            // Toggle buttons, not a tablist: there is no tabpanel, and a tablist owes roving
+            // tabindex + arrow keys — half that pattern is worse than none (OptRow's ruling).
+            <div className="ds-segs" role="group" aria-label="Jogo">
+              {games.map((g) => (
+                <button
+                  key={g.id}
+                  aria-pressed={settings.game === g.id}
+                  className={`ds-seg${settings.game === g.id ? ' on' : ''}`}
+                  onClick={() => onGame(g.id)}
+                >
+                  {seasonFor(g.id).name}
+                </button>
               ))}
             </div>
+          ) : (
+            <p className="otc-hero-season">Temporada {seasonFor(settings.game).name}</p>
+          )}
+          <h1 id="otc-hero-title" className="otc-hero-title">
+            {HOME_TITLE}
+          </h1>
+          <div className="otc-hero-acts">
+            <button className="otc-hero-play" onClick={() => onNav('play')}>
+              <Icon name="play" size={22} />
+              Jogar
+              <QueueCounts className="menu" />
+            </button>
+            {multiplayer && (
+              <button className="otc-hero-alt" onClick={onTournament}>
+                Ver torneios
+              </button>
+            )}
           </div>
-        )}
-      </div>
-      {/* OTC: the presentation video and the rules PDF the admin uploads (Painel de controle › OTC) */}
-      <aside className="otc-home-side">
+        </div>
+        {/* The APP's presenting sponsor. The SEASON also has its own presenter (RTX presents
+            BIOBUZZ; that is FIRST's, not ours to sell) — this mark is the app's own. */}
+        <SponsorPresents />
+      </section>
+
+      {/* the video and the rules PDF the admin uploads (Painel de controle › OTC). Both render
+          nothing without a file, and the row then takes no room (`:empty`). */}
+      <div className="otc-home-media">
         <HomeVideo isAdmin={isAdmin} onConsole={onAdminVideo} />
         <HomeRules isAdmin={isAdmin} onConsole={onAdminVideo} />
-      </aside>
+      </div>
+
+      <nav className="otc-shortcuts" aria-label="Atalhos">
+        {/* the SAME filter the rail uses, so the two can never drift */}
+        {railItems(inDiscordActivity())
+          .filter((it) => it.id !== 'play')
+          .map((it) => (
+            <button key={it.id} className="otc-shortcut" onClick={() => onNav(it.id)}>
+              <Icon name={it.id} size={24} />
+              <span className="otc-shortcut-text">
+                <span className="t">{it.label}</span>
+                <span className="d">{it.hint}</span>
+              </span>
+              <Icon name="arrow" size={18} />
+            </button>
+          ))}
+      </nav>
+
+      {stats && (
+        <section className="otc-homestats" aria-label="Números da OTC">
+          <div className="ds-stat">
+            <span className="sv">{stats.users.toLocaleString()}</span>
+            <span className="sl">Jogadores</span>
+          </div>
+          <div className="ds-stat">
+            <span className="sv">{stats.games.toLocaleString()}</span>
+            <span className="sl">Partidas jogadas</span>
+          </div>
+          {/* two lines: the runs with no opponent, then the versus formats. Sentence case,
+              digits in the mono utility (01-21) */}
+          <div className="otc-homestats-break">
+          {(
+            [
+              [
+                ['Solo', stats.byCategory.solo],
+                ['Dupla', stats.byCategory.duo],
+              ],
+              [
+                ['1v1', stats.byCategory['1v1']],
+                ['2v2', stats.byCategory['2v2']],
+                // custom rooms + Discord rooms + LAN; absent from an older server
+                ...(stats.byCategory.custom != null ? [['Personalizado', stats.byCategory.custom]] : []),
+              ],
+            ] as [string, number][][]
+          ).map((line, i) => (
+            <span key={i} className="hb-line">
+              {line.map(([label, n]) => (
+                <span key={label}>
+                  {label} <span className="ds-num">{n.toLocaleString()}</span>
+                </span>
+              ))}
+            </span>
+          ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

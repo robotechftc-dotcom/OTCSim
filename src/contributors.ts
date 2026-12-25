@@ -105,8 +105,7 @@ declare const __THIRD_PARTY_VERSIONS__:
       rapier3d: string;
       three: string;
       react: string;
-      plusJakartaSans: string;
-      spaceGrotesk: string;
+      archivo: string;
     }
   | undefined;
 const PKG_VERSIONS =
@@ -117,8 +116,7 @@ const PKG_VERSIONS =
         rapier3d: '0.20.0',
         three: '0.186.0',
         react: '18.3.1',
-        plusJakartaSans: '5.2.8',
-        spaceGrotesk: '5.2.10',
+        archivo: '5.2.8',
       };
 
 /**
@@ -203,28 +201,27 @@ const CODE_CREDITS: ThirdPartyAsset[] = [
   },
 ];
 
-/** The two variable typefaces (`--ds-font-ui` / `--ds-font-mono`), both OFL-1.1 and
- * both loaded from Fontsource in `src/main.tsx`. */
+/** The interface typeface (`--ds-font-ui` / `--ds-font-mono`, loaded from Fontsource in
+ * `src/main.tsx`) and the lettering of the word ROBOTECH in the footer. */
 const FONT_CREDITS: ThirdPartyAsset[] = [
   {
-    name: 'Plus Jakarta Sans',
-    version: PKG_VERSIONS.plusJakartaSans,
-    credits: [{ name: 'Tokotype', role: 'Design de tipos' }],
+    name: 'Archivo',
+    version: PKG_VERSIONS.archivo,
+    credits: [{ name: 'Omnibus-Type', role: 'Design de tipos' }],
     license: 'OFL-1.1',
     licenseUrl: OFL,
-    page: 'https://fontsource.org/fonts/plus-jakarta-sans',
-    use: 'Fonte da interface (--ds-font-ui)',
+    page: 'https://fontsource.org/fonts/archivo',
+    use: 'Fonte da interface e dos títulos',
     source: 'Fontsource',
   },
   {
-    name: 'Space Grotesk',
-    version: PKG_VERSIONS.spaceGrotesk,
-    credits: [{ name: 'Florian Karsten', role: 'Design de tipos' }],
-    license: 'OFL-1.1',
-    licenseUrl: OFL,
-    page: 'https://fontsource.org/fonts/space-grotesk',
-    use: 'Fonte mono/HUD (--ds-font-mono)',
-    source: 'Fontsource',
+    name: 'Robotech GP',
+    credits: [{ name: 'Gustavo Paz L.', role: 'Design de tipos' }],
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    page: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    use: 'O nome ROBOTECH no rodapé, convertida para WOFF2',
+    source: 'Arquivo da equipe',
   },
 ];
 

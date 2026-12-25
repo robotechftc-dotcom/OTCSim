@@ -1,9 +1,8 @@
 /* =====================================================================
-   DSim — "Low-Poly" design system (see DESIGN.md at the repo root)
-   Indie-game tactility: a warm off-white floor, desaturated pastels,
-   deep-charcoal (never black) ink, and depth built from HARD offset
-   shadows rather than blur — a fixed sun from the top-left, as in an
-   isometric toy world. Screens are built with the `ds-` classes below.
+   OTC — the shell design system (see DESIGN.md at the repo root)
+   Robotech's identity on a game launcher: near-black surfaces lit by a
+   blue and a red glow, floating rounded panels, one solid blue for action,
+   Archivo set wide and italic for titles. Screens use the `ds-` classes.
 
    The FIELD CANVAS stays dark (src/render/ is untouched). The HUD floats
    CARDS over it, and those cards DO follow the theme — see `--ds-hud*` below.
@@ -24,19 +23,19 @@
   /* Robotech identity, light side: branco and grafite, the escudo blue as the one action
      colour. Brand-based, not the logo transcribed: the palette sets the family, the
      existing contrast measurements still decide each value (npm run contrast). */
-  --ds-bg: #f4f5f8;
+  --ds-bg: #eef1f7;
   --ds-bar: #ffffff;
   --ds-panel: #ffffff;
-  --ds-tile: #eceef3;
+  --ds-tile: #e9edf5;
 
   /* ---- ink: Grafite #12131A family, never pure black ---- */
   --ds-ink: #12131a;
   --ds-ink-dim: #2a2d3a;
   /* Darkened to clear 4.5:1 on the floor; the soft outline lives on --ds-line. */
-  --ds-mut: #545a6d;
+  --ds-mut: #50586c;
 
-  --ds-line: #c6c9d4;
-  --ds-line-soft: #e2e4ea;
+  --ds-line: #d3d8e4;
+  --ds-line-soft: #e6e9f1;
   /* INTERACTIVE boundaries only (WCAG 1.4.11 wants 3:1). `.ds-input` is a --ds-tile
      fill on a --ds-panel card = 1.16:1, so its 1px border IS the whole control.
      Card strokes stay on --ds-line — the pastel look depends on it staying soft.
@@ -46,9 +45,11 @@
 
   /* ---- primary: azul escudo (#003296 in the team's palette) ---- */
   --ds-accent: #003296;
+  /* the SOLID fill of a primary or selected control, under --ds-accent-ink. Its own token
+     because on dark --ds-accent is a pale blue made to be read as text, and a button in it
+     looks washed out; the fill stays a saturated blue in both themes. */
+  --ds-fill: #003296;
   --ds-accent-ink: #ffffff;
-  /* the darker hue under a "thick" keycap button + the block-shadow it presses into */
-  --ds-accent-edge: #00205e;
   --ds-accent-soft: #dbe5ff;
   --ds-accent-soft-ink: #002a7a;
   /* The MUTED sibling of --ds-accent-soft-ink, for sub-labels on a SELECTED row.
@@ -105,19 +106,20 @@
      repeated became tokens; a one-off stays a one-off. */
   --ds-track-tight: -0.015em;
   --ds-track-caps: 0.06em;
-  --ds-round-sm: 4px;
-  --ds-round: 8px;
-  --ds-round-md: 12px;
-  --ds-round-lg: 16px;
+  --ds-round-sm: 8px;
+  --ds-round: 12px;
+  --ds-round-md: 14px;
+  --ds-round-lg: 20px;
   --ds-round-full: 9999px;
 
-  /* ---- elevation: low-blur, high-opacity, offset to the bottom-right ---- */
-  --ds-block: 4px 4px 0 var(--ds-line-soft);
-  --ds-block-sm: 2px 2px 0 var(--ds-line-soft);
-  /* the "thick" bottom edge under a pressable keycap: a darker shade of the
-     element's own colour. --ds-edge for mint, --ds-edge-soft for neutral fills. */
-  --ds-edge: 0 3px 0 var(--ds-accent-edge);
-  --ds-edge-soft: 0 3px 0 var(--ds-line);
+  /* ---- elevation: one soft shadow under a surface, always offset, never a halo ---- */
+  --ds-shade: rgba(16, 28, 64, 0.2);
+  --ds-block: 0 16px 32px -20px var(--ds-shade);
+  --ds-block-sm: 0 6px 16px -10px var(--ds-shade);
+  --ds-lift: 0 1px 2px var(--ds-shade);
+  /* the page's two brand lights: blue from the top right, red from the bottom left */
+  --ds-glow-blue: rgba(0, 50, 150, 0.1);
+  --ds-glow-red: rgba(190, 0, 0, 0.05);
 
   /* ---- motion: ONE press speed, ONE fade speed, ONE curve (design review 21-09/16) ----
      press = a cap's transform + edge; fade = a fill or edge tint. Colour-only states (rail,
@@ -238,7 +240,7 @@
      stays a literal: retuning a card stroke must not move the HUD edge. */
   --ds-hud: rgba(255, 255, 255, 0.94);
   --ds-hud-soft: rgba(255, 255, 255, 0.86);
-  --ds-hud-line: #c0c9c4;
+  --ds-hud-line: #b9c0d0;
 
   /* ---- glyphs painted STRAIGHT onto the canvas, no card behind them ----
      The countdown digits, the mobile joystick, the ranked-intro eyebrow. The field is
@@ -251,8 +253,8 @@
      family must not do. Retune them by hand. */
   --ds-on-field: #f9faf7;
   --ds-on-field-dim: #b9beb8;
-  --ds-on-field-accent: #5fb597;
-  --ds-on-field-accent-ink: #10241b; /* ink ON an --ds-on-field-accent fill (6.6:1); category 3 too */
+  --ds-on-field-accent: #9dbbff;
+  --ds-on-field-accent-ink: #0b1022; /* ink ON an --ds-on-field-accent fill (6.6:1); category 3 too */
   /* the full-screen RESULTS SCREEN's own backdrop (`src/ui/Results.tsx`) — a broadcast
      scoreboard, same doctrine as the field: fixed, deliberately absent from the dark
      block below. Its own shade (not `--ds-mat`'s exact value, which is a TS constant in
@@ -273,17 +275,18 @@
   --ds-viz-3: #d97706;
   --ds-viz-4: #d6409f;
 
-  /* Jakarta = the friendly workhorse; Grotesk = labels + technical data (scores,
-     timers, keycaps). Both are VARIABLE cuts, so `font-weight: 750` is real. */
-  --ds-font-ui: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  /* the brand's display face (the home wordmark only). Condensed, so it reads as a
-     badge, not as body type; body and headings stay on --ds-font-ui. */
-  --ds-font-display: 'Anton', 'Arial Narrow', Impact, sans-serif;
+  /* ONE FAMILY, Archivo, the team's typeface. Variable in weight AND width, so the display
+     style is the same file set wide and italic (`--ds-stretch-display`), not a second face.
+     Its digits all have one width, so --ds-font-mono (numbers and labels) is Archivo too. */
+  --ds-font-ui: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ds-stretch-display: 112%;
+  /* the team's own lettering, for the word ROBOTECH and nothing else */
+  --ds-font-robotech: 'Robotech GP', var(--ds-font-ui);
 
   /* the two brand hues used as SOLID marks only (the app-bar stripe), never as text */
   --ds-brand-red: #be0000;
   --ds-brand-blue: #003296;
-  --ds-font-mono: 'Space Grotesk Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --ds-font-mono: 'Archivo Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
 /* =====================================================================
@@ -312,39 +315,36 @@
      sits on the dark page. */
   color-scheme: dark;
 
-  /* Surfaces. #20262c is not a fashion choice: the block shadow needs luminance
-     headroom BELOW the surface. At #101317 the darkest possible shadow (#000) is
-     1.13:1 — invisible. At #20262c it reads 1.32:1, within 0.02 of light mode's
-     1.34, so the sun stays in the top-left and the shadow RULES don't change.
-     Bonus: #20262c is lighter than the field #14161a, so the canvas reads as a
-     recessed well in the app surface. */
   /* Robotech identity, dark side: Preto pista / Grafite / Aço for the surfaces, Névoa for
      secondary text, and the Elétrico blue lifted to #8DB0FF (the team's "palavras" tint)
      so it clears AA as TEXT on the panel, not only as a fill. */
-  --ds-bg: #181a22;
-  --ds-bar: #1d1f29;
-  --ds-panel: #22252f;
-  --ds-tile: #0d0e13; /* recessed is DARKER than its panel in both modes */
+  --ds-bg: #080a12;
+  --ds-bar: #0e121d;
+  --ds-panel: #121724;
+  --ds-tile: #0b0e18; /* recessed is DARKER than its panel in both modes */
 
-  --ds-ink: #f2f3f7;
-  --ds-ink-dim: #c4c8d6;
-  --ds-mut: #a0a6b8;
+  --ds-ink: #f3f5fa;
+  --ds-ink-dim: #c5cbda;
+  --ds-mut: #98a1b8;
 
-  --ds-line: #3a3f4d;
-  --ds-line-soft: #05060a; /* the block shadow; see the surfaces note above */
+  --ds-line: #283043;
+  --ds-line-soft: #1b2131;
+  --ds-shade: rgba(0, 0, 0, 0.7);
+  --ds-glow-blue: rgba(0, 62, 190, 0.34);
+  --ds-glow-red: rgba(190, 0, 0, 0.16);
   /* Interactive borders. The plan proposed #6b7680 (3.29 vs --ds-bg), but an input's
      border is measured against the CARD BEHIND IT, not the floor — and #6b7680 is only
      2.96 on --ds-panel, failing 1.4.11 by 0.04. Light mode tunes to panel too (3.06). */
-  --ds-line-strong: #6e7486; /* tuned against --ds-panel, as in light mode */
+  --ds-line-strong: #68728c; /* tuned against --ds-panel, as in light mode */
 
-  /* THE INKS INVERT WITH THE FILL. White on the light mint #5fb597 is 2.46:1 —
-     the single most dangerous swap in this theme. */
+  /* --ds-accent is TEXT and edges here; a solid button takes --ds-fill, and the ink belongs
+     to the fill. White on --ds-accent itself is about 2:1. */
   --ds-accent: #8db0ff;
-  --ds-accent-ink: #0b0d14;
-  --ds-accent-edge: #3d74ff; /* keycap edge stays darker than its fill in both modes */
-  --ds-accent-soft: #1b2c55; /* a blue-tinted dark, not a pale blob */
-  --ds-accent-soft-ink: #bfd2ff;
-  --ds-accent-soft-mut: #9db8f0; /* muted sibling; see the light block */
+  --ds-fill: #2b62ee;
+  --ds-accent-ink: #ffffff;
+  --ds-accent-soft: #152650; /* a blue-tinted dark, not a pale blob */
+  --ds-accent-soft-ink: #d3e0ff;
+  --ds-accent-soft-mut: #a3bbf0; /* muted sibling; see the light block */
   --ds-you: rgba(141, 176, 255, 0.14);
   /* on the dark bar the light-side blue disappears, so the stripe takes the brighter pair */
   --ds-brand-red: #ff2330;
@@ -378,9 +378,9 @@
      so --ds-hud-line does the separating: --ds-line (#404a52) would vanish against the
      field, so the HUD edge steps up to the --ds-line-strong value (3.6:1 on the field,
      3.3:1 on the card — visible from BOTH sides, which is the whole job). */
-  --ds-hud: rgba(39, 46, 53, 0.94);
-  --ds-hud-soft: rgba(39, 46, 53, 0.86);
-  --ds-hud-line: #727d86;
+  --ds-hud: rgba(14, 18, 29, 0.92);
+  --ds-hud-soft: rgba(14, 18, 29, 0.84);
+  --ds-hud-line: #737e99;
 
   /* NO --ds-on-field/-dim override: their ground is the canvas, which never themes. */
 }
@@ -388,10 +388,17 @@
 /* Recessed-input inner shadow. Light mode's 7%-black is the historical value; dark
    needs far more to carve a well into an already-dark tile. */
 :root {
-  /* height of the sticky app bar. A CONTRACT, not a measurement: `.ds-hero` pins directly
-     below it, so both read this one number (see `.ds-bar`). */
-  --ds-bar-h: 63px;
+  /* THE FLOATING CHROME. The app bar is a panel `--ds-gutter` in from the window; the rail, the
+     friends panel and `.ds-hero` all pin at `--ds-under-bar`. A CONTRACT, not a measurement. */
+  --ds-gutter: 16px;
+  --ds-bar-h: 64px;
+  --ds-under-bar: calc(var(--ds-bar-h) + 2 * var(--ds-gutter));
   --ds-inset: rgba(25, 28, 27, 0.07);
+  /* the page ground, shared by the shell, the consoles and the login wall. On the scroll
+     container itself, so the lights stay put while the page moves. */
+  --ds-page:
+    radial-gradient(28% 60% at 100% 46%, var(--ds-glow-blue), transparent 70%),
+    radial-gradient(50% 60% at 0% 100%, var(--ds-glow-red), transparent 70%), var(--ds-bg);
 }
 
 /* ---- app surface + top bar ------------------------------------------- */
@@ -411,11 +418,22 @@
      the bar/rail/footer visibly stop short of. On macOS's overlay scrollbars this
      reserves nothing, so nothing changes there either way.) */
   overflow-y: scroll;
-  background: var(--ds-bg);
+  background: var(--ds-page);
   color: var(--ds-ink);
   font-family: var(--ds-font-ui);
   display: flex;
   flex-direction: column;
+}
+/* the strip above the pinned bar: without it, scrolled content shows between the bar and the
+   top of the window */
+.ds-app::before {
+  content: '';
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  flex: none;
+  height: var(--ds-gutter);
+  background: var(--ds-bg);
 }
 .ds-app *,
 .ds-app *::before,
@@ -428,35 +446,20 @@
    and `min-height` holds the bar to it — border-box, so it exactly matches what the bar already
    measured. That also kills a real shift on load: the bar was 57px until the webfont swapped and
    then grew to 63, dragging the whole page down with it. */
-/* the team's signature under the app bar: a red half and a blue half, two solid bars,
-   not a gradient. Drawn with pseudo-elements so the 1px hairline below stays the border. */
-.ds-bar::before,
-.ds-bar::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  width: 50%;
-  height: var(--ds-s-1);
-  pointer-events: none;
-}
-.ds-bar::before {
-  background: var(--ds-brand-red);
-}
-.ds-bar::after {
-  left: 50%;
-  background: var(--ds-brand-blue);
-}
 .ds-bar {
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: 14px 22px;
+  flex: none;
+  margin: 0 var(--ds-gutter);
+  padding: 0 var(--ds-s-5);
   min-height: var(--ds-bar-h);
-  border-bottom: 1px solid var(--ds-line);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-round-lg);
   background: var(--ds-bar);
+  box-shadow: var(--ds-block);
   position: sticky;
-  top: 0;
+  top: var(--ds-gutter);
   z-index: 10;
 }
 /* the loaded SEASON beside the app mark — muted, so DSIM stays the brand and the season reads
@@ -465,26 +468,24 @@
    where a context switcher conventionally sits, it read as a control that did nothing. Body
    weight, no tracking — a caption, not a button. */
 .ds-bar-season {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  margin-left: -8px; /* pulls the dot toward the mark; the bar's own gap is 20px */
+  padding-left: 20px;
+  border-left: 1px solid var(--ds-line);
   font-size: var(--ds-t-md);
-  font-weight: 400;
+  font-weight: 500;
   color: var(--ds-mut);
   white-space: nowrap;
-}
-.ds-bar-season .sep {
-  color: var(--ds-line-strong);
-  font-weight: 400;
 }
 .ds-mark {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 0;
+  font-family: var(--ds-font-ui);
   font-weight: 900;
-  letter-spacing: 0.05em;
-  font-size: 18px;
+  font-style: italic;
+  font-stretch: var(--ds-stretch-display);
+  font-size: 22px;
+  line-height: var(--ds-lh-tight);
   background: none;
   border: 0;
   color: inherit;
@@ -595,7 +596,7 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   color: var(--ds-accent-ink);
   font-size: 13px;
   font-weight: 800;
@@ -704,8 +705,6 @@
   font-family: var(--ds-font-mono);
   font-size: var(--ds-t-xs);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--ds-mut);
 }
 .ds-profile-actions {
@@ -724,7 +723,8 @@
   width: 100%;
   max-width: 1080px;
   margin: 0 auto;
-  padding: 28px 22px 48px;
+  /* the top edge lines up with the rail beside it */
+  padding: var(--ds-gutter) 22px 48px;
   min-width: 0; /* let long tables shrink instead of stretching the flex row */
 }
 
@@ -738,17 +738,26 @@
    stays centered in whatever space the rail leaves. */
 .ds-body {
   flex: 1;
+  /* the floating panels' gutter; the content keeps its own page padding */
+  padding: 0 var(--ds-gutter);
   display: flex;
   align-items: stretch;
   width: 100%;
 }
 .ds-rail {
   flex: none;
-  width: 214px;
-  align-self: stretch;
-  padding: 24px 14px 40px;
-  border-right: 1px solid var(--ds-line);
+  width: 216px;
+  /* a floating panel as tall as the window under the bar, pinned there while the page moves */
+  align-self: flex-start;
+  position: sticky;
+  top: var(--ds-under-bar);
+  min-height: calc(100dvh - var(--ds-under-bar) - var(--ds-gutter));
+  margin: var(--ds-gutter) 0;
+  padding: var(--ds-s-4) var(--ds-s-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-round-lg);
   background: var(--ds-bar);
+  box-shadow: var(--ds-block);
   display: flex;
   flex-direction: column;
   gap: var(--ds-s-4);
@@ -756,15 +765,17 @@
 .ds-rail-items {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ds-s-1);
 }
 .ds-rail-btn {
+  position: relative;
   font: inherit;
   text-align: left;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
+  align-items: center;
+  gap: var(--ds-s-3);
+  min-height: 48px;
+  padding: var(--ds-s-2) var(--ds-s-4);
   border-radius: var(--ds-round);
   border: 1px solid transparent;
   background: none;
@@ -773,41 +784,47 @@
   transition: background var(--ds-dur-fade), border-color var(--ds-dur-fade);
 }
 .ds-rail-btn .rl {
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--ds-t-lg);
+  font-weight: 600;
 }
-/* the hint line under each rail label (restored, owner 2026-09-23) */
-.ds-rail-btn .rh {
-  font-size: var(--ds-t-sm);
-  color: var(--ds-mut);
+.ds-icon {
+  flex: none;
 }
 .ds-rail-btn:hover {
   color: var(--ds-ink);
   background: var(--ds-panel);
-  border-color: var(--ds-line);
 }
 /* SELECTED, the whole vocabulary (one place, so a new control picks from it instead of
    inventing a sixth):
-   - LATCHED NAV — "you are here": soft fill + accent edge, flat. `.ds-rail-btn.on` and
-     `.ds-subnav-btn.on` are the SAME treatment; the rail's block shadow made two adjacent
-     columns read as two different components.
+   - LATCHED NAV — "you are here": soft fill, flat. `.ds-rail-btn.on` adds the slanted bar,
+     `.ds-subnav-btn.on` is the fill alone, so the page's own rail leads.
    - OPTION CARD — a pick in a grid of cards (`.ds-opt.on`, OptRow): the same soft fill +
-     edge, plus the keycap's accent-edge shadow because the card is a pressable.
+     edge.
    - SEGMENTED — one of N inline (`.ds-seg.on`, which the export menu and the start-position
-     Close/Far pick now use too): solid accent fill, accent-ink.
+     Close/Far pick now use too): solid `--ds-fill`, accent-ink.
    - TAB STRIP — `.ds-tab.on`: accent ink + underline.
    - TOGGLE KEY — a cap that is ON (`.game-btn.on`, the keyboard's CAPS `.ds-osk-key.on`):
-     solid accent fill, accent-ink, held FLUSH on its edge — a cap that stayed down.
+     solid accent fill, accent-ink.
    Latched nav, segmented and tabs are COLOUR-ONLY controls: they never move, and all four
    fade at `--ds-dur-fade` (one duration, so a rail beside a tab strip cannot disagree).
    "Recommended" (`.ds-tile.primary`) is NOT a selection and so takes none of these: an
    accent edge and kicker on the ordinary tile fill. */
 .ds-rail-btn.on {
   background: var(--ds-accent-soft);
-  border-color: var(--ds-accent);
   color: var(--ds-accent-soft-ink);
 }
-.ds-rail-btn.on .rh,
+/* the slanted bar: one of the wordmark's two, marking where you are */
+.ds-rail-btn.on::before {
+  content: '';
+  position: absolute;
+  left: var(--ds-s-1);
+  top: 50%;
+  width: 3px;
+  height: 20px;
+  border-radius: var(--ds-s-0);
+  background: var(--ds-accent);
+  transform: translateY(-50%) skewX(-12deg);
+}
 .ds-subnav-btn.on .sh {
   color: var(--ds-accent-soft-mut);
 }
@@ -822,76 +839,43 @@
 .ds-friends {
   flex: none;
   width: 268px;
-  /* 24 to match `.ds-rail` opposite it: at 18 the FRIENDS header sat 6px above the
-     rail's first item, across the width of the page */
-  padding: 24px 14px 40px;
-  border-left: 1px solid var(--ds-line);
+  margin: var(--ds-gutter) 0;
+  padding: var(--ds-s-4);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-round-lg);
   background: var(--ds-bar);
+  box-shadow: var(--ds-block);
   display: flex;
   flex-direction: column;
   gap: var(--ds-s-4);
   min-width: 0;
-  /* ITS OWN SCROLL. `.ds-app` is the app's single scroll container, so with
-     `align-self: stretch` this aside grew to the height of `.ds-main` and a long
-     friends list either scrolled the whole page or ran off the bottom of it. Sticky
-     under the bar with a viewport-bounded height gives it a scrollbar of its own and
-     keeps it in view while the page moves behind it.
-
-     STRETCH, not `flex-start`. `max-height` is what bounds this panel, and it bounds it
-     whichever way the item is aligned — so `flex-start` bought nothing and cost the whole
-     right-hand column: the aside shrink-wrapped its own content, so a short friends list
-     left the border and the `--ds-bar` surface stopping a third of the way down a
-     full-height page, which reads as a panel cut in half. `.ds-rail` opposite it stretches
-     for exactly this reason and the two are meant to be structural mirrors. Stretching
-     costs the sticky height nothing: the item resolves to the flex line's cross size,
-     which is definite, and on a tall page `max-height` clamps it back under the viewport
-     so it still travels. The +1 is the bar's own border-bottom, which `--ds-bar-h` does
-     not include. */
-  align-self: stretch;
+  /* ITS OWN SCROLL, bounded by the window under the bar: a long friends list neither scrolls
+     the whole page nor runs off the bottom of it. The rail opposite has the same box. */
+  align-self: flex-start;
   position: sticky;
-  top: calc(var(--ds-bar-h) + 1px);
-  max-height: calc(100dvh - var(--ds-bar-h) - 1px);
+  top: var(--ds-under-bar);
+  min-height: calc(100dvh - var(--ds-under-bar) - var(--ds-gutter));
+  max-height: calc(100dvh - var(--ds-under-bar) - var(--ds-gutter));
   overflow-y: auto;
   /* do not hand the scroll back to the page when this list hits its end */
   overscroll-behavior: contain;
 }
-/* COLLAPSED IS A CARD, NOT A COLUMN STUB.
-   Expanded, `.ds-friends` is a column: `--ds-bar` behind a single `border-left`
-   that runs as far as its content does, which beside a full page reads as the
-   edge of the chrome. Collapsed, the content is ONE button — so all that was
-   left was a 64px strip with a rule down one side and nothing closing it at the
-   bottom. Stretching it back down the whole column (its older behaviour) is the
-   other wrong answer: a page-length border for one button. So it stops being a
-   column and becomes what it actually is — a small panel on the side, with the
-   app's own card anatomy (all four sides, the same radius and shadow as
-   `.ds-panel`), floated off the edges by one step of the grid.
-   The surface stays `--ds-bar` rather than `--ds-panel`: `.fr-toggle` hovers TO
-   `--ds-panel`, and a panel-coloured card would swallow its only hover state. */
+/* COLLAPSED IS A CARD, NOT A COLUMN STUB: the content is one button, so the panel shrinks to it.
+   The surface stays `--ds-bar`: `.fr-toggle` hovers TO `--ds-panel`, and a panel-coloured card
+   would swallow its only hover state. */
 .ds-friends.collapsed {
-  /* the expanded column stretches; this card must NOT — that is the "page-length border
-     for one button" the note above rejects. */
-  align-self: flex-start;
-  /* 64, not 56: "Friends" at 11px is 39px wide and the rail keeps 8px a side, so 56
-     left one pixel of slack. */
-  width: 64px;
+  width: 72px;
+  min-height: 0;
   padding: var(--ds-s-2);
-  margin: var(--ds-s-4) var(--ds-s-4) 0 0;
   align-items: center;
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round);
-  box-shadow: var(--ds-block);
-  /* IT PINS WHERE IT ALREADY SITS. `.ds-friends` sticks at `--ds-bar-h + 1px`, which is the
-     right offset for a column that starts flush under the bar and the wrong one for a card
-     inset by a grid step: unscrolled it sat at 79px, and the first scroll snapped it to 64 —
-     reported as "the Friends button moves up slightly when I scroll down". The sticky offset
-     has to equal the natural one, so it carries the same margin. */
-  top: calc(var(--ds-bar-h) + var(--ds-s-4));
 }
 
 /* Full-screen room flows bypass `.ds-app`, so their own two-column shell gives
    the same friends panel a stable viewport and leaves the console as the room
    UI's independent scroller. */
 .ds-room-layout {
+  /* the row owns the page ground, so its lights are not cut at the console's edge */
+  background: var(--ds-page);
   display: flex;
   width: 100%;
   height: 100vh;
@@ -899,16 +883,16 @@
   overflow: hidden;
 }
 .ds-room-layout > .ds-console {
+  background: none;
   flex: 1;
   min-width: 0;
   min-height: 0;
 }
 .ds-room-layout > .ds-friends {
-  top: 0;
-  max-height: 100dvh;
-}
-.ds-room-layout > .ds-friends.collapsed {
-  top: var(--ds-s-4);
+  top: var(--ds-gutter);
+  margin-right: var(--ds-gutter);
+  max-height: calc(100dvh - 2 * var(--ds-gutter));
+  min-height: 0;
 }
 /* the whole collapsed rail IS the button — glyph over label, so the hit area is the
    width of the strip rather than a 38px square adrift in it */
@@ -961,8 +945,6 @@
   margin: 0;
   font-size: var(--ds-t-control);
   font-weight: 800;
-  letter-spacing: var(--ds-track-caps);
-  text-transform: uppercase;
   color: var(--ds-ink);
 }
 .fr-collapse {
@@ -1004,8 +986,6 @@
   margin: 0 0 2px;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
   color: var(--ds-mut);
 }
 .fr-sec-n {
@@ -1246,61 +1226,7 @@
   white-space: nowrap;
 }
 
-/* ---- home: the menu IS the navigation --------------------------------- */
-.ds-main-home {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.ds-home {
-  width: 100%;
-  max-width: 460px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  padding: 24px 0 8px;
-}
-.ds-home-title {
-  font-family: var(--ds-font-display);
-  font-size: clamp(44px, 7vw, 64px);
-  /* Anton ships one weight; 800 would make the browser fake a bold on top of it */
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: var(--ds-track-tight);
-  /* the one display size in the app (the home wordmark), deliberately off the type scale;
-     its line-height is still the single-line 1 */
-  line-height: var(--ds-lh-tight);
-  margin: 0 0 var(--ds-s-4);
-}
-/* game switcher (DECODE / Chain Reaction / BIOBUZZ) — centered under the title. The season
-   changes every screen after it, so on home it is the shared `.ds-seg` at control size with a
-   visible edge on the unpicked ones (design review 01-01): the bare 12px strip read as the
-   smallest thing on the page, under the social pills. Colour/border only between states, so
-   nothing moves on click (shiftaudit). */
-.ds-home-games {
-  justify-content: center;
-  gap: var(--ds-s-2);
-  margin: 0 0 var(--ds-s-4);
-}
-.ds-home-games .ds-seg {
-  font-size: var(--ds-t-lg);
-  padding: var(--ds-s-2) var(--ds-s-4);
-  border-color: var(--ds-line);
-}
-.ds-home-games .ds-seg.on {
-  border-color: var(--ds-accent);
-}
-/* Discord / Instagram / GitHub — between the game switcher and the menu (owner, 2026-09-23,
-   reversing 01-02). They WRAP: three pills no longer fit side by side on the narrowest phones. */
-.ds-home-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin: 0 0 var(--ds-s-5);
-}
+/* ---- home (src/ui/HomeMenu.tsx; the page itself is `.otc-home` in otc.css) ---- */
 /* "Join Discord Lobby" — only rendered inside a Discord Activity, as the FIRST
    item in the home content flow. It was `position: fixed` top-left, but on the
    Discord mobile/iPad apps the native activity header overlays the top-left
@@ -1430,47 +1356,6 @@
     color: var(--ds-accent);
   }
 }
-.ds-menu {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.ds-menu-btn {
-  font: inherit;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 16px 18px;
-  border-radius: var(--ds-round-full);
-  border: 1px solid var(--ds-line);
-  background: var(--ds-panel);
-  color: var(--ds-ink);
-  cursor: pointer;
-}
-.ds-menu-btn .ml {
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-}
-/* the keycap's hint line: what is behind the label (restored, owner 2026-09-23) */
-.ds-menu-btn .mh {
-  font-family: var(--ds-font-mono);
-  font-size: var(--ds-t-sm);
-  letter-spacing: 0.06em;
-  color: var(--ds-mut);
-}
-.ds-menu-btn.primary {
-  --cap-edge: var(--ds-accent-edge);
-  background: var(--ds-accent);
-  color: var(--ds-accent-ink);
-  border-color: transparent;
-}
-.ds-menu-btn.primary .mh {
-  color: color-mix(in srgb, var(--ds-accent-ink) 74%, transparent);
-}
 /* ---- section sub-nav (Configure) + tab strip (Records) ---------------- */
 .ds-subnav-layout {
   display: grid;
@@ -1484,7 +1369,7 @@
   flex-direction: column;
   gap: 6px;
   position: sticky;
-  top: 84px; /* clears the sticky top bar */
+  top: calc(var(--ds-under-bar) + var(--ds-s-3));
 }
 .ds-subnav-btn {
   font: inherit;
@@ -1516,7 +1401,6 @@
 }
 .ds-subnav-btn.on {
   background: var(--ds-accent-soft);
-  border-color: var(--ds-accent);
   color: var(--ds-accent-soft-ink);
 }
 /* Owns the vertical rhythm for whatever section is routed into it. A section may render
@@ -1585,9 +1469,9 @@
   justify-content: space-between;
   gap: var(--ds-s-4);
   flex-wrap: wrap;
-  padding: var(--ds-s-4) 22px;
+  margin: 0 var(--ds-gutter);
+  padding: var(--ds-s-4) var(--ds-s-2) var(--ds-s-5);
   border-top: 1px solid var(--ds-line);
-  background: var(--ds-bar);
   font-size: var(--ds-t-md);
   color: var(--ds-mut);
 }
@@ -1668,8 +1552,7 @@ button.ds-chip {
   cursor: pointer;
 }
 .ds-btn.primary {
-  --cap-edge: var(--ds-accent-edge);
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   color: var(--ds-accent-ink);
   border-color: transparent;
 }
@@ -1699,24 +1582,18 @@ button.ds-chip {
   padding: 4px 12px;
   border-radius: var(--ds-round-sm);
 }
-/* ---- THE KEYCAP, once (design review 16-03/05, 21-02..06) ----------------------------
-   Every pressable cap in the app shares these mechanics; each component above and below
-   declares only its LOOK (fill, border, ink, padding, radius) plus `--cap-edge` when its edge
-   is not the neutral `--ds-line`: `--ds-accent-edge` under an accent fill, `--ds-hud-line` on a
-   cap that floats over the field. Nothing here SETS `--cap-edge`, so a component's own value
-   (in either stylesheet) always survives.
-   - rest: 3px edge. hover: SINK 1px (never lift). press: sink 3px, flush with the edge.
-   - HOVER IS GATED on `(hover: hover)`: a touch tap fires a sticky :hover that left caps
-     half-sunk after the finger lifted (18-11). Press is not gated; it is the tap's feedback.
-   - `:where(:not(:disabled))` keeps a disabled cap still WITHOUT raising the specificity of
+/* ---- THE PRESSABLE, once -------------------------------------------------------------
+   Every button in the app shares these mechanics; each component declares only its LOOK (fill,
+   border, ink, padding, radius).
+   - rest: a hairline shadow. hover: the soft one, and the edge tints. press: 2% smaller.
+   - HOVER IS GATED on `(hover: hover)`: a touch tap fires a sticky :hover. Press is not gated;
+     it is the tap's feedback.
+   - `:where(:not(:disabled))` keeps a disabled button still WITHOUT raising the specificity of
      the hover and press rules above a component's `.x.primary:hover`-style overrides.
-   - `.ds-btn.ghost` opts OUT (below): ghost means a flat text action with no cap, everywhere.
-     A neutral cap beside a filled one is `.secondary`, never `.ghost`.
-   The card family (`.ds-tile`, `.ds-opt`, `button.bb-cell`) is the other model: it LIFTS on
-   hover and presses INTO its offset block, edge colour in `--card-edge`. */
+   - `.ds-btn.ghost` opts OUT (below): ghost means a flat text action, everywhere. A neutral
+     button beside a filled one is `.secondary`, never `.ghost`.
+   The card family (`.ds-tile`, `.ds-opt`, `button.bb-cell`) also rises 2px on hover. */
 .ds-btn,
-.ds-menu-btn,
-.ds-home-link,
 .ds-discord-join,
 .ds-cta,
 .ds-back,
@@ -1728,7 +1605,7 @@ button.ds-key,
 .overlay-buttons button,
 .sponsor-chip,
 .ann-cinema-btn {
-  box-shadow: 0 3px 0 var(--cap-edge, var(--ds-line));
+  box-shadow: var(--ds-lift);
   transition:
     transform var(--ds-dur-press) var(--ds-ease),
     box-shadow var(--ds-dur-press) var(--ds-ease),
@@ -1737,8 +1614,6 @@ button.ds-key,
 }
 @media (hover: hover) {
   .ds-btn:where(:not(:disabled)):hover,
-  .ds-menu-btn:where(:not(:disabled)):hover,
-  .ds-home-link:hover,
   .ds-discord-join:where(:not(:disabled)):hover,
   .ds-cta:where(:not(:disabled)):hover,
   .ds-back:where(:not(:disabled)):hover,
@@ -1750,13 +1625,10 @@ button.ds-key,
   .overlay-buttons button:where(:not(:disabled)):hover,
   .sponsor-chip:hover,
   .ann-cinema-btn:where(:not(:disabled)):hover {
-    transform: translateY(1px);
-    box-shadow: 0 2px 0 var(--cap-edge, var(--ds-line));
+    box-shadow: var(--ds-block-sm);
   }
 }
 .ds-btn:where(:not(:disabled)):active,
-.ds-menu-btn:where(:not(:disabled)):active,
-.ds-home-link:active,
 .ds-discord-join:where(:not(:disabled)):active,
 .ds-cta:where(:not(:disabled)):active,
 .ds-back:where(:not(:disabled)):active,
@@ -1768,14 +1640,12 @@ button.ds-key:where(:not(:disabled)):active,
 .overlay-buttons button:where(:not(:disabled)):active,
 .sponsor-chip:active,
 .ann-cinema-btn:where(:not(:disabled)):active {
-  transform: translateY(3px);
-  box-shadow: 0 0 0 var(--cap-edge, var(--ds-line));
+  transform: scale(0.98);
+  box-shadow: none;
 }
 /* the neutral caps' hover tint, the same one on each; primaries keep their own */
 @media (hover: hover) {
   .ds-btn:where(:not(:disabled)):hover,
-  .ds-menu-btn:where(:not(:disabled)):hover,
-  .ds-home-link:hover,
   .ds-back:where(:not(:disabled)):hover,
   button.ds-key:where(:not(:disabled)):hover,
   .ds-dl-opt:where(:not(:disabled)):hover,
@@ -1783,10 +1653,9 @@ button.ds-key:where(:not(:disabled)):active,
     border-color: color-mix(in srgb, var(--ds-accent) 50%, var(--ds-line));
   }
   .ds-btn.primary:where(:not(:disabled)):hover,
-  .ds-menu-btn.primary:where(:not(:disabled)):hover,
   .ds-cta:where(:not(:disabled)):hover {
     border-color: transparent;
-    background: color-mix(in srgb, var(--ds-accent) 88%, white);
+    background: color-mix(in srgb, var(--ds-fill) 86%, white);
   }
   .ds-cta.secondary:where(:not(:disabled)):hover {
     border-color: color-mix(in srgb, var(--ds-accent) 50%, var(--ds-line));
@@ -1842,7 +1711,11 @@ button.ds-key:where(:not(:disabled)):active,
 }
 .ds-h1 {
   font-size: var(--ds-t-h1);
-  font-weight: 800;
+  font-weight: 900;
+  font-style: italic;
+  font-stretch: var(--ds-stretch-display);
+  line-height: var(--ds-lh-heading);
+  text-transform: uppercase;
   letter-spacing: var(--ds-track-tight);
   margin: 0 0 8px;
   text-wrap: balance;
@@ -1914,44 +1787,6 @@ button.ds-key:where(:not(:disabled)):active,
   font-weight: 700;
 }
 
-/* ---- homepage site stats -------------------------------------------- */
-.ds-homestats {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin: var(--ds-s-5) 0 0;
-}
-.ds-homestats .ds-stat {
-  min-width: 128px;
-}
-.ds-homestats .ds-stat .sv {
-  /* on the type scale (20-08): 22px was the one off-scale size in the stat family */
-  font-size: var(--ds-t-xl);
-}
-/* the words in the UI face; the counts carry `.ds-num`, so only the digits are mono (01-04) */
-.ds-homestats-break {
-  /* its own row under the two tiles, as two centred lines */
-  flex-basis: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--ds-s-1);
-  font-size: var(--ds-t-sm);
-  color: var(--ds-mut);
-}
-.ds-homestats-break .hb-line {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  column-gap: var(--ds-s-4);
-  row-gap: var(--ds-s-1);
-}
-/* the count reads ahead of its label */
-.ds-homestats-break .ds-num {
-  color: var(--ds-ink);
-}
 
 /* ---- rejoin banner (an in-progress multiplayer game to return to) ---- */
 .ds-rejoin {
@@ -1981,23 +1816,19 @@ button.ds-key:where(:not(:disabled)):active,
   overflow: hidden;
   text-align: left;
   border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round);
-  background: var(--ds-tile);
+  border-radius: var(--ds-round-md);
+  background: var(--ds-panel);
   color: var(--ds-ink);
   padding: 16px 18px;
-  /* MAIN'S HEIGHT (owner, 2026-09-23): 78px is what a kicker + title measured on main.
-     NO KICKER, for good (owner): the mono eyebrow — SOLO over "Solo Practice", LIVE over
-     "Watch Live" — said the title again. So the title (+ an optional disabled-reason) is
-     CENTRED in the 78px rather than hugging its top edge. */
-  min-height: 78px;
+  /* an icon beside the title (`ModeSelect`), or the title alone; centred either way */
+  min-height: 88px;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--ds-s-4);
   cursor: pointer;
   font: inherit;
-  /* Level-1 card: flat fill, 1px stroke, hard offset block toward the bottom-right
-     (the sun sits top-left). It lifts on hover and presses INTO its shadow. */
-  box-shadow: 4px 4px 0 var(--card-edge, var(--ds-line-soft));
+  box-shadow: var(--ds-lift);
   transition:
     transform var(--ds-dur-press) var(--ds-ease),
     box-shadow var(--ds-dur-press) var(--ds-ease),
@@ -2006,15 +1837,13 @@ button.ds-key:where(:not(:disabled)):active,
 @media (hover: hover) {
   .ds-tile:where(:not(:disabled)):hover {
     border-color: color-mix(in srgb, var(--ds-accent) 45%, var(--ds-line));
-    transform: translate(-1px, -1px);
-    box-shadow: 5px 5px 0 var(--card-edge, var(--ds-line-soft));
+    transform: translateY(-2px);
+    box-shadow: var(--ds-block);
   }
 }
-/* PRESSED FLUSH: the travel equals the 4px block, so the card lands on its own shadow's base
-   (offset + shadow stays 4 in every state, the `.ds-btn` rule) instead of a base 1px higher */
 .ds-tile:where(:not(:disabled)):active {
-  transform: translate(4px, 4px);
-  box-shadow: 0 0 0 var(--card-edge, var(--ds-line-soft));
+  transform: scale(0.98);
+  box-shadow: none;
 }
 .ds-tile:disabled {
   opacity: var(--ds-disabled-opacity);
@@ -2031,11 +1860,13 @@ button.ds-key:where(:not(:disabled)):active,
   color: var(--ds-mut);
   margin-top: 3px;
 }
-/* RECOMMENDED, not selected: a solid accent fill here read as the current pick beside four
-   plain tiles (the same fill IS "selected" on a segmented control). The recommendation is an
-   accent edge + accent-edge block on the ordinary tile fill. */
+/* RECOMMENDED, not selected: the soft blue ground and an accent edge, never the solid fill
+   that IS "selected" on a segmented control. */
+.ds-tile > .ds-icon {
+  color: var(--ds-accent);
+}
 .ds-tile.primary {
-  --card-edge: var(--ds-accent-edge);
+  background: var(--ds-accent-soft);
   border-color: var(--ds-accent);
 }
 .ds-tile.primary:hover {
@@ -2050,13 +1881,10 @@ button.ds-key:where(:not(:disabled)):active,
   margin-top: 20px;
 }
 .ds-tileset-label {
-  font-family: var(--ds-font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ds-mut);
-  margin: 0 0 10px 2px;
+  font-size: var(--ds-t-lg);
+  font-weight: 700;
+  color: var(--ds-ink-dim);
+  margin: 0 0 12px 2px;
 }
 /* A section label that follows a card sits ON the card without this: `.ds-main` is a plain
    block with no gap, the label has no top margin, and `--ds-block` is an offset shadow that
@@ -2081,7 +1909,7 @@ button.ds-key:where(:not(:disabled)):active,
 /* ---- panels + tables ------------------------------------------------- */
 .ds-panel {
   border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round);
+  border-radius: var(--ds-round-lg);
   background: var(--ds-panel);
   overflow: hidden;
   box-shadow: var(--ds-block);
@@ -2385,18 +2213,15 @@ button.ds-key:where(:not(:disabled)):active,
   flex-wrap: wrap;
 }
 .ds-panel-title {
-  /* often an h2 (C19): the resets make it render exactly as the old span did */
+  /* often an h2 (C19), so the margin is reset */
   margin: 0;
-  font-weight: inherit;
-  font-family: var(--ds-font-mono);
-  font-size: var(--ds-t-sm);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ds-mut);
+  font-family: var(--ds-font-ui);
+  font-size: var(--ds-t-lg);
+  font-weight: 700;
+  color: var(--ds-ink);
 }
 /* THE TITLE STANDING IN FOR A STATUS LINE (Controls: "Press a key for Park mode…" where DRIVING
-   was). Sentence-case UI type in the accent, so it reads as a message and not a heading. The
-   font SIZE is the title's and the line-height is left inherited, the same as the title's, so
+   was). In the accent, so it reads as a message and not a heading. The font SIZE is the title's and the line-height is left inherited, the same as the title's, so
    the head does not change height when it swaps. One line: a long notice ellipsises and its
    full text is the `title` attribute and the status region. */
 .ds-panel-title.notice {
@@ -2404,9 +2229,6 @@ button.ds-key:where(:not(:disabled)):active,
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-family: var(--ds-font-ui);
-  letter-spacing: normal;
-  text-transform: none;
   color: var(--ds-accent);
 }
 /* A PANEL THAT IS ONLY ITS HEAD — a title and its one action (Controls ▸ Touch controls and
@@ -2483,7 +2305,7 @@ button.ds-key:where(:not(:disabled)):active,
   color: var(--ds-ink);
 }
 .ds-seg.on {
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   color: var(--ds-accent-ink);
 }
 /* the export menu's 3D pick is disabled (not hidden) where this browser or season has no 3D */
@@ -2609,7 +2431,7 @@ button.ds-key:where(:not(:disabled)):active,
   outline-offset: -2px;
 }
 .ds-listbox-opt.on {
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   color: var(--ds-accent-ink);
   font-weight: 700;
 }
@@ -2627,8 +2449,6 @@ button.ds-key:where(:not(:disabled)):active,
 .ds-table th {
   font-family: var(--ds-font-mono);
   font-size: var(--ds-t-xs);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--ds-mut);
   font-weight: 600;
   border-bottom: 1px solid var(--ds-line);
@@ -4014,7 +3834,7 @@ tr.lb-detail td {
 }
 .rec-fill {
   height: 100%;
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   /* no width transition: `width` re-lays-out every frame (ui-standard §7), and a progress
      bar that ticks with the export needs no smoothing on top */
 }
@@ -4300,8 +4120,7 @@ tr.lb-detail td {
   /* same reason as `.ds-app`: its centered `.ds-console-in` must not slide when a
      lobby/queue screen grows past the viewport */
   overflow-y: scroll;
-  /* flat: an accent wash behind the page was atmosphere, and DESIGN.md is flat by default */
-  background: var(--ds-bg);
+  background: var(--ds-page);
   color: var(--ds-ink);
   font-family: var(--ds-font-ui);
 }
@@ -4363,7 +4182,7 @@ tr.lb-detail td {
 }
 /* Same "pressable keycap" language as `.ds-btn` — a bare bordered rect with no
    shadow read as an unstyled AI-card leftover next to every other control in the
-   system, which all carry `--ds-edge-soft` and a press motion. Standalone uses
+   system, which all carry `--ds-lift` and a press motion. Standalone uses
    (WatchLive) get breathing room from the copy below via `margin-bottom`; the
    `.ds-head` flex row (Lobby/Matchmaking/RecordRun/MatchStrategy) cancels it since
    `.ds-console-in`'s own `gap` already spaces the whole header block. */
@@ -4410,7 +4229,11 @@ tr.lb-detail td {
 }
 .ds-title h1 {
   font-size: var(--ds-t-h1);
-  font-weight: 800;
+  font-weight: 900;
+  font-style: italic;
+  font-stretch: var(--ds-stretch-display);
+  line-height: var(--ds-lh-heading);
+  text-transform: uppercase;
   letter-spacing: var(--ds-track-tight);
   margin: 0;
 }
@@ -4528,8 +4351,6 @@ tr.lb-detail td {
 .ds-sec > h2 {
   font-family: var(--ds-font-mono);
   font-size: 12px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
   color: var(--ds-mut);
   font-weight: 600;
   margin: 0;
@@ -4542,8 +4363,6 @@ tr.lb-detail td {
 .ds-subh {
   font-family: var(--ds-font-mono);
   font-size: var(--ds-t-xs);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--ds-mut);
   font-weight: 600;
   margin: 0;
@@ -4613,7 +4432,7 @@ tr.lb-detail td {
   gap: 4px;
   cursor: pointer;
   font: inherit;
-  box-shadow: 2px 2px 0 var(--card-edge, var(--ds-line-soft));
+  box-shadow: var(--ds-lift);
   transition:
     transform var(--ds-dur-press) var(--ds-ease),
     box-shadow var(--ds-dur-press) var(--ds-ease),
@@ -4702,19 +4521,18 @@ tr.lb-detail td {
   .ds-opt:where(:not(:disabled)):hover {
     border-color: color-mix(in srgb, var(--ds-accent) 45%, var(--ds-line));
     background: var(--ds-tile);
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0 var(--card-edge, var(--ds-line-soft));
+    transform: translateY(-2px);
+    box-shadow: var(--ds-block);
   }
 }
 /* flush on its own 2px block (offset + shadow = 2 in every state), for `.on` too */
 .ds-opt:where(:not(:disabled)):active {
-  transform: translate(2px, 2px);
-  box-shadow: 0 0 0 var(--card-edge, var(--ds-line-soft));
+  transform: scale(0.98);
+  box-shadow: none;
 }
 /* SELECTED. These cards carry the ON/OFF toggles (Sorter, Aim assist, …), so the
    chosen state reads as a filled soft-mint chip, not a hairline tint. */
 .ds-opt.on {
-  --card-edge: var(--ds-accent-edge);
   border-color: var(--ds-accent);
   background: var(--ds-accent-soft);
   color: var(--ds-accent-soft-ink);
@@ -4727,7 +4545,7 @@ tr.lb-detail td {
    the `.on` pick beside it. */
 .ds-opt.capturing {
   border-color: var(--ds-accent);
-  box-shadow: 2px 2px 0 var(--card-edge, var(--ds-line-soft)), inset 0 0 0 1px var(--ds-accent);
+  box-shadow: var(--ds-lift), inset 0 0 0 1px var(--ds-accent);
   animation: ds-key-pulse 1s infinite;
 }
 .ds-opt:disabled {
@@ -4888,7 +4706,7 @@ tr.lb-detail td {
 .ds-opts .ds-opt.static:hover,
 .ds-opts .ds-opt.static:active {
   transform: none;
-  box-shadow: 2px 2px 0 var(--card-edge, var(--ds-line-soft));
+  box-shadow: var(--ds-lift);
 }
 .ds-opt.mini {
   padding: 10px 12px;
@@ -4919,13 +4737,11 @@ tr.lb-detail td {
   border-color: var(--ds-red);
   background: color-mix(in srgb, var(--ds-red) 12%, var(--ds-panel));
   color: var(--ds-ink);
-  --card-edge: color-mix(in srgb, var(--ds-red) 45%, var(--ds-line-soft));
 }
 .ds-opt.blue.on {
   border-color: var(--ds-blue);
   background: color-mix(in srgb, var(--ds-blue) 12%, var(--ds-panel));
   color: var(--ds-ink);
-  --card-edge: color-mix(in srgb, var(--ds-blue) 45%, var(--ds-line-soft));
 }
 .ds-opt .go {
   margin-left: auto;
@@ -5234,7 +5050,7 @@ input[type='range'].ds-range {
   background: transparent;
   cursor: pointer;
 }
-/* The mint FILL comes from `--fill`, set per-input by rangeFill() — `accent-color`
+/* The blue FILL comes from `--fill`, set per-input by rangeFill() — `accent-color`
    stops painting it the moment we take over the track. Custom properties inherit
    into pseudo-elements, so the gradient can read it here. */
 input[type='range'].ds-range::-webkit-slider-runnable-track,
@@ -5243,7 +5059,7 @@ input[type='range'].ds-range::-webkit-slider-runnable-track,
   border-radius: var(--ds-round-full);
   background: linear-gradient(
     to right,
-    var(--ds-accent) 0 var(--fill, 0%),
+    var(--ds-fill) 0 var(--fill, 0%),
     var(--ds-tile) var(--fill, 0%) 100%
   );
   border: 1px solid var(--ds-line-strong); /* 1.4.11: the unfilled track is --ds-tile, near-invisible without it */
@@ -5256,9 +5072,9 @@ input[type='range'].ds-range::-webkit-slider-thumb,
   height: 18px;
   margin-top: -6px; /* centre the puck on the 8px track */
   border-radius: 50%;
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   border: 2px solid var(--ds-panel);
-  box-shadow: 0 2px 0 var(--ds-accent-edge);
+  box-shadow: var(--ds-lift);
 }
 input[type='range'].ds-range::-moz-range-track,
 .ds-replay-seek::-moz-range-track {
@@ -5271,14 +5087,14 @@ input[type='range'].ds-range::-moz-range-progress,
 .ds-replay-seek::-moz-range-progress {
   height: 8px;
   border-radius: var(--ds-round-full);
-  background: var(--ds-accent);
+  background: var(--ds-fill);
 }
 input[type='range'].ds-range::-moz-range-thumb,
 .ds-replay-seek::-moz-range-thumb {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   border: 2px solid var(--ds-panel);
 }
 input[type='range']:focus-visible {
@@ -5312,7 +5128,7 @@ input[type='range'].ds-range:disabled {
 .ds-hero {
   container: hero / inline-size;
   border: 1px solid var(--ds-line);
-  border-radius: var(--ds-round);
+  border-radius: var(--ds-round-lg);
   /* flat panel, like every other card. The tile→panel sheen read as chrome in light and
      vanished in dark (<1.1:1), decoration only one theme could see. */
   background: var(--ds-panel);
@@ -5414,8 +5230,6 @@ input[type='range'].ds-range:disabled {
 .ds-hero-stats dt {
   font-family: var(--ds-font-mono);
   font-size: var(--ds-t-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--ds-mut);
   line-height: var(--ds-lh-tight);
   white-space: nowrap;
@@ -5581,27 +5395,26 @@ input[type='range'].ds-range:disabled {
 }
 /* a pickable cell is an OPTION CARD: the `.ds-opt` block, lift and press, at the cell's size */
 button.bb-cell {
-  box-shadow: 2px 2px 0 var(--card-edge, var(--ds-line-soft));
+  box-shadow: var(--ds-lift);
 }
 @media (hover: hover) {
   button.bb-cell:where(:not(:disabled)):hover {
     border-color: var(--ds-line-strong);
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0 var(--card-edge, var(--ds-line-soft));
+    transform: translateY(-2px);
+    box-shadow: var(--ds-block);
   }
 }
 button.bb-cell:where(:not(:disabled)):active {
-  transform: translate(2px, 2px);
-  box-shadow: 0 0 0 var(--card-edge, var(--ds-line-soft));
+  transform: scale(0.98);
+  box-shadow: none;
 }
-/* SELECTED is the OPTION CARD's look (`.ds-opt.on`: soft fill, accent edge, accent-edge block),
+/* SELECTED is the OPTION CARD's look (`.ds-opt.on`: soft fill, accent edge),
    not a solid accent fill — solid is the SEGMENTED idiom, and this is a pick among cards. */
 .bb-cell.on {
   background: var(--ds-accent-soft);
   border-color: var(--ds-accent);
   color: var(--ds-accent-soft-ink);
-  --card-edge: var(--ds-accent-edge);
-  box-shadow: 2px 2px 0 var(--card-edge);
+  box-shadow: var(--ds-lift);
 }
 .bb-cell.on .bb-cell-g {
   color: var(--ds-accent-soft-ink);
@@ -5735,8 +5548,6 @@ button.bb-cell:where(:not(:disabled)):active {
   display: block;
   font-family: var(--ds-font-mono);
   font-size: var(--ds-t-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--ds-mut);
   margin-top: 1px;
 }
@@ -5781,9 +5592,16 @@ button.bb-cell:where(:not(:disabled)):active {
 @media (min-width: 1100px) and (min-height: 860px) {
   .ds-hero {
     position: sticky;
-    top: var(--ds-bar-h);
+    top: var(--ds-under-bar);
     /* over the panels it covers, under the app bar (10) */
     z-index: 5;
+  }
+  /* covers the gap between the bar and the pinned card, where the page would show through */
+  .ds-hero::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--ds-gutter) - 1px) -1px 100%;
+    background: var(--ds-bg);
   }
 }
 /* ---- narrow viewports -------------------------------------------------
@@ -5802,6 +5620,9 @@ button.bb-cell:where(:not(:disabled)):active {
    scrolling rail cut "Profile" off and the sub-nav cut "Audio and…" mid-word, with
    nothing but a scrollbar to say there was more (01-07, 04-05). */
 @media (max-width: 900px) {
+  :root {
+    --ds-gutter: 12px;
+  }
   .ds-body {
     flex-wrap: wrap;
     align-items: stretch;
@@ -5809,36 +5630,28 @@ button.bb-cell:where(:not(:disabled)):active {
   .ds-rail {
     flex: 1 1 0;
     min-width: 0;
+    min-height: 0;
     width: auto;
     align-self: auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--ds-line);
+    position: static;
+    margin: var(--ds-s-3) 0 0;
+    padding: var(--ds-s-2);
   }
   .ds-rail-items {
     flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6px;
   }
   .ds-rail-btn {
-    flex: none;
-    padding: 8px 12px;
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: var(--ds-s-2) var(--ds-s-3);
   }
-  /* the hint line is the first thing to go when the rail turns horizontal (main's rule) */
-  .ds-rail-btn .rh,
+  /* the row is too short for the slanted bar; the fill says it */
+  .ds-rail-btn.on::before,
   .ds-subnav-btn .sh {
     display: none;
   }
-  /* Order the friends panel directly after the rail: collapsed it is a chip at the
-     right end of the rail's row, expanded it is a full-width strip above the content
-     rather than a side column.
-     SCOPE the order to `.ds-body`'s children: on home (`showRail={false}`) the
-     content is `.ds-main.ds-main-home`, a DIRECT flex child of `.ds-app`, and an
-     unscoped `.ds-main { order: 3 }` pushed it BELOW the order:0 footer — the
-     footer rendered at the very top of the page on phones. */
+  /* Order the friends panel directly after the rail: collapsed it is a square at the right end
+     of the rail's row, expanded it is a full-width panel above the content. */
   .ds-body > .ds-rail {
     order: 1;
   }
@@ -5846,51 +5659,26 @@ button.bb-cell:where(:not(:disabled)):active {
     order: 2;
     width: 100%;
     align-self: auto;
-    padding: 12px;
-    border-left: 0;
-    border-bottom: 1px solid var(--ds-line);
-    /* UNDO the desktop treatment. Beside the content it is a column that sticks under
-       the bar and scrolls itself; ABOVE the content it is a strip, and a pinned strip
-       is just a second header — it held the top 74px of every page and pushed the
-       content down to 211px on a 375px phone. Here it flows with the page. */
+    margin: var(--ds-s-3) 0 0;
+    /* UNDO the desktop pin: above the content, a pinned panel is just a second header. */
     position: static;
+    min-height: 0;
     max-height: none;
     overflow-y: visible;
   }
-  /* the chip at the END OF THE RAIL'S ROW: same `--ds-bar` surface and the same bottom
-     rule, stretched to the rail's height, so the two read as one strip. No left padding —
-     the rail's own 12px is the gap between them. */
   .ds-friends.collapsed {
     width: auto;
     align-self: stretch;
-    align-items: flex-start;
     justify-content: center;
-    padding: var(--ds-s-2) var(--ds-s-3) var(--ds-s-2) 0;
-    /* UNDO the desktop CARD, for the same reason the block above undoes the desktop
-       column: here this is part of a strip across the top of the content, and a
-       rounded, shadowed, inset card is just a box drawn around a chip. The media
-       query adds no specificity, so these have to be restated —
-       `.ds-friends.collapsed` outranks the `.ds-friends` rules above whatever the
-       source order. */
-    margin: 0;
-    border: 0;
-    border-bottom: 1px solid var(--ds-line);
-    border-radius: 0;
-    box-shadow: none;
+    margin-left: var(--ds-s-2);
   }
-  /* the collapsed control is a CHIP, not a full-width slab. `width: 100%` and the
-     stacked glyph-over-label belong to the 64px desktop rail, where the strip IS the
-     button; across a phone that rendered a 351x57 block holding one small word. */
   .ds-friends.collapsed .fr-toggle {
     width: auto;
     flex-direction: row;
     align-items: center;
     gap: var(--ds-s-2);
     padding: var(--ds-s-1) var(--ds-s-3);
-    border: 1px solid var(--ds-line);
-    background: var(--ds-panel);
-    /* a thumb target, not just a label: the chip is 29px on its content alone, and
-       this strip is the only way back into friends on a phone */
+    /* a thumb target, not just a label: this is the only way back into friends on a phone */
     min-height: 36px;
   }
   .ds-friends.collapsed .fr-toggle-icon {
@@ -5917,14 +5705,13 @@ button.bb-cell:where(:not(:disabled)):active {
     max-height: min(42dvh, 360px);
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding-left: var(--ds-s-3);
-    border-bottom: 0;
-    border-top: 1px solid var(--ds-line);
+    margin: 0 var(--ds-gutter) var(--ds-gutter);
   }
   /* the content is a line of its own under the nav row (see the note on this block) */
   .ds-body > .ds-main {
     order: 3;
     flex-basis: 100%;
+    padding-top: var(--ds-s-4);
   }
 
   .ds-subnav-layout {
@@ -5943,22 +5730,37 @@ button.bb-cell:where(:not(:disabled)):active {
 }
 
 @media (max-width: 640px) {
-  /* HOME IS THE MARK. The bar's DSIM mark already routes home (`AppShell`), so the rail's
+  /* HOME IS THE MARK. The bar's OTC mark already routes home (`AppShell`), so the rail's
      own Home item is the one to give up for the other four to fit ONE row at 375px. */
   .ds-rail-btn.home {
     display: none;
   }
   .ds-rail {
-    padding: var(--ds-s-2);
+    padding: var(--ds-s-1);
   }
-  .ds-rail-items {
-    gap: var(--ds-s-1);
-  }
+  /* ICON OVER LABEL, equal widths: the tab bar a phone player already knows */
   .ds-rail-btn {
-    padding: 8px 6px;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--ds-s-1);
+    padding: var(--ds-s-2) var(--ds-s-1);
   }
   .ds-rail-btn .rl {
-    font-size: var(--ds-t-control);
+    font-size: var(--ds-t-xs);
+  }
+  .ds-bar {
+    padding: 0 var(--ds-s-4);
+    gap: var(--ds-s-3);
+  }
+  .ds-bar-season {
+    padding-left: var(--ds-s-3);
+  }
+  .ds-presence-sub {
+    display: none;
+  }
+  .ds-main {
+    padding-inline: 0;
   }
   /* the Configure sub-nav as a GRID, the `.ds-segs.even` shape: its six sections wrapped as a
      ragged 4 + 2 (or 3 + 2 + 1), and a grid reads as a deliberate 3 + 3 */
@@ -5984,16 +5786,10 @@ button.bb-cell:where(:not(:disabled)):active {
     white-space: nowrap;
   }
   .ds-body > .ds-friends.collapsed {
-    padding: var(--ds-s-2) var(--ds-s-2) var(--ds-s-2) 0;
+    padding: var(--ds-s-1);
   }
   .ds-body > .ds-friends.collapsed .fr-toggle {
     padding: var(--ds-s-1) var(--ds-s-2);
-  }
-  .ds-home-title {
-    margin-bottom: 16px;
-  }
-  .ds-main-home {
-    align-items: flex-start;
   }
   /* THREE ROWS, BY GROUP: the brand, the product links, then Privacy · Data · Terms.
      Left to wrap on its own, the link row broke wherever the width ran out, so a legal
@@ -6005,7 +5801,6 @@ button.bb-cell:where(:not(:disabled)):active {
     flex-direction: column;
     justify-content: center;
     text-align: center;
-    padding: var(--ds-s-4);
   }
   .ds-foot-links {
     flex-direction: column;
@@ -6092,19 +5887,17 @@ button.bb-cell:where(:not(:disabled)):active {
 }
 
 /* ---- primary CTA + hint --------------------------------------------- */
-/* the high-action button: PILL corners set it apart from the layout blocks */
+/* the high-action button: full width, one step taller than `.ds-btn` */
 .ds-cta {
   font: inherit;
   font-size: 16px;
   font-weight: 800;
-  letter-spacing: 0.16em;
   padding: 16px;
-  border-radius: var(--ds-round-full);
+  border-radius: var(--ds-round);
   border: 1px solid transparent;
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   color: var(--ds-accent-ink);
   cursor: pointer;
-  --cap-edge: var(--ds-accent-edge);
 }
 /* Works on an <a> as well as a <button>. An anchor is inline by default, so its
    16px padding collapses into the neighbouring lines and the pill overlaps the
@@ -6119,11 +5912,9 @@ a.ds-cta {
 }
 /* the NEUTRAL cap beside the accent one ("Leave queue", "Cancel") */
 .ds-cta.secondary {
-  --cap-edge: var(--ds-line);
   background: var(--ds-panel);
   color: var(--ds-ink);
   border-color: var(--ds-line);
-  letter-spacing: 0.1em;
 }
 /* the third copy of a rule `.ds-tip b` and `.ds-dodge b` already had */
 .ds-hint b {
@@ -6240,8 +6031,6 @@ a.ds-cta {
   margin: 0;
   font-family: var(--ds-font-mono);
   font-size: var(--ds-t-xs);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--ds-mut);
   font-weight: 600;
 }
@@ -6269,7 +6058,7 @@ a.ds-cta {
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-/* a literal keycap — Space Grotesk (technical data), sitting on its own edge */
+/* a literal keycap */
 .ds-key {
   font-family: var(--ds-font-mono);
   background: var(--ds-panel);
@@ -6283,7 +6072,7 @@ a.ds-cta {
   min-width: 34px;
   text-align: center;
   cursor: pointer;
-  box-shadow: var(--ds-edge-soft);
+  box-shadow: var(--ds-lift);
 }
 .ds-key.capturing {
   border-color: var(--ds-accent);
@@ -6572,8 +6361,6 @@ a.ds-cta {
      heaviest member, so this is (0,2,1) and outranks every hover/press rule it cancels. */
   :is(
       .ds-btn,
-      .ds-menu-btn,
-      .ds-home-link,
       .ds-discord-join,
       .ds-cta,
       .ds-back,
@@ -6679,8 +6466,6 @@ a.ds-cta {
   gap: 4px;
   font: 600 var(--ds-t-xs)/var(--ds-lh-heading) var(--ds-font-ui);
   color: var(--ds-ink-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 .ds-startpos-inputs label small {
   font-weight: 400;
@@ -6729,9 +6514,7 @@ a.ds-cta {
   font-weight: 700;
   font-size: 11px;
   line-height: var(--ds-lh-tight);
-  letter-spacing: var(--ds-track-caps);
   color: var(--ds-mut);
-  text-transform: uppercase;
 }
 .ds-startpos-presets {
   display: flex;
@@ -6907,7 +6690,7 @@ a.ds-cta {
   font-size: 13px;
 }
 /* ON A FILLED SURFACE the defaults above are wrong, and one of them was invisible:
-   the home menu's PLAY button is `.primary`, i.e. an --ds-accent FILL, and the count
+   the home page's Jogar button is a solid FILL, and the count
    painted --ds-accent on it — the same colour as its own background, 1:1. The muted
    label was little better.
 
@@ -6915,8 +6698,8 @@ a.ds-cta {
    exactly this for its own sub-label), so use those rather than inventing a colour.
    The label/number distinction is carried by WEIGHT on these surfaces, since a
    second tinted ink would be another pair to keep above AA for no real gain. */
-.ds-menu-btn.primary .ds-qcount,
-.ds-menu-btn.primary .ds-qcount b {
+.otc-hero-play .ds-qcount,
+.otc-hero-play .ds-qcount b {
   color: var(--ds-accent-ink);
 }
 .ds-rail-btn.on .ds-qcount {
@@ -6964,7 +6747,7 @@ a.ds-cta {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   flex: none;
 }
 /* found: the bar stops being ambient and starts being the most important thing
@@ -7037,7 +6820,7 @@ a.ds-cta {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   flex: none;
 }
 .ds-queuechip .qb-txt {
@@ -7638,21 +7421,15 @@ a.ds-cta {
    `.game-root.view-3d …`) the in-game chip's plate is dark in BOTH themes, so the
    light-theme rule above put the dark cut on a dark chip beside light "PRESENTED BY"
    text. Display only, like the swap itself: the reserved box never changes. */
+.otc-hero .sponsor-logo-swap .on-light,
 .game-root.view-3d [data-hud-band] .sponsor-logo-swap .on-light {
   display: none;
 }
+.otc-hero .sponsor-logo-swap .on-dark,
 .game-root.view-3d [data-hud-band] .sponsor-logo-swap .on-dark {
   display: block;
 }
 
-/* HOME — under the app title, above the game switcher. Its own line, because the
-   eyebrow above already names the SEASON's presenter and the two are different
-   facts. Carries the full gap down to the switcher now that there is no lead
-   sentence between them, so it takes the section-level spacing rather than the
-   tighter one a run of stacked text would use. */
-.ds-home-presents {
-  margin: 0 0 var(--ds-s-5);
-}
 /* FOOTER — the standing credit, on every shell screen. It is the second flex item of
    `.ds-foot-brand`, after the app name, so it wraps as ONE unit (11-20).
    24px of hit area round a 14px logo (WCAG 2.5.8); the negative margin cancels the
@@ -8221,7 +7998,7 @@ a.ds-cta {
   color: var(--ds-mut);
   white-space: nowrap;
   pointer-events: none;
-  box-shadow: var(--ds-edge-soft);
+  box-shadow: var(--ds-lift);
 }
 
 /* THE ON-SCREEN KEYBOARD, shown only when a text field was activated BY PAD. Ordinary
@@ -8294,12 +8071,10 @@ a.ds-cta {
    SELECTED vocabulary at `.ds-rail-btn.on`) */
 .ds-osk-key.on,
 .ds-osk-key.on:hover {
-  --cap-edge: var(--ds-accent-edge);
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   border-color: var(--ds-accent);
   color: var(--ds-accent-ink);
-  transform: translateY(3px);
-  box-shadow: 0 0 0 var(--cap-edge);
+  box-shadow: none;
 }
 .ds-osk-key.secondary {
   background: var(--ds-panel);
@@ -8918,7 +8693,7 @@ a.ds-cta {
   height: 16px;
   padding: 0 var(--ds-s-1);
   border: 0;
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   color: var(--ds-accent-ink);
   font-weight: 800;
   letter-spacing: 0;

@@ -25150,8 +25150,8 @@ const mkMM = () => {
   const appear = readFileSync('src/ui/Appearance.tsx', 'utf8').replace(/\r\n/g, '\n');
 
   check(
-    '⚠️ embed: the HOME keycaps use the same filter as the rail, so the two cannot drift',
-    /railItems\(inDiscordActivity\(\)\)\.map\(/.test(home) && !/\bRAIL_ITEMS\.map\(/.test(home),
+    '⚠️ embed: the HOME shortcuts use the same filter as the rail, so the two cannot drift',
+    /railItems\(inDiscordActivity\(\)\)\s*\.(filter|map)\(/.test(home) && !/\bRAIL_ITEMS\.map\(/.test(home),
     'the rail hid Profile and the home menu kept it, which is the screen you actually land on',
   );
   const noUser = appear.slice(appear.indexOf('if (!user) {'), appear.indexOf('if (!user) {') + 1600);

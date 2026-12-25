@@ -299,14 +299,6 @@
   color: var(--ds-ok-ink);
 }
 
-/* crédito ao projeto original na home (licença PolyForm Noncommercial) */
-.otc-credit {
-  margin: 0;
-  font-size: var(--ds-t-sm);
-  color: var(--ds-mut);
-  text-align: center;
-}
-
 /* the operator picker: one checkbox per registered operator, wrapping */
 .otc-picks {
   display: flex;
@@ -430,7 +422,7 @@
 .otc-bar {
   width: min(100%, 48px);
   min-height: 0;
-  background: var(--ds-accent);
+  background: var(--ds-fill);
   border-radius: var(--ds-round-sm) var(--ds-round-sm) 0 0;
 }
 
@@ -493,4 +485,337 @@
   display: flex;
   flex-direction: column;
   gap: var(--ds-s-3);
+}
+
+/* ---- the brand marks (Icon.tsx `BrandBars`, AppShell's footer) ---- */
+@font-face {
+  font-family: 'Robotech GP';
+  src: url('../assets/brand/robotech-gp.woff2') format('woff2');
+  font-display: swap;
+}
+
+.otc-mark-bars {
+  display: inline-flex;
+  gap: 3px;
+  transform: skewX(-24deg);
+}
+
+.otc-mark-bars > i {
+  width: 5px;
+  height: 18px;
+  background: var(--ds-brand-red);
+}
+
+.otc-mark-bars > i + i {
+  background: var(--ds-brand-blue);
+}
+
+.otc-by {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-s-2);
+}
+
+.otc-by > img {
+  display: block;
+}
+
+.otc-robotech {
+  font-family: var(--ds-font-robotech);
+  color: var(--ds-ink);
+}
+
+/* crédito ao projeto original (licença PolyForm Noncommercial), no rodapé */
+.otc-credit {
+  font-size: var(--ds-t-sm);
+}
+
+/* ---- home (src/ui/HomeMenu.tsx) ---- */
+.otc-home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-4);
+}
+
+/* THE HERO: a picture, dark in both themes, so its inks are the fixed on-field ones and its
+   button takes the dark theme's fill. */
+.otc-hero {
+  --ds-fill: #2b62ee;
+  --otc-hero-ground: #080a12;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-height: clamp(340px, 50dvh, 480px);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-round-lg);
+  background: var(--otc-hero-ground);
+  color: var(--ds-on-field);
+  box-shadow: var(--ds-block);
+}
+
+.otc-hero-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 82% 50%;
+}
+
+.otc-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-s-4);
+  max-width: 560px;
+  padding: var(--ds-s-6);
+}
+
+.otc-hero-season {
+  margin: 0;
+  font-size: var(--ds-t-lg);
+  font-weight: 600;
+  color: var(--ds-on-field-dim);
+}
+
+.otc-hero-title {
+  margin: 0;
+  /* the one display size in the app, off the type scale on purpose */
+  font-size: clamp(34px, 4vw, 54px);
+  font-weight: 900;
+  font-style: italic;
+  font-stretch: var(--ds-stretch-display);
+  line-height: var(--ds-lh-tight);
+  letter-spacing: var(--ds-track-tight);
+  text-transform: uppercase;
+}
+
+.otc-hero-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-s-3);
+  margin-top: var(--ds-s-2);
+}
+
+.otc-hero-play,
+.otc-hero-alt {
+  font: inherit;
+  font-size: var(--ds-t-lg);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-s-2);
+  min-height: 48px;
+  padding: 0 var(--ds-s-5);
+  border: 1px solid transparent;
+  border-radius: var(--ds-round);
+  cursor: pointer;
+  transition:
+    transform var(--ds-dur-press) var(--ds-ease),
+    background var(--ds-dur-fade),
+    border-color var(--ds-dur-fade);
+}
+
+.otc-hero-play {
+  background: var(--ds-fill);
+  color: var(--ds-red-chip-ink);
+}
+
+.otc-hero-alt {
+  background: var(--ds-scrim-strong);
+  border-color: color-mix(in srgb, var(--ds-on-field) 28%, transparent);
+  color: var(--ds-on-field);
+}
+
+.otc-hero-play:active,
+.otc-hero-alt:active {
+  transform: scale(0.98);
+}
+
+.otc-hero-play:focus-visible,
+.otc-hero-alt:focus-visible {
+  outline-color: var(--ds-on-field);
+}
+
+@media (hover: hover) {
+  .otc-hero-play:hover {
+    background: color-mix(in srgb, var(--ds-fill) 86%, white);
+  }
+
+  .otc-hero-alt:hover {
+    border-color: var(--ds-on-field);
+  }
+}
+
+/* the presenting sponsor, bottom right on the picture */
+.otc-hero .ds-home-presents {
+  position: absolute;
+  right: var(--ds-s-4);
+  bottom: var(--ds-s-4);
+  margin: 0;
+  padding: var(--ds-s-2) var(--ds-s-3);
+  border-radius: var(--ds-round);
+  background: var(--ds-scrim-strong);
+}
+
+.otc-hero .sponsor-pre {
+  color: var(--ds-on-field-dim);
+}
+
+.otc-home-media {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--ds-s-4);
+}
+
+.otc-home-media:empty {
+  display: none;
+}
+
+.otc-home-media > :only-child {
+  grid-column: 1 / -1;
+}
+
+.otc-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--ds-s-4);
+}
+
+.otc-shortcut {
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-s-4);
+  padding: var(--ds-s-4);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-round-md);
+  background: var(--ds-panel);
+  color: var(--ds-ink);
+  box-shadow: var(--ds-lift);
+  cursor: pointer;
+  transition:
+    transform var(--ds-dur-press) var(--ds-ease),
+    border-color var(--ds-dur-fade);
+}
+
+.otc-shortcut > .ds-icon {
+  color: var(--ds-accent);
+}
+
+.otc-shortcut > .ds-icon:last-child {
+  color: var(--ds-mut);
+}
+
+.otc-shortcut:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) {
+  .otc-shortcut:hover {
+    border-color: color-mix(in srgb, var(--ds-accent) 45%, var(--ds-line));
+  }
+}
+
+.otc-shortcut-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-0);
+}
+
+.otc-shortcut-text .t {
+  font-size: var(--ds-t-lg);
+  font-weight: 700;
+}
+
+.otc-shortcut-text .d {
+  font-size: var(--ds-t-md);
+  color: var(--ds-mut);
+}
+
+.otc-homestats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-s-4) var(--ds-s-6);
+  padding: var(--ds-s-4) var(--ds-s-5);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-round-lg);
+  background: var(--ds-panel);
+}
+
+/* the numbers sit straight on the strip, not in tiles of their own */
+.otc-homestats .ds-stat {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.otc-homestats-break {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-s-1);
+  font-size: var(--ds-t-md);
+  color: var(--ds-mut);
+}
+
+.otc-homestats-break .hb-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-s-1) var(--ds-s-4);
+}
+
+/* the count reads ahead of its label */
+.otc-homestats-break .ds-num {
+  color: var(--ds-ink);
+}
+
+@media (max-width: 900px) {
+  .otc-home-media {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  /* the field on top, the words under it: side by side they would sit on each other */
+  .otc-hero {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .otc-hero-art {
+    position: static;
+    height: 200px;
+    object-position: 85% 50%;
+  }
+
+  .otc-hero-copy {
+    padding: var(--ds-s-4) var(--ds-s-5) var(--ds-s-5);
+  }
+
+  .otc-hero .ds-home-presents {
+    position: static;
+    padding: var(--ds-s-3) var(--ds-s-5) var(--ds-s-4);
+    background: none;
+  }
+
+  .otc-shortcuts {
+    gap: var(--ds-s-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .otc-hero-play:active,
+  .otc-hero-alt:active,
+  .otc-shortcut:active {
+    transform: none;
+  }
 }

@@ -64,7 +64,7 @@ was inconclusive is the mechanism by which this design system drifts.
 `npm run uiindex` regenerates it; `npm run uiaudit` fails if the committed copy is stale.
 
 The other three are not interchangeable: **`DESIGN.md`** (repo root) is the look — the
-driver-station keycap language, the palette, the ONE depth model. **`docs/ui-standard.md`** is
+floating-panel launcher language, the palette, the ONE depth model. **`docs/ui-standard.md`** is
 the geometry and the scales, and it is STRICT: if a rule there is wrong, change the rule first
 and then the code. **`uiaudit`** is what actually enforces both, as ratchets.
 

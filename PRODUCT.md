@@ -35,7 +35,7 @@ Played in-browser (Vercel-hosted client) or via a thin Electron desktop wrapper 
 
 ## Brand Commitments
 
-- App brand is **DSIM**; a loaded game is a **"season"** — kept distinct in UI copy (DECODE / Chain Reaction are what's currently loaded, not the product name).
+- App brand is **OTC** (Online Tech Challenge, by Robotech FTC 26914), built on DSIM; a loaded game is a **"season"**, kept distinct in UI copy. The DSIM credit in the footer is a licence requirement.
 - `LEGAL_OPERATOR` / `LEGAL_JURISDICTION` (`src/legalText.ts`) are unfilled placeholders — the Terms page shows a visible warning until set, and no real payment should be taken before they're filled.
 
 ## Evidence on Hand

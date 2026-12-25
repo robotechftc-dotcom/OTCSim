@@ -35,7 +35,7 @@ export function Marquee({ text }: { text: string }) {
     ro.observe(c);
     // ⚠️ AND AGAIN ONCE THE WEBFONT LANDS. Both families are variable cuts loaded by
     // `@fontsource`, so the first measurement is taken in the fallback face — which is
-    // narrower here, so a name that overflows Plus Jakarta measured as fitting and never
+    // narrower here, so a name that overflows Archivo measured as fitting and never
     // scrolled. The observer cannot catch it: the CLIP's box does not change, only the
     // text's. `fonts` is absent in no browser this app runs in, but it is optional chaining
     // because the harness renders under jsdom-less test conditions too.

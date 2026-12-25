@@ -102,7 +102,7 @@ export function LocalPlayersPicker({
   return (
     <section className="ds-tileset">
       <p className="ds-tileset-label">Treino</p>
-      <div className="stack">
+      <div className="ds-sec">
         <OptRow<1 | 2>
           value={cfg.count}
           cols="two"

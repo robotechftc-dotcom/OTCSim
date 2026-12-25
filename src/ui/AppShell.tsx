@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { showConsentSettings } from '../ads/adsense';
-import { APP_NAME, seasonFor } from '../seasons';
+import { APP_CREDIT, APP_NAME, seasonFor } from '../seasons';
+import marca from '../assets/brand/robotech-marca.webp';
 import { SUPPORT_ENABLED } from '../net/env';
 import { inDiscordActivity } from '../net/discordActivity';
 import { useLanEnabled } from './useLanEnabled';
 import type { GameId } from '../games/types';
 import { MenuAd } from './AdSlot';
+import { BrandBars } from './Icon';
 import { FriendsPanel } from './FriendsPanel';
 import { FriendToasts } from './friendsContext';
 import { NavRail } from './NavRail';
@@ -48,7 +50,6 @@ export function AppShell({
   right,
   children,
   showAdmin,
-  showRail = true,
   onContributors,
   onPrivacy,
   onTerms,
@@ -67,8 +68,6 @@ export function AppShell({
   children: ReactNode;
   /** show the Admin entry (only the signed-in admin account) */
   showAdmin?: boolean;
-  /** false on home, where the menu itself is the navigation */
-  showRail?: boolean;
   /** Download is a footer destination, not one of the four `ShellNav` tabs */
   /** Contributors, likewise a footer destination (but public, unlike Download) */
   onContributors: () => void;
@@ -127,15 +126,15 @@ export function AppShell({
     <div className="ds-app">
       <header className="ds-bar">
         <button className="ds-mark" onClick={() => onNav('home')} aria-label={`${APP_NAME} home`}>
+          <BrandBars />
           {APP_NAME}
         </button>
         {/* WHICH SEASON IS LOADED, on every shell screen (owner, 2026-09-22: "the UI does not show
             which game mode I am in"). The app is DSIM and the season is what is loaded, so the
-            two are separate words with a separator, not one name. Plain text, not a control: the
+            two are separate words with a rule between them, not one name. Plain text, not a control: the
             game is switched on the home page. No aria-label: that is not allowed on a generic
             span, and the visible name is the whole message. */}
         <span className="ds-bar-season">
-          <span className="sep" aria-hidden="true">·</span>
           {season.name}
         </span>
         <div className="ds-bar-right">
@@ -168,32 +167,26 @@ export function AppShell({
           it would push the room off the bottom of the viewport). */}
       {lanOn && <LanBanner />}
 
-      {showRail ? (
-        <div className="ds-body">
-          <NavRail active={active} onNav={onNav} showAdmin={showAdmin} />
-          <main className="ds-main">
-            {children}
-            {/* The SAFE ad inventory: a shell page is not a gameplay page, so
-                there is no clearance rule and no frame budget to protect. It
-                sits BELOW the page content, after the thing the visitor came
-                for — an ad above the leaderboard would be the interstitial
-                pattern AdSense's own policies discourage. */}
-            <MenuAd />
-          </main>
-          <FriendsPanel
-            signedIn={signedIn}
-            onOpenProfile={onOpenProfile}
-            onJoinInvite={onJoinInvite}
-            onSpectate={onSpectate}
-            myUserId={myUserId}
-          />
-        </div>
-      ) : (
-        // The home screen deliberately gets NO ad. It is the first thing a new
-        // visitor sees and the page an AdSense reviewer lands on; it should read
-        // as a product, not as inventory.
-        <main className="ds-main ds-main-home">{children}</main>
-      )}
+      <div className="ds-body">
+        <NavRail active={active} onNav={onNav} showAdmin={showAdmin} />
+        <main className="ds-main">
+          {children}
+          {/* The SAFE ad inventory: a shell page is not a gameplay page, so
+              there is no clearance rule and no frame budget to protect. It
+              sits BELOW the page content, after the thing the visitor came
+              for — an ad above the leaderboard would be the interstitial
+              pattern AdSense's own policies discourage. Never on HOME: it is the first
+              thing a new visitor sees and should read as a product, not as inventory. */}
+          {active !== 'home' && <MenuAd />}
+        </main>
+        <FriendsPanel
+          signedIn={signedIn}
+          onOpenProfile={onOpenProfile}
+          onJoinInvite={onJoinInvite}
+          onSpectate={onSpectate}
+          myUserId={myUserId}
+        />
+      </div>
 
       {/* floating friend-request / challenge notifications — menu shell only, so
           they never appear over a live match (full-screen surfaces are outside
@@ -207,6 +200,13 @@ export function AppShell({
               announces it; this is the standing credit that makes "presented by"
               a property of the product rather than of its landing page. */}
           <SponsorFooterMark />
+          <span className="otc-by">
+            Idealizado por
+            <img src={marca} alt="" width={27} height={14} />
+            <span className="otc-robotech">ROBOTECH</span>
+          </span>
+          {/* the licence's attribution to the original project: keep it on every page */}
+          <span className="otc-credit">{APP_CREDIT}</span>
         </span>
         <span className="ds-foot-links">
           {/* TWO GROUPS, by position and weight: the product's own destinations at the

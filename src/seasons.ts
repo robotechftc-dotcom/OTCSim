@@ -16,7 +16,8 @@
 export const APP_NAME = 'OTC';
 /** The big title on the home screen (and its loading-screen twin in index.html). */
 export const HOME_TITLE = 'Online Tech Challenge';
-/** crédito obrigatório (licença PolyForm Noncommercial): este simulador é um fork do DSIM. */
+/** crédito obrigatório (licença PolyForm Noncommercial): este simulador é um fork do DSIM.
+ *  Aparece no rodapé de todas as telas do menu (`AppShell`). */
 export const APP_CREDIT = 'Baseado no DSIM, de Dohun Kim';
 /** One plain sentence saying what this is. Reused as the first sentence of the
  * meta description (`src/seo.ts`) — so it is also the line that shows up in a

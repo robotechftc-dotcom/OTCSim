@@ -1165,6 +1165,8 @@ function nearWire(a: number | undefined, b: number | undefined): boolean {
 
 function restoreSaved(e: Engine3d, s: SavedEngine): void {
   const next = rapier3d().World.restoreSnapshot(s.bytes);
+  // the same fixed colliders under the same handles: only the objects belonged to the old world
+  const fits = FIT_STATICS.get(e)?.map((f) => ({ ...f, col: next.getCollider(f.col.handle) }));
   e.world3d.free();
   e.world3d = next;
   e.robots = new Map(s.robots.map(([id, h]) => [id, next.getRigidBody(h)]));
@@ -1182,7 +1184,7 @@ function restoreSaved(e: Engine3d, s: SavedEngine): void {
   e.lastElement = s.lastElement;
   e.robotHeights = s.robotHeights;
   e.robotRampReady = s.robotRampReady;
-  FIT_STATICS.delete(e); // its colliders belonged to the world just freed
+  if (fits) FIT_STATICS.set(e, fits);
 }
 
 /**

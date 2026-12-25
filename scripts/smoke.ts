@@ -437,6 +437,7 @@ import { LeadController, LEAD_GAP_MS, LEAD_MAX_FAST, LEAD_MAX_SLOW, LEAD_TARGET_
 import { restoreWireClocks } from '../src/net/wireClocks';
 import { FramePacer, PACE_MAX_FRAME_MS, INTERP_SNAP_IN, interpPose, shouldInterpolate } from '../src/framePacing';
 import { CONTACT_DRAW_FAR_IN, CONTACT_DRAW_FULL_IN, blendPose, followDrawn, nearDrawWeight } from '../src/net/contactDraw';
+import { ROLLBACK_EVERY, ROLLBACK_MAX_WAIT, savesTick, waitsForSave } from '../src/net/rollbackPace';
 import { AGREE_BALL_IN, AGREE_POS_IN, AGREE_STICK, cmdsAgree, digestsAgree, worldDigest } from '../src/net/worldDigest';
 import { serverPhysics, GAME_IDS } from '../src/games/types';
 import { moduleFor, gameOf } from '../src/games';
@@ -15698,7 +15699,7 @@ function pinScene(
 {
   const game = readFileSync('src/game.ts', 'utf8');
   check('lead source: stepServer samples the lead BEFORE the reconcile, off the 3D clock in a 3D room',
-    /const clock = this\.usesPredictor\(\) \? this\.predictTick : this\.world\.tick;\s*this\.lead\.sample\(clock, snap\.serverTick, snap\.ackInputTick, performance\.now\(\)\);\s*\}\s*this\.reconcile\(snap\);/.test(game));
+    /const clock = this\.usesPredictor\(\) \? this\.predictTick : this\.world\.tick;\s*this\.lead\.sample\(clock, snap\.serverTick, snap\.ackInputTick, performance\.now\(\)\);\s*\}\s*if \(this\.skipsCheck\(snap\)\)[\s\S]{0,260}this\.reconcile\(snap\);/.test(game));
   check('lead source: frameLogic folds the rate in ONLINE only, so solo adds exactly dt',
     /this\.acc \+= this\.session \? dtS \* \(1 \+ this\.lead\.rate\(performance\.now\(\)\)\) : dtS;/.test(game));
   check('lead source: a rebuilt match resets the controller', /this\.gotSnapshot = false;\s*this\.lead\.reset\(\);/.test(game));
@@ -15709,7 +15710,7 @@ function pinScene(
 }
 
 // ---- the room's snapshot rate and the client's rollback saves are ONE number ---------------------
-// The client saves its engine every other tick (`saveForRollback`), so a room that snapshots every
+// The client saves its engine on the ticks `rollbackPace.ts` names (`saveForRollback`), so a room that snapshots every
 // tick lands ~70% of its replays on a tick with no save and doubles how many it runs. That shipped
 // on 2026-12-21 ("everything online is very laggy"): measured by `scripts/zz-net-rate.ts`.
 {
@@ -15725,10 +15726,29 @@ function pinScene(
   room.add(c);
   room.onMessage('rate-1', { t: 'start' });
   room.advanceForTest(60);
-  const every = Number(/this\.world\.tick - this\.lastServerTick\) % (\d+) !== 0\) return;/.exec(readFileSync('src/game.ts', 'utf8'))?.[1]);
   const gaps = ticks.slice(1).map((t, i) => t - ticks[i]);
-  check('snapshot rate: the room snapshots on exactly the ticks the client saves its engine for (saveForRollback)',
-    every > 1 && gaps.length > 20 && gaps.every((g) => g === every), `client saves every ${every}, room gaps ${[...new Set(gaps)].join('/')} over ${gaps.length}`);
+  check('snapshot rate: the room snapshots on exactly the ticks a small-room client saves its engine for (rollbackPace)',
+    gaps.length > 20 && gaps.every((g) => g === ROLLBACK_EVERY) && ticks.every((t) => savesTick(t, 1) && savesTick(t, 2)),
+    `client saves every ${ROLLBACK_EVERY}, room gaps ${[...new Set(gaps)].join('/')} over ${gaps.length}`);
+  // the snapshots a client checks, given the ones its frames see
+  const checked = (seen: number[], robots: number): number[] => {
+    const out: number[] = [];
+    for (const t of seen) if (!waitsForSave(t, out[out.length - 1] ?? 0, robots)) out.push(t);
+    return out;
+  };
+  const crowded = checked(ticks, 4);
+  check('rollback pace: a 2v2 checks every second snapshot, each on a tick it has a save for; a 1v1 still checks them all',
+    crowded.length >= Math.floor(ticks.length / 2) && crowded.every((t) => savesTick(t, 4)) && checked(ticks, 2).length === ticks.length,
+    `${crowded.length} of ${ticks.length}`);
+  // frames that only ever see the snapshots in between (a slow display) must not starve the client
+  const starved = checked(ticks.filter((t) => t % 4 === 2), 4);
+  check('rollback pace: a client that never sees a saved tick still checks one at least every ROLLBACK_MAX_WAIT',
+    starved.length > 5 && starved.every((t, i) => i === 0 || t - starved[i - 1] <= ROLLBACK_MAX_WAIT), starved.slice(0, 5).join('/'));
+  const game = readFileSync('src/game.ts', 'utf8');
+  check('rollback pace source: an unchecked snapshot still feeds the interpolation, the lead and the event log, and leaves the held commands alone',
+    /this\.bufferSnapshot\(snap\);[\s\S]{0,700}this\.lead\.sample\([\s\S]{0,200}if \(this\.skipsCheck\(snap\)\) this\.collectNetEvents\(false, snap\.world\.events\);\s*else \{\s*this\.prevRemoteCmds = this\.remoteCmds;/.test(game));
+  check('rollback pace source: nothing is left unchecked once the drivers are disabled (the last snapshot of a match)',
+    game.includes('if (!robotsEnabled(snap.world)) return false;'));
 }
 
 // ---- WIRE CLOCKS: a snapshot's rounded clocks come back exactly (src/net/wireClocks.ts) ---------

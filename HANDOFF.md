@@ -1,3 +1,14 @@
+# HANDOFF — 2026-12-25b (2v2 online: menos cálculo no navegador)
+
+**State:** branch `claude/fervent-hawking-949b7w`, em cima da `main` (68b31808). Muda o SITE; o servidor não muda de comportamento, mas o deploy da VPS roda no merge. Sem migração nem mudança de protocolo ou de física.
+
+- **O que mudou:** com mais de 2 robôs, a previsão Completa confere um snapshot sim, um não (`src/net/rollbackPace.ts`), e a lista de paredes fixas sobrevive ao rollback (`restoreSaved`). Números em `docs/area/netcode.md`.
+- **Não testado:** visão 3D em máquina com placa de vídeo. A visão 3D soma o custo do desenho, que isto não reduz.
+- **Próximo, se ainda pesar:** o custo de UM replay (8 passos do campo todo no mesmo quadro).
+- **Snapshots a 30 Hz (seção abaixo):** já no ar desde o PR #16.
+
+---
+
 # HANDOFF — 2026-12-25 (lag no online: snapshots de volta a 30 Hz)
 
 **State:** branch `claude/fervent-hawking-949b7w`, em cima da `main` (45d246d7). A correção é do SERVIDOR: só vale depois do deploy. Sem migração, sem mudança de protocolo.

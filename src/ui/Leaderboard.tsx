@@ -18,6 +18,7 @@ import { moduleFor } from '../games';
 import { serverPhysics } from '../games/types';
 import { PeriodPicker } from './PeriodPicker';
 import { DRIVETRAIN_LABELS } from './labelData';
+import { TeamLogoTile } from './TeamLogo';
 import { SupporterBadge, type StaffRole } from './SupporterBadge';
 import { BadgeMarks } from './BadgeMark';
 import { RANKED_PLACEMENT } from '../config';
@@ -522,6 +523,7 @@ export function Leaderboard({
                       <td className="rk">{(isRecords && rec.rank) || i + 1}</td>
                       <td>
                         <span className="lb-drivers">
+                          <TeamLogoTile userId={r.userId} v={r.logoV} name={nameOf(r.handle, r.username)} />
                           <DriverName
                             handle={r.handle}
                             username={r.username}
@@ -533,6 +535,11 @@ export function Leaderboard({
                           {isRecords && rec.partnerId && (
                             <>
                               <span className="lb-amp">+</span>
+                              <TeamLogoTile
+                                userId={rec.partnerId}
+                                v={rec.partnerLogoV}
+                                name={nameOf(rec.partnerHandle, rec.partnerUsername)}
+                              />
                               <DriverName
                                 handle={rec.partnerHandle}
                                 username={rec.partnerUsername}

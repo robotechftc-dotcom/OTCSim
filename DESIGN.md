@@ -134,7 +134,8 @@ tipped because it is. **Never ship a scene that could not happen in a match**, a
 team's own robot.
 
 - **Home** (`.otc-field`): the field edge to edge, the name at poster size on the dark side of the
-  picture, and the ways into a match as four LANES across the bottom. One press starts a match.
+  picture, and the site's menu as four LANES across the bottom, Jogar leading (owner, 2026-12-26).
+  The top bar and the phone's tab bar leave those four out on this page.
 - **Jogar** (`.otc-scenes`): a mosaic of unequal scenes, one per mode.
 - **Configurar**: the garage. The robot stands large on the left and stays while the build scrolls.
 - **Other pages** (`.otc-band`): a scene behind the title that dies into the ground. Dark theme only.
@@ -160,7 +161,7 @@ its title.
 ## Colour
 
 Near-black ground (`bg`), one solid blue for action and selection (`fill`), pale blue for text links
-and focus (`accent`). **Yellow appears once**: the lane that starts a match on the home page
+and focus (`accent`). **Yellow appears once**: the Jogar lane on the home page
 (`--otc-go`), the POLLEN's colour. Red is the mark and the red alliance. Dark is the default theme;
 light and "follow the system" stay in Configurar.
 

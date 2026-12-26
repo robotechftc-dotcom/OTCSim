@@ -1,3 +1,12 @@
+# HANDOFF — 2026-12-26 (menu grande no início, logo na tabela de recordes)
+
+**State:** branch `claude/focused-turing-jmrsix`, em cima da `main` (a6895cbe, visual novo no ar). Muda SITE e SERVIDOR; sem migração. O logo só aparece depois do deploy da VPS.
+
+- **Início:** as faixas grandes são o menu (Jogar em destaque, Configurar, Recordes, Perfil), e a barra não as repete nessa página.
+- **Recordes:** `logoV`/`partnerLogoV` em `recordLeaderboard`, `eloLeaderboard` e `eloHistoryLeaderboard`; `TeamLogoTile` desenha a imagem ou a inicial do nome. Servidor antigo não manda o campo, e a tabela fica como era.
+
+---
+
 # HANDOFF — 2026-12-25c (visual próprio da OTC)
 
 **State:** branch `claude/focused-turing-jmrsix`, em cima da `main` (7fdf75fa). Só o SITE muda; sem migração, protocolo ou física. O deploy da VPS roda no merge mesmo assim.

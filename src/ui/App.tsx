@@ -2249,17 +2249,7 @@ export function App() {
           settings={settings}
           multiplayer={multiplayer}
           discord={inActivity ? { people: discordPeople, onJoin: joinDiscordLobby } : null}
-          signedIn={signedIn}
-          rooms={roomServerConfigured()}
-          onSoloMatch={() =>
-            guardStart(() => {
-              update({ ...settings, mode: 'match' });
-              navigate('game');
-            })
-          }
-          onRanked={() => guardStart(() => navigate('matchmaking'))}
-          onCustomRoom={() => guardStart(() => navigate('lobby'))}
-          onTournament={() => navigate('torneio', { sub: null })}
+          onNav={goNav}
           isAdmin={isAdmin}
           onAdminVideo={() => {
             navigate('admin');

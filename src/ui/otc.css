@@ -612,7 +612,7 @@
   color: var(--ds-on-field-dim);
 }
 
-/* THE LANES: the ways into a match, one leaning strip across the bottom of the field */
+/* THE LANES: the site's menu, one leaning strip across the bottom of the field */
 .otc-lanes {
   display: flex;
   margin: 0 var(--ds-s-6) var(--ds-s-6);
@@ -658,7 +658,7 @@
 }
 
 .otc-lane .t {
-  font-size: clamp(17px, 1.7vw, 24px);
+  font-size: clamp(20px, 2vw, 30px);
   font-weight: 800;
   font-style: italic;
   font-stretch: 106%;
@@ -856,7 +856,7 @@
 
 @media (max-width: 900px) {
   .otc-field {
-    min-height: calc(100dvh - var(--ds-bar-h) - 60px);
+    min-height: calc(100dvh - var(--ds-bar-h) - var(--ds-tabbar));
   }
 
   /* the whole scene, robot to HIVE, between the title and the lanes: a tall crop would hide the
@@ -873,13 +873,12 @@
   }
 
   .otc-lanes {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    flex-wrap: wrap;
     margin: 0 var(--ds-s-5) var(--ds-s-5);
   }
 
   .otc-lane.go {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
   }
 
   .otc-lane {
@@ -910,7 +909,7 @@
     font-size: var(--ds-t-lg);
   }
 
-  /* three across: the names alone, the Jogar page has the details */
+  /* three across: the names alone */
   .otc-lanes {
     margin: 0 var(--ds-s-4) var(--ds-s-4);
   }
@@ -978,7 +977,11 @@
   }
 
   .otc-lanes {
-    display: flex;
+    flex-wrap: nowrap;
+  }
+
+  .otc-lane.go {
+    flex-basis: 0;
   }
 
   .otc-lane {

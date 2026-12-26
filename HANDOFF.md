@@ -1,3 +1,16 @@
+# HANDOFF — 2026-12-26b (lag leve: três causas no navegador)
+
+**State:** branch `claude/happy-ride-vfp8c3`, em cima da `main` (3179c051). Só o SITE muda de comportamento; sem migração, protocolo nem física. O deploy da VPS roda no merge mesmo assim.
+
+- **Gráficos em Baixa:** o limite de 60 fps pulava quadros da cena 3D (14% no treino solo, 40% no on-line). Agora 0% (`capDraws`).
+- **Gráficos em Automática:** não percebia placa de vídeo lenta, e podia até subir a qualidade. Agora usa o tempo real entre quadros e reduz até caber (`SLOW_PERIOD_MS`).
+- **On-line:** a simulação usava a hora em que o código rodou, não a do quadro. Um quadro pesado virava passo duplo e passo zero (`netTick`).
+- **Medido** em Chromium sem placa de vídeo, com a sala e o `GameController` reais e 50 ms de ping simulado. Falta confirmar numa máquina com placa de vídeo, no site.
+- **Ainda pesa:** na previsão Completa em 2v2, um replay refaz ~10 passos do campo num quadro só (p95 de ~19 ms na máquina de teste). Na Automática, uma máquina assim cai para Leve. Resolver exige dividir o replay entre quadros, com um segundo motor 3D.
+- **Descartado:** placar em React (treino solo, visão 2D: 60 fps, nenhuma tarefa longa) e o deploy das correções de 25/12, que já está no ar.
+
+---
+
 # HANDOFF — 2026-12-26 (menu grande no início, logo na tabela de recordes)
 
 **State:** branch `claude/focused-turing-jmrsix`, em cima da `main` (a6895cbe, visual novo no ar). Muda SITE e SERVIDOR; sem migração. O logo só aparece depois do deploy da VPS.

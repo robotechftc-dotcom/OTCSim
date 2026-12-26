@@ -19,6 +19,7 @@ import { freeCamGesture, subscribeFreeCamReset, type FreeCamNav } from '../graph
 import {
   GFX_PRESETS,
   effectivePixelRatio,
+  capDraws,
   frameIntervalMs,
   getGraphics,
   msaaSamples,
@@ -189,6 +190,8 @@ class BiobuzzScene implements GameScene {
   private readonly pipCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000);
   private frameInterval = 0;
   private lastDraw = 0;
+  /** the frame timestamp of the last `render` call, drawn or capped: the governor's frame period */
+  private lastFrameAt = 0;
   /** how many children the robot group had when material tuning was last applied. Robots are
    * built lazily per spec, so anisotropy and reflections have to be re-applied when one appears
    * — a cheap integer compare per frame instead of a traverse. */
@@ -768,8 +771,12 @@ class BiobuzzScene implements GameScene {
     // half of the cost, and a cap that still posed 56 instances and every robot would save the
     // GPU and not the CPU. The world is read fresh on the next frame that does draw, so nothing
     // goes stale — this is a render cap, not a simulation one.
-    if (this.frameInterval > 0 && t0 - this.lastDraw < this.frameInterval) return;
-    this.lastDraw = t0;
+    // Judged on the display frame's own timestamp: see `capDraws` on what a later clock cost.
+    const now = frame.now ?? t0;
+    const period = this.lastFrameAt > 0 ? now - this.lastFrameAt : 0;
+    this.lastFrameAt = now;
+    if (!capDraws(now - this.lastDraw, this.frameInterval)) return;
+    this.lastDraw = now;
 
     updateBiobuzzField(this.field, world);
     updateBiobuzzElements(this.elements, world);
@@ -810,13 +817,15 @@ class BiobuzzScene implements GameScene {
      * every healthy machine in the world and Auto would walk everybody down to Low.
      *
      * What §4.6 is actually asking is "does a frame COST more than a 60 Hz budget", so that is
-     * what is measured: this function's own span. It is CPU submit time, which under-reports a
-     * purely GPU-bound frame — but only for one frame, because the driver's own backpressure
-     * stalls the NEXT frame's submission inside this same span. A machine that cannot draw the
-     * scene shows it here within a frame or two, which is all a two-second warm-up needs.
+     * what is measured: this function's own span, which is CPU submit time.
+     *
+     * ⚠️ AND THE PERIOD GOES WITH IT, because a GPU-bound frame does NOT show in that span. This
+     * note used to say the driver would stall the next submission in here; a browser runs GL in
+     * another process, and at 6.5 fps the span read 3.3 ms. `auto.ts` judges the period by its
+     * median against 50 fps, which the vsync jitter above cannot reach.
      */
     const cost = performance.now() - t0;
-    this.governor.sample(cost);
+    this.governor.sample(cost, period);
     this.stats.frame(cost, this.governor.p95Ms, calls, tris);
   }
 

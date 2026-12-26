@@ -476,6 +476,9 @@ export interface SceneFrame {
   width: number;
   height: number;
   dpr: number;
+  /** this display frame's `requestAnimationFrame` timestamp, for the frame-rate cap and the quality
+   *  governor. Absent ⇒ the scene reads the clock itself, which moves with whatever ran before it. */
+  now?: number;
   /**
    * The HUD's occupied bands (see `SceneInsets`) — absent ⇒ none, fit to the whole canvas.
    *

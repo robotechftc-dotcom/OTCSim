@@ -133,6 +133,11 @@ The old P2P lockstep/mesh/TURN/Supabase-lobby is DELETED. Full roadmap: `docs/ne
   showed a 60 Hz display zero ticks one frame and two the next on 7–26% of frames (solo: 0.3%) —
   "online feels juddery" at any ping. Both drivers read one `lastSimT`, so a hand-over neither
   loses nor double-counts time, and the timer still feeds the room from a backgrounded tab.
+  ⚠️ **The rAF driver steps by the FRAME'S TIMESTAMP, not `performance.now()`** (2026-12-26). The clock
+  read where the callback got to run, so a frame that replayed a snapshot for 20 ms made the next
+  deltas 22 and 11 ms, past what `FramePacer` snaps. Measured in Chromium, 2v2 with three bots on
+  Full, 50 ms RTT, two runs a side: frames stepping no tick 8-11% → 0%, own-robot judder p95
+  0.84-0.89 → 0.23-0.31 in. Smoke: "raf source:".
 - ⚠️ **A REMOTE ROBOT NEXT TO YOURS IS DRAWN AT YOUR MOMENT** (`src/net/contactDraw.ts`,
   2026-09-27). Running ahead put the local robot a full round trip further from the
   interpolated remotes, so a shove drew one chassis sunk into the other: drawn centres p95

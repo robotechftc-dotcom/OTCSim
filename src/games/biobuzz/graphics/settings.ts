@@ -314,14 +314,22 @@ export interface GraphicsSettings {
   hfov: number;
   cameraMotion: CameraMotion;
   /** the picture-in-picture overhead map in a corner. */
-  /**
-   * The PiP top-down aid. ⚠️ **OFF ON EVERY PRESET (owner, 2026-09-21).** Low and Medium
-   * used to default it ON, on the reasoning that the machines with the hardest-to-read 3D
-   * shot are the ones that want a top-down aid. It is still a SECOND FULL PASS over the
-   * scene, which is the cost those machines can least afford, and it covers a corner of
-   * the field it is meant to help with. It stays a one-click setting for anyone who wants
-   * it; it is simply not a thing a new player is given without asking.
-   */
+  /**
+
+   * The PiP top-down aid. ⚠️ **OFF ON EVERY PRESET (owner, 2026-09-21).** Low and Medium
+
+   * used to default it ON, on the reasoning that the machines with the hardest-to-read 3D
+
+   * shot are the ones that want a top-down aid. It is still a SECOND FULL PASS over the
+
+   * scene, which is the cost those machines can least afford, and it covers a corner of
+
+   * the field it is meant to help with. It stays a one-click setting for anyone who wants
+
+   * it; it is simply not a thing a new player is given without asking.
+
+   */
+
   minimap: boolean;
   perfOverlay: PerfOverlay;
 }
@@ -718,6 +726,19 @@ export function frameIntervalMs(fps: MaxFps): number {
   // 0.5 ms of slack: a 60 Hz display's rAF lands at 16.66 ms and a hard `>= 16.666` compare
   // drops every other frame to 30 fps, which is the classic way a frame cap makes things worse.
   return fps > 0 ? 1000 / fps - 0.5 : 0;
+}
+
+/**
+ * Does a capped loop draw THIS display frame, `sinceMs` after the last one it drew?
+ *
+ * A cap can only drop whole display frames, so it is judged with a quarter of the interval to
+ * spare: that picks the panel's nearest even rate (60, 75, 72 on 144 Hz, 55 on 165 Hz), and no
+ * jitter can cost a frame. The 0.5 ms above is not enough, and on a 75 Hz panel it gave 37 fps.
+ * ⚠️ `sinceMs` must come from `requestAnimationFrame` timestamps. A clock read after the sim has
+ * run moves by however long the sim took, and the cap then skipped up to 40% of the frames.
+ */
+export function capDraws(sinceMs: number, intervalMs: number): boolean {
+  return intervalMs <= 0 || sinceMs >= intervalMs * 0.75;
 }
 
 /** the human label for a preset, for the picker and for an event-log line. */

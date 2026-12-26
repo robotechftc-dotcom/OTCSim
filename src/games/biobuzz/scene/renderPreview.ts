@@ -5,6 +5,7 @@ import { BB_TILE_PITCH, bbDeployedHeightIn } from '../config';
 import {
   GFX_PRESETS,
   effectivePixelRatio,
+  capDraws,
   frameIntervalMs,
   getGraphics,
   shadowBlurRadius,
@@ -510,10 +511,9 @@ export const createRobotPreviewScene: RobotPreviewFactory = (host, options) => {
     renderer.render(scene, camera);
   }
 
-  function loop(): void {
+  function loop(now: number): void {
     raf = requestAnimationFrame(loop);
-    const now = performance.now();
-    if (!warm || !onScreen || (frameInterval > 0 && now - lastDraw < frameInterval)) return;
+    if (!warm || !onScreen || !capDraws(now - lastDraw, frameInterval)) return;
     const dt = lastT === 0 ? 0 : Math.min(0.25, (now - lastT) / 1000);
     lastT = now;
     lastDraw = now;

@@ -15,6 +15,12 @@
  * so a sustained p95 over 25 ms lowers the preset ONE step, once, and says so in the event log.
  * Once, because a rule that keeps stepping down turns a two-second hiccup into Low.
  *
+ * ⚠️ ALL OF THAT READS THE COST OF SUBMITTING A FRAME, AND A SLOW GPU DOES NOT SHOW THERE. The
+ * browser hands GL to another process, so `render` returns in ~3 ms while the GPU takes 160: at
+ * 6.5 fps the rules above saw 3.3 ms, and under 6 ms the warm-up would RAISE the preset. So on Auto
+ * the frame PERIOD counts too (`SLOW_PERIOD_MS`): the warm-up raises only while the display is
+ * keeping up, and a match whose median frame is slow steps down until it is not.
+ *
  * NO THREE.JS HERE. The scene owns frame times and feeds them in; this module owns the policy.
  * That is what lets `scripts/smoke-biobuzz/render.ts` check the policy without a GPU.
  */
@@ -217,6 +223,19 @@ export const SLIP_MS = 25;
  * preset for one of those would make the setting feel haunted. */
 export const SLIP_WINDOW_MS = 3000;
 /**
+ * a MEDIAN frame period past this is a machine not holding 60 fps (50 fps; a 60 Hz frame is 16.7).
+ * The median, because long frames now and then are the simulation or a GC, and lighter graphics do
+ * nothing for those.
+ */
+export const SLOW_PERIOD_MS = 20;
+/** the highest tier Auto may raise to on this page: set when the period says a tier was too heavy,
+ *  so the next match does not raise it again and lag through the first seconds */
+let autoCeiling: GraphicsTier = 'ultra';
+export function resetAutoCeiling(): void {
+  autoCeiling = 'ultra';
+}
+
+/**
  * ⚠️ A GAP THIS LONG BETWEEN TWO FRAMES IS NOT A SLOW FRAME — IT IS A TAB THAT WAS NOT BEING
  * DRAWN, and the sample is thrown away rather than recorded.
  *
@@ -253,8 +272,9 @@ export function p95(samples: readonly number[]): number {
  * is allowed one, and this module stays a pure function of the numbers it is handed.
  */
 export interface QualityGovernor {
-  /** one rendered frame took `ms`. Called from the render loop, so it allocates nothing. */
-  sample(ms: number): void;
+  /** one rendered frame took `ms` to submit, `periodMs` after the display frame before it (absent ⇒
+   *  the period is not judged). Called from the render loop, so it allocates nothing. */
+  sample(ms: number, periodMs?: number): void;
   /** the live read-out for the performance overlay: p95 over the rolling window. */
   readonly p95Ms: number;
   dispose(): void;
@@ -289,6 +309,19 @@ export function createQualityGovernor(now: () => number, onEvent?: QualityEvent)
   /** when the previous sample arrived — the stall guard's only state (see `STALL_MS`). */
   let lastSampleAt = started;
 
+  /** frame periods since `periodSince`, judged by their median (`SLOW_PERIOD_MS`) */
+  const periods = new Float32Array(CAP);
+  let periodN = 0;
+  let periodSince = started;
+  const medianPeriod = (): number => {
+    const k = Math.min(periodN, CAP);
+    return k === 0 ? 0 : periods.slice(0, k).sort()[k >> 1];
+  };
+  const clearPeriods = (t: number): void => {
+    periodN = 0;
+    periodSince = t;
+  };
+
   const windowSamples = (): number[] => {
     const out: number[] = [];
     const count = Math.min(n, CAP);
@@ -309,7 +342,7 @@ export function createQualityGovernor(now: () => number, onEvent?: QualityEvent)
   };
 
   return {
-    sample(ms: number): void {
+    sample(ms: number, periodMs?: number): void {
       const t = now();
       // THE STALL GUARD, before anything is recorded — see `STALL_MS`. A frame that arrived
       // after a gap is not evidence about this machine's speed, and neither is the slip window
@@ -318,8 +351,10 @@ export function createQualityGovernor(now: () => number, onEvent?: QualityEvent)
       lastSampleAt = t;
       if (gap > STALL_MS) {
         slipSince = 0;
+        clearPeriods(t);
         return;
       }
+      if (periodMs !== undefined && periodMs > 0) periods[periodN++ % CAP] = periodMs;
       buf[head] = ms;
       head = (head + 1) % CAP;
       n++;
@@ -336,6 +371,8 @@ export function createQualityGovernor(now: () => number, onEvent?: QualityEvent)
         if (n < 20) return;
         const v = p95(windowSamples());
         lastP95 = v;
+        const period = medianPeriod();
+        clearPeriods(t);
         const cur = getGraphics();
         if (cur.preset !== 'auto') return; // detection does not move a hand-picked preset
         if (v > WARMUP_DOWN_MS) {
@@ -344,9 +381,9 @@ export function createQualityGovernor(now: () => number, onEvent?: QualityEvent)
             setGraphicsTier(next, true);
             onEvent?.(`Gráficos: ${GFX_PRESET_LABEL[next]} (auto, ${v.toFixed(1)} ms p95)`);
           }
-        } else if (v < WARMUP_UP_MS) {
+        } else if (v < WARMUP_UP_MS && period <= SLOW_PERIOD_MS) {
           const next = stepTier(cur.tier, 1);
-          if (next !== cur.tier) {
+          if (next !== cur.tier && GFX_TIERS.indexOf(next) <= GFX_TIERS.indexOf(autoCeiling)) {
             setGraphicsTier(next, true);
             onEvent?.(`Gráficos: ${GFX_PRESET_LABEL[next]} (auto, ${v.toFixed(1)} ms p95)`);
           }
@@ -358,6 +395,17 @@ export function createQualityGovernor(now: () => number, onEvent?: QualityEvent)
       if (t - lastCheck < 250) return;
       lastCheck = t;
       lastP95 = p95(windowSamples());
+      if (t - periodSince >= SLIP_WINDOW_MS) {
+        const period = medianPeriod();
+        const enough = periodN >= 10;
+        clearPeriods(t);
+        const cur = getGraphics();
+        if (enough && period > SLOW_PERIOD_MS && cur.preset === 'auto' && cur.tier !== 'low') {
+          autoCeiling = stepTier(cur.tier, -1);
+          lower(`${Math.round(1000 / period)} fps`);
+          return;
+        }
+      }
       if (slipped) return;
       if (lastP95 >= SLIP_MS) {
         if (slipSince === 0) slipSince = t;

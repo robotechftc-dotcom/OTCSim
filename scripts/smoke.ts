@@ -15706,7 +15706,9 @@ function pinScene(
   check('lead source: MAX_PREDICT_LEAD is still the hard cap', /const MAX_PREDICT_LEAD = 40;/.test(game));
   check('raf source: online, rAF drives the sim and the timer steps only once rAF has gone quiet',
     /if \(performance\.now\(\) - this\.lastRafAt < RAF_STALE_MS\) return;/.test(game) &&
-      /this\.lastRafAt = performance\.now\(\);\s*try \{\s*this\.netTick\(true\);/.test(game));
+      /this\.lastRafAt = performance\.now\(\);\s*try \{\s*this\.netTick\(t\);/.test(game));
+  check('raf source: ...and it steps by the FRAME timestamp, not by when the callback got to run (a heavy frame made the next ones step two ticks and none)',
+    /const now = rafT \?\? performance\.now\(\);/.test(game));
 }
 
 // ---- the room's snapshot rate and the client's rollback saves are ONE number ---------------------

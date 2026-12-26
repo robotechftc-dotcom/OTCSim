@@ -600,6 +600,15 @@ newest-first — it is never ranked, which is what keeps the two eras from meeti
   main-bundle files, and the RENDER lane asserts it. All but one apply LIVE; mesh detail
   needs the next 3D view (it picks the GLB) and SSAO/SMAA are **not offered on this build**
   (`GFX_NOT_OFFERED` carries the reason, and the UI prints it).
+  - ⚠️ **THE 60 FPS CAP ON LOW WAS SKIPPING 3D FRAMES ON A 60 HZ PANEL** (2026-12-26, "ainda levemente
+    lagado"). The scene measured the gap with a clock read after the sim, with 0.5 ms to spare, so a
+    long sim then a short one read as a short gap: 13-14% of frames not redrawn in solo, 40% online,
+    under a read-out saying 60 fps. `capDraws` judges `SceneFrame.now` (the rAF timestamp) with a
+    quarter interval to spare: 0% in both. A new caller of `render` should pass `now`.
+  - ⚠️ **SUBMIT COST DOES NOT SHOW A SLOW GPU.** The browser runs GL in another process: at 6.5 fps
+    the governor read 3.3 ms, and under 6 ms its warm-up RAISES the preset. On Auto it now also takes the
+    median frame PERIOD (`SLOW_PERIOD_MS`), steps down until it fits, and does not raise past a tier
+    that failed on this page (`autoCeiling`). A hand-picked preset is not moved by it.
   - ⚠️ **THE SCORING ELEMENTS ARE THE REAL PERFORATED CAD SOLID ON HIGH AND ULTRA** (owner,
     2026-09-21: "For higher graphics settings, model the balls accurately with the holes.
     Consider grabbing the actual accurate cad"). `public/models/biobuzz/elements.glb` is a REAL

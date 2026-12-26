@@ -253,8 +253,8 @@ export type PerfOverlay = 'off' | 'fps' | 'full';
  * Nine of the eleven are PROCEDURAL (2026-09-21): they are painted, they cost no download, and
  * they are therefore live on every tier including the two where image-based lighting is off.
  * `school-hall` and `monochrome-studio` are the two fetched HDRIs and the only entries that cost
- * bytes; `school-hall` is also what the fixed-High replay export renders in, so it is a
- * CONTRACT, not merely a default (`GFX_PRESETS.high`, and the RENDER lane pins it).
+ * bytes. `arena` is every column's default since 2026-12-26 (owner: a simulator with an audience),
+ * which also makes it what the fixed-High replay export renders in (the RENDER lane pins it).
  */
 export type EnvironmentId =
   | 'room'
@@ -314,14 +314,22 @@ export interface GraphicsSettings {
   hfov: number;
   cameraMotion: CameraMotion;
   /** the picture-in-picture overhead map in a corner. */
-  /**
-   * The PiP top-down aid. ⚠️ **OFF ON EVERY PRESET (owner, 2026-09-21).** Low and Medium
-   * used to default it ON, on the reasoning that the machines with the hardest-to-read 3D
-   * shot are the ones that want a top-down aid. It is still a SECOND FULL PASS over the
-   * scene, which is the cost those machines can least afford, and it covers a corner of
-   * the field it is meant to help with. It stays a one-click setting for anyone who wants
-   * it; it is simply not a thing a new player is given without asking.
-   */
+  /**
+
+   * The PiP top-down aid. ⚠️ **OFF ON EVERY PRESET (owner, 2026-09-21).** Low and Medium
+
+   * used to default it ON, on the reasoning that the machines with the hardest-to-read 3D
+
+   * shot are the ones that want a top-down aid. It is still a SECOND FULL PASS over the
+
+   * scene, which is the cost those machines can least afford, and it covers a corner of
+
+   * the field it is meant to help with. It stays a one-click setting for anyone who wants
+
+   * it; it is simply not a thing a new player is given without asking.
+
+   */
+
   minimap: boolean;
   perfOverlay: PerfOverlay;
 }
@@ -368,7 +376,7 @@ export const GFX_PRESETS: Record<GraphicsTier, GraphicsSettings> = {
     anisotropy: 1,
     meshDetail: 'low',
     elementDetail: 'sphere',
-    environment: 'room',
+    environment: 'arena',
     envLighting: false,
     reflections: false,
     effects: 'minimal',
@@ -389,7 +397,7 @@ export const GFX_PRESETS: Record<GraphicsTier, GraphicsSettings> = {
     anisotropy: 4,
     meshDetail: 'high',
     elementDetail: 'sphere',
-    environment: 'room',
+    environment: 'arena',
     envLighting: false,
     reflections: false,
     effects: 'standard',
@@ -408,7 +416,7 @@ export const GFX_PRESETS: Record<GraphicsTier, GraphicsSettings> = {
     anisotropy: 8,
     meshDetail: 'high',
     elementDetail: 'cad',
-    environment: 'school-hall',
+    environment: 'arena',
     envLighting: true,
     reflections: true,
     effects: 'standard',
@@ -427,7 +435,7 @@ export const GFX_PRESETS: Record<GraphicsTier, GraphicsSettings> = {
     anisotropy: 16,
     meshDetail: 'high',
     elementDetail: 'cad',
-    environment: 'school-hall',
+    environment: 'arena',
     envLighting: true,
     reflections: true,
     effects: 'full',
@@ -551,10 +559,20 @@ export function matchesPreset(settings: GraphicsSettings, tier: GraphicsTier): b
   return (Object.keys(p) as (keyof GraphicsSettings)[]).every((k) => settings[k] === p[k]);
 }
 
-function coerceState(raw: unknown): GraphicsState {
-  const o = (raw ?? {}) as { preset?: unknown; tier?: unknown; settings?: unknown };
+/** written with every stored state since the arena became the default environment. */
+const GFX_STORE_VERSION = 2;
+/** each column's default environment BEFORE that. */
+const OLD_ENVIRONMENT: Record<GraphicsTier, EnvironmentId> = { low: 'room', medium: 'room', high: 'school-hall', ultra: 'school-hall' };
+
+/** the stored blob, read. Exported for the RENDER lane. */
+export function coerceGraphicsState(raw: unknown): GraphicsState {
+  const o = (raw ?? {}) as { preset?: unknown; tier?: unknown; settings?: unknown; v?: unknown };
   const tier = oneOf<GraphicsTier>(GFX_TIERS, o.tier, GFX_DEFAULT_TIER);
   const settings = coerceGraphicsSettings(o.settings, GFX_PRESETS[tier]);
+  // EVERY PLAYER HAS A STORED BLOB (the Auto detector writes one), so a new default alone would
+  // reach nobody. An older blob still on its column's old default moves to the new one, once; an
+  // environment somebody picked is kept, and so is the empty room if it is picked from now on.
+  if (o.v !== GFX_STORE_VERSION && settings.environment === OLD_ENVIRONMENT[tier]) settings.environment = GFX_PRESETS[tier].environment;
   let preset = oneOf<GraphicsPreset>(['auto', 'low', 'medium', 'high', 'ultra', 'custom'], o.preset, 'auto');
   // A STORED PRESET NAME IS A CLAIM, NOT A FACT. If the settings under it no longer match the
   // column — an older build wrote a row this one coerced, or a column moved between releases —
@@ -571,7 +589,7 @@ export function getGraphics(): GraphicsState {
   if (state) return state;
   try {
     const raw = localStorage.getItem(GRAPHICS_KEY);
-    state = raw ? coerceState(JSON.parse(raw)) : presetState(GFX_DEFAULT_TIER, 'auto');
+    state = raw ? coerceGraphicsState(JSON.parse(raw)) : presetState(GFX_DEFAULT_TIER, 'auto');
   } catch {
     // corrupt JSON, private browsing, a locked-down profile — the default is always available
     state = presetState(GFX_DEFAULT_TIER, 'auto');
@@ -625,7 +643,7 @@ function commit(next: GraphicsState): void {
   const prev = state;
   state = next;
   try {
-    localStorage.setItem(GRAPHICS_KEY, JSON.stringify(next));
+    localStorage.setItem(GRAPHICS_KEY, JSON.stringify({ ...next, v: GFX_STORE_VERSION }));
   } catch {
     /* non-fatal: the pick still applies for this session */
   }

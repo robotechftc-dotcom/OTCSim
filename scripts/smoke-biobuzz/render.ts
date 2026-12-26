@@ -309,6 +309,7 @@ import {
   GFX_PIXEL_BUDGET,
   GFX_PRESETS,
   GFX_TIERS,
+  coerceGraphicsState,
   getGraphics,
   resetGraphicsToAuto,
   setGraphicsTier,
@@ -354,6 +355,7 @@ import {
   pickableEnvironments,
   type VenueSpec,
 } from '../../src/games/biobuzz/graphics/environments';
+import { CROWD_INNER, CROWD_SHIRTS, updateCrowdView } from '../../src/games/biobuzz/scene/renderCrowd';
 import { bbVenueDetail, buildBiobuzzVenue } from '../../src/games/biobuzz/scene/renderVenue';
 import { ENVIRONMENT_IDS, type EnvironmentId } from '../../src/games/biobuzz/graphics/settings';
 import { drawBiobuzzFlowerReadout } from '../../src/games/biobuzz/drawFlowerReadout';
@@ -3383,11 +3385,9 @@ function graphicsChecks(check: Check, allFiles: string[]): void {
   check('Low has no shadows at all', GFX_PRESETS.low.shadows === 'off' && GFX_PRESETS.low.elementShadows === 'none');
   check('Medium is the first tier with the high-detail mesh', GFX_PRESETS.medium.meshDetail === 'high' && GFX_PRESETS.low.meshDetail === 'low');
   check(
-    'High is the first tier with an HDRI, env lighting and reflections',
-    GFX_PRESETS.high.environment !== 'room' &&
-      GFX_PRESETS.high.envLighting &&
+    'High is the first tier with env lighting and reflections',
+    GFX_PRESETS.high.envLighting &&
       GFX_PRESETS.high.reflections &&
-      GFX_PRESETS.medium.environment === 'room' &&
       !GFX_PRESETS.medium.envLighting,
   );
   check(
@@ -9625,7 +9625,9 @@ function environmentAndReadoutChecks(check: Check): void {
           // an `InstancedMesh` over one unit box. MEASURED at `high`: 2 (outdoor) … 7 (arena,
           // the only ones carrying seating and a crowd), 470 … 5,762 triangles — against a
           // High scene total of 337k–462k (`docs/area/biobuzz.md`'s element measurement).
-          check(`${e.id}: the whole venue is a handful of draws, not a scene`, meshes <= 9, String(meshes));
+          // The arena's audience is budgeted apart (2026-12-26): 3 draws per bank, 8 knots of people
+          // beside the field, the screens and the floor glow, and never more than it costs now.
+          check(`${e.id}: the whole venue is a handful of draws, not a scene`, meshes <= (e.venue.crowd ? 28 : 9), String(meshes));
           let tris = 0;
           g.traverse((o) => {
             const m = o as THREE.Mesh & THREE.InstancedMesh;
@@ -9634,7 +9636,7 @@ function environmentAndReadoutChecks(check: Check): void {
             const n = geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3;
             tris += n * (m.isInstancedMesh ? m.count : 1);
           });
-          check(`${e.id}: and its triangle budget stays inside 2 % of a High scene`, tris <= 8000, String(Math.round(tris)));
+          check(`${e.id}: and its triangle budget holds (2 % of a High scene; the arena's audience has its own)`, tris <= (e.venue.crowd ? 75000 : 8000), String(Math.round(tris)));
 
           // ⚠️ NOTHING THIS MODULE BUILDS MAY STAND ON THE MAT, and the test has to be
           // PER-INSTANCE. The first spelling took `Box3.setFromObject` of each `InstancedMesh`
@@ -9715,6 +9717,86 @@ function environmentAndReadoutChecks(check: Check): void {
               !!buildBiobuzzVenue(arena, 'low').getObjectByName('bb-venue:shell'));
         }
 
+        // ── THE AUDIENCE (`renderCrowd.ts`, owner 2026-12-26) ───────────────────────────────
+        {
+          const arena = environmentDef('arena').venue;
+          const crowdOf = (d: 'low' | 'high'): { venue: THREE.Group; seated: number; tris: number } => {
+            const venue = buildBiobuzzVenue(arena, d);
+            let seated = 0;
+            let tris = 0;
+            venue.getObjectByName('bb-venue:crowd')!.traverse((o) => {
+              const m = o as THREE.InstancedMesh;
+              if (!m.isInstancedMesh) return;
+              if (/:(front|back)$/.test(m.name)) seated += m.count;
+              tris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3 * m.count;
+            });
+            return { venue, seated, tris };
+          };
+          const hi = crowdOf('high');
+          const lo = crowdOf('low');
+          check('crowd: the arena is full on High and still an audience on Low', hi.seated >= 800 && lo.seated >= 400, `${hi.seated} / ${lo.seated}`);
+          check('crowd: Low pays less than half of what High does', lo.tris < hi.tris / 2, `${Math.round(lo.tris)} vs ${Math.round(hi.tris)}`);
+
+          // no shirt may be mistaken for an alliance or a POLLEN: those three are what a driver
+          // tracks, so none of them may be a hue the stands also wear at full strength
+          const hueSat = (h: number): [number, number] => {
+            const hsl = { h: 0, s: 0, l: 0 };
+            new THREE.Color(h).getHSL(hsl, THREE.SRGBColorSpace);
+            return [hsl.h * 360, (Math.max((h >> 16) & 255, (h >> 8) & 255, h & 255) - Math.min((h >> 16) & 255, (h >> 8) & 255, h & 255)) / 255];
+          };
+          const clash = CROWD_SHIRTS.filter((h) => {
+            const [hue, chroma] = hueSat(h);
+            const near = (at: number): boolean => Math.abs(((hue - at + 540) % 360) - 180) < 16;
+            return chroma > 0.15 && (near(0) || near(215) || near(48));
+          });
+          check('crowd: no shirt is an alliance red, an alliance blue or a POLLEN yellow', clash.length === 0, clash.map((h) => h.toString(16)).join(' '));
+          let lights = 0;
+          hi.venue.traverse((o) => { if ((o as THREE.Light).isLight) lights++; });
+          check('crowd: the house light is baked in — a real light would tint the field', lights === 0, String(lights));
+
+          // everyone stands clear of the perimeter, and the seats clear of the drive teams
+          let closest = Infinity;
+          const m4 = new THREE.Matrix4();
+          hi.venue.updateMatrixWorld(true);
+          hi.venue.getObjectByName('bb-venue:crowd')!.traverse((o) => {
+            const m = o as THREE.InstancedMesh;
+            if (!m.isInstancedMesh || !/:(front|back|team|referee)$/.test(m.name)) return;
+            for (let i = 0; i < m.count; i++) {
+              m.getMatrixAt(i, m4);
+              m4.premultiply(m.matrixWorld);
+              closest = Math.min(closest, Math.max(Math.abs(m4.elements[12]), Math.abs(m4.elements[13])));
+            }
+          });
+          check('crowd: nobody stands within 2 ft of the field wall', closest > 71 + 24, closest.toFixed(1));
+
+          // ⚠️ THE STANDS ARE INSIDE THE ORBIT CAMERA'S REACH, so what is in the way must hide.
+          const shown = (x: number, y: number): { banks: number; standing: number } => {
+            updateCrowdView(hi.venue, { x, y, z: 60 });
+            const kids = hi.venue.getObjectByName('bb-venue:crowd')!.children.filter((o) => o.visible);
+            return { banks: kids.filter((o) => o.name === 'bb-crowd:bank').length, standing: kids.filter((o) => /:(team|referee)$/.test(o.name)).length };
+          };
+          check('crowd: from over the field every bank is drawn', shown(0, 0).banks === 4);
+          let blocked = '';
+          for (let k = 0; k < 72; k++) {
+            const a = (k / 72) * Math.PI * 2;
+            for (const r of [CROWD_INNER, 420, ORBIT_RADIUS_MAX]) {
+              const x = Math.cos(a) * r;
+              const y = Math.sin(a) * r;
+              updateCrowdView(hi.venue, { x, y, z: 200 });
+              for (const o of hi.venue.getObjectByName('bb-venue:crowd')!.children) {
+                const n = o.userData.normal as { x: number; y: number } | undefined;
+                if (n && o.visible && x * n.x + y * n.y >= CROWD_INNER - 32) blocked = `${x.toFixed(0)},${y.toFixed(0)}`;
+              }
+            }
+          }
+          check('crowd: no bank the camera is over or behind is ever drawn', blocked === '', blocked);
+          updateCrowdView(hi.venue, { x: 0, y: -526, z: 353 });
+          check('crowd: at full orbit zoom no truss beam crosses the field', hi.venue.getObjectByName('bb-venue:truss')!.visible === false);
+          updateCrowdView(hi.venue, { x: 0, y: -212, z: 157 });
+          check('crowd: ...and at the default orbit the truss is there', hi.venue.getObjectByName('bb-venue:truss')!.visible === true);
+          check('crowd: the driver\'s own team is not drawn in front of the driver', shown(-83, 0).standing <= 4 && shown(-83, 0).banks === 4, String(shown(-83, 0).standing));
+        }
+
         // WHICH TIER GETS WHICH, and why it is not `bbWheelDetail`'s split: MEDIUM is where the
         // empty backdrop looked worst (image-based lighting is off there, so the dome was not
         // even lighting anything), and nine instanced boxes is not the budget a wheel's
@@ -9739,16 +9821,28 @@ function environmentAndReadoutChecks(check: Check): void {
       }
     }
 
+    // AN OLDER STORED BLOB MOVES TO THE ARENA ONCE. Auto writes a blob for every player, so
+    // without this the new default would reach nobody; a place somebody picked is kept.
+    {
+      const load = (preset: string, tier: 'medium' | 'high', environment: string, v?: number): { preset: string; environment: string } => {
+        const s = coerceGraphicsState({ preset, tier, settings: { ...GFX_PRESETS[tier], environment }, v });
+        return { preset: s.preset, environment: s.settings.environment };
+      };
+      const med = load('medium', 'medium', 'room');
+      const high = load('auto', 'high', 'school-hall');
+      const picked = load('custom', 'medium', 'sunset');
+      const now = load('custom', 'medium', 'room', 2);
+      check('stored graphics: an old default moves to the arena and keeps its preset name', med.environment === 'arena' && med.preset === 'medium' && high.environment === 'arena' && high.preset === 'auto', JSON.stringify([med, high]));
+      check('stored graphics: a place the player picked is kept', picked.environment === 'sunset', picked.environment);
+      check('stored graphics: the empty room, picked from now on, is kept too', now.environment === 'room', now.environment);
+    }
+
     // ⚠️ THE EXPORT'S ENVIRONMENT IS A CONTRACT, NOT A DEFAULT. §4.7 fixes a replay export at
     // HIGH so the file does not come out at whatever the machine that made it was set to, which
     // means `GFX_PRESETS.high.environment` is what every exported video is rendered in. Eight new
     // choices must not quietly become one of them.
-    check('the fixed-High export tier still renders in the school hall', GFX_PRESETS.high.environment === 'school-hall');
-    check('...and Ultra with it', GFX_PRESETS.ultra.environment === 'school-hall');
-    check(
-      'Low and Medium still default to the generated room',
-      GFX_PRESETS.low.environment === 'room' && GFX_PRESETS.medium.environment === 'room',
-    );
+    // The arena took it over deliberately (owner, 2026-12-26: the audience is the default place).
+    check('every column, and so the fixed-High export, renders in the arena', (['low', 'medium', 'high', 'ultra'] as const).every((t) => GFX_PRESETS[t].environment === 'arena'));
     check(
       'every preset column names a real environment',
       (['low', 'medium', 'high', 'ultra'] as const).every((t) =>

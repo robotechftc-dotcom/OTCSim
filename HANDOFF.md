@@ -1,3 +1,14 @@
+# HANDOFF — 2026-12-26b (plateia na arena do BIOBUZZ 3D)
+
+**State:** branch `claude/project-thread-gk9bq9`, em cima da `main` (3179c05). Só o SITE muda; sem migração, protocolo, física ou regra. O deploy da VPS roda no merge mesmo assim.
+
+- **O que mudou:** o cenário `arena` ganhou público nos quatro lados, equipes, juízes e telões (`src/games/biobuzz/scene/renderCrowd.ts`) e virou o padrão em todas as qualidades, inclusive nos vídeos de replay exportados. Regras em `docs/area/biobuzz.md`.
+- **Quem já jogou:** a preferência salva que ainda estava no cenário padrão antigo passa para a arena uma vez. A sala vazia ("Sala de treino") continua nas opções.
+- **Não medido:** FPS em computador fraco (a nuvem não tem placa de vídeo). Se pesar, os botões são `ROWS`, `PITCH` e `FAR_ROW`.
+- **Falha que já existia:** `npm test` acusa `fieldDims.gen.ts` (ver 25c).
+
+---
+
 # HANDOFF — 2026-12-26 (menu grande no início, logo na tabela de recordes)
 
 **State:** branch `claude/focused-turing-jmrsix`, em cima da `main` (a6895cbe, visual novo no ar). Muda SITE e SERVIDOR; sem migração. O logo só aparece depois do deploy da VPS.

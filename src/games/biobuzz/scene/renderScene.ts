@@ -35,6 +35,7 @@ import { buildBiobuzzElements, setElementDetail, setElementShadows, updateBiobuz
 import { loadElementGeometries } from './renderElementsGlb';
 import { bbWheelDetail, buildBiobuzzRobots, updateBiobuzzRobots, type BbRobots } from './renderRobots';
 import { buildBiobuzzReticle, updateBiobuzzReticle, type BbReticle } from './renderReticle';
+import { updateCrowdView } from './renderCrowd';
 import { applyVenueLayers, bbVenueDetail, buildBiobuzzVenue } from './renderVenue';
 import { createCameras, setCameraTuning, setDriverHeightIn, type BbCameras } from './renderCameras';
 import { applyEnvironmentRig, createEnvironment, type BbEnvironment } from './renderEnvironment';
@@ -783,6 +784,7 @@ class BiobuzzScene implements GameScene {
     this.lastViewAngle = frame.viewAngle;
     this.lastCamera = this.resolvedCamera(frame.camera);
     const camera = this.cameras.update(frame, world, this.lastCamera);
+    updateCrowdView(this.venue, camera.position);
 
     // ONE scene pass, into the MSAA target when anti-aliasing is on and straight to the canvas
     // when it is off (which costs no blit at all — that is the whole reason `off` is a real

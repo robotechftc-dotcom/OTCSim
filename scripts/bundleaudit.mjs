@@ -398,7 +398,10 @@ const BASELINE = {
   // bar, the deck arrow, the ribbed hazard bar, one emissive material), the tube's smoothstep ease
   // and yaw/pitch/extension slew, and the rim-aim backoff. Nothing new is imported into the chunk;
   // the route list is unchanged. 29 KB of ceiling left.
-  scene: { gzip: 221.06 * 1000, budgetCeiling: 250 * 1000 },
+  //
+  // 2026-12-26, THE ARENA'S AUDIENCE: 221.06 -> 225.98 (+4.92). `renderCrowd.ts` plus three's
+  // `mergeGeometries`, which is what keeps a whole bank of people at three draws. 24 KB left.
+  scene: { gzip: 225.98 * 1000, budgetCeiling: 250 * 1000 },
   // 2026-09-21, THE EIGHT PAINTED ENVIRONMENTS: 4.01 -> 5.56 (+1.55), well inside the 4 KB
   // tolerance, so the number below is deliberately NOT moved — recorded here for the same reason
   // the `scene` note above records its own under-tolerance creep. The growth is DATA:

@@ -6,7 +6,7 @@ import { QueueCounts } from './QueueCounts';
 /** the four top-level destinations, in the order they appear on the home menu.
  *
  * A hint NAMES WHAT IS BEHIND THE LABEL; it never restates it. Only the home page's
- * shortcut cards print it: in the rail an icon does that job (OTC redesign, 2026-12-25). */
+ * lanes print it: in the rail an icon does that job (OTC redesign, 2026-12-25). */
 export const RAIL_ITEMS: ReadonlyArray<{
   id: Exclude<ShellNav, 'home' | 'admin'>;
   label: string;
@@ -51,22 +51,28 @@ export function NavRail({
   active,
   onNav,
   showAdmin,
+  home = false,
 }: {
   active: ShellNav;
   onNav: (n: ShellNav) => void;
   showAdmin?: boolean;
+  /** the home page prints the destinations itself, large; only Admin is left for the bar */
+  home?: boolean;
 }) {
+  if (home && !showAdmin) return null;
   return (
     <nav className="ds-rail" aria-label="Principal">
       <div className="ds-rail-items">
-        <button
-          className={`ds-rail-btn home${active === 'home' ? ' on' : ''}`}
-          aria-current={active === 'home' ? 'page' : undefined}
-          onClick={() => onNav('home')}
-        >
-          <Icon name="home" />
-          <span className="rl">Início</span>
-        </button>
+        {!home && (
+          <>
+          <button
+            className={`ds-rail-btn home${active === 'home' ? ' on' : ''}`}
+            aria-current={active === 'home' ? 'page' : undefined}
+            onClick={() => onNav('home')}
+          >
+            <Icon name="home" />
+            <span className="rl">Início</span>
+          </button>
         {railItems(inDiscordActivity()).map((it) => (
           <button
             key={it.id}
@@ -81,6 +87,8 @@ export function NavRail({
             </span>
           </button>
         ))}
+          </>
+        )}
         {showAdmin && (
           <button
             className={`ds-rail-btn${active === 'admin' ? ' on' : ''}`}

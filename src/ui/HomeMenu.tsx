@@ -4,6 +4,8 @@ import type { GameId } from '../types';
 import { HOME_TITLE, seasonFor } from '../seasons';
 import { visibleGames } from '../seasonVisibility';
 import { fetchGlobalStats, type GlobalStats } from '../net/api';
+import type { ShellNav } from './AppShell';
+import { railItems } from './NavRail';
 import { QueueCounts } from './QueueCounts';
 import { SponsorPresents } from './Sponsor';
 import { HomeRules, HomeVideo } from './HomeVideo';
@@ -12,8 +14,8 @@ import arte from '../assets/brand/arremesso.webp';
 import arteCelular from '../assets/brand/arremesso-celular.webp';
 
 /**
- * The first screen: the field edge to edge and the ways into a match across the bottom. The
- * site's destinations are in the bar (`NavRail`), so nothing here repeats them.
+ * The first screen: the field edge to edge and the menu across the bottom, large.
+ * The bar leaves the four destinations out on this page, so they are not printed twice.
  *
  * It is also the site's landing page — a first-time visitor and a crawler both
  * arrive here with no other context — so the season, the app name, the
@@ -25,12 +27,7 @@ export function HomeMenu({
   settings,
   multiplayer,
   discord,
-  signedIn,
-  rooms,
-  onSoloMatch,
-  onRanked,
-  onCustomRoom,
-  onTournament,
+  onNav,
   onGame,
   isAdmin = false,
   onAdminVideo,
@@ -41,16 +38,7 @@ export function HomeMenu({
   /** running as a Discord Activity: the shared-lobby join button (top-left) with
    * the activity's current participants (empty until the SDK reports them) */
   discord: { people: DiscordParticipant[]; onJoin: () => void } | null;
-  /** ranked needs an account; signed out, the button says so instead of failing */
-  signedIn: boolean;
-  /** a custom room can be opened (the cloud server or a LAN one) */
-  rooms: boolean;
-  /** the four ways into a match, straight from the first screen */
-  onSoloMatch: () => void;
-  onRanked: () => void;
-  onCustomRoom: () => void;
-  /** OTC: the tournament list */
-  onTournament: () => void;
+  onNav: (n: ShellNav) => void;
   /** switch the selected game (DECODE / Chain Reaction) */
   onGame: (g: GameId) => void;
   /** OTC: an admin sees the video window's empty state, with a way to the upload */
@@ -145,29 +133,19 @@ export function HomeMenu({
               BIOBUZZ; that is FIRST's, not ours to sell) — this mark is the app's own. */}
           <SponsorPresents />
         </div>
-        <div className="otc-lanes">
-          <button className="otc-lane go" onClick={onSoloMatch}>
-            <span className="t">Treinar agora</span>
-            <span className="d">Partida completa, só você</span>
-          </button>
-          {!inDiscordActivity() && (
-            <button className="otc-lane" onClick={onRanked} disabled={!multiplayer || !signedIn}>
+        {/* THE MENU, large, with Jogar leading (owner, 2026-12-26). The same filter as the bar, which
+            leaves these four to this page (`NavRail` with `home`). */}
+        <nav className="otc-lanes" aria-label="Principal">
+          {railItems(inDiscordActivity()).map((it) => (
+            <button key={it.id} className={it.id === 'play' ? 'otc-lane go' : 'otc-lane'} onClick={() => onNav(it.id)}>
               <span className="t">
-                Buscar partida
-                <QueueCounts className="menu" />
+                {it.label}
+                {it.id === 'play' && <QueueCounts className="menu" />}
               </span>
-              <span className="d">{signedIn ? 'Ranqueada, 1v1 ou 2v2' : 'Entre na conta para jogar'}</span>
+              <span className="d">{it.hint}</span>
             </button>
-          )}
-          <button className="otc-lane" onClick={onTournament} disabled={!multiplayer}>
-            <span className="t">Torneio OTC</span>
-            <span className="d">Inscrição, partidas e chaves</span>
-          </button>
-          <button className="otc-lane" onClick={onCustomRoom} disabled={!rooms}>
-            <span className="t">Criar sala</span>
-            <span className="d">Jogue com quem você chamar</span>
-          </button>
-        </div>
+          ))}
+        </nav>
       </section>
 
       {/* the video and the rules PDF the admin uploads (Painel de controle › OTC). Both render

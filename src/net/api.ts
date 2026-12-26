@@ -72,6 +72,9 @@ export interface RecordConfig {
 
 export interface RecordRow extends BadgeFields {
   userId: string;
+  /** the team logo's version, null for none; absent from an older server. The partner's beside it */
+  logoV?: number | null;
+  partnerLogoV?: number | null;
   handle: string;
   username: string | null;
   partnerId: string | null;
@@ -103,6 +106,7 @@ export interface RecordRow extends BadgeFields {
 
 export interface EloRow extends BadgeFields {
   userId: string;
+  logoV?: number | null;
   handle: string;
   username: string | null;
   rating: number;

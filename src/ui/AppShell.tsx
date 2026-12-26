@@ -146,7 +146,7 @@ export function AppShell({
           <BrandBars />
           {APP_NAME}
         </button>
-        <NavRail active={active} onNav={onNav} showAdmin={showAdmin} />
+        <NavRail active={active} onNav={onNav} showAdmin={showAdmin} home={screen === 'home'} />
         <div className="ds-bar-right">
           {/* the header is on EVERY menu screen, so this is the one placement that
               makes queue depth visible everywhere rather than only where someone

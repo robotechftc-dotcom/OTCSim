@@ -509,6 +509,19 @@ async function main(): Promise<void> {
   check('badges/records: the runner keeps their supporter flag', duo?.supporter === true);
   check('badges/records: the duo PARTNER carries their own role', duo?.partnerRole === 'owner');
   check('badges/records: ...and their own supporter flag', duo?.partnerSupporter === true);
+  // THE TEAM LOGO on the boards (owner, 2026-12-26): the version only, for each name printed
+  {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 7)]);
+    const v = await repo.setTeamLogo('badge-own', { type: 'image/png', bytes: png });
+    const row = (await repo.recordLeaderboard({ mode: 'duo', balanceVersion: SEASON, game: 'decode' })).find((r) => r.userId === 'badge-sup' || r.partnerId === 'badge-sup');
+    const own = row?.userId === 'badge-own' ? row?.logoV : row?.partnerLogoV;
+    const sup = row?.userId === 'badge-own' ? row?.partnerLogoV : row?.logoV;
+    check('logo/records: each driver of a duo row carries their own logo version, null for none', own === v && sup === null, JSON.stringify({ own, v, sup }));
+    const elo = await repo.eloLeaderboard({ mode: '1v1', act, game: 'decode' });
+    check('logo/ranked: the board carries it too', elo.find((r) => r.userId === 'badge-own')?.logoV === v && elo.find((r) => r.userId === 'badge-nil')?.logoV === null);
+    check('logo/ranked: a past season reads (the history board has the column)', Array.isArray(await repo.eloHistoryLeaderboard({ mode: '1v1', balanceVersion: SEASON, game: 'decode' })));
+    await repo.setTeamLogo('badge-own', null);
+  }
   const solo = (await repo.recordLeaderboard({ mode: 'solo', balanceVersion: SEASON, game: 'decode' }))[0];
   check(
     'badges/records: a SOLO row reports the absent partner as false, not null',

@@ -91,6 +91,24 @@ export function TeamLogoMark({ path, size = 'sm' }: { path?: string | null; size
   );
 }
 
+/**
+ * a team's logo on a BOARD row. A team without one gets its initial on the same square, so the
+ * names keep one left edge. `v` is undefined on an older server, which shows nothing at all.
+ */
+export function TeamLogoTile({ userId, v, name }: { userId: string; v?: number | null; name: string }) {
+  const src = v ? teamLogoUrl(logoPath(userId, v)) : null;
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [src]);
+  if (v === undefined) return null;
+  if (!src || broken)
+    return (
+      <span className="ds-team-logo board none" aria-hidden="true">
+        {name.replace(/^@/, '').slice(0, 1).toUpperCase()}
+      </span>
+    );
+  return <img className="ds-team-logo board" src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />;
+}
+
 /** the Appearance page's picker: choose a file, preview it, save or remove */
 export function TeamLogoPicker({ userId }: { userId: string }) {
   const configured = gameServerConfigured();
@@ -195,8 +213,8 @@ export function TeamLogoPicker({ userId }: { userId: string }) {
         <p className="ds-hint" aria-live="polite">
           {!configured && 'Editar precisa do servidor de jogo.'}
           {configured && status !== 'error' && status !== 'ok' &&
-            'Aparece ao lado do nome da equipe nas partidas. A imagem é cortada em quadrado pelo centro.'}
-          {status === 'ok' && <span className="ok">Salvo. Vale a partir da próxima partida.</span>}
+            'Aparece ao lado do nome da equipe nas partidas e nas tabelas de recordes. A imagem é cortada em quadrado pelo centro.'}
+          {status === 'ok' && <span className="ok">Salvo. Nas partidas, vale a partir da próxima.</span>}
           {status === 'error' && (
             <span className="err" role="alert">
               {error}

@@ -515,6 +515,10 @@ async function restoreTombstone(userId: string): Promise<void> {
  *  never the bytes, so the room-join profile read stays one small row. */
 const LOGO_V_COL = `(extract(epoch from logo_at) * 1000)::bigint as logo_v`;
 
+/** the same version for a board row: `alias."logoV"` of the joined profile, as a number the row can
+ *  carry as is (never the bytes; the page loads each image from `/api/logo/`) */
+const logoVCol = (p: string, as = 'logoV'): string => `round(extract(epoch from ${p}logo_at) * 1000)::float8 as "${as}"`;
+
 function logoVOf(v: string | number | null | undefined): number | null {
   const n = v == null ? NaN : Number(v);
   return Number.isFinite(n) && n > 0 ? n : null;
@@ -2992,6 +2996,9 @@ export interface BoardRow {
    *  names are printed, so both names carry their own badge. */
   partnerSupporter?: boolean;
   partnerRole?: StaffRole;
+  /** the team logo's version (0906), null for none; the duo partner's own beside it */
+  logoV?: number | null;
+  partnerLogoV?: number | null;
   /** which solve produced this run (0039). A pre-0039 row reads `'2d'` because that is what it
    *  was; the board shows it as a chip beside the name so two eras on one board are legible. */
   physics?: string;
@@ -3053,9 +3060,10 @@ export async function recordLeaderboard(opts: {
        -- over EVERY entry, before the limit: a shared place is the same on page one and in the awards
        select best.*, (rank() over (order by best.score desc))::int as rank from best
      )
-     select b.user_id as "userId", p.handle, p.username, ${badgeCols('p.')},
+     select b.user_id as "userId", p.handle, p.username, ${logoVCol('p.')}, ${badgeCols('p.')},
             b.partner_id as "partnerId",
             pp.handle as "partnerHandle", pp.username as "partnerUsername",
+            ${logoVCol('pp.', 'partnerLogoV')},
             ${badgeCols('pp.', 'partner')},
             b.rank, b.score, b.replay_id as "replayId", b.created_at as "createdAt", b.config, b.physics
      from ranked b
@@ -5351,6 +5359,8 @@ export async function userRecentMatches(userId: string, limit = 15): Promise<{
 /** one row of a ranked board. Same name-plus-badge shape as `BoardRow` — the two
  *  boards sit behind one segmented control and render through the same cell. */
 export interface EloBoardRow {
+  /** the team logo's version (0906), null for none */
+  logoV?: number | null;
   userId: string;
   handle: string;
   username: string | null;
@@ -5388,7 +5398,7 @@ export async function eloLeaderboard(opts: {
   game?: Game;
 }): Promise<EloBoardRow[]> {
   return q<EloBoardRow>(
-    `select e.user_id as "userId", p.handle, p.username, e.rating, e.games,
+    `select e.user_id as "userId", p.handle, p.username, ${logoVCol('p.')}, e.rating, e.games,
             ${badgeCols('p.')}
      from elo_ratings e join profiles p on p.user_id = e.user_id
      where e.act = $1 and e.mode = $2 and e.game = $5 and e.games >= $4
@@ -5462,7 +5472,7 @@ export async function eloHistoryLeaderboard(opts: {
   game?: Game;
 }): Promise<EloBoardRow[]> {
   return q<EloBoardRow>(
-    `select h.user_id as "userId", p.handle, p.username, h.rating, h.games,
+    `select h.user_id as "userId", p.handle, p.username, ${logoVCol('p.')}, h.rating, h.games,
             ${badgeCols('p.')}
      from elo_history h join profiles p on p.user_id = h.user_id
      where h.balance_version = $1 and h.mode = $2 and h.game = $5 and h.games >= $4

@@ -19,55 +19,55 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-replay` | src/ui/shell.css:2133 | 18 |
-| `.ds-replay-actions` | src/ui/shell.css:3035 | 1 |
-| `.ds-replay-canvas` | src/ui/shell.css:3098 | 1 |
-| `.ds-replay-controls` | src/ui/shell.css:3109 | 1 |
-| `.ds-replay-drift` | src/ui/shell.css:3005 | 1 |
-| `.ds-replay-pen` | src/ui/shell.css:3316 | 1 |
-| `.ds-replay-play` | src/ui/shell.css:3143 | 1 |
-| `.ds-replay-rail` | src/ui/shell.css:3365 | 1 |
-| `.ds-replay-rec` | src/ui/shell.css:3735 | 1 |
-| `.ds-replay-saving` | src/ui/shell.css:3788 | 1 |
-| `.ds-replay-score` | src/ui/shell.css:3044 | 2 |
-| `.ds-replay-seek` | src/ui/shell.css:3122 | 2 |
-| `.ds-replay-stage` | src/ui/shell.css:3359 | 1 |
-| `.ds-replay-time` | src/ui/shell.css:3131 | 1 |
-| `.ds-replay-top` | src/ui/shell.css:3021 | 1 |
-| `.ds-replay-viewport` | src/ui/shell.css:3100 | 1 |
+| `.ds-replay` | src/ui/shell.css:2148 | 18 |
+| `.ds-replay-actions` | src/ui/shell.css:3051 | 1 |
+| `.ds-replay-canvas` | src/ui/shell.css:3114 | 1 |
+| `.ds-replay-controls` | src/ui/shell.css:3125 | 1 |
+| `.ds-replay-drift` | src/ui/shell.css:3021 | 1 |
+| `.ds-replay-pen` | src/ui/shell.css:3332 | 1 |
+| `.ds-replay-play` | src/ui/shell.css:3159 | 1 |
+| `.ds-replay-rail` | src/ui/shell.css:3381 | 1 |
+| `.ds-replay-rec` | src/ui/shell.css:3751 | 1 |
+| `.ds-replay-saving` | src/ui/shell.css:3804 | 1 |
+| `.ds-replay-score` | src/ui/shell.css:3060 | 2 |
+| `.ds-replay-seek` | src/ui/shell.css:3138 | 2 |
+| `.ds-replay-stage` | src/ui/shell.css:3375 | 1 |
+| `.ds-replay-time` | src/ui/shell.css:3147 | 1 |
+| `.ds-replay-top` | src/ui/shell.css:3037 | 1 |
+| `.ds-replay-viewport` | src/ui/shell.css:3116 | 1 |
 
 ## `ds-startpos` — 12
 
 | class | declared | used |
 |---|---|---|
-| `.ds-startpos` | src/ui/shell.css:5725 | 26 |
-| `.ds-startpos-canvas` | src/ui/shell.css:6251 | 4 |
-| `.ds-startpos-del` | src/ui/shell.css:6389 | 2 |
-| `.ds-startpos-inputs` | src/ui/shell.css:6310 | 2 |
-| `.ds-startpos-presets` | src/ui/shell.css:6371 | 2 |
-| `.ds-startpos-role` | src/ui/shell.css:6364 | 2 |
-| `.ds-startpos-side` | src/ui/shell.css:6265 | 2 |
-| `.ds-startpos-stage` | src/ui/shell.css:6242 | 3 |
-| `.ds-startpos-status` | src/ui/shell.css:6272 | 2 |
-| `.ds-startpos-toggle` | src/ui/shell.css:1982 | 2 |
-| `.ds-startpos-tools` | src/ui/shell.css:6336 | 2 |
-| `.ds-startpos-where` | src/ui/shell.css:6295 | 0 |
+| `.ds-startpos` | src/ui/shell.css:5741 | 26 |
+| `.ds-startpos-canvas` | src/ui/shell.css:6267 | 4 |
+| `.ds-startpos-del` | src/ui/shell.css:6405 | 2 |
+| `.ds-startpos-inputs` | src/ui/shell.css:6326 | 2 |
+| `.ds-startpos-presets` | src/ui/shell.css:6387 | 2 |
+| `.ds-startpos-role` | src/ui/shell.css:6380 | 2 |
+| `.ds-startpos-side` | src/ui/shell.css:6281 | 2 |
+| `.ds-startpos-stage` | src/ui/shell.css:6258 | 3 |
+| `.ds-startpos-status` | src/ui/shell.css:6288 | 2 |
+| `.ds-startpos-toggle` | src/ui/shell.css:1997 | 2 |
+| `.ds-startpos-tools` | src/ui/shell.css:6352 | 2 |
+| `.ds-startpos-where` | src/ui/shell.css:6311 | 0 |
 
 ## `ds-profile` — 11
 
 | class | declared | used |
 |---|---|---|
-| `.ds-profile-actions` | src/ui/shell.css:682 | 1 |
-| `.ds-profile-friend-actions` | src/ui/shell.css:2716 | 3 |
-| `.ds-profile-guest` | src/ui/shell.css:2130 | 1 |
-| `.ds-profile-id` | src/ui/shell.css:635 | 1 |
-| `.ds-profile-label` | src/ui/shell.css:676 | 1 |
-| `.ds-profile-name` | src/ui/shell.css:658 | 1 |
-| `.ds-profile-pop` | src/ui/shell.css:540 | 1 |
-| `.ds-profile-root` | src/ui/shell.css:554 | 1 |
-| `.ds-profile-section` | src/ui/shell.css:669 | 1 |
-| `.ds-profile-sub` | src/ui/shell.css:665 | 1 |
-| `.ds-profile-who` | src/ui/shell.css:652 | 1 |
+| `.ds-profile-actions` | src/ui/shell.css:697 | 1 |
+| `.ds-profile-friend-actions` | src/ui/shell.css:2731 | 3 |
+| `.ds-profile-guest` | src/ui/shell.css:2145 | 1 |
+| `.ds-profile-id` | src/ui/shell.css:650 | 1 |
+| `.ds-profile-label` | src/ui/shell.css:691 | 1 |
+| `.ds-profile-name` | src/ui/shell.css:673 | 1 |
+| `.ds-profile-pop` | src/ui/shell.css:541 | 1 |
+| `.ds-profile-root` | src/ui/shell.css:555 | 1 |
+| `.ds-profile-section` | src/ui/shell.css:684 | 1 |
+| `.ds-profile-sub` | src/ui/shell.css:680 | 1 |
+| `.ds-profile-who` | src/ui/shell.css:667 | 1 |
 
 ## `ds-tut` — 11
 
@@ -79,7 +79,7 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 | `.ds-tut-head` | src/ui/tutorial.css:92 | 1 |
 | `.ds-tut-hint` | src/ui/tutorial.css:83 | 1 |
 | `.ds-tut-nudge` | src/ui/tutorial.css:157 | 1 |
-| `.ds-tut-offer` | src/ui/shell.css:9215 | 2 |
+| `.ds-tut-offer` | src/ui/shell.css:9236 | 2 |
 | `.ds-tut-offer-acts` | src/ui/tutorial.css:219 | 1 |
 | `.ds-tut-pips` | src/ui/tutorial.css:105 | 1 |
 | `.ds-tut-step` | src/ui/tutorial.css:64 | 2 |
@@ -89,553 +89,553 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-closed` | src/ui/shell.css:9062 | 14 |
-| `.ds-closed-access` | src/ui/shell.css:9115 | 1 |
-| `.ds-closed-actions` | src/ui/shell.css:9107 | 1 |
-| `.ds-closed-brand` | src/ui/shell.css:9085 | 1 |
-| `.ds-closed-card` | src/ui/shell.css:9073 | 1 |
-| `.ds-closed-msg` | src/ui/shell.css:9102 | 1 |
-| `.ds-closed-note` | src/ui/shell.css:9124 | 4 |
-| `.ds-closed-title` | src/ui/shell.css:9095 | 3 |
-| `.ds-closed-word` | src/ui/shell.css:9090 | 1 |
+| `.ds-closed` | src/ui/shell.css:9078 | 14 |
+| `.ds-closed-access` | src/ui/shell.css:9131 | 1 |
+| `.ds-closed-actions` | src/ui/shell.css:9123 | 1 |
+| `.ds-closed-brand` | src/ui/shell.css:9101 | 1 |
+| `.ds-closed-card` | src/ui/shell.css:9089 | 1 |
+| `.ds-closed-msg` | src/ui/shell.css:9118 | 1 |
+| `.ds-closed-note` | src/ui/shell.css:9140 | 4 |
+| `.ds-closed-title` | src/ui/shell.css:9111 | 3 |
+| `.ds-closed-word` | src/ui/shell.css:9106 | 1 |
 
 ## `ds-dl` — 9
 
 | class | declared | used |
 |---|---|---|
-| `.ds-dl` | src/ui/shell.css:3115 | 16 |
-| `.ds-dl-get` | src/ui/shell.css:6197 | 1 |
-| `.ds-dl-hero` | src/ui/shell.css:6172 | 1 |
-| `.ds-dl-note` | src/ui/shell.css:3720 | 2 |
-| `.ds-dl-opt` | src/ui/shell.css:1538 | 2 |
-| `.ds-dl-plat` | src/ui/shell.css:6182 | 1 |
-| `.ds-dl-pop` | src/ui/shell.css:3635 | 3 |
-| `.ds-dl-row` | src/ui/shell.css:3701 | 2 |
-| `.ds-dl-sponsor` | src/ui/shell.css:7302 | 1 |
+| `.ds-dl` | src/ui/shell.css:3131 | 16 |
+| `.ds-dl-get` | src/ui/shell.css:6213 | 1 |
+| `.ds-dl-hero` | src/ui/shell.css:6188 | 1 |
+| `.ds-dl-note` | src/ui/shell.css:3736 | 2 |
+| `.ds-dl-opt` | src/ui/shell.css:1553 | 2 |
+| `.ds-dl-plat` | src/ui/shell.css:6198 | 1 |
+| `.ds-dl-pop` | src/ui/shell.css:3651 | 3 |
+| `.ds-dl-row` | src/ui/shell.css:3717 | 2 |
+| `.ds-dl-sponsor` | src/ui/shell.css:7318 | 1 |
 
 ## `ds-standing` — 9
 
 | class | declared | used |
 |---|---|---|
-| `.ds-standing` | src/ui/shell.css:6726 | 16 |
-| `.ds-standing-cap` | src/ui/shell.css:6832 | 3 |
-| `.ds-standing-head` | src/ui/shell.css:6746 | 2 |
-| `.ds-standing-headtext` | src/ui/shell.css:6751 | 2 |
-| `.ds-standing-lock` | src/ui/shell.css:6710 | 1 |
-| `.ds-standing-log` | src/ui/shell.css:6837 | 1 |
-| `.ds-standing-name` | src/ui/shell.css:6818 | 2 |
-| `.ds-standing-note` | src/ui/shell.css:6862 | 1 |
-| `.ds-standing-what` | src/ui/shell.css:6857 | 1 |
+| `.ds-standing` | src/ui/shell.css:6742 | 16 |
+| `.ds-standing-cap` | src/ui/shell.css:6848 | 3 |
+| `.ds-standing-head` | src/ui/shell.css:6762 | 2 |
+| `.ds-standing-headtext` | src/ui/shell.css:6767 | 2 |
+| `.ds-standing-lock` | src/ui/shell.css:6726 | 1 |
+| `.ds-standing-log` | src/ui/shell.css:6853 | 1 |
+| `.ds-standing-name` | src/ui/shell.css:6834 | 2 |
+| `.ds-standing-note` | src/ui/shell.css:6878 | 1 |
+| `.ds-standing-what` | src/ui/shell.css:6873 | 1 |
 
 ## `ds-hero` — 8
 
 | class | declared | used |
 |---|---|---|
-| `.ds-hero` | src/ui/shell.css:5065 | 9 |
-| `.ds-hero-build` | src/ui/shell.css:5147 | 1 |
-| `.ds-hero-in` | src/ui/shell.css:5076 | 1 |
-| `.ds-hero-info` | src/ui/shell.css:5120 | 1 |
-| `.ds-hero-name` | src/ui/shell.css:5130 | 1 |
-| `.ds-hero-stats` | src/ui/shell.css:5155 | 1 |
-| `.ds-hero-team` | src/ui/shell.css:5131 | 1 |
-| `.ds-hero-view` | src/ui/shell.css:4842 | 1 |
+| `.ds-hero` | src/ui/shell.css:5081 | 9 |
+| `.ds-hero-build` | src/ui/shell.css:5163 | 1 |
+| `.ds-hero-in` | src/ui/shell.css:5092 | 1 |
+| `.ds-hero-info` | src/ui/shell.css:5136 | 1 |
+| `.ds-hero-name` | src/ui/shell.css:5146 | 1 |
+| `.ds-hero-stats` | src/ui/shell.css:5171 | 1 |
+| `.ds-hero-team` | src/ui/shell.css:5147 | 1 |
+| `.ds-hero-view` | src/ui/shell.css:4858 | 1 |
 
 ## `ds-banner` — 6
 
 | class | declared | used |
 |---|---|---|
-| `.ds-banner` | src/ui/shell.css:8964 | 9 |
-| `.ds-banner-bypass` | src/ui/shell.css:9027 | 1 |
-| `.ds-banner-kind` | src/ui/shell.css:8978 | 2 |
-| `.ds-banner-more` | src/ui/shell.css:9026 | 1 |
-| `.ds-banner-msg` | src/ui/shell.css:8989 | 2 |
-| `.ds-banner-x` | src/ui/shell.css:9006 | 1 |
+| `.ds-banner` | src/ui/shell.css:8980 | 9 |
+| `.ds-banner-bypass` | src/ui/shell.css:9043 | 1 |
+| `.ds-banner-kind` | src/ui/shell.css:8994 | 2 |
+| `.ds-banner-more` | src/ui/shell.css:9042 | 1 |
+| `.ds-banner-msg` | src/ui/shell.css:9005 | 2 |
+| `.ds-banner-x` | src/ui/shell.css:9022 | 1 |
 
 ## `ds-foot` — 6
 
 | class | declared | used |
 |---|---|---|
-| `.ds-foot` | src/ui/shell.css:1403 | 10 |
-| `.ds-foot-brand` | src/ui/shell.css:1418 | 1 |
-| `.ds-foot-group` | src/ui/shell.css:1440 | 2 |
-| `.ds-foot-link` | src/ui/shell.css:1381 | 3 |
-| `.ds-foot-links` | src/ui/shell.css:1439 | 1 |
-| `.ds-foot-sponsor` | src/ui/shell.css:7289 | 1 |
+| `.ds-foot` | src/ui/shell.css:1418 | 10 |
+| `.ds-foot-brand` | src/ui/shell.css:1433 | 1 |
+| `.ds-foot-group` | src/ui/shell.css:1455 | 2 |
+| `.ds-foot-link` | src/ui/shell.css:1396 | 3 |
+| `.ds-foot-links` | src/ui/shell.css:1454 | 1 |
+| `.ds-foot-sponsor` | src/ui/shell.css:7305 | 1 |
 
 ## `ds-form` — 6
 
 | class | declared | used |
 |---|---|---|
-| `.ds-form` | src/ui/shell.css:3847 | 45 |
-| `.ds-form-alt` | src/ui/shell.css:3896 | 2 |
-| `.ds-form-aside` | src/ui/shell.css:3959 | 1 |
-| `.ds-form-err` | src/ui/shell.css:3881 | 17 |
-| `.ds-form-hint` | src/ui/shell.css:3885 | 14 |
-| `.ds-form-switch` | src/ui/shell.css:3937 | 4 |
+| `.ds-form` | src/ui/shell.css:3863 | 45 |
+| `.ds-form-alt` | src/ui/shell.css:3912 | 2 |
+| `.ds-form-aside` | src/ui/shell.css:3975 | 1 |
+| `.ds-form-err` | src/ui/shell.css:3897 | 17 |
+| `.ds-form-hint` | src/ui/shell.css:3901 | 14 |
+| `.ds-form-switch` | src/ui/shell.css:3953 | 4 |
 
 ## `ds-gauge` — 6
 
 | class | declared | used |
 |---|---|---|
-| `.ds-gauge` | src/ui/shell.css:6760 | 7 |
-| `.ds-gauge-fill` | src/ui/shell.css:6795 | 1 |
-| `.ds-gauge-mark` | src/ui/shell.css:6790 | 1 |
-| `.ds-gauge-max` | src/ui/shell.css:6813 | 1 |
-| `.ds-gauge-num` | src/ui/shell.css:6803 | 1 |
-| `.ds-gauge-tick` | src/ui/shell.css:6785 | 1 |
+| `.ds-gauge` | src/ui/shell.css:6776 | 7 |
+| `.ds-gauge-fill` | src/ui/shell.css:6811 | 1 |
+| `.ds-gauge-mark` | src/ui/shell.css:6806 | 1 |
+| `.ds-gauge-max` | src/ui/shell.css:6829 | 1 |
+| `.ds-gauge-num` | src/ui/shell.css:6819 | 1 |
+| `.ds-gauge-tick` | src/ui/shell.css:6801 | 1 |
 
 ## `ds-lan` — 6
 
 | class | declared | used |
 |---|---|---|
-| `.ds-lan-banner` | src/ui/shell.css:8364 | 1 |
-| `.ds-lan-leave` | src/ui/shell.css:8478 | 1 |
-| `.ds-lan-state` | src/ui/shell.css:8395 | 2 |
-| `.ds-lan-steps` | src/ui/shell.css:8455 | 1 |
-| `.ds-lan-url` | src/ui/shell.css:8411 | 3 |
-| `.ds-lan-urls` | src/ui/shell.css:8401 | 1 |
+| `.ds-lan-banner` | src/ui/shell.css:8380 | 1 |
+| `.ds-lan-leave` | src/ui/shell.css:8494 | 1 |
+| `.ds-lan-state` | src/ui/shell.css:8411 | 2 |
+| `.ds-lan-steps` | src/ui/shell.css:8471 | 1 |
+| `.ds-lan-url` | src/ui/shell.css:8427 | 3 |
+| `.ds-lan-urls` | src/ui/shell.css:8417 | 1 |
 
 ## `ds-osk` — 6
 
 | class | declared | used |
 |---|---|---|
-| `.ds-osk` | src/ui/shell.css:7858 | 12 |
-| `.ds-osk-foot` | src/ui/shell.css:7941 | 1 |
-| `.ds-osk-grid` | src/ui/shell.css:7887 | 1 |
-| `.ds-osk-key` | src/ui/shell.css:1539 | 6 |
-| `.ds-osk-row` | src/ui/shell.css:7892 | 1 |
-| `.ds-osk-val` | src/ui/shell.css:7874 | 1 |
+| `.ds-osk` | src/ui/shell.css:7874 | 12 |
+| `.ds-osk-foot` | src/ui/shell.css:7957 | 1 |
+| `.ds-osk-grid` | src/ui/shell.css:7903 | 1 |
+| `.ds-osk-key` | src/ui/shell.css:1554 | 6 |
+| `.ds-osk-row` | src/ui/shell.css:7908 | 1 |
+| `.ds-osk-val` | src/ui/shell.css:7890 | 1 |
 
 ## `ds-panel` — 6
 
 | class | declared | used |
 |---|---|---|
 | `.ds-panel` | src/ui/otc.css:467 | 541 |
-| `.ds-panel-body` | src/ui/shell.css:1887 | 135 |
-| `.ds-panel-foot` | src/ui/shell.css:1961 | 3 |
-| `.ds-panel-h` | src/ui/shell.css:2004 | 116 |
-| `.ds-panel-open` | src/ui/shell.css:2140 | 10 |
-| `.ds-panel-title` | src/ui/shell.css:2074 | 123 |
+| `.ds-panel-body` | src/ui/shell.css:1902 | 135 |
+| `.ds-panel-foot` | src/ui/shell.css:1976 | 3 |
+| `.ds-panel-h` | src/ui/shell.css:2019 | 116 |
+| `.ds-panel-open` | src/ui/shell.css:2155 | 10 |
+| `.ds-panel-title` | src/ui/shell.css:2089 | 123 |
 
 ## `ds-bind` — 5
 
 | class | declared | used |
 |---|---|---|
-| `.ds-bind-col` | src/ui/shell.css:5875 | 2 |
-| `.ds-bind-fold` | src/ui/shell.css:5817 | 1 |
-| `.ds-bind-label` | src/ui/shell.css:5903 | 4 |
-| `.ds-bind-row` | src/ui/shell.css:5893 | 4 |
-| `.ds-bind-scope` | src/ui/shell.css:5831 | 1 |
+| `.ds-bind-col` | src/ui/shell.css:5891 | 2 |
+| `.ds-bind-fold` | src/ui/shell.css:5833 | 1 |
+| `.ds-bind-label` | src/ui/shell.css:5919 | 4 |
+| `.ds-bind-row` | src/ui/shell.css:5909 | 4 |
+| `.ds-bind-scope` | src/ui/shell.css:5847 | 1 |
 
 ## `ds-strat` — 5
 
 | class | declared | used |
 |---|---|---|
-| `.ds-strat-card` | src/ui/shell.css:6088 | 1 |
-| `.ds-strat-cards` | src/ui/shell.css:6083 | 1 |
-| `.ds-strat-chips` | src/ui/shell.css:1677 | 1 |
-| `.ds-strat-meta` | src/ui/shell.css:6103 | 1 |
-| `.ds-strat-prev` | src/ui/shell.css:6098 | 1 |
+| `.ds-strat-card` | src/ui/shell.css:6104 | 1 |
+| `.ds-strat-cards` | src/ui/shell.css:6099 | 1 |
+| `.ds-strat-chips` | src/ui/shell.css:1692 | 1 |
+| `.ds-strat-meta` | src/ui/shell.css:6119 | 1 |
+| `.ds-strat-prev` | src/ui/shell.css:6114 | 1 |
 
 ## `ds-acct` — 4
 
 | class | declared | used |
 |---|---|---|
-| `.ds-acct-email` | src/ui/shell.css:2060 | 2 |
-| `.ds-acct-id` | src/ui/shell.css:2077 | 1 |
-| `.ds-acct-row` | src/ui/shell.css:2050 | 3 |
-| `.ds-acct-uuid` | src/ui/shell.css:2082 | 1 |
+| `.ds-acct-email` | src/ui/shell.css:2075 | 2 |
+| `.ds-acct-id` | src/ui/shell.css:2092 | 1 |
+| `.ds-acct-row` | src/ui/shell.css:2065 | 3 |
+| `.ds-acct-uuid` | src/ui/shell.css:2097 | 1 |
 
 ## `ds-dlpage` — 4
 
 | class | declared | used |
 |---|---|---|
-| `.ds-dlpage` | src/ui/shell.css:6138 | 4 |
-| `.ds-dlpage-build` | src/ui/shell.css:6163 | 1 |
-| `.ds-dlpage-builds` | src/ui/shell.css:6149 | 1 |
-| `.ds-dlpage-group` | src/ui/shell.css:6155 | 1 |
+| `.ds-dlpage` | src/ui/shell.css:6154 | 4 |
+| `.ds-dlpage-build` | src/ui/shell.css:6179 | 1 |
+| `.ds-dlpage-builds` | src/ui/shell.css:6165 | 1 |
+| `.ds-dlpage-group` | src/ui/shell.css:6171 | 1 |
 
 ## `ds-listbox` — 4
 
 | class | declared | used |
 |---|---|---|
-| `.ds-listbox-btn` | src/ui/shell.css:522 | 1 |
-| `.ds-listbox-opt` | src/ui/shell.css:2356 | 1 |
-| `.ds-listbox-pop` | src/ui/shell.css:2340 | 1 |
-| `.ds-listbox-root` | src/ui/shell.css:917 | 1 |
+| `.ds-listbox-btn` | src/ui/shell.css:523 | 1 |
+| `.ds-listbox-opt` | src/ui/shell.css:2371 | 1 |
+| `.ds-listbox-pop` | src/ui/shell.css:2355 | 1 |
+| `.ds-listbox-root` | src/ui/shell.css:932 | 1 |
 
 ## `ds-opt` — 4
 
 | class | declared | used |
 |---|---|---|
-| `.ds-opt` | src/ui/shell.css:1532 | 56 |
-| `.ds-opt-add` | src/ui/shell.css:4444 | 1 |
-| `.ds-opt-del` | src/ui/shell.css:4413 | 2 |
-| `.ds-opt-slot` | src/ui/shell.css:4405 | 3 |
+| `.ds-opt` | src/ui/shell.css:1547 | 56 |
+| `.ds-opt-add` | src/ui/shell.css:4460 | 1 |
+| `.ds-opt-del` | src/ui/shell.css:4429 | 2 |
+| `.ds-opt-slot` | src/ui/shell.css:4421 | 3 |
 
 ## `ds-report` — 4
 
 | class | declared | used |
 |---|---|---|
-| `.ds-report` | src/ui/shell.css:7074 | 11 |
-| `.ds-report-actions` | src/ui/shell.css:7100 | 3 |
-| `.ds-report-cap` | src/ui/shell.css:7090 | 2 |
-| `.ds-report-h` | src/ui/shell.css:7085 | 3 |
+| `.ds-report` | src/ui/shell.css:7090 | 11 |
+| `.ds-report-actions` | src/ui/shell.css:7116 | 3 |
+| `.ds-report-cap` | src/ui/shell.css:7106 | 2 |
+| `.ds-report-h` | src/ui/shell.css:7101 | 3 |
 
 ## `ds-robot` — 4
 
 | class | declared | used |
 |---|---|---|
-| `.ds-robot` | src/ui/shell.css:1346 | 6 |
-| `.ds-robot-card` | src/ui/shell.css:4776 | 3 |
-| `.ds-robot-card-thumb` | src/ui/shell.css:4786 | 2 |
-| `.ds-robot-sprite` | src/ui/shell.css:4854 | 2 |
+| `.ds-robot` | src/ui/shell.css:1361 | 6 |
+| `.ds-robot-card` | src/ui/shell.css:4792 | 3 |
+| `.ds-robot-card-thumb` | src/ui/shell.css:4802 | 2 |
+| `.ds-robot-sprite` | src/ui/shell.css:4870 | 2 |
 
 ## `ds-roleswap` — 4
 
 | class | declared | used |
 |---|---|---|
-| `.ds-roleswap` | src/ui/shell.css:6427 | 6 |
-| `.ds-roleswap-ctl` | src/ui/shell.css:6449 | 1 |
-| `.ds-roleswap-note` | src/ui/shell.css:6455 | 3 |
-| `.ds-roleswap-role` | src/ui/shell.css:6438 | 1 |
+| `.ds-roleswap` | src/ui/shell.css:6443 | 6 |
+| `.ds-roleswap-ctl` | src/ui/shell.css:6465 | 1 |
+| `.ds-roleswap-note` | src/ui/shell.css:6471 | 3 |
+| `.ds-roleswap-role` | src/ui/shell.css:6454 | 1 |
 
 ## `ds-subnav` — 4
 
 | class | declared | used |
 |---|---|---|
-| `.ds-subnav` | src/ui/shell.css:1304 | 10 |
-| `.ds-subnav-body` | src/ui/shell.css:1347 | 2 |
-| `.ds-subnav-btn` | src/ui/shell.css:760 | 3 |
+| `.ds-subnav` | src/ui/shell.css:1319 | 10 |
+| `.ds-subnav-body` | src/ui/shell.css:1362 | 2 |
+| `.ds-subnav-btn` | src/ui/shell.css:775 | 3 |
 | `.ds-subnav-layout` | src/ui/otc.css:310 | 3 |
 
 ## `ds-bar` — 3
 
 | class | declared | used |
 |---|---|---|
-| `.ds-bar` | src/ui/shell.css:437 | 6 |
-| `.ds-bar-live` | src/ui/shell.css:471 | 3 |
-| `.ds-bar-right` | src/ui/shell.css:507 | 1 |
+| `.ds-bar` | src/ui/shell.css:438 | 6 |
+| `.ds-bar-live` | src/ui/shell.css:472 | 3 |
+| `.ds-bar-right` | src/ui/shell.css:508 | 1 |
 
 ## `ds-linked` — 3
 
 | class | declared | used |
 |---|---|---|
-| `.ds-linked` | src/ui/shell.css:1942 | 3 |
-| `.ds-linked-name` | src/ui/shell.css:1955 | 1 |
-| `.ds-linked-text` | src/ui/shell.css:1948 | 1 |
+| `.ds-linked` | src/ui/shell.css:1957 | 3 |
+| `.ds-linked-name` | src/ui/shell.css:1970 | 1 |
+| `.ds-linked-text` | src/ui/shell.css:1963 | 1 |
 
 ## `ds-modal` — 3
 
 | class | declared | used |
 |---|---|---|
-| `.ds-modal` | src/ui/shell.css:3823 | 19 |
-| `.ds-modal-backdrop` | src/ui/shell.css:3813 | 9 |
-| `.ds-modal-h` | src/ui/shell.css:3841 | 5 |
+| `.ds-modal` | src/ui/shell.css:3839 | 19 |
+| `.ds-modal-backdrop` | src/ui/shell.css:3829 | 9 |
+| `.ds-modal-h` | src/ui/shell.css:3857 | 5 |
 
 ## `ds-presence` — 3
 
 | class | declared | used |
 |---|---|---|
-| `.ds-presence` | src/ui/shell.css:485 | 3 |
-| `.ds-presence-dot` | src/ui/shell.css:497 | 1 |
-| `.ds-presence-sub` | src/ui/shell.css:504 | 1 |
+| `.ds-presence` | src/ui/shell.css:486 | 3 |
+| `.ds-presence-dot` | src/ui/shell.css:498 | 1 |
+| `.ds-presence-sub` | src/ui/shell.css:505 | 1 |
 
 ## `ds-qcount` — 3
 
 | class | declared | used |
 |---|---|---|
-| `.ds-qcount` | src/ui/shell.css:6516 | 5 |
-| `.ds-qcount-game` | src/ui/shell.css:6532 | 1 |
-| `.ds-qcount-sep` | src/ui/shell.css:6563 | 2 |
+| `.ds-qcount` | src/ui/shell.css:6532 | 5 |
+| `.ds-qcount-game` | src/ui/shell.css:6548 | 1 |
+| `.ds-qcount-sep` | src/ui/shell.css:6579 | 2 |
 
 ## `ds-rail` — 3
 
 | class | declared | used |
 |---|---|---|
-| `.ds-rail` | src/ui/shell.css:711 | 6 |
-| `.ds-rail-btn` | src/ui/shell.css:718 | 4 |
-| `.ds-rail-items` | src/ui/shell.css:714 | 1 |
+| `.ds-rail` | src/ui/shell.css:726 | 6 |
+| `.ds-rail-btn` | src/ui/shell.css:733 | 4 |
+| `.ds-rail-items` | src/ui/shell.css:729 | 1 |
 
 ## `ds-avatar` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-avatar` | src/ui/shell.css:565 | 3 |
-| `.ds-avatar-btn` | src/ui/shell.css:557 | 1 |
+| `.ds-avatar` | src/ui/shell.css:566 | 3 |
+| `.ds-avatar-btn` | src/ui/shell.css:558 | 1 |
 
 ## `ds-chal` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-chal` | src/ui/shell.css:4620 | 2 |
-| `.ds-chal-list` | src/ui/shell.css:4623 | 1 |
+| `.ds-chal` | src/ui/shell.css:4636 | 2 |
+| `.ds-chal-list` | src/ui/shell.css:4639 | 1 |
 
 ## `ds-claim` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-claim-msg` | src/ui/shell.css:6501 | 2 |
-| `.ds-claim-row` | src/ui/shell.css:6488 | 2 |
+| `.ds-claim-msg` | src/ui/shell.css:6517 | 2 |
+| `.ds-claim-row` | src/ui/shell.css:6504 | 2 |
 
 ## `ds-console` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-console` | src/ui/shell.css:827 | 21 |
-| `.ds-console-in` | src/ui/shell.css:4074 | 10 |
+| `.ds-console` | src/ui/shell.css:842 | 21 |
+| `.ds-console-in` | src/ui/shell.css:4090 | 10 |
 
 ## `ds-dialog` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-dialog-actions` | src/ui/shell.css:6128 | 9 |
+| `.ds-dialog-actions` | src/ui/shell.css:6144 | 9 |
 | `.ds-dialog-title` | src/ui/styles.css:1629 | 10 |
 
 ## `ds-field` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-field` | src/ui/shell.css:2042 | 91 |
-| `.ds-field-row` | src/ui/shell.css:1931 | 22 |
+| `.ds-field` | src/ui/shell.css:2057 | 91 |
+| `.ds-field-row` | src/ui/shell.css:1946 | 22 |
 
 ## `ds-fold` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-fold` | src/ui/shell.css:4202 | 19 |
-| `.ds-fold-body` | src/ui/shell.css:2077 | 9 |
+| `.ds-fold` | src/ui/shell.css:4218 | 19 |
+| `.ds-fold-body` | src/ui/shell.css:2092 | 9 |
 
 ## `ds-head` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-head` | src/ui/shell.css:4114 | 11 |
-| `.ds-head-spacer` | src/ui/shell.css:4141 | 10 |
+| `.ds-head` | src/ui/shell.css:4130 | 11 |
+| `.ds-head-spacer` | src/ui/shell.css:4157 | 10 |
 
 ## `ds-hint` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-hint` | src/ui/shell.css:1967 | 251 |
-| `.ds-hint-caption` | src/ui/shell.css:4083 | 1 |
+| `.ds-hint` | src/ui/shell.css:1982 | 251 |
+| `.ds-hint-caption` | src/ui/shell.css:4099 | 1 |
 
 ## `ds-home` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-home-link` | src/ui/shell.css:1278 | 0 |
+| `.ds-home-link` | src/ui/shell.css:1293 | 0 |
 | `.ds-home-presents` | src/ui/otc.css:607 | 1 |
 
 ## `ds-legal` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-legal-card` | src/ui/shell.css:1903 | 1 |
-| `.ds-legal-col` | src/ui/shell.css:1899 | 2 |
+| `.ds-legal-card` | src/ui/shell.css:1918 | 1 |
+| `.ds-legal-col` | src/ui/shell.css:1914 | 2 |
 
 ## `ds-maint` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-maint` | src/ui/shell.css:8366 | 3 |
-| `.ds-maint-wrap` | src/ui/shell.css:8358 | 2 |
+| `.ds-maint` | src/ui/shell.css:8382 | 3 |
+| `.ds-maint-wrap` | src/ui/shell.css:8374 | 2 |
 
 ## `ds-marquee` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-marquee` | src/ui/shell.css:4873 | 4 |
-| `.ds-marquee-text` | src/ui/shell.css:4890 | 3 |
+| `.ds-marquee` | src/ui/shell.css:4889 | 4 |
+| `.ds-marquee-text` | src/ui/shell.css:4906 | 3 |
 
 ## `ds-passpick` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-passpick` | src/ui/shell.css:6413 | 2 |
-| `.ds-passpick-presets` | src/ui/shell.css:6419 | 1 |
+| `.ds-passpick` | src/ui/shell.css:6429 | 2 |
+| `.ds-passpick-presets` | src/ui/shell.css:6435 | 1 |
 
 ## `ds-period` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-period` | src/ui/shell.css:2186 | 3 |
-| `.ds-period-head` | src/ui/shell.css:2180 | 2 |
+| `.ds-period` | src/ui/shell.css:2201 | 3 |
+| `.ds-period-head` | src/ui/shell.css:2195 | 2 |
 
 ## `ds-seg` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-seg` | src/ui/shell.css:529 | 27 |
-| `.ds-seg-dot` | src/ui/shell.css:5838 | 1 |
+| `.ds-seg` | src/ui/shell.css:530 | 27 |
+| `.ds-seg-dot` | src/ui/shell.css:5854 | 1 |
 
 ## `ds-sub` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-sub` | src/ui/shell.css:1640 | 29 |
-| `.ds-sub-row` | src/ui/shell.css:1669 | 3 |
+| `.ds-sub` | src/ui/shell.css:1655 | 29 |
+| `.ds-sub-row` | src/ui/shell.css:1684 | 3 |
 
 ## `ds-table` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-table` | src/ui/shell.css:2090 | 51 |
-| `.ds-table-scroll` | src/ui/shell.css:2471 | 27 |
+| `.ds-table` | src/ui/shell.css:2105 | 51 |
+| `.ds-table-scroll` | src/ui/shell.css:2486 | 27 |
 
 ## `ds-team` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-team-logo` | src/ui/shell.css:585 | 5 |
-| `.ds-team-logo-row` | src/ui/shell.css:610 | 1 |
+| `.ds-team-logo` | src/ui/shell.css:586 | 7 |
+| `.ds-team-logo-row` | src/ui/shell.css:625 | 1 |
 
 ## `ds-tileset` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-tileset` | src/ui/shell.css:1817 | 12 |
-| `.ds-tileset-label` | src/ui/shell.css:1820 | 7 |
+| `.ds-tileset` | src/ui/shell.css:1832 | 12 |
+| `.ds-tileset-label` | src/ui/shell.css:1835 | 7 |
 
 ## `ds-usersearch` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-usersearch` | src/ui/shell.css:1692 | 2 |
-| `.ds-usersearch-results` | src/ui/shell.css:1698 | 1 |
+| `.ds-usersearch` | src/ui/shell.css:1707 | 2 |
+| `.ds-usersearch-results` | src/ui/shell.css:1713 | 1 |
 
 ## `ds-verifybar` — 2
 
 | class | declared | used |
 |---|---|---|
-| `.ds-verifybar` | src/ui/shell.css:3988 | 3 |
-| `.ds-verifybar-text` | src/ui/shell.css:4002 | 1 |
+| `.ds-verifybar` | src/ui/shell.css:4004 | 3 |
+| `.ds-verifybar-text` | src/ui/shell.css:4018 | 1 |
 
 ## `ds-actions` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-actions` | src/ui/shell.css:6116 | 24 |
+| `.ds-actions` | src/ui/shell.css:6132 | 24 |
 
 ## `ds-app` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-app` | src/ui/shell.css:404 | 8 |
+| `.ds-app` | src/ui/shell.css:405 | 8 |
 
 ## `ds-back` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-back` | src/ui/shell.css:1536 | 12 |
+| `.ds-back` | src/ui/shell.css:1551 | 12 |
 
 ## `ds-badge` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-badge` | src/ui/shell.css:874 | 34 |
+| `.ds-badge` | src/ui/shell.css:889 | 34 |
 
 ## `ds-banners` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-banners` | src/ui/shell.css:8948 | 1 |
+| `.ds-banners` | src/ui/shell.css:8964 | 1 |
 
 ## `ds-binds` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-binds` | src/ui/shell.css:5869 | 2 |
+| `.ds-binds` | src/ui/shell.css:5885 | 2 |
 
 ## `ds-body` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-body` | src/ui/shell.css:707 | 1 |
+| `.ds-body` | src/ui/shell.css:722 | 1 |
 
 ## `ds-btn` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-btn` | src/ui/shell.css:689 | 312 |
+| `.ds-btn` | src/ui/shell.css:704 | 312 |
 
 ## `ds-checkline` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-checkline` | src/ui/shell.css:1985 | 8 |
+| `.ds-checkline` | src/ui/shell.css:2000 | 8 |
 
 ## `ds-chip` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-chip` | src/ui/shell.css:1451 | 41 |
+| `.ds-chip` | src/ui/shell.css:1466 | 41 |
 
 ## `ds-clickable` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-clickable` | src/ui/shell.css:2445 | 1 |
+| `.ds-clickable` | src/ui/shell.css:2460 | 1 |
 
 ## `ds-count` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-count` | src/ui/shell.css:4396 | 19 |
+| `.ds-count` | src/ui/shell.css:4412 | 19 |
 
 ## `ds-cta` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-cta` | src/ui/shell.css:1535 | 30 |
+| `.ds-cta` | src/ui/shell.css:1550 | 30 |
 
 ## `ds-ctl` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-ctl-row` | src/ui/shell.css:4278 | 2 |
+| `.ds-ctl-row` | src/ui/shell.css:4294 | 2 |
 
 ## `ds-danger` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-danger-head` | src/ui/shell.css:2066 | 1 |
+| `.ds-danger-head` | src/ui/shell.css:2081 | 1 |
 
 ## `ds-discord` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-discord-join` | src/ui/shell.css:1177 | 1 |
+| `.ds-discord-join` | src/ui/shell.css:1192 | 1 |
 
 ## `ds-dodge` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-dodge` | src/ui/shell.css:6683 | 3 |
+| `.ds-dodge` | src/ui/shell.css:6699 | 3 |
 
 ## `ds-dt` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-dt` | src/ui/shell.css:2435 | 4 |
+| `.ds-dt` | src/ui/shell.css:2450 | 4 |
 
 ## `ds-empty` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-empty` | src/ui/shell.css:2133 | 56 |
+| `.ds-empty` | src/ui/shell.css:2148 | 56 |
 
 ## `ds-fields` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-fields` | src/ui/shell.css:4934 | 9 |
+| `.ds-fields` | src/ui/shell.css:4950 | 9 |
 
 ## `ds-friends` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-friends` | src/ui/shell.css:788 | 2 |
+| `.ds-friends` | src/ui/shell.css:803 | 2 |
 
 ## `ds-h1` — 1
 
@@ -659,73 +659,73 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-idedit` | src/ui/shell.css:1267 | 1 |
+| `.ds-idedit` | src/ui/shell.css:1282 | 1 |
 
 ## `ds-input` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-input` | src/ui/shell.css:1695 | 81 |
+| `.ds-input` | src/ui/shell.css:1710 | 81 |
 
 ## `ds-key` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-key` | src/ui/shell.css:1537 | 13 |
+| `.ds-key` | src/ui/shell.css:1552 | 13 |
 
 ## `ds-keys` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-keys` | src/ui/shell.css:5907 | 5 |
+| `.ds-keys` | src/ui/shell.css:5923 | 5 |
 
 ## `ds-linkbtn` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-linkbtn` | src/ui/shell.css:6998 | 5 |
+| `.ds-linkbtn` | src/ui/shell.css:7014 | 5 |
 
 ## `ds-loading` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-loading` | src/ui/shell.css:2134 | 36 |
+| `.ds-loading` | src/ui/shell.css:2149 | 36 |
 
 ## `ds-lobbies` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-lobbies` | src/ui/shell.css:1221 | 1 |
+| `.ds-lobbies` | src/ui/shell.css:1236 | 1 |
 
 ## `ds-lobby` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-lobby-row` | src/ui/shell.css:1226 | 1 |
+| `.ds-lobby-row` | src/ui/shell.css:1241 | 1 |
 
 ## `ds-main` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-main` | src/ui/shell.css:413 | 5 |
+| `.ds-main` | src/ui/shell.css:414 | 5 |
 
 ## `ds-mark` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-mark` | src/ui/shell.css:449 | 2 |
+| `.ds-mark` | src/ui/shell.css:450 | 2 |
 
 ## `ds-muted` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-muted` | src/ui/shell.css:6709 | 62 |
+| `.ds-muted` | src/ui/shell.css:6725 | 62 |
 
 ## `ds-note` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-note` | src/ui/shell.css:4923 | 6 |
+| `.ds-note` | src/ui/shell.css:4939 | 6 |
 
 ## `ds-num` — 1
 
@@ -737,121 +737,121 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-opts` | src/ui/shell.css:4309 | 32 |
+| `.ds-opts` | src/ui/shell.css:4325 | 32 |
 
 ## `ds-padhint` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-padhint` | src/ui/shell.css:7833 | 1 |
+| `.ds-padhint` | src/ui/shell.css:7849 | 1 |
 
 ## `ds-page` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-page-note` | src/ui/shell.css:1998 | 2 |
+| `.ds-page-note` | src/ui/shell.css:2013 | 2 |
 
 ## `ds-perks` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-perks` | src/ui/shell.css:6466 | 1 |
+| `.ds-perks` | src/ui/shell.css:6482 | 1 |
 
 ## `ds-player` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-player` | src/ui/shell.css:6007 | 2 |
+| `.ds-player` | src/ui/shell.css:6023 | 2 |
 
 ## `ds-players` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-players` | src/ui/shell.css:6002 | 2 |
+| `.ds-players` | src/ui/shell.css:6018 | 2 |
 
 ## `ds-pwform` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-pwform` | src/ui/shell.css:4028 | 1 |
+| `.ds-pwform` | src/ui/shell.css:4044 | 1 |
 
 ## `ds-queuebar` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-queuebar` | src/ui/shell.css:6578 | 1 |
+| `.ds-queuebar` | src/ui/shell.css:6594 | 1 |
 
 ## `ds-queuechip` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-queuechip` | src/ui/shell.css:6637 | 1 |
+| `.ds-queuechip` | src/ui/shell.css:6653 | 1 |
 
 ## `ds-range` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-range` | src/ui/shell.css:4981 | 18 |
+| `.ds-range` | src/ui/shell.css:4997 | 18 |
 
 ## `ds-rejoin` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-rejoin` | src/ui/shell.css:1729 | 1 |
+| `.ds-rejoin` | src/ui/shell.css:1744 | 1 |
 
 ## `ds-req` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-req` | src/ui/shell.css:6187 | 1 |
+| `.ds-req` | src/ui/shell.css:6203 | 1 |
 
 ## `ds-room` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-room-layout` | src/ui/shell.css:819 | 2 |
+| `.ds-room-layout` | src/ui/shell.css:834 | 2 |
 
 ## `ds-seat` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-seat` | src/ui/shell.css:4279 | 1 |
+| `.ds-seat` | src/ui/shell.css:4295 | 1 |
 
 ## `ds-sec` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-sec` | src/ui/shell.css:1864 | 23 |
+| `.ds-sec` | src/ui/shell.css:1879 | 23 |
 
 ## `ds-segs` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-segs` | src/ui/shell.css:2199 | 18 |
+| `.ds-segs` | src/ui/shell.css:2214 | 18 |
 
 ## `ds-select` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-select` | src/ui/shell.css:2195 | 21 |
+| `.ds-select` | src/ui/shell.css:2210 | 21 |
 
 ## `ds-server` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-server-menu` | src/ui/shell.css:516 | 1 |
+| `.ds-server-menu` | src/ui/shell.css:517 | 1 |
 
 ## `ds-share` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-share` | src/ui/shell.css:2703 | 2 |
+| `.ds-share` | src/ui/shell.css:2718 | 2 |
 
 ## `ds-sr` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-sr` | src/ui/shell.css:4860 | 25 |
+| `.ds-sr` | src/ui/shell.css:4876 | 25 |
 
 ## `ds-stat` — 1
 
@@ -863,25 +863,25 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-stats` | src/ui/shell.css:2905 | 4 |
+| `.ds-stats` | src/ui/shell.css:2921 | 4 |
 
 ## `ds-subh` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-subh` | src/ui/shell.css:4300 | 8 |
+| `.ds-subh` | src/ui/shell.css:4316 | 8 |
 
 ## `ds-tab` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-tab` | src/ui/shell.css:1360 | 5 |
+| `.ds-tab` | src/ui/shell.css:1375 | 5 |
 
 ## `ds-tabs` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-tabs` | src/ui/shell.css:1354 | 4 |
+| `.ds-tabs` | src/ui/shell.css:1369 | 4 |
 
 ## `ds-tile` — 1
 
@@ -899,35 +899,35 @@ The look and the depth model are `DESIGN.md`. This file is only the inventory.
 
 | class | declared | used |
 |---|---|---|
-| `.ds-tip` | src/ui/shell.css:8339 | 2 |
+| `.ds-tip` | src/ui/shell.css:8355 | 2 |
 
 ## `ds-title` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-title` | src/ui/shell.css:4155 | 5 |
+| `.ds-title` | src/ui/shell.css:4171 | 5 |
 
 ## `ds-username` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-username-input` | src/ui/shell.css:3903 | 1 |
+| `.ds-username-input` | src/ui/shell.css:3919 | 1 |
 
 ## `ds-verifycode` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-verifycode` | src/ui/shell.css:4011 | 1 |
+| `.ds-verifycode` | src/ui/shell.css:4027 | 1 |
 
 ## `ds-verifyinline` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-verifyinline` | src/ui/shell.css:4022 | 1 |
+| `.ds-verifyinline` | src/ui/shell.css:4038 | 1 |
 
 ## `ds-watchcode` — 1
 
 | class | declared | used |
 |---|---|---|
-| `.ds-watchcode` | src/ui/shell.css:1713 | 1 |
+| `.ds-watchcode` | src/ui/shell.css:1728 | 1 |
 

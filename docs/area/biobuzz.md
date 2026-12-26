@@ -755,6 +755,15 @@ newest-first — it is never ranked, which is what keeps the two eras from meeti
       - Cost: scene +1.86 KB gz, **zero new asset bytes** (the ground texture is a 128×128 canvas
         painted at runtime), worst case 7 draws and 5,762 triangles against High scene totals of
         337k–462k. ~126 checks in the RENDER lane build it for real and measure it.
+      - ⚠️ **THE AUDIENCE (`scene/renderCrowd.ts`, 2026-12-26) IS `arena`'S, AND `arena` IS EVERY
+        TIER'S DEFAULT.** Stands on four sides, drive teams, referees, screens. Three rules:
+        (1) no real light — the purple/blue is baked into instance colours, because point lights
+        tinted the mat; (2) no shirt is an alliance red/blue or POLLEN yellow (pinned);
+        (3) the front row is at 205 in, INSIDE the orbit camera's reach, so `updateCrowdView`
+        hides every frame whatever is between the eye and the field, and the lighting grid once
+        the eye rises to it. Cost in the driver view: Medium 338k → 399k triangles, 276 → 295
+        draws; Low 140k → 162k, 273 → 292. A stored graphics blob without `v: 2` still on its
+        column's old default moves to `arena` once (`coerceGraphicsState`).
       - OPEN: `school-hall` and `monochrome-studio` still download 1.6–1.7 MB of HDRI that now
         buys only IBL and reflections, since the geometry hides the photograph.
     - ⚠️ **AN ENVIRONMENT MAP IS SAMPLED IN THREE'S y-UP FRAME AND THIS SCENE IS z-UP.** Every

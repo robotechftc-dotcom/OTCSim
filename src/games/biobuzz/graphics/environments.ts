@@ -194,6 +194,9 @@ export interface VenueSpec {
   ceil: number;
   /** seating banks down the two long sides (`high` detail only). */
   stands?: boolean;
+  /** the full audience around the field (`scene/renderCrowd.ts`), on every tier. `wash` is the two
+   * house-light colours; they are baked into the audience and the walls and never reach the field. */
+  crowd?: { wash: readonly [number, number] };
   /** a painted panel/court grid on the ground — a sports floor rather than a poured slab. */
   gridded?: boolean;
 }
@@ -280,7 +283,7 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
     name: 'Sala de treino',
     note: 'Gerado, nada para baixar',
     rig: BASE_RIG,
-    // THE DEFAULT ON LOW AND MEDIUM, and therefore the venue most players will ever see. A
+    // The empty room, and the default on Low and Medium until 2026-12-26 (`arena` now). A
     // light neutral room with a sports floor: the brightest mat in the list (0.097) wants a
     // ground it can sit ON rather than a darker one it floats above.
     venue: { kind: 'hall', floor: 0x555b63, wall: 0x676d76, trim: 0x828892, lamp: 0xf4f7ff, lampPower: 1.1, half: 660, ceil: 288, gridded: true },
@@ -296,7 +299,7 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
      */
     id: 'arena',
     name: 'Arena de competição',
-    note: 'Ginásio escuro, treliça no teto',
+    note: 'Público em volta do campo, luz de evento',
     rig: {
       hemiSky: 0xdfe8ff,
       hemiGround: 0x2a2f38,
@@ -307,9 +310,9 @@ export const BB_ENVIRONMENTS: readonly EnvironmentDef[] = [
       sunIntensity: 2.1,
       exposure: 1.38,
     },
-    // THE CHAMPIONSHIP DIVISION SHOT: a dark house, a truss ring overhead and seating down
-    // both sides. The one venue DARKER than the mat, which is the whole reason it exists.
-    venue: { kind: 'arena', floor: 0x23272d, wall: 0x151920, trim: 0x3b414a, lamp: 0xd8e6ff, lampPower: 1.9, half: 760, ceil: 360, stands: true },
+    // THE DEFAULT ON EVERY TIER (owner, 2026-12-26) and the championship division shot: a dark
+    // house, a truss ring overhead and a full audience on all four sides. The one venue DARKER than the mat, which is the whole reason it exists.
+    venue: { kind: 'arena', floor: 0x23272d, wall: 0x151920, trim: 0x3b414a, lamp: 0xd8e6ff, lampPower: 1.9, half: 760, ceil: 360, crowd: { wash: [0x7a4cff, 0x3c6cff] } },
     look: {
       sky: [
         [0, 0x0a0d12],

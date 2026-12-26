@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GraphicsSettings, GraphicsTier } from '../graphics/settings';
 import type { VenueSpec } from '../graphics/environments';
+import { buildCrowd } from './renderCrowd';
 
 /**
  * THE VENUE — real geometry around the field, so what a player sees past the perimeter is a
@@ -41,7 +42,8 @@ import type { VenueSpec } from '../graphics/environments';
  * frame. So every structural element in here — trusses, columns, stand risers, the crowd, the
  * horizon, the light fittings, the floodlight masts — is an `InstancedMesh` over ONE unit box
  * (`boxes()` below), which makes each CATEGORY one draw call however many members it has. The
- * whole `high` venue is at most nine draws and under 4k triangles; `low` is four.
+ * whole `high` venue is at most nine draws and under 4k triangles; `low` is four. The arena's
+ * audience (`renderCrowd.ts`) is the one exception and has a budget of its own in the RENDER lane.
  */
 
 // ─────────────────────────────────────────────────────────────────────────────── the ladder ──
@@ -276,6 +278,14 @@ function buildShell(spec: VenueSpec): THREE.Mesh {
   // the ceiling a shade off the walls: a room whose every surface is one value reads as a box
   const ceilMat = surface(mix(spec.wall, spec.trim, 0.45));
   const mats = [wall, wall, wall, wall, ceilMat, wall];
+  if (spec.crowd) {
+    // the house light on the walls, as emission: a light source would tint the field too
+    const other = surface(spec.wall);
+    wall.emissive.setHex(spec.crowd.wash[0]);
+    other.emissive.setHex(spec.crowd.wash[1]);
+    wall.emissiveIntensity = other.emissiveIntensity = 0.022;
+    mats[2] = mats[3] = other;
+  }
   for (const m of mats) m.side = THREE.BackSide;
   const geo = new THREE.BoxGeometry(spec.half * 2, spec.half * 2, spec.ceil + 1);
   const mesh = new THREE.Mesh(geo, mats);
@@ -390,7 +400,8 @@ function buildStands(spec: VenueSpec): THREE.InstancedMesh {
 }
 
 /**
- * THE CROWD — one instanced box per spectator, deterministically placed and tinted.
+ * THE DISTANT CROWD (`stands`: the school gym) — one instanced box per spectator, deterministically
+ * placed and tinted. The competition arena has the full audience instead: `renderCrowd.ts`.
  *
  * ⚠️ IT IS TINTED AND IT IS DARK, and both are the point. A bank of identical grey blocks reads
  * as pallets in a warehouse; a bank of varied, muted, low-value ones reads as people at the
@@ -400,7 +411,7 @@ function buildStands(spec: VenueSpec): THREE.InstancedMesh {
  */
 const CROWD_TINTS = [0x4a4f58, 0x5b5148, 0x3f4650, 0x55505c, 0x474b45, 0x625a52];
 
-function buildCrowd(spec: VenueSpec): THREE.InstancedMesh {
+function buildBlockCrowd(spec: VenueSpec): THREE.InstancedMesh {
   const specs: BoxSpec[] = [];
   const span = (spec.half - 70) * 2;
   // ⚠️ ONE EVERY 21 in AT 9 in WIDE, NOT one every 30 at 11 — and SEATED heights, not standing.
@@ -430,7 +441,7 @@ function buildCrowd(spec: VenueSpec): THREE.InstancedMesh {
       }
     }
   }
-  return boxes('bb-venue:crowd', surface(0xffffff), specs);
+  return boxes('bb-venue:block-crowd', surface(0xffffff), specs);
 }
 
 /**
@@ -571,7 +582,10 @@ export function buildBiobuzzVenue(input: VenueSpec, detail: BbVenueDetail): THRE
   if (d.columns) group.add(buildColumns(spec));
   if (d.stands && spec.stands) {
     group.add(buildStands(spec));
-    if (d.crowd) group.add(buildCrowd(spec));
+    if (d.crowd) group.add(buildBlockCrowd(spec));
   }
+  // the full audience is on EVERY tier: Low is where most weak machines are, and it takes a
+  // simpler person and fewer of them rather than an empty house
+  if (spec.crowd) group.add(buildCrowd(spec, detail));
   return group;
 }

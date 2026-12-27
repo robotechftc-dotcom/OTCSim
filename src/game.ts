@@ -1768,7 +1768,7 @@ export class GameController {
       // here would end the render loop, where the timer that used to own this simply fired again.
       this.lastRafAt = performance.now();
       try {
-        this.netTick(true);
+        this.netTick(t);
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error('net sim step failed', err);
@@ -1822,6 +1822,7 @@ export class GameController {
           width: this.canvas.clientWidth,
           height: this.canvas.clientHeight,
           dpr: window.devicePixelRatio || 1,
+          now: t,
           // the SAME object every frame (its contract says a scene reads it and does not
           // retain it) — a fresh literal here would allocate 144 times a second
           insets: this.hudInsets,
@@ -1940,13 +1941,23 @@ export class GameController {
     this.netTick();
   };
 
-  /** one networked sim advance, from whichever driver is live; both read the one `lastSimT`. */
-  private netTick(fromRaf = false): void {
-    const now = performance.now();
-    const dtMs = this.lastSimT ? now - this.lastSimT : 8;
-    this.lastSimT = now;
+  /**
+   * One networked sim advance, from whichever driver is live; both read the one `lastSimT`.
+   *
+   * ⚠️ `rafT` IS THE FRAME'S OWN TIMESTAMP, and the rAF driver must use it, as solo does. It used
+   * to read `performance.now()` here, which is when the callback got to RUN: a frame that spent
+   * 20 ms replaying a snapshot started the next callback late, so one steady 60 Hz display read as
+   * 22 ms and then 11 ms. Neither is near a whole period, `FramePacer` passed both through, and the
+   * sim stepped two ticks and then none (0 ticks on 10-11% of frames, 2+ on 13-15%, 2v2 on Full).
+   */
+  private netTick(rafT?: number): void {
+    const now = rafT ?? performance.now();
+    // a frame's timestamp can sit just behind the timer's last reading at a hand-over: step nothing
+    // and keep the later clock, so no time is counted twice
+    const dtMs = this.lastSimT ? Math.max(0, now - this.lastSimT) : 8;
+    this.lastSimT = Math.max(this.lastSimT, now);
     // only the rAF driver is paced: the hidden-tab timer's deltas are not frames
-    this.frameLogic(fromRaf ? this.pacer.next(dtMs) : dtMs);
+    this.frameLogic(rafT !== undefined ? this.pacer.next(dtMs) : dtMs);
   }
 
   /** solo stepping: local keypress start/restart, one local command per tick */

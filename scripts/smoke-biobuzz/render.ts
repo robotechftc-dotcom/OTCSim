@@ -316,6 +316,7 @@ import {
   coerceMaxFps,
   effectivePixelRatio,
   fpsFromSliderPos,
+  capDraws,
   frameIntervalMs,
   GFX_FPS_MAX,
   GFX_FPS_MIN,
@@ -338,6 +339,8 @@ import {
   WARMUP_MS,
   WARMUP_UP_MS,
   createQualityGovernor,
+  resetAutoCeiling,
+  SLOW_PERIOD_MS,
   firstGuess,
   p95,
   stepTier,
@@ -3436,6 +3439,41 @@ function graphicsChecks(check: Check, allFiles: string[]): void {
     frameIntervalMs(60).toFixed(2),
   );
   check('display means no cap at all', frameIntervalMs(0) === 0);
+  // ---- THE CAP DROPS WHOLE DISPLAY FRAMES, SO IT MUST NEVER DROP ONE FOR JITTER ------------
+  // The scene used to measure the gap from inside its own render call, after the sim: a long sim
+  // then a short one read as a short gap, and the 60 fps cap skipped 13% of a 60 Hz panel's frames
+  // in solo and 40% online, under a read-out that still said 60 fps (2026-12-26).
+  {
+    /** frames drawn per second on an `hz` panel, and the gaps between them in panel frames */
+    const run = (hz: number, cap: number, jitterMs: number): { fps: number; gaps: Set<number> } => {
+      const step = frameIntervalMs(cap);
+      let last = -1e9;
+      let lastI = -1;
+      let n = 0;
+      const gaps = new Set<number>();
+      for (let i = 0; i < hz * 10; i++) {
+        const t = (i * 1000) / hz + (i % 3 === 0 ? jitterMs : i % 3 === 1 ? -jitterMs : 0);
+        if (!capDraws(t - last, step)) continue;
+        if (lastI >= 0) gaps.add(i - lastI);
+        last = t;
+        lastI = i;
+        n++;
+      }
+      return { fps: n / 10, gaps };
+    };
+    const every = run(60, 60, 1);
+    check('frame cap: a 60 Hz panel capped at 60 draws EVERY frame, through 1 ms of jitter each way', every.fps === 60, `${every.fps}`);
+    check('frame cap: ...a 75 Hz panel too, rather than every other one (37 fps)', run(75, 60, 0.5).fps === 75, `${run(75, 60, 0.5).fps}`);
+    const fast = [120, 144, 165, 240].map((hz) => ({ hz, r: run(hz, 60, 0.3) }));
+    check('frame cap: a faster panel is still capped, at ONE steady gap (an uneven one is judder)',
+      fast.every(({ r }) => r.gaps.size === 1 && r.fps >= 48 && r.fps <= 80), fast.map(({ hz, r }) => `${hz}:${r.fps}/${[...r.gaps]}`).join(' '));
+    check('frame cap: 30 on a 60 Hz panel is 30', Math.abs(run(60, 30, 1).fps - 30) < 0.2, `${run(60, 30, 1).fps}`);
+    check('frame cap: no cap draws everything', capDraws(0, 0));
+    const scene = readFileSync('src/games/biobuzz/scene/renderScene.ts', 'utf8');
+    const gameSrc = readFileSync('src/game.ts', 'utf8');
+    check('frame cap source: the scene judges the gap on the FRAME timestamp the controller hands it, not on when its render got to run',
+      scene.includes('const now = frame.now ?? t0;') && scene.includes('if (!capDraws(now - this.lastDraw, this.frameInterval)) return;') && /now: t,/.test(gameSrc));
+  }
 
   // ---- the two sentinels, and the rate you type -------------------------------------------
   //
@@ -3682,6 +3720,56 @@ function graphicsChecks(check: Check, allFiles: string[]): void {
       check('stall: a tab that was not being drawn does not lower anything', getGraphics().tier === before, `${before} -> ${getGraphics().tier}`);
       check('stall: and it writes no line either', lines.filter((l) => /lowered/i.test(l)).length === 0, lines.join(' | '));
       check('stall: the guard sits well past any frame a human would sit through', STALL_MS >= 250 && STALL_MS < SLIP_WINDOW_MS, String(STALL_MS));
+    }
+
+    // ---- A GPU THAT CANNOT KEEP UP SHOWS IN THE FRAME PERIOD, NEVER IN THE SUBMIT COST ------
+    // Chrome hands GL to another process, so `render` returns in 3 ms while the GPU takes 160.
+    // Measured before the period was fed in: 6.5 fps, governor p95 3.3 ms, preset untouched.
+    {
+      const lag = (gov: { sample(ms: number, periodMs?: number): void }, clock: { t: number }, frames: number, period: number, cost = 3): void => {
+        for (let i = 0; i < frames; i++) {
+          clock.t += period;
+          gov.sample(cost, period);
+        }
+      };
+      const start = (tier: 'medium' | 'high' | 'ultra', auto = true) => {
+        resetAutoCeiling();
+        setGraphicsTier(tier, auto);
+        const clock = { t: 0 };
+        const lines: string[] = [];
+        return { clock, lines, gov: createQualityGovernor(() => clock.t, (l) => lines.push(l)) };
+      };
+      const a = start('medium');
+      lag(a.gov, a.clock, 60, 40);
+      check('gpu-bound: a cheap submit at 25 fps does not raise the preset', getGraphics().tier !== 'high', getGraphics().tier);
+      lag(a.gov, a.clock, 100, 40);
+      check('gpu-bound: ...and it LOWERS it', getGraphics().tier === 'low' && getGraphics().preset === 'auto', getGraphics().tier);
+      const b = start('ultra');
+      lag(b.gov, b.clock, 400, 40);
+      check('gpu-bound: it keeps stepping while the machine is still slow, to Low', getGraphics().tier === 'low', getGraphics().tier);
+      check('gpu-bound: one line per step', b.lines.length === 3, b.lines.join(' | '));
+      // a warm-up that raised the preset has to be able to take it back, and not raise it again
+      const c = start('medium');
+      lag(c.gov, c.clock, 130, 16.7);
+      const up = getGraphics().tier;
+      lag(c.gov, c.clock, 200, 30);
+      const back = getGraphics().tier;
+      const next = createQualityGovernor(() => c.clock.t);
+      lag(next, c.clock, 200, 16.7);
+      check('gpu-bound: a raise that turned out too heavy is undone, and the next match does not repeat it',
+        up === 'high' && back === 'medium' && getGraphics().tier === 'medium', `${up} -> ${back} -> ${getGraphics().tier}`);
+      const d = start('high');
+      lag(d.gov, d.clock, 130, 16.7, 8);
+      for (let i = 0; i < 40; i++) {
+        lag(d.gov, d.clock, 12, 16.7, 8);
+        lag(d.gov, d.clock, 1, 50, 8); // a dropped frame five times a second: the sim, not the GPU
+      }
+      check('gpu-bound: scattered long frames are not a slow GPU', getGraphics().tier === 'high', getGraphics().tier);
+      const e = start('ultra', false);
+      lag(e.gov, e.clock, 400, 40);
+      check('gpu-bound: a hand-picked preset is left alone', getGraphics().tier === 'ultra' && getGraphics().preset === 'ultra', getGraphics().tier);
+      check('gpu-bound: the line sits between a 60 Hz frame and a 45 fps one', SLOW_PERIOD_MS > 17.5 && SLOW_PERIOD_MS < 22, String(SLOW_PERIOD_MS));
+      resetAutoCeiling();
     }
 
     check('the warm-up window is the spec\u2019s two seconds', WARMUP_MS === 2000);

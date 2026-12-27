@@ -500,6 +500,7 @@ export function ReplayView({
             width: canvas.clientWidth,
             height: canvas.clientHeight,
             dpr: window.devicePixelRatio || 1,
+            now: t,
           };
           scene.current.render(p.world, frame);
         } catch (err) {
